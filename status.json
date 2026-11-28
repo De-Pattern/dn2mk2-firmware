@@ -2,14 +2,18 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 0,
+   "done": 56,
    "total": 0,
-   "last": [],
+   "last": [
+    "SLICE editor",
+    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)",
+    "STRT's knob against stock's fine FREQ (ColdFire)"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.99,
+   "status": "running: waverider_menu"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (56 passes kept). v0.77 LIGHTER: held: a FLEX take on PLAY's first step; being traced.",
- "updated": "2026-11-28T20:47:49+00:00"
+ "updated": "2026-11-28T20:50:52+00:00"
 }
