@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 62,
+   "done": 63,
    "total": 0,
    "last": [
-    "ERASE MOD DATA (ColdFire)",
     "engine + LOAD/SAVE",
-    "boot from reset"
+    "boot from reset",
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: fuzz"
+   "status": "running: waverider_menu"
   },
   {
    "label": "v0.77 \u00b7 FLEX timing on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "Restarted after a machine restart (passes kept). v0.76-t2 (TEST build): ColdFire steps. v0.77 LIGHTER: the FLEX first-step check's harness fixed (it looked after PLAY's own block); both FLEX timing checks now.",
- "updated": "2026-11-28T22:15:17+00:00"
+ "updated": "2026-11-28T22:21:20+00:00"
 }
