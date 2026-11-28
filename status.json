@@ -2,18 +2,18 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 43,
+   "done": 44,
    "total": 0,
    "last": [
-    "DIRECT JUMP (ColdFire)",
     "parameter slides (ColdFire)",
-    "FLEX on the ColdFire"
+    "FLEX on the ColdFire",
+    "RECORDER text inside its places, every state and R.LEN value (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: rectext"
+   "status": "running: kbrec"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (38 passes kept). v0.77 LIGHTER: held: one step on both processors (a FLEX take on PLAY's first step) did not pass; checking it against v0.76.",
- "updated": "2026-11-28T19:55:53+00:00"
+ "updated": "2026-11-28T20:01:56+00:00"
 }
