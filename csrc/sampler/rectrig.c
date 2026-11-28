@@ -775,7 +775,13 @@ void ms_frame(void *dst, const void *src, u32 n)
     ms_frames++;
     u32 m = ms_mask_now();
     ms_mask = m;
-    if (!m && !ms_flex && ms_idle) {            /* v0.77: nothing to fade, no level to keep */
+    if (!m && !ms_flex && ms_idle) {            /* v0.77: nothing to fade */
+        for (u32 v = 0; v < 16; v++) {          /* ...but each track's LEVEL still kept: the
+                                                 * RECORDER's TRK takes read it too (rec.c) */
+            u32 t = VOICE_TRACK[v];
+            if (t < 16)
+                rt_lvl[t] = CTL_FRAME[FRAME_LEVEL(v)];
+        }
         ms_skipped = 1;
         return;
     }
