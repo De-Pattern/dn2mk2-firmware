@@ -28,5 +28,5 @@
   }
  ],
  "note": "Restarted after a machine restart (passes kept). v0.76-t2 (TEST build): ColdFire steps. v0.77 LIGHTER: the FLEX first-step check's harness fixed (it looked after PLAY's own block); both FLEX timing checks now.",
- "updated": "2026-11-28T23:09:31+00:00"
+ "updated": "2026-11-28T23:21:34+00:00"
 }
