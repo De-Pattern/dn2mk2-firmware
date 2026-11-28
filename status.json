@@ -2,18 +2,18 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 58,
+   "done": 59,
    "total": 0,
    "last": [
-    "STRT's knob against stock's fine FREQ (ColdFire)",
     "sample link (ColdFire)",
-    "PROJECT RAM banks B..D"
+    "PROJECT RAM banks B..D",
+    "per-project pools (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: waverider_menu"
+   "status": "running: erase"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (56 passes kept). v0.77 LIGHTER: held: a FLEX take on PLAY's first step; being traced.",
- "updated": "2026-11-28T20:53:55+00:00"
+ "updated": "2026-11-28T20:56:57+00:00"
 }
