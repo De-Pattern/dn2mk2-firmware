@@ -2,18 +2,18 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 40,
+   "done": 41,
    "total": 0,
    "last": [
-    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)",
     "+DRIVE browser (ColdFire)",
-    "+DRIVE keys and long names (ColdFire)"
+    "+DRIVE keys and long names (ColdFire)",
+    "DIRECT JUMP (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: rapid_pp_build"
+   "status": "running: slides-build"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (38 passes kept). v0.77 LIGHTER: held: one step on both processors (a FLEX take on PLAY's first step) did not pass; checking it against v0.76.",
- "updated": "2026-11-28T19:22:42+00:00"
+ "updated": "2026-11-28T19:34:45+00:00"
 }
