@@ -209,6 +209,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("mnmpages", "Monomachine pages and detents (ColdFire)"),
        ("playdet", "PLAY two detents a choice (ColdFire)"),
        ("question", "stock questions and held keys (ColdFire)"),
+       ("dialogs", "nothing of ours over a stock dialog (ColdFire)"),
        ("mnmdefaults", "Monomachine start values (ColdFire)"),
        ("alloc", "GRID allocate slice locks (ColdFire)"),
        ("multisel", "multi-select delete (ColdFire)"),
@@ -1900,6 +1901,41 @@ def main() -> int:
                 return good, ("a stock question's YES is the question's; TRIG + YES is stock's; the page's "
                               "own YES still opens its menu; SAVING's and its message's keys are stock's" if good else why)
             later("question", "stock questions and held keys (ColdFire)", "stock questions and held keys (ColdFire)", [q_cmd, sorted(EMU_ENV.items())], q_body)
+
+        # 6j2. v0.79: none of our screens draws over a stock dialog (an idea from w0ts's DN2 Wishes
+        # fork). Run A: the RECORDER open (FUNC + VOICE), then FUNC + SETTINGS's SAVE ALL question
+        # (d0 forced at 0x4005f5c6, as 6j). Run B: the same question with nothing of ours open. The
+        # RECORDER drawn (A's screen before the question differs from B's page); the question up in
+        # both (smp_question_up); A's screen under the question exactly B's: nothing of ours over it
+        if "smp_question_up" in lay and "rec_overlay" in lay:
+            Q = lay["smp_question_up"]
+            qopen = "press:17,wait:2,tap:8,wait:2,release:17,wait:20"
+            da = f"wait:5,press:17,wait:3,tap:49,wait:3,release:17,wait:10,png:rec,{qopen},png:q,call:{Q:#x}"
+            db = f"wait:5,png:page,{qopen},png:q,call:{Q:#x}"
+            djs = {k: work / f"dialogs{k}.json" for k in "ab"}
+            d_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                          "--snapshot", snap, "--set-d0-at", "0x4005f5c6:0", "--steps", st,
+                          "--png-dir", work / f"dialogs{k}", "--json", djs[k]]
+                      for k, st in (("a", da), ("b", db))}
+
+            def dl_body(tdir):
+                got = {}
+                for k in "ab":
+                    rc, out = run(f"dialogs {k}", d_cmds[k], logs, env=EMU_ENV, trace=tdir)
+                    if rc != 0 or not djs[k].exists():
+                        return False, out[-800:]
+                    r = json.loads(djs[k].read_text())
+                    got[k] = ({n: pathlib.Path(p_).read_bytes() for n, p_ in r["screens"].items()},
+                              [c["d0"] for c in r["direct_calls"]])
+                (sa, qa), (sb, qb) = got["a"], got["b"]
+                facts = {"the RECORDER drawn over the page": sa["rec"] != sb["page"],
+                         "the question up in both runs": qa == [1] and qb == [1],
+                         "under the question, the screen is stock's alone": sa["q"] == sb["q"]}
+                good = all(facts.values())
+                return good, ("with the RECORDER open, a stock question is drawn exactly as with nothing of ours "
+                              "open" if good else f"{facts} q={qa},{qb}")
+            later("dialogs", "nothing of ours over a stock dialog (ColdFire)",
+                  "nothing of ours over a stock dialog (ColdFire)", [d_cmds["a"], d_cmds["b"], sorted(EMU_ENV.items())], dl_body)
 
         # 6k. v0.30: MACHINE SEL from one sample machine to another keeps SAMP (owner: the stock
         # commit resets the sound to the new machine's defaults, SAMP to OFF). Track 1 on

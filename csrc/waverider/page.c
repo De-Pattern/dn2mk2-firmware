@@ -188,8 +188,10 @@ void wr_screen(void *screen, void *canvas)
     extern void sl_screen(int phase, int covered);      /* parameter slides (csrc/slides) */
     sl_screen(0, 0);
     SCREEN_DRAW(screen, canvas);
-    extern int sn_up(void);
-    if (sn_up()) {                              /* v0.54: the stock NAME screen: nothing of ours over it */
+    extern int smp_question_up(void);
+    /* v0.54: the stock NAME screen: nothing of ours over it. v0.79: nor over any stock dialog --
+     * a question, a progress or a message (SAVING, ERROR, a confirm): ours come back once it closes */
+    if (smp_question_up()) {
         sl_screen(1, 1);
         return;
     }
