@@ -11,9 +11,9 @@
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: ref_pt_stock"
+   "status": "running: rapid_pp_build"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (38 passes kept). v0.77 LIGHTER: held: one step on both processors (a FLEX take on PLAY's first step) did not pass; checking it against v0.76.",
- "updated": "2026-11-28T19:19:39+00:00"
+ "updated": "2026-11-28T19:22:42+00:00"
 }
