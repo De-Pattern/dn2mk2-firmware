@@ -2,18 +2,18 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 61,
+   "done": 62,
    "total": 0,
    "last": [
-    "per-project pools (ColdFire)",
     "ERASE MOD DATA (ColdFire)",
-    "engine + LOAD/SAVE"
+    "engine + LOAD/SAVE",
+    "boot from reset"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: boot_check"
+   "status": "running: fuzz"
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps resumed after the two-hour job limit (56 passes kept). v0.77 LIGHTER: held: a FLEX take on PLAY's first step; being traced.",
- "updated": "2026-11-28T21:27:05+00:00"
+ "updated": "2026-11-28T21:36:08+00:00"
 }
