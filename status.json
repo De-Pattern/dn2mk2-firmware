@@ -24,9 +24,9 @@
    ],
    "state": "run",
    "frac": 0.975,
-   "status": "running: on_odd_build"
+   "status": "running: rapid_pp_build"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T09:12:25+00:00"
+ "updated": "2026-11-29T09:15:28+00:00"
 }
