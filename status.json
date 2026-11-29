@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 38,
+   "done": 39,
    "total": 0,
    "last": [
-    "MACHINE SEL columns, SYN held (ColdFire)",
     "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)",
-    "+DRIVE browser (ColdFire)"
+    "+DRIVE browser (ColdFire)",
+    "+DRIVE keys and long names (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.95,
-   "status": "running: drivenav"
+   "frac": 0.975,
+   "status": "running: on_pp_build"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T09:03:19+00:00"
+ "updated": "2026-11-29T09:09:22+00:00"
 }
