@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); the stereo route, THRES and FLEX passed on both processors; the rest now.",
- "updated": "2026-11-29T23:13:25+00:00"
+ "updated": "2026-11-29T23:25:28+00:00"
 }
