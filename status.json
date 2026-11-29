@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.76-t2 (TEST build): ColdFire steps and the SHARC runner passed; THRES passed on both processors, the stereo route check now. v0.77 LIGHTER: ColdFire steps resumed after the two-hour job limit (36 passes kept).",
- "updated": "2026-11-29T08:10:10+00:00"
+ "updated": "2026-11-29T08:22:12+00:00"
 }
