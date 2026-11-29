@@ -15,18 +15,18 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 16,
+   "done": 17,
    "total": 0,
    "last": [
-    "Overbridge's code untouched",
     "DSP load meter (ColdFire)",
-    "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC)"
+    "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC)",
+    "routed FX chains"
    ],
    "state": "run",
-   "frac": 0.4,
-   "status": "running: fxload-chain"
+   "frac": 0.425,
+   "status": "running: fxload-sampler"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES/FLEX on both processors now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T14:51:34+00:00"
+ "updated": "2026-11-29T15:00:36+00:00"
 }
