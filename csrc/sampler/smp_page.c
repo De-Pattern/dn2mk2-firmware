@@ -753,36 +753,8 @@ static void playhead(void *c, int x0, int w, int cy)
     }
 }
 
-/* the machine box at the left, as the DT2 labels it: SMP over the page number (the stock
- * page draws SYN there; its letters are overwritten in the same 3 x 6 hand) */
-/* (noipa: not inlined nor cloned for its constant x, where GCC folds x x words x 4 into a scaled index of 8, a 68020 mode
- * the ColdFire refuses -- cbuild's check caught it on 2026-11-12) */
-__attribute__((noipa)) static int pixel(void *c, int x, int y)   /* the canvas's pixel (invert()'s layout) */
-{
-    const int *cv = (const int *)c;
-    const u32 *bits = (const u32 *)cv[4];
-    if (x < 0 || y < 0 || x >= cv[1] || y >= cv[2])
-        return 0;
-    return (bits[x * cv[3] + (y >> 5)] >> (31 - (y & 31))) & 1;
-}
-
-static void smp_box(void *c)
-{
-    static const char *g[3][6] = {
-        {".##", "#..", "##.", ".##", "..#", "##."},             /* S */
-        {"#.#", "###", "###", "#.#", "#.#", "#.#"},             /* M */
-        {"##.", "#.#", "#.#", "##.", "#..", "#.."},             /* P */
-    };
-    /* v0.50 (impbox: "holding TRK inverts the track area, but a sample track's text is not
-     * inverted"): with TRK held stock draws the box filled and SYN cut out of it. Stock's S is
-     * ours, so its first pixel (a gap in S's top row) is the box's ground: lit, the box is
-     * filled and SMP is cut out of it as SYN was */
-    int filled = pixel(c, 2, 48);
-    for (int k = 0; k < 3; k++)
-        for (int r = 0; r < 6; r++)
-            for (int b = 0; b < 3; b++)
-                SET_PIXEL(c, 2 + 4 * k + b, 48 - r, (g[k][r][b] == '#') != filled);
-}
+/* v0.79 (owner, 2026-11-29: "drop SMP"): the machine box keeps stock's SYN. The SMP tag drawn
+ * over it read as a scribble on the unit (inverted, and over the track-pitch pop-up) */
 
 /* a small icon for WERP's waveform page, as the DT2 draws its bottom row there */
 static void mini_seg(void *c, int x, int y)
@@ -2014,7 +1986,6 @@ void smp_page_draw(void *view, void *c, int kind, int wave)
     slc_seen_draw = wr_draws;                   /* v0.42: drawn in this screen (slice.c's page_up) */
     for (int i = 0; i < 8; i++)
         ids[i] = smp_ids[SMP_IDX(kind)][i];
-    smp_box(c);
     if (!wave) {                                /* page 1: the widgets and their labels */
         for (int i = 0; i < 8; i++) {
             cell_i = i;
