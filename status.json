@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.76-t2 (TEST build): every ColdFire step passed; the SHARC runner now. v0.77 LIGHTER: both FLEX timing checks passed (the harness fixed); its ColdFire steps on the rebuilt file now.",
- "updated": "2026-11-29T05:56:45+00:00"
+ "updated": "2026-11-29T06:08:47+00:00"
 }
