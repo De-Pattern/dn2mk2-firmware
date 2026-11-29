@@ -2,14 +2,18 @@
  "gates": [
   {
    "label": "v0.77 LIGHTER \u00b7 FULL GATE",
-   "done": 0,
+   "done": 71,
    "total": 0,
-   "last": [],
-   "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "last": [
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)",
+    "sample link, dead link (ColdFire)",
+    "SHARC runner"
+   ],
+   "state": "ok",
+   "frac": 1,
+   "status": "CLEARED TO FLASH"
   }
  ],
  "note": "v0.77 LIGHTER: every step passed on its own; the full gate now. Stereo (TEST build t2): a tester found stereo goes mono on voices 9-16; being reproduced in the DSP emulator for a t3 fix.",
- "updated": "2026-11-29T18:42:39+00:00"
+ "updated": "2026-11-29T18:45:42+00:00"
 }
