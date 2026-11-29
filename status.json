@@ -15,18 +15,18 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 29,
+   "done": 30,
    "total": 0,
    "last": [
-    "stereo format 2 (ColdFire)",
     "stock questions and held keys (ColdFire)",
-    "Monomachine start values (ColdFire)"
+    "Monomachine start values (ColdFire)",
+    "GRID allocate slice locks (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.725,
-   "status": "running: alloc"
+   "frac": 0.75,
+   "status": "running: multisel"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES and FLEX passed on both processors, FLEX playback and MUTE now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T15:49:38+00:00"
+ "updated": "2026-11-29T15:58:41+00:00"
 }
