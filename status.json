@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 45,
+   "done": 46,
    "total": 0,
    "last": [
-    "RECORDER text inside its places, every state and R.LEN value (ColdFire)",
     "KEYBOARD kept through grid recording (ColdFire)",
-    "KEYBOARD HOLD"
+    "KEYBOARD HOLD",
+    "the arp on MIDI tracks (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: midiarp_midi_arp"
+   "status": "running: inkey_arp_on"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:34:36+00:00"
+ "updated": "2026-11-29T10:37:38+00:00"
 }
