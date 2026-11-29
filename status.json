@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step, THRES, FLEX and FLEX playback passed; MUTE now, then the DSP steps and the full gate. A community fork's build is gated beside it (its unit tests pass).",
- "updated": "2026-11-29T18:18:14+00:00"
+ "updated": "2026-11-29T18:30:16+00:00"
 }
