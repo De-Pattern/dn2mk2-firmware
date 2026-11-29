@@ -200,7 +200,7 @@ FIRST = (("preflight", "preflight (never reused)"),
 # hour-long dead link last
 EMU = (("meter", "DSP load meter (ColdFire)"),
        ("keepsamp", "SAMP kept across sample machines (ColdFire)"),
-       ("voices1", "PERC and Monomachine tracks start on one voice (ColdFire)"),
+       ("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)"),
        ("functurn", "FUNC + turn (ColdFire)"),
        ("flexpool", "FLEX buffers in every sample machine's SAMP (ColdFire)"),
        ("aniz", "start-up animation, every frame"),
@@ -1941,31 +1941,37 @@ def main() -> int:
                   f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0,call:{rv:#x}:1")
             vb = (f"wait:3,poke:{ty:#x}:06,wait:4,tap:2,wait:6,call:{rv:#x}:0,call:{sv:#x}:long@{cs:#x}:0:3,"
                   f"call:{rv:#x}:0,func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
-            vjs = {k: work / f"voices1{k}.json" for k in "ab"}
+            # Run C (v0.78, owner 2026-11-29): track 1 from REPITCH (11) to the next in the list,
+            # SLICE (13): DYN before, 1 after
+            vc = (f"wait:3,poke:{ty:#x}:0b,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
+                  f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
+            vjs = {k: work / f"voices1{k}.json" for k in "abc"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                           "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
-                      for k, st in (("a", va), ("b", vb))}
+                      for k, st in (("a", va), ("b", vb), ("c", vc))}
 
             def v_body(tdir):
                 got = {}
-                for k in "ab":
+                for k in "abc":
                     rc, out = run(f"one voice {k}", v_cmds[k], logs, env=EMU_ENV, trace=tdir)
                     if rc != 0 or not vjs[k].exists():
                         return False, out[-800:]
                     r = json.loads(vjs[k].read_text())
                     c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == rv]
                     got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
-                (ca, ta), (cb, tb) = got["a"], got["b"]
+                (ca, ta), (cb, tb), (cc, tc) = got["a"], got["b"], got["c"]
                 facts = {"A: before, track 1 and 2 on DYN": ca[0] == 0 and ca[1] == 0,
                          "A: MACHINE SEL to PERC": ta == 5,
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
-                         "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3}
+                         "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
+                         "C: a REPITCH track on DYN": cc[0] == 0,
+                         "C: MACHINE SEL to SLICE, then VOICES 1": tc == 13 and cc[1] == 1}
                 good = all(facts.values())
-                return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
-                              "track on VOICES 3 keeps 3 when switched to another" if good else f"{facts} {got}")
-            later("voices1", "PERC and Monomachine tracks start on one voice (ColdFire)",
-                  "PERC and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], sorted(EMU_ENV.items())], v_body)
+                return good, ("a track switched to PERC or SLICE starts on VOICES 1 (track 2 untouched); a "
+                              "Monomachine track on VOICES 3 keeps 3 when switched to another" if good else f"{facts} {got}")
+            later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
+                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).

@@ -1078,8 +1078,9 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
      * other kind gets VOICES 1 on the VOICE SETUP page, through the page's own setter (it clamps
      * to the voices still free, keeps the pattern's voice setup and its change notice). From one
      * of these to another, and on a pattern load, the track's VOICES stay as they are */
-    int heavy = (int)type == 5 || mnm_index((int)type - 4) >= 0;
-    int was_heavy = was == 5 || (was >= 4 && mnm_index(was - 4) >= 0);
+    /* v0.78 (owner, 2026-11-29: "slice should definitely be locked to one voice"): SLICE (13) too */
+    int heavy = (int)type == 5 || (int)type == 13 || mnm_index((int)type - 4) >= 0;
+    int was_heavy = was == 5 || was == 13 || (was >= 4 && mnm_index(was - 4) >= 0);
     if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && heavy && !was_heavy) {
         u32 cfg = VC_OF(VC_PATTERN(VC_UI()));
         if (cfg && VC_VOICES(cfg, track) != 1)
