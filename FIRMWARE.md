@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
 | v0.76 | 2026-11-26 | **FLEX takes on their step** (they started a sixth of a step late: Dubmaster's 41 ms at 60 BPM, 18 at 120; now within ~2 ms) and **PERFORM macros that glide** (fine offsets moved smoothly, no zipper; D4) | `builds/v0.76-FLOW/` | yes |
 | v0.75 | 2026-11-25 | **Lighter P-I machines** (their block memory in the DSP's fast L1, bit-identical: PI-SD/PI-RS -47 %, PI-CC/RC/HH -36 %) and **FLEX takes of a track follow its LEVEL** (NiKo: they were recorded before it) | `builds/v0.75-PILEVEL/` | yes |
@@ -115,6 +116,34 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.76-t2 — STEREO (TEST build: stereo samples stay stereo)
+
+`DN2mod_v0.76-t2_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t2-STEREO/`)
+sha256 `781b7f3351a57c3d0d9b98e626c7b2cf362130d1bc18c9551872487269c5015b`
+Gate: CLEARED TO FLASH, 2026-11-29 (every step, incl. the stereo route check on both processors and the SHARC runner's stereo step, now with a note that ends; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `8f68a92` (branch `stereo-merge`).
+
+**A test build.** v0.76-t1 with one fix. Replaces v0.76-t1.
+
+**Fixed since v0.76-t1**: stereo samples played in stereo at first, then in mono after a while
+(NiKo). Each stereo note took one of the four stereo slots and never gave it back, so after
+four notes every later one played the mono mix. A slot is now freed when its note's sample
+ends. The SHARC runner's stereo step checks it: a short stereo note holds its slot while it
+plays, the slot is free on every block after it ends, and the voice is silent after.
+
+**Tests**
+1. The v0.76-t1 tests, all of them (below).
+2. NiKo's case: play a stereo sample on a ONESHOT track many times, well past four notes, then
+   for a few minutes in a pattern. It stays stereo (left left, right right) the whole time.
+3. Four stereo notes held or ringing at once, then a fifth: the fifth plays the mono mix; once
+   one of the four ends, the next note is stereo again.
+4. A long stereo sample retriggered before it ends: still stereo after many retriggers.
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono.
+- Unverified on hardware: several stereo voices at once, voice stealing (the emulator sounds one voice).
+- Everything listed for v0.76.
 
 ## v0.76-t1 — STEREO (TEST build: true stereo samples)
 
