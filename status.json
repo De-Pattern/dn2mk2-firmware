@@ -15,14 +15,18 @@
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
-   "done": 0,
+   "done": 18,
    "total": 0,
-   "last": [],
+   "last": [
+    "THRES on both processors (coupled)",
+    "FLEX",
+    "FLEX buffers played by a ONESHOT track, on both processors (coupled)"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.45,
+   "status": "running: flexlag"
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); the stereo route, THRES and FLEX passed on both processors; the rest now.",
- "updated": "2026-11-29T22:52:16+00:00"
+ "updated": "2026-11-29T22:55:19+00:00"
 }
