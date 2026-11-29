@@ -1,32 +1,19 @@
 {
  "gates": [
   {
-   "label": "v0.77 \u00b7 MUTE on both processors",
-   "done": 15,
-   "total": 0,
-   "last": [
-    "ColdFire",
-    "ColdFire",
-    "Overbridge's code untouched"
-   ],
-   "state": "run",
-   "frac": 0.375,
-   "status": "running: mute"
-  },
-  {
-   "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
+   "label": "v0.77 \u00b7 DSP runner steps",
    "done": 14,
    "total": 0,
    "last": [
     "ColdFire",
     "ColdFire",
-    "Overbridge's code untouched"
+    "ColdFire"
    ],
    "state": "run",
    "frac": 0.35,
-   "status": "running: a step"
+   "status": "running: overbridge"
   }
  ],
- "note": "v0.77 LIGHTER: every ColdFire step, THRES, FLEX and FLEX playback passed; MUTE now, then the DSP steps and the full gate. A community fork's build is gated beside it (its unit tests pass).",
- "updated": "2026-11-29T18:30:16+00:00"
+ "note": "v0.77 LIGHTER: every ColdFire step and every step on both processors passed; the DSP runner now, then the full gate. Stereo (TEST build t2): a tester found stereo goes mono on voices 9-16; being reproduced in the DSP emulator for a t3 fix.",
+ "updated": "2026-11-29T18:42:13+00:00"
 }
