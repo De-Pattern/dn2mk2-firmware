@@ -1,17 +1,13 @@
 {
  "gates": [
   {
-   "label": "v0.76-t2 TEST build \u00b7 MUTE on both processors",
-   "done": 15,
+   "label": "v0.76-t2 TEST build \u00b7 FULL GATE",
+   "done": 0,
    "total": 0,
-   "last": [
-    "ColdFire",
-    "ColdFire",
-    "Overbridge's code untouched"
-   ],
+   "last": [],
    "state": "run",
-   "frac": 0.375,
-   "status": "running: mute"
+   "frac": 0.0,
+   "status": "running"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
@@ -27,6 +23,6 @@
    "status": "running: fuzz"
   }
  ],
- "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX, FLEX playback and FLEX timing passed on both processors; MUTE now, then the full gate. v0.77 LIGHTER: last ColdFire steps.",
- "updated": "2026-11-29T13:18:10+00:00"
+ "note": "v0.76-t2 (TEST build): every step passed on its own, both processors; the full gate now. v0.77 LIGHTER: last ColdFire steps.",
+ "updated": "2026-11-29T13:27:29+00:00"
 }
