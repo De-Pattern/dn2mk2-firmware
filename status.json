@@ -2,30 +2,31 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 steps on both processors",
-   "done": 2,
+   "done": 15,
    "total": 0,
    "last": [
-    "preflight",
-    "ColdFire code current"
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
    ],
    "state": "run",
-   "frac": 0.05,
-   "status": "running: a step"
+   "frac": 0.375,
+   "status": "running: flexlag"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 44,
+   "done": 45,
    "total": 0,
    "last": [
-    "FLEX on the ColdFire",
     "RECORDER text inside its places, every state and R.LEN value (ColdFire)",
-    "KEYBOARD kept through grid recording (ColdFire)"
+    "KEYBOARD kept through grid recording (ColdFire)",
+    "KEYBOARD HOLD"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: kbhold"
+   "status": "running: midiarp_midi_arp"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:31:33+00:00"
+ "updated": "2026-11-29T10:34:36+00:00"
 }
