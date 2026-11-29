@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 61,
+   "done": 62,
    "total": 0,
    "last": [
-    "ERASE MOD DATA (ColdFire)",
     "engine + LOAD/SAVE",
-    "boot from reset"
+    "boot from reset",
+    "boot from reset, the mod's RAM full of garbage"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: boot_check"
+   "status": "running: fuzz"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX, FLEX playback and FLEX timing passed on both processors; MUTE now, then the full gate. v0.77 LIGHTER: last ColdFire steps.",
- "updated": "2026-11-29T12:54:05+00:00"
+ "updated": "2026-11-29T13:06:07+00:00"
 }
