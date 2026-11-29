@@ -2,12 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 FULL GATE",
-   "done": 0,
+   "done": 71,
    "total": 0,
-   "last": [],
-   "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "last": [
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)",
+    "sample link, dead link (ColdFire)",
+    "SHARC runner"
+   ],
+   "state": "ok",
+   "frac": 1,
+   "status": "CLEARED TO FLASH"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
@@ -24,5 +28,5 @@
   }
  ],
  "note": "v0.76-t2 (TEST build): every step passed on its own, both processors; the full gate now. v0.77 LIGHTER: last ColdFire steps.",
- "updated": "2026-11-29T13:27:29+00:00"
+ "updated": "2026-11-29T13:30:32+00:00"
 }
