@@ -1,32 +1,24 @@
 {
  "gates": [
   {
-   "label": "v0.76-t2 TEST build \u00b7 ColdFire steps",
-   "done": 64,
+   "label": "v0.76-t2 TEST build \u00b7 SHARC runner",
+   "done": 0,
    "total": 0,
-   "last": [
-    "boot from reset",
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)",
-    "sample link, dead link (ColdFire)"
-   ],
-   "state": "ok",
-   "frac": 1,
-   "status": "finished (partial run: passes recorded)"
+   "last": [],
+   "state": "run",
+   "frac": 0.0,
+   "status": "running"
   },
   {
-   "label": "v0.77 \u00b7 FLEX timing on both processors",
-   "done": 17,
+   "label": "v0.77 \u00b7 ColdFire steps",
+   "done": 0,
    "total": 0,
-   "last": [
-    "Overbridge's code untouched",
-    "FLEX",
-    "FLEX"
-   ],
-   "state": "ok",
-   "frac": 1,
-   "status": "finished (partial run: passes recorded)"
+   "last": [],
+   "state": "run",
+   "frac": 0.0,
+   "status": "running"
   }
  ],
- "note": "Restarted after a machine restart (passes kept). v0.76-t2 (TEST build): ColdFire steps. v0.77 LIGHTER: the FLEX first-step check's harness fixed (it looked after PLAY's own block); both FLEX timing checks now.",
- "updated": "2026-11-28T23:42:38+00:00"
+ "note": "v0.76-t2 (TEST build): every ColdFire step passed; the SHARC runner now. v0.77 LIGHTER: both FLEX timing checks passed (the harness fixed); its ColdFire steps on the rebuilt file now.",
+ "updated": "2026-11-29T05:53:34+00:00"
 }
