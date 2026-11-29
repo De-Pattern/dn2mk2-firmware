@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 21,
+   "done": 23,
    "total": 0,
    "last": [
-    "FUNC + turn (ColdFire)",
-    "FLEX buffers in every sample machine's SAMP (ColdFire)",
-    "start-up animation, every frame"
+    "start-up animation, every frame",
+    "the instrument's own depacker on every repacked section",
+    "recorder screen (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.525,
-   "status": "running: depack_check"
+   "frac": 0.575,
+   "status": "running: mnmpages"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 DSP runner",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build): stereo on voices 9-16 fixed (a stereo voice's block from the right table; it overwrote another voice's sound); a new check plays stereo notes on voices 9 and 15, and t2's code fails it.",
- "updated": "2026-11-29T19:56:49+00:00"
+ "updated": "2026-11-29T20:02:52+00:00"
 }
