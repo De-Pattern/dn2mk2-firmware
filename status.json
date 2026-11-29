@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 39,
+   "done": 40,
    "total": 0,
    "last": [
-    "MACHINE SEL columns, SYN held (ColdFire)",
     "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)",
-    "+DRIVE browser (ColdFire)"
+    "+DRIVE browser (ColdFire)",
+    "+DRIVE keys and long names (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.975,
-   "status": "running: drivenav"
+   "frac": 0.99,
+   "status": "running: off_pp_stock"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); ColdFire steps and the steps on both processors now.",
- "updated": "2026-11-29T22:30:25+00:00"
+ "updated": "2026-11-29T22:36:28+00:00"
 }
