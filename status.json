@@ -15,18 +15,14 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 36,
+   "done": 0,
    "total": 0,
-   "last": [
-    "SLICE menus and SLICES keys (ColdFire)",
-    "sample list, browser, playhead (ColdFire)",
-    "MACHINE SEL columns, SYN held (ColdFire)"
-   ],
+   "last": [],
    "state": "run",
-   "frac": 0.9,
-   "status": "running: machines"
+   "frac": 0.0,
+   "status": "running"
   }
  ],
- "note": "v0.76-t2 (TEST build): every ColdFire step and all 13 SHARC runner parts passed (the new slot-release check among them); its steps on both processors now. v0.77 LIGHTER: ColdFire steps on the rebuilt file.",
- "updated": "2026-11-29T07:46:14+00:00"
+ "note": "v0.76-t2 (TEST build): ColdFire steps and the SHARC runner passed; THRES passed on both processors, the stereo route check now. v0.77 LIGHTER: ColdFire steps resumed after the two-hour job limit (36 passes kept).",
+ "updated": "2026-11-29T07:52:02+00:00"
 }
