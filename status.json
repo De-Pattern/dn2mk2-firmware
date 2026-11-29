@@ -2,27 +2,31 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 36,
+   "done": 37,
    "total": 0,
    "last": [
-    "stock NAME screen",
     "SLICE menus and SLICES keys (ColdFire)",
-    "sample list, browser, playhead (ColdFire)"
+    "sample list, browser, playhead (ColdFire)",
+    "MACHINE SEL columns, SYN held (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.9,
-   "status": "running: colsw"
+   "frac": 0.925,
+   "status": "running: machines-boot"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
-   "done": 0,
+   "done": 15,
    "total": 0,
-   "last": [],
+   "last": [
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.375,
+   "status": "running: thres"
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); ColdFire steps and the steps on both processors now.",
- "updated": "2026-11-29T20:53:51+00:00"
+ "updated": "2026-11-29T20:56:54+00:00"
 }
