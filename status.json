@@ -15,18 +15,17 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 40,
+   "done": 2,
    "total": 0,
    "last": [
-    "sample list, browser, playhead (ColdFire)",
-    "trig held + D",
-    "MACHINE SEL columns, SYN held (ColdFire)"
+    "preflight",
+    "ColdFire code current"
    ],
    "state": "run",
-   "frac": 0.99,
-   "status": "running: mfx-10"
+   "frac": 0.05,
+   "status": "running: a step"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step, THRES, FLEX and FLEX playback passed; MUTE now, then the DSP steps and the full gate. A community fork's build is gated beside it (its unit tests pass).",
- "updated": "2026-11-29T18:06:08+00:00"
+ "updated": "2026-11-29T18:15:11+00:00"
 }
