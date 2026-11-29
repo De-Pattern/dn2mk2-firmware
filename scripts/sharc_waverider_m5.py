@@ -1978,15 +1978,23 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 w[i] = max(0, min(0x7F00, base[i] + d)) & 0xFF00
         return {**w, **smp_words({SM.TUNE_REC: 60 + 3 * (b % 5)})}
 
-    def fb_of(cf, trig=(1,)):
+    def fb_of(cf, trig=(1,), busy=0):
+        # BUSY (v0.76-t3, NiKo on t2: stereo goes mono, and the sampler can fall silent, when a
+        # stereo note lands on voices 9..16): tracks 1..BUSY on FM Tone, all triggered at block 0,
+        # a block before track 0's note, so the low voices are taken when the sample starts
+        others = {t: 0 for t in range(1, busy + 1)}
+
         def fb(b):
-            f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig)
+            f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig, others=others)
+            if busy and b == 0:
+                for t in others:
+                    f.trigger(t)
             f.header(FR.FILTER, 0, FR.FILTER_TO_DSP[cf])
             return f.to_bytes()
         return fb
 
-    def run(words, fmt, cf=0, trig=(1,), frames=None):
-        fb = fb_of(cf, trig)
+    def run(words, fmt, cf=0, trig=(1,), frames=None, busy=0):
+        fb = fb_of(cf, trig, busy)
         nfr = len(kpcm) if frames is None else frames
         tb, mix = [], []
         done = []
@@ -2019,6 +2027,20 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         r["tb"] = tb
         return r
     rpcm = [-(x // 2) for x in kpcm]
+    if os.environ.get("ST_PROBE"):          # a development probe: the busy runs alone, their voices
+        busy = int(os.environ["ST_PROBE"])
+        pr = {"mono": run(mono(kpcm), SM.FMT_I16, busy=busy), "half": run(st(kpcm, rpcm), SM.FMT_I16S, busy=busy),
+              "mono_r": run(mono(rpcm), SM.FMT_I16, busy=busy)}
+        for k, r in pr.items():
+            vs = sorted({v for blk in r.get("smp", []) for v in blk})
+            print(f"      probe {k}: ok={r['ok']} voices={vs} anys={r.get('anys', [])[:6]}", flush=True)
+            for v in vs:
+                print(f"        voice {v}: L peak {V.peak(smp_series(r, v)):.4f} R peak {V.peak(smp_rseries(r, v)):.4f}", flush=True)
+        if all(r["ok"] for r in pr.values()):
+            for v in sorted({v for blk in pr["half"].get("smp", []) for v in blk}):
+                print(f"        voice {v}: half L == mono {smp_series(pr['half'], v) == smp_series(pr['mono'], v)}, "
+                      f"half R == mono_r {smp_rseries(pr['half'], v) == smp_series(pr['mono_r'], v)}", flush=True)
+        return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
     runs = {"mono": run(mono(kpcm), SM.FMT_I16), "mono_r": run(mono(rpcm), SM.FMT_I16),
             "same": run(st(kpcm, kpcm), SM.FMT_I16S), "lonly": run(st(kpcm, [0] * len(kpcm)), SM.FMT_I16S),
             "half": run(st(kpcm, rpcm), SM.FMT_I16S),
