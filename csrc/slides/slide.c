@@ -88,6 +88,7 @@ struct slide {
 };
 
 struct slide sl_v[NV] D;
+static u32 sl_active D;                         /* bit v iff sl_v[v].n is nonzero; frame ISR-owned */
 u16 sl_cap[NV][NS] D;                           /* per track: the values before the trig */
 u32 sl_cap_frame[NV] D = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
                           0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
@@ -114,6 +115,7 @@ void sl_pre(u32 v, u32 t)
     if (v >= NV || t >= NV)
         return;
     sl_v[v].n = 0;
+    sl_active &= ~(1u << v);
     u32 f = FRAMES;
     if (sl_cap_frame[t] != f) {
         sl_cap_frame[t] = f;
@@ -248,6 +250,7 @@ static void trigger(u32 v, u32 t, u8 *list)
     sl->prog = 0;
     sl->mul = (6u << 8) / ticks_a_step(t);
     sl->n = (u16)n;
+    sl_active |= 1u << v;
     sl_started++;
 }
 
@@ -271,6 +274,7 @@ void sl_apply(u32 v, u8 *list, void *mirror)
         sl_lastv[t] = (s8)v;
     }
     sl_v[v].n = 0;
+    sl_active &= ~(1u << v);
     sl_apply_stock(v, list, mirror);
     trigger(v, t, list);
     /* (v0.41..v0.43 fired a REC trig from here, so a step with no note never recorded; v0.44:
@@ -284,6 +288,8 @@ u32 sl_smooth(void *src)
 {
     u32 base = SMOOTHER(src);
     sl_ticks++;
+    if (!sl_active)
+        return base;
     u32 w = TEMPO;
     if (w < 1200 || w > 60000)
         w = 120 * 120;
@@ -314,6 +320,8 @@ u32 sl_smooth(void *src)
         }
         if (done)
             sl->n = 0;
+        if (!sl->n)
+            sl_active &= ~(1u << v);
     }
     return base;
 }
@@ -337,6 +345,32 @@ u32 sl_lock_get(const u8 *table, u32 t, u32 step, u32 k)
             return *(const u16 *)(r + 2 + 2 * step);
     }
     return 0xFFFF;
+}
+
+/* The builder needs all three extension locks. Scan once, checking the track first.
+ * Like sl_lock_get, the FIRST matching record wins, even when its value is 0xffff. */
+static void locks_get(const u8 *table, u32 t, u32 step, struct ext *e)
+{
+    e->sld = e->slen = e->rec = 0xFFFF;
+    if (!table)
+        return;
+    u8 tag = (u8)(SL_TAG | t);
+    u32 seen = 0;
+    for (u32 i = 0; i < RECS; i++) {
+        const u8 *r = table + REC * i;
+        if (r[1] != tag || !our_head(r[0]))
+            continue;
+        u32 k = k_of(r[0]), bit = 1u << k;
+        if (seen & bit)
+            continue;
+        u16 value = *(const u16 *)(r + 2 + 2 * step);
+        if (k == 0) e->sld = value;
+        else if (k == 1) e->slen = value;
+        else e->rec = value;
+        seen |= bit;
+        if (seen == 7)
+            break;
+    }
 }
 
 /* set (VALUE <= 0x7fff) or clear (0xffff) a lock; -> 0 when no record is free. A new record is
@@ -396,9 +430,7 @@ void sl_build(int track, u8 *list, u8 *table, void *sound, int step, int a6, int
     if (!list || track < 0 || track >= NV || step < 0 || step > 127)
         return;
     struct ext *e = (struct ext *)(list + SL_EXT);
-    e->sld = (u16)sl_lock_get(table, (u32)track, (u32)step, 0);
-    e->slen = (u16)sl_lock_get(table, (u32)track, (u32)step, 1);
-    e->rec = (u16)sl_lock_get(table, (u32)track, (u32)step, 2);
+    locks_get(table, (u32)track, (u32)step, e);
     e->pad = 0;
     e->frame = 0;
     e->magic = 0x534C0000u | ((u32)track << 8) | (u32)step;
