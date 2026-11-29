@@ -126,14 +126,15 @@ Gate: CLEARED TO FLASH, 2026-11-29 (every step: preflight, DSP identity and hard
 
 v0.76 FLOW, plus:
 
-**Less work every audio frame.** The ColdFire runs the mod's per-frame work 1,500 times a second.
-v0.77 skips the parts nothing is using:
-- the slides' pass when no track has a slide lock;
-- MUTE SRC's voice pass when FLEX isn't recording a muted source;
-- the sampler's slot pass when no sample voice is playing.
+**Less work every audio frame** (oksami: the mod's features cost every frame even when not in
+use). v0.77 skips the parts nothing is using:
+- the slide smoother when no slide is running;
+- MUTE SRC's voice pass when there is no FLEX track in the kit and nothing to fade;
+- the sampler's slot pass when no sample machine is playing.
 The sample voices are found in one scan a frame instead of several, and MUTE SRC reads the kit once.
-In the emulator's profile the frame interrupt costs 41,288 instructions, from v0.76's 41,732
-(stock 1.11: 39,924). The sound is unchanged: the DSP code is the same as v0.76's.
+Measured in the ColdFire emulator (live recording with 7 keys): the audio interrupt averages
+41,288 instructions a frame, from v0.76's 42,347 (stock 1.11: 39,924). The sound is unchanged:
+the DSP code is the same as v0.76's.
 
 **Tests**
 1. The regression check (top of this file).
