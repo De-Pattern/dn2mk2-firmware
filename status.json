@@ -2,12 +2,15 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 steps on both processors",
-   "done": 0,
+   "done": 2,
    "total": 0,
-   "last": [],
+   "last": [
+    "preflight",
+    "ColdFire code current"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.05,
+   "status": "running: a step"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
@@ -23,6 +26,6 @@
    "status": "running: kbhold"
   }
  ],
- "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:30:55+00:00"
+ "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
+ "updated": "2026-11-29T10:31:33+00:00"
 }
