@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 49,
+   "done": 53,
    "total": 0,
    "last": [
-    "the arp's offsets and the track's transpose in key",
-    "microtuning",
-    "microtuning"
+    "PERFORM",
+    "the voice/load guardrail",
+    "SLICE editor"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: perform"
+   "status": "running: fineswap"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:55:49+00:00"
+ "updated": "2026-11-29T11:01:51+00:00"
 }
