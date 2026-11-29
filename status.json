@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 57,
+   "done": 58,
    "total": 0,
    "last": [
-    "STRT's knob against stock's fine FREQ (ColdFire)",
     "sample link (ColdFire)",
-    "PROJECT RAM banks B..D"
+    "PROJECT RAM banks B..D",
+    "per-project pools (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: waverider_menu"
+   "status": "running: erase"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T11:29:02+00:00"
+ "updated": "2026-11-29T11:35:04+00:00"
 }
