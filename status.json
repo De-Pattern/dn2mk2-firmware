@@ -15,18 +15,18 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 17,
+   "done": 18,
    "total": 0,
    "last": [
-    "DSP load meter (ColdFire)",
     "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC)",
-    "routed FX chains"
+    "routed FX chains",
+    "the Digitakt's sample machines into MnM Reverb, routed and in their own slot (SHARC)"
    ],
    "state": "run",
-   "frac": 0.425,
-   "status": "running: fxload-sampler"
+   "frac": 0.45,
+   "status": "running: fxload-load"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES/FLEX on both processors now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T15:12:39+00:00"
+ "updated": "2026-11-29T15:21:42+00:00"
 }
