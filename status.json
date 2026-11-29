@@ -15,18 +15,18 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 39,
+   "done": 40,
    "total": 0,
    "last": [
-    "SLICE menus and SLICES keys (ColdFire)",
     "sample list, browser, playhead (ColdFire)",
-    "trig held + D"
+    "trig held + D",
+    "MACHINE SEL columns, SYN held (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.975,
-   "status": "running: colsw"
+   "frac": 0.99,
+   "status": "running: machines-boot"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES and FLEX passed on both processors, FLEX playback and MUTE now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T17:08:20+00:00"
+ "updated": "2026-11-29T17:14:23+00:00"
 }
