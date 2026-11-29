@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 21,
+   "done": 22,
    "total": 0,
    "last": [
-    "FUNC + turn (ColdFire)",
     "FLEX buffers in every sample machine's SAMP (ColdFire)",
-    "start-up animation, every frame"
+    "start-up animation, every frame",
+    "the instrument's own depacker on every repacked section"
    ],
    "state": "run",
-   "frac": 0.525,
-   "status": "running: depack_check"
+   "frac": 0.55,
+   "status": "running: recorder"
   }
  ],
  "note": "v0.76-t2 (TEST build): every ColdFire step passed; the SHARC runner now. v0.77 LIGHTER: both FLEX timing checks passed (the harness fixed); its ColdFire steps on the rebuilt file now.",
- "updated": "2026-11-29T06:23:55+00:00"
+ "updated": "2026-11-29T06:26:58+00:00"
 }
