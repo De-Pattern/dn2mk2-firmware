@@ -2,27 +2,31 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 steps on both processors",
-   "done": 0,
+   "done": 15,
    "total": 0,
-   "last": [],
+   "last": [
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.375,
+   "status": "running: flex"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 36,
+   "done": 37,
    "total": 0,
    "last": [
-    "SLICE menus and SLICES keys (ColdFire)",
     "sample list, browser, playhead (ColdFire)",
-    "MACHINE SEL columns, SYN held (ColdFire)"
+    "MACHINE SEL columns, SYN held (ColdFire)",
+    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.9,
-   "status": "running: machines"
+   "frac": 0.925,
+   "status": "running: drive"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T08:33:08+00:00"
+ "updated": "2026-11-29T08:36:11+00:00"
 }
