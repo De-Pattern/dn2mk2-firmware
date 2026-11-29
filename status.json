@@ -1,20 +1,20 @@
 {
  "gates": [
   {
-   "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 63,
+   "label": "v0.77 \u00b7 steps on both processors",
+   "done": 15,
    "total": 0,
    "last": [
-    "boot from reset",
-    "boot from reset, the mod's RAM full of garbage",
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)"
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
    ],
    "state": "run",
-   "frac": 0.99,
-   "status": "running: waverider_menu"
+   "frac": 0.375,
+   "status": "running: thres"
   },
   {
-   "label": "v0.77 \u00b7 steps on both processors",
+   "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
    "done": 0,
    "total": 0,
    "last": [],
@@ -23,6 +23,6 @@
    "status": "running"
   }
  ],
- "note": "v0.76-t2 (TEST build) published. v0.77 LIGHTER: last ColdFire steps, and THRES/FLEX on both processors.",
- "updated": "2026-11-29T13:43:45+00:00"
+ "note": "v0.77 LIGHTER: every ColdFire step passed; THRES/FLEX on both processors now. A community fork's build is gated beside it.",
+ "updated": "2026-11-29T13:45:12+00:00"
 }
