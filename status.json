@@ -24,9 +24,9 @@
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: inkey_arp_on"
+   "status": "running: inkey_arp_off"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:37:38+00:00"
+ "updated": "2026-11-29T10:43:41+00:00"
 }
