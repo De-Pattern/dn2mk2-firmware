@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 54,
+   "done": 55,
    "total": 0,
    "last": [
-    "the voice/load guardrail",
     "SLICE editor",
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"
+    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)",
+    "STRT's knob against stock's fine FREQ (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: fineknob"
+   "status": "running: waverider_menu"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T11:16:57+00:00"
+ "updated": "2026-11-29T11:25:59+00:00"
 }
