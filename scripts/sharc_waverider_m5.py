@@ -1946,6 +1946,10 @@ def smp_exact(run) -> tuple[int, int, int]:
     return n, o, st
 
 
+PAN_BLOCKS = 0x254A60     # stock's pan stage reads each voice's block pointer here (I3 = 0x254a60 + 4 v)
+HIGH_VOICES = (9, 15)     # v0.76-t3: a stereo note on these voices (NiKo: 9-16 went mono on t2)
+
+
 def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     """stereo (docs/stereo-assessment.md, stages 2b-4), end to end through stock's chain: KICK
     as an int16 mono sample, as a stereo sample with R = L, with R silent, and with R = -L/2,
@@ -1979,17 +1983,23 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         return {**w, **smp_words({SM.TUNE_REC: 60 + 3 * (b % 5)})}
 
     def fb_of(cf, trig=(1,), busy=0):
-        # BUSY (v0.76-t3, NiKo on t2: stereo goes mono, and the sampler can fall silent, when a
-        # stereo note lands on voices 9..16): tracks 1..BUSY on FM Tone, all triggered at block 0,
-        # a block before track 0's note, so the low voices are taken when the sample starts
-        others = {t: 0 for t in range(1, busy + 1)}
-
+        # BUSY = V > 0 (v0.76-t3, NiKo on t2: stereo goes mono, and the sampler can fall silent,
+        # when a stereo note lands on voices 9..16): the frame's records are per voice (the
+        # ColdFire allocates voices), so the note is put on record V: ONESHOT there with the moving
+        # words, record 0 MIDI, the same filter type
         def fb(b):
-            f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig, others=others)
-            if busy and b == 0:
-                for t in others:
-                    f.trigger(t)
-            f.header(FR.FILTER, 0, FR.FILTER_TO_DSP[cf])
+            if not busy:
+                f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig)
+                f.header(FR.FILTER, 0, FR.FILTER_TO_DSP[cf])
+                return f.to_bytes()
+            f = base_frame(sound, machines, t0=4, others={busy: ONE})
+            f.sound(busy, sound)                     # the sound's own words (level, pan...), as track 0 has
+            for slot, w in {**machines.get(1, {}), TUN1: TUN1_ZERO, **moving(b)}.items():
+                f.param(busy, slot, w)
+            f.header(FR.NOTE, busy, 0x3C00)
+            if b in trig:
+                f.trigger(busy)
+            f.header(FR.FILTER, busy, FR.FILTER_TO_DSP[cf])
             return f.to_bytes()
         return fb
 
@@ -2006,22 +2016,43 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 done.append(1)
             for k, w in enumerate((at, nfr, rate_w, fmt)):
                 m2.poke(r.state, dsp.SMP_POOL_DDR + 8 + 4 * k, w)
-        sbuf, ptrs = [], []
+            if busy and os.environ.get("ST_TRACK"):
+                m2.poke(r.state, ST.VOICE_TRACK + 4 * busy, int(os.environ["ST_TRACK"]))
+        sbuf, ptrs, vblk = [], [], []
 
         anys = []
 
+        vtrack = []
+
         def after_sum(r):
+            if not vtrack:
+                vtrack.append([m2.word(r.state, ST.VOICE_TRACK + 4 * i) or 0 for i in range(16)])
+                vtrack.append([hex(m2.word(r.state, ST.VOICE_BLOCK + 4 * i) or 0) for i in range(16)])
+                vtrack.append([hex(m2.word(r.state, 0x254A60 + 4 * i) or 0) for i in range(16)])
             anys.append((m2.word(r.state, ST.ANY) or 0, m2.word(r.state, ST.laddr(0, 0)) or 0))
             tb.append([m2.word(r.state, ST.TRACK_BUF + 4 * i) or 0 for i in range(16 * 64)])
             ptrs.append([m2.word(r.state, ST.STEREO_PTR + 4 * i) or 0 for i in range(32)])
+        trace = []
+
+        def tr(site):
+            def h(r):
+                if os.environ.get("ST_TRACE") and len(trace) < 400:
+                    trace.append((hex(site), {n: hex(m2.word_reg(r, n) & 0xFFFFFFFF) for n in
+                                              ("CURLCNTR", "I0", "I1", "I2", "I3", "I4", "I5", "M4", "M5", "R0", "R1", "R2", "R4", "R8", "R12", "R14", "R15")}))
+            return h
         hooks = {dsp.PERC_SW: poke,
+                 **({sw: tr(sw) for sw in (0x1C9AF6,)} if os.environ.get("ST_TRACE") else {}),
                  # the pan stage's end (sw 0x1c9b33): each voice's stereo buffer, what the sends and
                  # the main bus read (the runner writes them since G12, sharc_dn2_fixups)
-                 0x1C9B33: lambda r: sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
-                                                  for i in range(16 * 64)]),
+                 0x1C9B33: lambda r: (sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
+                                                   for i in range(16 * 64)]),
+                                      vblk.append([[m2.word(r.state, (m2.word(r.state, PAN_BLOCKS + 4 * v) or 0) + 4 * i) or 0
+                                                    for i in range(BLOCK)] for v in range(16)])),
                  ST.SUM_POST_SITE + 3: after_sum}
         r = run_blocks(init, fb, blocks, extra_hooks=hooks)
-        r["sbuf"], r["ptrs"], r["anys"] = sbuf, ptrs, anys
+        r["sbuf"], r["ptrs"], r["anys"], r["vtrack"] = sbuf, ptrs, anys, vtrack
+        r["trace"] = trace
+        r["vblk"] = vblk
         r["odd"] = (m2.word(r["state"].state, ST.ODD) or 0) if r.get("state") is not None else None
         r.pop("state", None)
         r["tb"] = tb
@@ -2030,7 +2061,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     if os.environ.get("ST_PROBE"):          # a development probe: the busy runs alone, their voices
         busy = int(os.environ["ST_PROBE"])
         pr = {"mono": run(mono(kpcm), SM.FMT_I16, busy=busy), "half": run(st(kpcm, rpcm), SM.FMT_I16S, busy=busy),
-              "mono_r": run(mono(rpcm), SM.FMT_I16, busy=busy)}
+              "mono_r": run(mono(rpcm), SM.FMT_I16, busy=busy), "half0": run(st(kpcm, rpcm), SM.FMT_I16S)}
         for k, r in pr.items():
             vs = sorted({v for blk in r.get("smp", []) for v in blk})
             print(f"      probe {k}: ok={r['ok']} voices={vs} anys={r.get('anys', [])[:6]}", flush=True)
@@ -2040,6 +2071,55 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             for v in sorted({v for blk in pr["half"].get("smp", []) for v in blk}):
                 print(f"        voice {v}: half L == mono {smp_series(pr['half'], v) == smp_series(pr['mono'], v)}, "
                       f"half R == mono_r {smp_rseries(pr['half'], v) == smp_series(pr['mono_r'], v)}", flush=True)
+            for v in (0, busy):
+                sb = lambda r, lo: [w[v * 64 + lo + i] for w in r.get("sbuf", []) for i in range(32)]   # noqa: E731
+                print(f"        voice {v} stereo buffer: half L == mono L {sb(pr['half'], 0) == sb(pr['mono'], 0)}, "
+                      f"half R == mono_r R {sb(pr['half'], 32) == sb(pr['mono_r'], 32)}, "
+                      f"half R == mono R (mono on R) {sb(pr['half'], 32) == sb(pr['mono'], 32)}, "
+                      f"nonzero L/R words {sum(1 for x in sb(pr['half'], 0) if x)}/{sum(1 for x in sb(pr['half'], 32) if x)}", flush=True)
+            def fl(w):
+                return struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]
+            for nm in ("half", "mono"):
+                for bi, (h, m_) in enumerate(zip(pr[nm].get("sbuf", []), pr["mono"].get("sbuf", []))):
+                    if bi < 6:
+                        hv = [round(fl(x), 5) for x in h[busy * 64:busy * 64 + 4]] + [round(fl(x), 5) for x in h[busy * 64 + 32:busy * 64 + 36]]
+                        print(f"        {nm} block {bi} voice {busy} sbuf L[0:4] R[0:4]: {hv}", flush=True)
+            for bi, blk in enumerate(pr["mono"].get("smp", [])[:6]):
+                if busy in blk:
+                    print(f"        mono block {bi} voice {busy} out[0:4]: {[round(x, 5) for x in blk[busy]['out'][:4]]}", flush=True)
+            for nm in ("mono", "half"):
+                sb_ = pr[nm].get("sbuf", [])
+                nz = sorted({k for blk in sb_ for k in range(16) if any(blk[k * 64:(k + 1) * 64])})
+                print(f"        {nm}: stereo buffers holding sound: {nz}; voice tracks {pr[nm].get('vtrack')}", flush=True)
+            for nm in ("mono", "half", "half0"):
+                pk = []
+                for k in range(16):
+                    mx = 0.0
+                    for blk in pr[nm].get("sbuf", []):
+                        for x in blk[k * 64:(k + 1) * 64]:
+                            f_ = fl(x)
+                            if f_ == f_ and abs(f_) < 1e6:
+                                mx = max(mx, abs(f_))
+                    pk.append(round(mx, 3))
+                print(f"        {nm}: each stereo buffer's peak: {pk}", flush=True)
+            for v in range(16):
+                same = [b[v] for b in pr["half"]["vblk"]] == [b[v] for b in pr["mono"]["vblk"]]
+                if not same or v in (0, busy, 5):
+                    print(f"        voice {v}'s block after the pan stage: half == mono {same}", flush=True)
+            print(f"        ODD (unrecognised changes, R fell back to L): half {pr['half'].get('odd')}, half0 {pr['half0'].get('odd')}", flush=True)
+            if os.environ.get("ST_TRACE"):
+                for site, regs in pr["mono"]["trace"][:40]:
+                    print("        trace", site, " ".join(f"{k}={v}" for k, v in regs.items()), flush=True)
+            pt = pr["mono"].get("ptrs", [])
+            if pt:
+                print("        stereo table (mono run, block 2):", [hex(x) for x in pt[2]], flush=True)
+                print(f"        STEREO_BUF {ST.STEREO_BUF:#x}: voice v's L at +0x100 v, R at +0x80 + 0x100 v (the hook's model)", flush=True)
+            tbv = lambda r, t, lo: [w[t * 64 + lo + i] for w in r.get("tb", []) for i in range(32)]   # noqa: E731
+            for t in range(16):
+                a, m_ = tbv(pr["half"], t, 0) + tbv(pr["half"], t, 32), tbv(pr["mono"], t, 0) + tbv(pr["mono"], t, 32)
+                if any(a) or any(m_):
+                    print(f"        track buffer {t}: half L == mono L {tbv(pr['half'], t, 0) == tbv(pr['mono'], t, 0)}, "
+                          f"half R == mono_r R {tbv(pr['half'], t, 32) == tbv(pr['mono_r'], t, 32)}", flush=True)
         return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
     runs = {"mono": run(mono(kpcm), SM.FMT_I16), "mono_r": run(mono(rpcm), SM.FMT_I16),
             "same": run(st(kpcm, kpcm), SM.FMT_I16S), "lonly": run(st(kpcm, [0] * len(kpcm)), SM.FMT_I16S),
@@ -2056,6 +2136,14 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             # v0.76-t2 (a tester on v0.76-t1: stereo at first, then mono): a stereo note that ends
             # gives its slot back. KICK's first 64 frames as a stereo sample: it ends in a few blocks
             "short": run(st(kpcm[:64], kpcm[:64]), SM.FMT_I16S, frames=64)}
+    # v0.76-t3 (NiKo on t2: stereo goes mono on voices 9-16, and another track can fall silent):
+    # the note on a high voice. The runner's frame records are per voice (the ColdFire allocates
+    # voices), so the ONESHOT is put on record V. t1/t2's hooks took the voice's block from a table
+    # that is per voice only for voices 0 and 1: on voice 9 they wrote L into voice 5's block
+    for hv in HIGH_VOICES:
+        runs[f"hi{hv}_mono"] = run(mono(kpcm), SM.FMT_I16, busy=hv)
+        runs[f"hi{hv}_mono_r"] = run(mono(rpcm), SM.FMT_I16, busy=hv)
+        runs[f"hi{hv}_half"] = run(st(kpcm, rpcm), SM.FMT_I16S, busy=hv)
     # every filter type (FR.FILTER_NAMES), R = L against mono: the stereo pass, or for the comb
     # filters (0xb81526, not wrapped) the fallback to mono, leaves every track buffer as mono's
     for cf in range(1, len(FR.FILTER_NAMES)):
@@ -2090,7 +2178,25 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                                                                      for p_, q in zip(x[32:64], z[32:64]) if p_ != q),
                        "same_words_differing": {b: sum(1 for x, y in zip(runs[b].get("sbuf", []), runs[a].get("sbuf", []))
                                                        for p_, q in zip(x, y) if p_ != q) for a, b in pairs}}
+    def hi_ok(hv):
+        hm, hr, hh = runs[f"hi{hv}_mono"], runs[f"hi{hv}_mono_r"], runs[f"hi{hv}_half"]
+        if not (hm["ok"] and hr["ok"] and hh["ok"]):
+            return False
+        blocks_same = all([b[v] for b in hh["vblk"]] == [b[v] for b in hm["vblk"]] for v in range(16))
+        return (len(hh["vblk"]) == blocks and blocks_same
+                and smp_series(hh, hv) == smp_series(hm, hv) and smp_rseries(hh, hv) == smp_series(hr, hv)
+                and V.peak(smp_series(hh, hv)) > 0.05 and V.peak(smp_rseries(hh, hv)) > 0.02
+                and len(hh["tb"]) == len(hm["tb"]) == len(hr["tb"]) == blocks
+                and all(x[:32] == y[:32] for blk_h, blk_m in zip(hh["tb"], hm["tb"])
+                        for x, y in [(blk_h[t * 64:t * 64 + 64], blk_m[t * 64:t * 64 + 64]) for t in range(16)])
+                and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
+                        for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
     checks = {
+        "v0.76-t3: a stereo note on a high voice (" + ", ".join(map(str, HIGH_VOICES)) + "): its L and R each the "
+        "mono sample of that channel, bit for bit, in the sampler and in every track buffer (L halves the "
+        "mono run's, R halves the R run's), and every voice's block after the pan stage the mono run's "
+        "(t2 wrote voice 9's L into voice 5's block)":
+            ok and all(hi_ok(hv) for hv in HIGH_VOICES),
         # 2026-11-25, v0.54-t1's field reports (a silent track, clicks, then no sound at all): the pan
         # stage sent the post-amp ramps, not the sample, to the stereo buffers. What a note is heard
         # through is now held: each voice's stereo buffer after the pan stage

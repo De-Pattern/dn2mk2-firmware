@@ -426,3 +426,28 @@ carry no voice allocation.
 
 **Still not checked by any emulator:** two or more stereo voices at once, a retrigger, and voice
 stealing. The coupled emulator silences every voice after the first, so these are for the unit.
+
+## v0.76-t3 (2026-11-29): stereo on voices 9-16
+
+**Report** (NiKo on t2): stereo works when the sample plays on voices 1-8; on voices 9-16 it goes
+mono (L only), and with an FM Tone chord on DYN or 14 voices the sampler can fall silent until a
+power cycle.
+
+**Cause.** The hooks between the amp and the sum (the mid hook, the pan hook, the sum hook) took a
+stereo voice's block from `0x257ea8 + 4 v`. That is not a per-voice table at the time the hooks
+run: in the runner it held voices 0 and 1's blocks in its first two words, then pairs at 16-byte
+steps with gaps, so voice 9's entry was voice 5's block. Every check before t3 played the stereo
+note on voice 0, where the entry is right. On another voice the pan hook wrote the stereo voice's L
+into a different voice's block (that voice's sound replaced) and left its own block holding the
+gain ramps: a level instead of sound on the main bus and the sends, and the other voice's track
+broken.
+
+**Fix.** `VOICE_BLOCK = 0x254a60`: the table stock's pan stage itself reads (sw `0x1c9aea`,
+`I2 = DM(I3, M5)` with I3 stepping 4 a voice from `0x254a60`), sixteen block pointers 0x80 apart.
+The gains (`0x254f90 + 0x38 v`) and the stereo-buffer table (`0x258ee8 + 8 v`) were checked
+against the same trace and are stock's own per-voice reads.
+
+**Held by the runner's stereo step now:** a stereo note on voices 9 and 15 (the frame record is
+per voice): L and R each bit for bit the mono sample of that channel, every track buffer's L half
+the mono run's and R half the R run's, and **every voice's block after the pan stage** the mono
+run's. t2's code fails it (voice 5's block changed, voice 9's wrong).

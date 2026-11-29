@@ -151,7 +151,12 @@ SUM_POST_SITE, SUM_POST_STOCK = 0x1C2557, "I2 = 0x25b768;"     # the instruction
 TRACK_BUF = 0x259F68             # 16 tracks x 64 words
 VOICE_TRACK = 0x257898           # each voice's track word
 VOICE_FADE = 0x2578B8            # each voice's fade word
-VOICE_BLOCK = 0x257EA8           # each voice's block pointer
+# each voice's block pointer: the table stock's pan stage reads (sw 0x1c9aea: I2 = DM(I3, M5), I3 from
+# 0x254a60 by 4 a voice). v0.76-t3 (a tester on t2: stereo went mono on voices 9-16, and another track
+# could fall silent): t1/t2 read 0x257ea8, which is not a per-voice table when the hooks run (the runner:
+# voices 0 and 1 right, voice 9's entry voice 5's block), so a stereo voice on another voice wrote its
+# L into a different voice's block and left its own holding the ramps
+VOICE_BLOCK = 0x254A60
 SUM_GAIN, SUM_STEP = 0x413A068E, 0x3EC006C4
 
 assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + DATA_BYTES

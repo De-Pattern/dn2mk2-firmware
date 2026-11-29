@@ -1798,7 +1798,7 @@ wr_st_smid.:
       IF EQ JUMP 0xbd57ed;                   // -> wr_st_md_next0.
       R14 = DM(0x200abe50);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -1821,7 +1821,7 @@ wr_st_md_next0.:
       IF EQ JUMP 0xbd5816;                   // -> wr_st_md_next1.
       R14 = DM(0x200abe54);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -1844,7 +1844,7 @@ wr_st_md_next1.:
       IF EQ JUMP 0xbd583f;                   // -> wr_st_md_next2.
       R14 = DM(0x200abe58);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -1867,7 +1867,7 @@ wr_st_md_next2.:
       IF EQ JUMP 0xbd5868;                   // -> wr_st_md_next3.
       R14 = DM(0x200abe5c);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -1944,7 +1944,7 @@ wr_st_span.:
       IF EQ JUMP 0xbd597a;                   // -> wr_st_pn_next0.
       R14 = DM(0x200abe50);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2014,7 +2014,7 @@ wr_st_pn_next0.:
       IF EQ JUMP 0xbd59fd;                   // -> wr_st_pn_next1.
       R14 = DM(0x200abe54);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2084,7 +2084,7 @@ wr_st_pn_next1.:
       IF EQ JUMP 0xbd5a80;                   // -> wr_st_pn_next2.
       R14 = DM(0x200abe58);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2154,7 +2154,7 @@ wr_st_pn_next2.:
       IF EQ JUMP 0xbd5b03;                   // -> wr_st_pn_next3.
       R14 = DM(0x200abe5c);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2321,7 +2321,7 @@ wr_st_spost.:
       IF EQ JUMP 0xbd5c69;                   // -> wr_st_sp_next0.
       R14 = DM(0x200abe50);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2378,7 +2378,7 @@ wr_st_sp_next0.:
       IF EQ JUMP 0xbd5ccf;                   // -> wr_st_sp_next1.
       R14 = DM(0x200abe54);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2435,7 +2435,7 @@ wr_st_sp_next1.:
       IF EQ JUMP 0xbd5d35;                   // -> wr_st_sp_next2.
       R14 = DM(0x200abe58);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
@@ -2492,7 +2492,7 @@ wr_st_sp_next2.:
       IF EQ JUMP 0xbd5d9b;                   // -> wr_st_sp_next3.
       R14 = DM(0x200abe5c);             // the voice
       R12 = LSHIFT R14 BY 2;
-      R13 = 0x257ea8;
+      R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
