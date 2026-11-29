@@ -11,7 +11,7 @@
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: off_pp_stock"
+   "status": "running: ref_pp_stock"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); ColdFire steps and the steps on both processors now.",
- "updated": "2026-11-29T22:36:28+00:00"
+ "updated": "2026-11-29T22:39:31+00:00"
 }
