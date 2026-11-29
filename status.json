@@ -2,31 +2,30 @@
  "gates": [
   {
    "label": "v0.77 \u00b7 steps on both processors",
-   "done": 17,
+   "done": 2,
    "total": 0,
    "last": [
-    "Overbridge's code untouched",
-    "THRES on both processors (coupled)",
-    "FLEX"
+    "preflight",
+    "ColdFire code current"
    ],
    "state": "run",
-   "frac": 0.425,
-   "status": "running: flexplay"
+   "frac": 0.05,
+   "status": "running: a step"
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 24,
+   "done": 26,
    "total": 0,
    "last": [
-    "start-up animation, every frame",
-    "the instrument's own depacker on every repacked section",
-    "recorder screen (ColdFire)"
+    "recorder screen (ColdFire)",
+    "Monomachine pages and detents (ColdFire)",
+    "PLAY two detents a choice (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.6,
-   "status": "running: mnmpages"
+   "frac": 0.65,
+   "status": "running: stfmt"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES/FLEX on both processors now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T15:39:52+00:00"
+ "updated": "2026-11-29T15:42:55+00:00"
 }
