@@ -2,16 +2,12 @@
  "gates": [
   {
    "label": "v0.76-t2 TEST build \u00b7 steps on both processors",
-   "done": 16,
+   "done": 0,
    "total": 0,
-   "last": [
-    "ColdFire",
-    "Overbridge's code untouched",
-    "THRES on both processors (coupled)"
-   ],
+   "last": [],
    "state": "run",
-   "frac": 0.4,
-   "status": "running: stroute_R"
+   "frac": 0.0,
+   "status": "running"
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
@@ -27,6 +23,6 @@
    "status": "running: machines"
   }
  ],
- "note": "v0.76-t2 (TEST build): ColdFire steps and the SHARC runner passed; THRES passed on both processors, the stereo route check now. v0.77 LIGHTER: ColdFire steps resumed after the two-hour job limit (36 passes kept).",
- "updated": "2026-11-29T08:22:12+00:00"
+ "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
+ "updated": "2026-11-29T08:33:08+00:00"
 }
