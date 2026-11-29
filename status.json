@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 42,
+   "done": 43,
    "total": 0,
    "last": [
-    "DIRECT JUMP (ColdFire)",
     "parameter slides (ColdFire)",
-    "FLEX on the ColdFire"
+    "FLEX on the ColdFire",
+    "RECORDER text inside its places, every state and R.LEN value (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: rectext"
+   "status": "running: kbrec"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES and the stereo route passed on both processors (L exact 50/50 blocks); FLEX and FLEX playback now. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T10:18:50+00:00"
+ "updated": "2026-11-29T10:27:53+00:00"
 }
