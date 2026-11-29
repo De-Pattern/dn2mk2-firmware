@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 34,
+   "done": 35,
    "total": 0,
    "last": [
-    "recorder flow (ColdFire)",
     "stock NAME screen",
-    "SLICE menus and SLICES keys (ColdFire)"
+    "SLICE menus and SLICES keys (ColdFire)",
+    "sample list, browser, playhead (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.85,
-   "status": "running: samplist"
+   "frac": 0.875,
+   "status": "running: colsw"
   }
  ],
  "note": "v0.76-t2 (TEST build): every ColdFire step passed; the SHARC runner now. v0.77 LIGHTER: both FLEX timing checks passed (the harness fixed); its ColdFire steps on the rebuilt file now.",
- "updated": "2026-11-29T07:06:23+00:00"
+ "updated": "2026-11-29T07:12:26+00:00"
 }
