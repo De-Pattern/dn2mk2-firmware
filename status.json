@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 62,
+   "done": 63,
    "total": 0,
    "last": [
-    "engine + LOAD/SAVE",
     "boot from reset",
-    "boot from reset, the mod's RAM full of garbage"
+    "boot from reset, the mod's RAM full of garbage",
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: fuzz"
+   "status": "running: waverider_menu"
   }
  ],
  "note": "v0.76-t2 (TEST build): every step passed on its own, both processors; the full gate now. v0.77 LIGHTER: last ColdFire steps.",
- "updated": "2026-11-29T13:30:32+00:00"
+ "updated": "2026-11-29T13:42:34+00:00"
 }
