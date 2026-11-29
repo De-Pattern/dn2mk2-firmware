@@ -1,19 +1,24 @@
 {
  "gates": [
   {
-   "label": "v0.77 LIGHTER \u00b7 FULL GATE",
-   "done": 71,
+   "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
+   "done": 0,
    "total": 0,
-   "last": [
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)",
-    "sample link, dead link (ColdFire)",
-    "SHARC runner"
-   ],
-   "state": "ok",
-   "frac": 1,
-   "status": "CLEARED TO FLASH"
+   "last": [],
+   "state": "run",
+   "frac": 0.0,
+   "status": "running"
+  },
+  {
+   "label": "v0.76-t3 TEST build \u00b7 DSP runner",
+   "state": "d",
+   "frac": 0,
+   "done": 0,
+   "total": 0,
+   "status": "waiting for the gate to start",
+   "last": []
   }
  ],
- "note": "v0.77 LIGHTER: every step passed on its own; the full gate now. Stereo (TEST build t2): a tester found stereo goes mono on voices 9-16; being reproduced in the DSP emulator for a t3 fix.",
- "updated": "2026-11-29T18:45:42+00:00"
+ "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build): stereo on voices 9-16 fixed (a stereo voice's block from the right table; it overwrote another voice's sound); a new check plays stereo notes on voices 9 and 15, and t2's code fails it.",
+ "updated": "2026-11-29T19:23:33+00:00"
 }
