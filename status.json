@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 31,
+   "done": 32,
    "total": 0,
    "last": [
-    "multi-select delete (ColdFire)",
     "SELECT UNUSED (ColdFire)",
-    "overlays let go (ColdFire)"
+    "overlays let go (ColdFire)",
+    "recorder flow (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.775,
-   "status": "running: recflow"
+   "frac": 0.8,
+   "status": "running: stockname_control"
   }
  ],
  "note": "v0.76-t2 (TEST build): every ColdFire step passed; the SHARC runner now. v0.77 LIGHTER: both FLEX timing checks passed (the harness fixed); its ColdFire steps on the rebuilt file now.",
- "updated": "2026-11-29T06:54:13+00:00"
+ "updated": "2026-11-29T06:57:16+00:00"
 }
