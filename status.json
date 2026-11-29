@@ -15,18 +15,18 @@
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
-   "done": 22,
+   "done": 23,
    "total": 0,
    "last": [
-    "SAMP kept across sample machines (ColdFire)",
     "FUNC + turn (ColdFire)",
-    "start-up animation, every frame"
+    "start-up animation, every frame",
+    "the instrument's own depacker on every repacked section"
    ],
    "state": "run",
-   "frac": 0.55,
-   "status": "running: depack_check"
+   "frac": 0.575,
+   "status": "running: recorder"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES/FLEX on both processors now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T15:33:47+00:00"
+ "updated": "2026-11-29T15:36:50+00:00"
 }
