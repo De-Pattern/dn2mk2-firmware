@@ -24,9 +24,9 @@
    ],
    "state": "run",
    "frac": 0.9,
-   "status": "running: sliceheld"
+   "status": "running: waverider_menu"
   }
  ],
  "note": "v0.77 LIGHTER: every ColdFire step passed; THRES and FLEX passed on both processors, FLEX playback and MUTE now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T16:53:10+00:00"
+ "updated": "2026-11-29T16:56:12+00:00"
 }
