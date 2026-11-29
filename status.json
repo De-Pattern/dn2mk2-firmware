@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.77 \u00b7 ColdFire steps",
-   "done": 58,
+   "done": 59,
    "total": 0,
    "last": [
-    "sample link (ColdFire)",
     "PROJECT RAM banks B..D",
-    "per-project pools (ColdFire)"
+    "per-project pools (ColdFire)",
+    "ERASE MOD DATA (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: erase"
+   "status": "running: boot_engine"
   }
  ],
  "note": "v0.76-t2 (TEST build): THRES, the stereo route, FLEX and FLEX playback passed on both processors; FLEX timing and MUTE now, then the full gate. v0.77 LIGHTER: ColdFire steps.",
- "updated": "2026-11-29T12:05:15+00:00"
+ "updated": "2026-11-29T12:08:18+00:00"
 }
