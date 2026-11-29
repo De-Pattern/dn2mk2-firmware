@@ -1,16 +1,17 @@
 {
  "gates": [
   {
-   "label": "v0.77 \u00b7 steps on both processors",
-   "done": 2,
+   "label": "v0.77 \u00b7 MUTE on both processors",
+   "done": 15,
    "total": 0,
    "last": [
-    "preflight",
-    "ColdFire code current"
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
    ],
    "state": "run",
-   "frac": 0.05,
-   "status": "running: a step"
+   "frac": 0.375,
+   "status": "running: mute"
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
@@ -26,6 +27,6 @@
    "status": "running: mfx-6"
   }
  ],
- "note": "v0.77 LIGHTER: every ColdFire step passed; THRES and FLEX passed on both processors, FLEX playback and MUTE now. A community fork's build is gated beside it.",
- "updated": "2026-11-29T17:41:31+00:00"
+ "note": "v0.77 LIGHTER: every ColdFire step, THRES, FLEX and FLEX playback passed; MUTE now, then the DSP steps and the full gate. A community fork's build is gated beside it (its unit tests pass).",
+ "updated": "2026-11-29T17:42:00+00:00"
 }
