@@ -1,19 +1,15 @@
 {
  "gates": [
   {
-   "label": "v0.77 \u00b7 DSP runner steps",
-   "done": 14,
+   "label": "v0.77 LIGHTER \u00b7 FULL GATE",
+   "done": 0,
    "total": 0,
-   "last": [
-    "ColdFire",
-    "ColdFire",
-    "ColdFire"
-   ],
+   "last": [],
    "state": "run",
-   "frac": 0.35,
-   "status": "running: overbridge"
+   "frac": 0.0,
+   "status": "running"
   }
  ],
- "note": "v0.77 LIGHTER: every ColdFire step and every step on both processors passed; the DSP runner now, then the full gate. Stereo (TEST build t2): a tester found stereo goes mono on voices 9-16; being reproduced in the DSP emulator for a t3 fix.",
- "updated": "2026-11-29T18:42:13+00:00"
+ "note": "v0.77 LIGHTER: every step passed on its own; the full gate now. Stereo (TEST build t2): a tester found stereo goes mono on voices 9-16; being reproduced in the DSP emulator for a t3 fix.",
+ "updated": "2026-11-29T18:42:39+00:00"
 }
