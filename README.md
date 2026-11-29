@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
 | v0.76 | 2026-11-26 | **FLEX takes on their step** (they started a sixth of a step late: Dubmaster's 41 ms at 60 BPM, 18 at 120; now within ~2 ms) and **PERFORM macros that glide** (fine offsets moved smoothly, no zipper; D4) | `builds/v0.76-FLOW/` | yes |
@@ -116,6 +117,36 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.77 — LIGHTER (less ColdFire work every audio frame)
+
+`DN2mod_v0.77_LIGHTER_OS1.11.syx`
+sha256 `c480c7b8edbf453a11921543b93342315d6f23f4c75bd550e9ac094c264dd887`
+Gate: CLEARED TO FLASH, 2026-11-29 (every step: preflight, DSP identity and hardware rules, ColdFire, unit, all ColdFire emulator steps incl. the new bootpoison (boot from reset with the mod's RAM full of garbage) and flexlag0 (a FLEX take on PLAY's first step), the coupled thres/flex/flexplay/mute/flexlag, boot from reset, fuzz, dead link; SHARC runner types 0-4 bit-identical to stock). Source: commit `6943bff` (branch `pi`).
+
+v0.76 FLOW, plus:
+
+**Less work every audio frame** (oksami: the mod's features cost every frame even when not in
+use). v0.77 skips the parts nothing is using:
+- the slide smoother when no slide is running;
+- MUTE SRC's voice pass when there is no FLEX track in the kit and nothing to fade;
+- the sampler's slot pass when no sample machine is playing.
+The sample voices are found in one scan a frame instead of several, and MUTE SRC reads the kit once.
+Measured in the ColdFire emulator (live recording with 7 keys): the audio interrupt averages
+41,288 instructions a frame, from v0.76's 42,347 (stock 1.11: 39,924). The sound is unchanged:
+the DSP code is the same as v0.76's.
+
+**Tests**
+1. The regression check (top of this file).
+2. A busy pattern: FM tracks, a PERC track, two sample tracks, slides on one track, the
+   sequencer playing: as v0.76, no gaps, no drift.
+3. FLEX: a take with MUTE SRC on, then off; a RECORDER TRK take of a track whose LEVEL you
+   change: the take follows LEVEL, as in v0.76.
+
+**Known issues**
+- A 1.11 build. The 1.12 test build (v0.73-t1) is pulled; use 1.11 builds for now.
+- Stereo samples are only in the TEST builds (v0.76-t2), not here.
+- Everything listed for v0.76.
 
 ## v0.76-t2 — STEREO (TEST build: stereo samples stay stereo)
 
@@ -2255,7 +2286,7 @@ power-on; the same values, read faster (DDRW from 1 voice to 2).
 
 `DN2mod_v0.35_SWEEP_OS1.11.syx`
 sha256 `2cf0fae42cf8aacb29e483236f55d9a636edc022f0f176b315367d8875a07a4e`
-Gate: CLEARED TO FLASH, 2026-11-01 (34 gates, nothing reused). Source: commit `4d5a499b`. Docs: `docs/user-reports.md` (DELTA-01..15, the scraper's list `docs/feedback/2026-10-31-discord.csv`).
+Gate: CLEARED TO FLASH, 2026-11-01 (34 gates, nothing reused). Source: commit `4d5a499b`. Docs: `docs/user-reports.md` (DELTA-01..15, the scraper's list `2026-10-31-discord.csv`, now in the private bench).
 
 Everything in v0.34, plus:
 
