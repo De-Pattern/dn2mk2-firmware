@@ -1,19 +1,6 @@
 {
  "gates": [
   {
-   "label": "v0.76-t2 TEST build \u00b7 FULL GATE",
-   "done": 71,
-   "total": 0,
-   "last": [
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire)",
-    "sample link, dead link (ColdFire)",
-    "SHARC runner"
-   ],
-   "state": "ok",
-   "frac": 1,
-   "status": "CLEARED TO FLASH"
-  },
-  {
    "label": "v0.77 \u00b7 ColdFire steps",
    "done": 63,
    "total": 0,
@@ -25,8 +12,17 @@
    "state": "run",
    "frac": 0.99,
    "status": "running: waverider_menu"
+  },
+  {
+   "label": "v0.77 \u00b7 steps on both processors",
+   "done": 0,
+   "total": 0,
+   "last": [],
+   "state": "run",
+   "frac": 0.0,
+   "status": "running"
   }
  ],
- "note": "v0.76-t2 (TEST build): every step passed on its own, both processors; the full gate now. v0.77 LIGHTER: last ColdFire steps.",
- "updated": "2026-11-29T13:42:34+00:00"
+ "note": "v0.76-t2 (TEST build) published. v0.77 LIGHTER: last ColdFire steps, and THRES/FLEX on both processors.",
+ "updated": "2026-11-29T13:43:45+00:00"
 }
