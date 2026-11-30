@@ -2,12 +2,12 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 57,
+   "done": 58,
    "total": 0,
    "last": [
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)",
     "STRT's knob against stock's fine FREQ (ColdFire)",
-    "sample link (ColdFire)"
+    "sample link (ColdFire)",
+    "PROJECT RAM banks B..D"
    ],
    "state": "run",
    "frac": 0.99,
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner and every step on both processors but MUTE passed; MUTE and the last ColdFire steps now, then the full gate.",
- "updated": "2026-11-30T00:56:47+00:00"
+ "updated": "2026-11-30T00:59:50+00:00"
 }
