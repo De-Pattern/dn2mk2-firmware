@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner and every step on both processors but MUTE passed; MUTE and the last ColdFire steps now, then the full gate.",
- "updated": "2026-11-30T01:02:52+00:00"
+ "updated": "2026-11-30T01:14:55+00:00"
 }
