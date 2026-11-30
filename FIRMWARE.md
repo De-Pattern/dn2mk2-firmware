@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
 | v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
 | v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
@@ -118,6 +119,36 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.78 — ONEVOICE (PERC, SLICE and Monomachine tracks start on one voice)
+
+`DN2mod_v0.78_ONEVOICE_OS1.11.syx`
+sha256 `637e6e0bda7a2f1b6b0a3e92c24d19acf58534a6ded6f334d9c8c7b5d234fb89`
+Gate: CLEARED TO FLASH, 2026-11-30 (every step, incl. the new voices1: a track made PERC, SLICE or a Monomachine machine starts on one voice, a Monomachine track set to more keeps them through MACHINE SEL, and the one-voice rule asked for every type in MACHINE SEL's list; passes reused only where every input was byte-identical). Source: commit `8be0ac8` (branch `voices1`).
+
+v0.77 LIGHTER, plus:
+
+**One voice for PERC, SLICE and Monomachine tracks** (owner: "default all monomachine and PERC
+tracks to one voice, then allow the user to increase manually"; "slice should definitely be locked
+to one voice"). When a track becomes PERC, SLICE or a Monomachine machine from any other kind of
+machine, its VOICES are set to 1 through the Digitone's own VOICE SETUP, so heavy machines no longer
+take voices from the rest of the kit by default. You can still raise VOICES on that track by hand.
+From one of these kinds to another (say, DYN to STAT) the track keeps the VOICES it has, and a saved
+pattern keeps what it was saved with.
+
+**Tests**
+1. The regression check (top of this file).
+2. An FM track on DYN, then MACHINE SEL to PERC: VOICE SETUP shows 1 voice for that track; the other
+   tracks keep theirs.
+3. A Monomachine track: VOICES to 3, then MACHINE SEL to another Monomachine machine: still 3.
+4. A REPITCH track on DYN, then MACHINE SEL to SLICE: 1 voice.
+5. A project saved before v0.78 loads with the VOICES it was saved with.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- Stereo samples are only in the TEST builds (v0.76-t3), not here; t3 still sends voices 9-16 mono on
+  some units (being fixed).
+- Everything listed for v0.77.
 
 ## v0.77 — LIGHTER (less ColdFire work every audio frame)
 
