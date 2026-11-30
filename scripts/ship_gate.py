@@ -1941,9 +1941,10 @@ def main() -> int:
                   f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0,call:{rv:#x}:1")
             vb = (f"wait:3,poke:{ty:#x}:06,wait:4,tap:2,wait:6,call:{rv:#x}:0,call:{sv:#x}:long@{cs:#x}:0:3,"
                   f"call:{rv:#x}:0,func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
-            # Run C (v0.78, owner 2026-11-29): track 1 from REPITCH (11) to the next in the list,
-            # SLICE (13): DYN before, 1 after
-            vc = (f"wait:3,poke:{ty:#x}:0b,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
+            # Run C (v0.78, owner 2026-11-29): track 1 from GRID (12) to the next in MACHINE SEL's
+            # sample column, SLICE (13): DYN before, 1 after (the column runs REPITCH, GRID, SLICE: from
+            # REPITCH DOWN lands on GRID, measured)
+            vc = (f"wait:3,poke:{ty:#x}:0c,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
                   f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
             vjs = {k: work / f"voices1{k}.json" for k in "abc"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
@@ -1965,7 +1966,7 @@ def main() -> int:
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: a REPITCH track on DYN": cc[0] == 0,
+                         "C: a GRID track on DYN": cc[0] == 0,
                          "C: MACHINE SEL to SLICE, then VOICES 1": tc == 13 and cc[1] == 1}
                 good = all(facts.values())
                 return good, ("a track switched to PERC or SLICE starts on VOICES 1 (track 2 untouched); a "
