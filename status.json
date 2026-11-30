@@ -2,27 +2,31 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 one-voice check",
-   "done": 0,
+   "done": 15,
    "total": 0,
-   "last": [],
+   "last": [
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.375,
+   "status": "running: voices1a"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
-   "done": 19,
+   "done": 15,
    "total": 0,
    "last": [
-    "FLEX",
-    "FLEX buffers played by a ONESHOT track, on both processors (coupled)",
-    "FLEX"
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
    ],
    "state": "run",
-   "frac": 0.475,
-   "status": "running: flexlag0"
+   "frac": 0.375,
+   "status": "running: thres"
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): rebuilt with the rule as its own function, checked for every machine type.",
- "updated": "2026-11-30T07:41:56+00:00"
+ "updated": "2026-11-30T07:44:58+00:00"
 }
