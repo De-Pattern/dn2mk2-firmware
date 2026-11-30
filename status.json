@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T22:23:55+00:00",
+ "updated": "2026-11-30T22:26:07+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 54,
+   "done": 55,
    "total": 75,
-   "frac": 0.72,
-   "status": "running: fine_knob",
+   "frac": 0.733,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds ",
     "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed",
     "THRES on both processors (coupled): 2/2 checks: on the ColdFire and the DSP together, a -34 dB tone on ",
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire): 25/25 passed: STRT/LEN/LOOP carry FREQ's fine"
+    "STRT/LEN/LOOP fine records swapped in and out (ColdFire): 25/25 passed: STRT/LEN/LOOP carry FREQ's fine",
+    "STRT's knob against stock's fine FREQ (ColdFire): 1/1 cases; every knob step whose inputs a stock FREQ "
    ],
-   "log_written": "17:12"
+   "log_written": "17:23"
   }
  ]
 }
