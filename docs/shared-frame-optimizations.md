@@ -1,4 +1,4 @@
-# Shared frame-work reductions
+# General recording, USB and CPU optimizations
 
 Refreshed against upstream main `6b6d6cb` on 2026-11-30, including its v0.77
 idle-work fixes. This source proposal has no Sidecar dependency and makes no

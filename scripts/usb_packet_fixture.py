@@ -44,4 +44,3 @@ def steady(image, size, flags, payload=True, phase=0, skip=0, pad=0, factory=Pac
     return dict(size=size, flags=flags, payload=payload, phase=phase,
                 packets=packets, mean_instructions=sum(r['total'] for r in rows)/len(rows),
                 rows=rows, hash=hashlib.sha256(b''.join(replay.packets)).hexdigest())
-
