@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 15,
+   "done": 17,
    "total": 0,
    "last": [
-    "ColdFire",
-    "ColdFire",
-    "Overbridge's code untouched"
+    "Overbridge's code untouched",
+    "unit tests",
+    "DSP load meter (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.375,
-   "status": "running: a step"
+   "frac": 0.425,
+   "status": "running: keepsamp"
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): both lanes.",
- "updated": "2026-11-30T05:55:12+00:00"
+ "updated": "2026-11-30T06:04:15+00:00"
 }
