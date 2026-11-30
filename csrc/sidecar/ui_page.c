@@ -34,7 +34,7 @@ sc_u32 sc_ui_follow(void)
     sc_u32 track = *(volatile sc_u8 *)0x42431a6cu;
     const volatile sc_u8 *sound = kit && track < 16 ? kit + 52 + 1163 * track : 0;
     sc_u8 id[32];
-    int generic = sound && sound[0xde] == SC_TYPE ? sc_sound_identity(sound, id) : 0;
+    int generic = sound && sound[0xde] == SC_TYPE ? sc_sound_ui_identity(sound, id) : 0;
     sc_u32 next = generic > 0 ? 1 : generic < 0 ? 2 : 0;
     for (sc_u32 i = 0; i < 32; i++) sound_id[i] = generic > 0 ? id[i] : 0;
     const sc_u8 *target = sc_pick_target();

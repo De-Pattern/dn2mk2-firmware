@@ -20,7 +20,7 @@ def native_list(capture, compiled_runtime):
     cpu,call=feed.cpu,feed.call
     stock,built=compiled_runtime
     for base,size in ((0x40000000,0x400000),(0x40580000,0x80000),(0x42430000,0x10000),
-                      (0x46700000,0x10000),(0x47000000,0x200000)):
+                      (0x47000000,0x200000)):
         cpu.mem_map(base,size)
     cpu.mem_write(0x40000400,built['content'])
     for name in ('chunk','machines_chunk'):
@@ -64,7 +64,7 @@ def native_list(capture, compiled_runtime):
         for i,(ident,name) in enumerate(entries or [('', '')]):
             assert call('sc_catalog_request',token,now,packet)==50
             req=bytes(cpu.mem_read(packet,50));reply=bytearray(71)
-            reply[:14]=req[:14];reply[5]=4;reply[14]=2;reply[15]=i
+            reply[:14]=req[:14];reply[5]=4;reply[14]=2;reply[15]=i;reply[16]=req[16]
             reply[21]=revision;reply[22]=len(entries);reply[23]=1 if entries else 0
             reply[24:56]=ident.encode().ljust(32,b'\0');reply[56:66]=name.encode().ljust(10,b'\0')
             reply[66:70]=name[:4].encode().ljust(4,b'\0');reply[70]=0xf7
@@ -162,7 +162,8 @@ def test_native_confirm_waits_for_matching_metadata(native_list,ui_server,tmp_pa
     assert exchange('sc_load');assert n['event'](10)==1 and not n['commits']
     for _ in range(20):
         call('sc_ui_follow')
-        if not exchange('sc_ui'):break
+        n['now'] += 30  # uncached selections settle before starting metadata I/O
+        exchange('sc_ui')  # the first request starts the bounded settle interval
     call('sc_ui_follow');call('sc_pick_poll')
     assert bytes(cpu.mem_read(sound,1163))==before
     assert n['text'](call('sc_list_label',256))==(b'YES:USE' if load_state==1 else b'YES:SWAP')
@@ -280,12 +281,14 @@ def test_contextual_metadata_follows_sound_without_mutating_it(native_list,engin
     def receive(data):
         cpu.mem_write(packet,data);return call('sc_ui_receive',packet,len(data),now)
 
-    call('sc_ui_follow');old=ask();assert old[17:19]==bytes((0,0))
+    call('sc_ui_follow');assert ask()==b'';now+=30
+    old=ask();assert old[17:19]==bytes((0,0))
     cpu.mem_write(0x42431a6c,b'\x07');call('sc_ui_follow')
     assert receive(reply(old))==0 and call('sc_ui_view')==0
     for track,selector in ((7,127),(0,0)):
         cpu.mem_write(0x42431a6c,bytes((track,)));call('sc_ui_follow')
         assert call('sc_ui_view')==0
+        assert ask()==b'';now+=30
         for part in range(5):
             request=ask()
             assert len(request)==52 and request[4]==3 and request[17:19]==bytes((track,selector))

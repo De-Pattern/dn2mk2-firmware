@@ -143,6 +143,8 @@ def test_compiled_formatters_match_plugin_selectors_and_restore_other_machines(c
         cpu.mem_map(base, size)
     cpu.mem_write(0x40000400, stock)
     cpu.mem_write(pages.C_LOAD, built["c_chunk"]["code"])
+    cpu.mem_map(pages.LOAD, 0x3000)
+    cpu.mem_write(pages.LOAD, built["chunk"]["code"])
     stop, sp, buf = 0x46A08000, 0x46A04000, 0x46A02000
 
     def call(address, *args):

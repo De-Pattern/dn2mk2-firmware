@@ -1,89 +1,83 @@
 #include "wr_gen.h"
 #include "sound.h"
 
-static sc_u16 word(const volatile sc_u8 *s, sc_u32 slot)
+/* Called for every identity word in the frame interrupt. Keep odd-address
+ * sound reads bytewise, without a function call for each two-byte read. */
+static inline __attribute__((always_inline)) sc_u16 word(const volatile sc_u8 *s, sc_u32 slot)
 {
     s += 20 + 2 * slot;
     return ((sc_u16)s[0] << 8) | s[1];
 }
-static void put(volatile sc_u8 *s, sc_u32 slot, sc_u16 value)
-{
-    s += 20 + 2 * slot;
-    s[0] = (sc_u8)(value >> 8); s[1] = (sc_u8)value;
-}
-static sc_u32 id_slot(sc_u32 i) { return i ? 49 + i : 31; }
+/* Aligned reads cover the identity's two small spans. Masks exclude every
+ * non-identity byte, including controls sharing the boundary words. The source
+ * is a stable RAM sound during this non-nesting frame interrupt, not MMIO.
+ * All reads remain within sound bytes 80..155 for any source alignment. */
+typedef sc_u32 identity_word __attribute__((__may_alias__));
+static const sc_u32 identity_masks[4][15] = {
+    {0x0000FFFFu, 0x0000FFFFu, 0xFFFF0000u, 0x0000FFFFu, 0x0000FFFFu, 0x00000000u, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFF0000u, 0x00000000u},
+    {0x000000FFu, 0xFF0000FFu, 0xFFFFFF00u, 0x000000FFu, 0xFF0000FFu, 0xFF000000u, 0x00FFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFF00u, 0x00000000u},
+    {0xFFFF0000u, 0xFFFFFFFFu, 0x00000000u, 0xFFFF0000u, 0xFFFF0000u, 0x00000000u, 0x0000FFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0x00000000u},
+    {0x00FFFF00u, 0x00FFFFFFu, 0xFF000000u, 0x00FFFF00u, 0x00FFFF00u, 0x00000000u, 0x000000FFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFF000000u}
+};
 
-/* CRC-15/CAN over schema then all 32 canonical ID bytes. The stored word stays
- * inside the converter's proven 15-bit domain. This is corruption detection,
- * not authentication or an alternative to the full persistent ID. */
-static sc_u16 checksum(const sc_u8 *id)
+/* A sound-lock object may have a different byte alignment from the preceding
+ * allocation. Shift the retained, masked snapshot instead of rerunning its CRC
+ * for an unchanged identity. Vacated bytes are zero; excluded bytes never enter
+ * this snapshot. The subsequent comparison still reads every identity field. */
+static __attribute__((noinline)) void identity_realign(sc_u32 *words, sc_u32 count,
+                                                       sc_u32 old_skip, sc_u32 new_skip)
 {
-    sc_u16 crc = 0;
-    for (sc_u32 i = 0; i < 33; i++) {
-        crc ^= (sc_u16)(i ? id[i - 1] : 1) << 7;
-        for (sc_u32 bit = 0; bit < 8; bit++)
-            crc = (sc_u16)(((crc << 1) ^ ((crc & 0x4000) ? 0x4599 : 0)) & 0x7fff);
+    if (new_skip > old_skip) {
+        sc_u32 shift = 8u * (new_skip - old_skip), carry = 0;
+        for (sc_u32 i = 0; i < count; i++) {
+            sc_u32 value = words[i];
+            words[i] = (carry << (32u - shift)) | (value >> shift);
+            carry = value;
+        }
+    } else if (new_skip < old_skip) {
+        sc_u32 shift = 8u * (old_skip - new_skip);
+        for (sc_u32 i = 0; i + 1 < count; i++)
+            words[i] = (words[i] << shift) | (words[i + 1] >> (32u - shift));
+        words[count - 1] <<= shift;
     }
-    return crc;
-}
-
-int sc_sound_identity(const volatile sc_u8 *s, sc_u8 *id)
-{
-    if (!s || !id || s[0xde] != SC_TYPE) return -1;
-    sc_u16 a = word(s, 33), b = word(s, 34);
-    sc_u8 tmp[32];
-    if (a != 0x5343 && b != 0x4932) {
-        static const sc_u8 legacy[32] = "mega.perkons";
-        for (sc_u32 i = 0; i < 32; i++) id[i] = legacy[i];
-        return 0;
-    }
-    if (a != 0x5343 || b != 0x4932 || word(s, 37) != 1) return -1;
-    for (sc_u32 i = 0; i < 16; i++) {
-        sc_u16 w = word(s, id_slot(i));
-        tmp[2 * i] = (sc_u8)(w >> 8); tmp[2 * i + 1] = (sc_u8)w;
-    }
-    if (!sc_id_ok(tmp) || checksum(tmp) != word(s, 39)) return -1;
-    for (sc_u32 i = 0; i < 32; i++) id[i] = tmp[i];
-    return 1;
 }
 
-int sc_sound_capture_identity(sc_u32 voice, const volatile sc_u8 *s, sc_u8 *id)
+int sc_sound_capture_identity(sc_u32 track, const volatile sc_u8 *s, const sc_u8 **id)
 {
     static struct {
-        sc_u16 words[20];
-        sc_u8 id[32], seen, valid;
-    } cache[16] __attribute__((section(".data"), aligned(4)));
-    if (voice >= 16 || !s || !id || s[0xde] != SC_TYPE) return -1;
-    if (word(s, 33) != 0x5343 && word(s, 34) != 0x4932)
-        return sc_sound_identity(s, id);
-    static const sc_u8 slots[20] = {31, 50, 51, 52, 53, 54, 55, 56, 57, 58,
-                                    59, 60, 61, 62, 63, 64, 33, 34, 37, 39};
-    int changed = !cache[voice].seen;
-    for (sc_u32 i = 0; i < 20; i++) {
-        sc_u16 w = word(s, slots[i]);
-        if (cache[voice].words[i] != w) changed = 1;
-        cache[voice].words[i] = w;
+        sc_u32 words[15];
+        sc_u8 id[32], seen, valid, alignment;
+    } __attribute__((aligned(4))) cache[16] __attribute__((section(".data"), aligned(4)));
+    if (track >= 16 || !s || !id || s[0xde] != SC_TYPE) return -1;
+    if (word(s, 33) != 0x5343 && word(s, 34) != 0x4932) {
+        static const sc_u8 legacy[32] __attribute__((aligned(4))) = "mega.perkons";
+        *id = legacy;
+        return 0;
+    }
+    sc_u32 alignment = (sc_u32)s & 3u;
+    const sc_u32 *masks = identity_masks[alignment];
+    const volatile identity_word *first = (const volatile identity_word *)(((sc_u32)s + 82u) & ~3u);
+    const volatile identity_word *tail = (const volatile identity_word *)(((sc_u32)s + 120u) & ~3u);
+    if (cache[track].seen && cache[track].alignment != alignment) {
+        identity_realign(cache[track].words, 6,
+                         (cache[track].alignment + 82u) & 3u, (alignment + 82u) & 3u);
+        identity_realign(cache[track].words + 6, 9, cache[track].alignment, alignment);
+        cache[track].alignment = (sc_u8)alignment;
+    }
+    int changed = !cache[track].seen;
+#pragma GCC unroll 15
+    for (sc_u32 i = 0; i < 15; i++) {
+        sc_u32 value = (i < 6 ? first[i] : tail[i - 6]) & masks[i];
+        if (cache[track].words[i] != value) { changed = 1; break; }
     }
     if (changed) {
-        cache[voice].valid = sc_sound_identity(s, cache[voice].id) == 1;
-        cache[voice].seen = 1;
+        for (sc_u32 i = 0; i < 15; i++)
+            cache[track].words[i] = (i < 6 ? first[i] : tail[i - 6]) & masks[i];
+        cache[track].valid = sc_sound_identity(s, cache[track].id) == 1;
+        cache[track].alignment = (sc_u8)alignment;
+        cache[track].seen = 1;
     }
-    if (!cache[voice].valid) return -1;
-    for (sc_u32 i = 0; i < 32; i++) id[i] = cache[voice].id[i];
-    return 1;
-}
-
-int sc_sound_store(volatile sc_u8 *s, const sc_u8 *id)
-{
-    if (!s || s[0xde] != SC_TYPE || !sc_id_ok(id)) return 0;
-    sc_u8 tmp[32];
-    for (sc_u32 i = 0; i < 32; i++) tmp[i] = id[i];
-    sc_u16 crc = checksum(tmp), sr;
-    __asm__ volatile ("move.w %%sr,%0\n\tmove.w #0x2700,%%sr" : "=d" (sr) :: "memory");
-    for (sc_u32 i = 0; i < 16; i++)
-        put(s, id_slot(i), ((sc_u16)tmp[2 * i] << 8) | tmp[2 * i + 1]);
-    put(s, 37, 1); put(s, 39, crc);
-    put(s, 33, 0x5343); put(s, 34, 0x4932);
-    __asm__ volatile ("move.w %0,%%sr" :: "d" (sr) : "memory");
+    if (!cache[track].valid) return -1;
+    *id = cache[track].id;
     return 1;
 }

@@ -2,6 +2,7 @@
  * builds an entire revision before the UI swaps it in; audio capture is unrelated. */
 #include "ui.h"
 #include "sound.h"
+#include <stddef.h>
 #define D __attribute__((section(".data"), aligned(4)))
 #define BARRIER() __asm__ volatile ("" ::: "memory")
 static ScUiView views[2] D;
@@ -10,11 +11,71 @@ static volatile sc_u32 generation D, complete D, active D;
 static sc_u32 working D, session D, serial D, pending D, sent D, refreshed D;
 static sc_u32 op D, arg D, first D, done D;
 static sc_u32 context D, selector D, view_context[2] D, view_selector[2] D;
+enum { SC_UI_CACHE_ENTRIES = 8, SC_UI_CACHE_BYTES = 768, SC_UI_SETTLE_FRAMES = 30 };
+/* Store only populated enum names, rather than reserving 36 names per knob.
+ * MIDI task owns this cache; UI still publishes through the two immutable views.
+ * Oversized descriptors remain fully supported through the normal transaction. */
+static struct {
+    sc_u32 token, context, selector, bytes;
+    sc_u8 data[SC_UI_CACHE_BYTES];
+} cache[SC_UI_CACHE_ENTRIES] D;
+static sc_u32 cache_next D, selection_started D, settling D;
 
 static void copy(sc_u8 *d, const sc_u8 *s, sc_u32 n) { while (n--) *d++ = *s++; }
 static void zero(sc_u8 *d, sc_u32 n) { while (n--) *d++ = 0; }
 static int equal(const sc_u8 *a, const sc_u8 *b, sc_u32 n)
 { while (n--) if (*a++ != *b++) return 0; return 1; }
+static int cache_match(sc_u32 i)
+{
+    return cache[i].bytes && cache[i].token == session &&
+        cache[i].context == context && cache[i].selector == selector &&
+        equal(cache[i].data + offsetof(ScUiView, id), wanted, 32);
+}
+static void cache_save(const ScUiView *v)
+{
+    sc_u32 size = offsetof(ScUiView, knob);
+    for (sc_u32 k = 0; k < 16; k++)
+        size += offsetof(ScUiKnob, names) + 8u * v->knob[k].count;
+    sc_u32 slot;
+    for (slot = 0; slot < SC_UI_CACHE_ENTRIES && !cache_match(slot); slot++) {}
+    if (size > SC_UI_CACHE_BYTES) {
+        if (slot < SC_UI_CACHE_ENTRIES) cache[slot].bytes = 0;
+        return;
+    }
+    if (slot == SC_UI_CACHE_ENTRIES) {
+        slot = cache_next;
+        cache_next = (cache_next + 1) % SC_UI_CACHE_ENTRIES;
+    }
+    sc_u8 *d = cache[slot].data;
+    copy(d, (const sc_u8 *)v, offsetof(ScUiView, knob));
+    d += offsetof(ScUiView, knob);
+    for (sc_u32 k = 0; k < 16; k++) {
+        sc_u32 bytes = offsetof(ScUiKnob, names) + 8u * v->knob[k].count;
+        copy(d, (const sc_u8 *)&v->knob[k], bytes); d += bytes;
+    }
+    cache[slot].token = session; cache[slot].context = context;
+    cache[slot].selector = selector; cache[slot].bytes = size;
+}
+static int cache_restore(void)
+{
+    for (sc_u32 i = 0; i < SC_UI_CACHE_ENTRIES; i++) {
+        if (!cache_match(i)) continue;
+        ScUiView *v = &views[active ^ 1];
+        const sc_u8 *s = cache[i].data;
+        zero((sc_u8 *)v, sizeof *v);
+        copy((sc_u8 *)v, s, offsetof(ScUiView, knob));
+        s += offsetof(ScUiView, knob);
+        for (sc_u32 k = 0; k < 16; k++) {
+            copy((sc_u8 *)&v->knob[k], s, offsetof(ScUiKnob, names));
+            s += offsetof(ScUiKnob, names);
+            sc_u32 bytes = 8u * v->knob[k].count;
+            copy((sc_u8 *)v->knob[k].names, s, bytes); s += bytes;
+        }
+        view_context[active ^ 1] = context; view_selector[active ^ 1] = selector;
+        return 1;
+    }
+    return 0;
+}
 static sc_u32 get7(const sc_u8 *p, sc_u32 n)
 { sc_u32 v = 0; while (n--) v = (v << 7) | *p++; return v; }
 static void put7(sc_u8 *p, sc_u32 v, sc_u32 n)
@@ -78,7 +139,10 @@ static void restart(void)
 void sc_ui_session(sc_u32 token)
 {
     if (token > 0x0fffffffu) token = 0;
-    if (session != token) { session = token; restart(); }
+    if (session != token) {
+        session = token; restart();
+        for (sc_u32 i = 0; i < SC_UI_CACHE_ENTRIES; i++) cache[i].bytes = 0;
+    }
 }
 sc_u32 sc_ui_request(sc_u32 token, sc_u32 now, sc_u8 *p)
 {
@@ -86,8 +150,21 @@ sc_u32 sc_ui_request(sc_u32 token, sc_u32 now, sc_u8 *p)
     sc_ui_session(token);
     if (working != generation) {
         working = generation; restart();
+        if (session && wanted[0] && cache_restore()) {
+            settling = 0; done = 1; refreshed = now;
+            BARRIER(); complete = 1;
+            return 0;
+        }
+        selection_started = now; settling = 1;
     }
     if (!session || !wanted[0] || complete) return 0;
+    /* A TRK+trig gesture can select several pages before the player releases
+     * the keys. Do not start USB transactions for each intermediate selection.
+     * Cache hits above are immediate; a miss waits 20 ms after the last change. */
+    if (settling) {
+        if (now - selection_started < SC_UI_SETTLE_FRAMES) return 0;
+        settling = 0;
+    }
     if (done) {
         if (now - refreshed < 1500) return 0;
         restart();
@@ -111,6 +188,7 @@ static void next_names(ScUiView *v, sc_u32 now)
 {
     while (arg < 16 && !v->knob[arg].count) arg++;
     if (arg == 16) {
+        cache_save(v);
         done = 1; refreshed = now; BARRIER(); complete = 1;
     }
 }

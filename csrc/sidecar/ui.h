@@ -14,7 +14,8 @@ typedef struct {
     ScUiKnob knob[16];
 } ScUiView;
 typedef struct { sc_u8 id[32]; char name[11], short_name[5]; sc_u8 state; } ScCatalogEntry;
-typedef struct { sc_u32 revision, token; sc_u8 count; ScCatalogEntry entry[32]; } ScCatalog;
+enum { SC_CATALOG_MAX = 64 };
+typedef struct { sc_u32 revision, token; sc_u8 count; ScCatalogEntry entry[SC_CATALOG_MAX]; } ScCatalog;
 void sc_catalog_open(sc_u32 on);
 int sc_catalog_publish(void);
 const ScCatalog *sc_catalog_view(void);

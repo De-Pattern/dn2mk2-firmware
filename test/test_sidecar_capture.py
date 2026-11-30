@@ -19,6 +19,8 @@ def capture(compiled_runtime):
     cpu.ctl_set_cpu_model(reg.UC_CPU_M68K_CFV4E)
     cpu.mem_map(pages.C_LOAD, pages.C_SPAN)
     cpu.mem_write(pages.C_LOAD, built["c_chunk"]["code"])
+    cpu.mem_map(0x46700000, 0x10000)
+    cpu.mem_write(pages.LOAD, built["chunk"]["code"])
     cpu.mem_map(0x46A00000, 0x10000)
     cpu.mem_map(0x80005000, 0x1000)
     for v in range(16):

@@ -930,6 +930,10 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     # v0.45: PING removed (owner, 2026-11-08): its chunk (the FLTR list's 'Ping', the filter
     # names, the LOAD bound, slot_to_id, the descriptor, the curve) is no longer composed, so
     # all of those stay stock and a sound saved with filter 6 loads as Multi-Mode
+    from ..sidecar import full_fix
+    chunk = full_fix.append_and_patch(stock, chunk, layout, edit)
+    assert pages.LOAD + len(chunk) <= PAGES_END
+    layout['sc_sound_ui_identity'] = csyms['sc_sound_ui_identity']
     return {"content": bytes(content), "edits": edits, "layout": layout,
             "chunk": {"load": pages.LOAD, "code": chunk},
             "c_chunk": {"load": pages.C_LOAD, "code": cimage},

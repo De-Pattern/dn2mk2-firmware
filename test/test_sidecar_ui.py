@@ -37,7 +37,7 @@ def test_compiled_metadata_transactions(capture, compiled_runtime, tmp_path, ui_
     from unicorn import m68k_const as reg
     stock, built = compiled_runtime
     for base, size in ((0x40000000, 0x400000), (0x42430000, 0x10000),
-                       (0x4058e000, 0x1000), (pages.LOAD, 0x4000)):
+                       (0x4058e000, 0x1000)):
         cpu.mem_map(base, size)
     cpu.mem_write(0x40000400, stock)
     cpu.mem_write(pages.LOAD, built['chunk']['code'])
@@ -54,8 +54,12 @@ def test_compiled_metadata_transactions(capture, compiled_runtime, tmp_path, ui_
                  for record, _ in sc.ALL_RECORDS}
 
     def want(engine):
+        nonlocal now
         cpu.mem_write(ident, engine.encode().ljust(32, b'\0'))
-        return call('sc_ui_want', ident)
+        changed = call('sc_ui_want', ident)
+        assert call('sc_ui_request', token, now, packet) == 0
+        now += 30
+        return changed
 
     def ask(at=None):
         n = call('sc_ui_request', token, now if at is None else at, packet)
@@ -223,7 +227,12 @@ def test_compiled_catalog_transactions(capture, tmp_path, ui_server):
     assert ask() == b''
     call('sc_catalog_open', 1)
     request = ask()
-    assert len(request) == 50 and request[14:17] == bytes((2, 0, 0)) and not any(request[17:49])
+    assert len(request) == 50 and request[14:17] == bytes((2, 0, 64)) and not any(request[17:49])
+    # Older Pi servers reject the opt-in marker: fall back after three attempts.
+    for attempt in range(3):
+        now += 150
+        request = ask()
+        assert request[16] == (64 if attempt < 2 else 0)
     # First exchange uses the real Pi server and an actual package.
     ask_file, reply_file = tmp_path / 'cat-ask.bin', tmp_path / 'cat-reply.bin'
     ask_file.write_bytes(request)
@@ -234,29 +243,31 @@ def test_compiled_catalog_transactions(capture, tmp_path, ui_server):
     view = call('sc_catalog_view'); assert view
     assert bytes(cpu.mem_read(view + 9, 32)).rstrip(b'\0') == b'demo.bell'
     assert bytes(cpu.mem_read(view + 8, 1)) == b'\x01'
-    original = bytes(cpu.mem_read(view, 1580))
-    # All 32 entries, including unavailable/loading/bad states, publish together.
+    original = bytes(cpu.mem_read(view, 3148))
+    # A new session restores 64-row negotiation; synthetic fixtures cover every row.
+    token += 1
+    # All 64 entries, including unavailable/loading/bad states, publish together.
     call('sc_catalog_open', 1)
-    for i in range(32):
+    for i in range(64):
         request = ask(); assert len(request) == 50 and request[15] == i
-        reply = synthetic(request, 32)
+        reply = synthetic(request, 64)
         assert receive(reply[:-1]) == 0
-        bad = bytearray(reply); bad[22] = 33
+        bad = bytearray(reply); bad[22] = 65
         assert receive(bytes(bad)) == 0
         bad = bytearray(reply); bad[13] ^= 1
         assert receive(bytes(bad)) == 0
         if i:
-            assert receive(synthetic(request, 32, duplicate=True)) == 0
+            assert receive(synthetic(request, 64, duplicate=True)) == 0
         assert ask() == b''
         now += 150
         assert ask() == request  # includes native frame-counter wrap
         assert receive(reply) == 1 and receive(reply) == 0
-        assert bytes(cpu.mem_read(view, 1580)) == original
-        assert call('sc_catalog_publish') == (1 if i == 31 else 0)
+        assert bytes(cpu.mem_read(view, 3148)) == original
+        assert call('sc_catalog_publish') == (1 if i == 63 else 0)
         now += 1
     view = call('sc_catalog_view')
-    assert bytes(cpu.mem_read(view + 8, 1)) == b'\x20'
-    for i in range(32):
+    assert bytes(cpu.mem_read(view + 8, 1)) == b'\x40'
+    for i in range(64):
         entry = bytes(cpu.mem_read(view + 9 + i * 49, 49))
         assert entry[:32].rstrip(b'\0') == f'demo.x{i:02}'.encode() and entry[48] == i % 7
     # A mid-transfer shrink and revision change restart; an empty list is valid.
@@ -270,7 +281,7 @@ def test_compiled_catalog_transactions(capture, tmp_path, ui_server):
     assert bytes(cpu.mem_read(call('sc_catalog_view') + 8, 1)) == b'\0'
     call('sc_catalog_open', 1); request = ask()
     call('sc_catalog_open', 0)
-    assert receive(synthetic(request, 32)) == 0 and ask() == b''
+    assert receive(synthetic(request, 64)) == 0 and ask() == b''
     call('sc_catalog_session', 0)
     assert call('sc_catalog_view') == 0
 

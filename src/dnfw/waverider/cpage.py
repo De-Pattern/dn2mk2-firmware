@@ -70,7 +70,7 @@ SLIDE_ENTRIES = ["sl_ui_table", "sl_cell", "sl_knob", "sl_screen", "sl_page_up",
 LINK_ENTRIES = LINK_ENTRIES + SLIDE_ENTRIES
 LINK_ENTRIES += ["sc_capture", "sc_pop", "sc_encode", "sc_usb_try", "sc_overflows", "sc_queued", "sc_exported"]
 LINK_ENTRIES += ["sc_set_link", "sc_rx", "sc_midi_wait", "sc_midi_poll", "sc_midi_poll_hook", "sc_sent", "sc_retries"]
-LINK_ENTRIES += ["sc_sound_identity", "sc_sound_store", "sc_id_ok"]
+LINK_ENTRIES += ["sc_sound_ui_identity", "sc_sound_identity", "sc_sound_store", "sc_id_ok"]
 LINK_ENTRIES += ["sc_ui_want", "sc_ui_publish", "sc_ui_view", "sc_ui_request", "sc_ui_receive", "sc_ui_session"]
 LINK_ENTRIES += ["sc_ui_want_context"]
 LINK_ENTRIES += ["sc_ui_follow", "sc_ui_generic", "sc_ui_label", "sc_ui_page", "sc_ui_page_count"]
@@ -111,7 +111,15 @@ def compile_page(header: str, *, base: int) -> tuple[bytes, dict[str, int], int]
             # (never shipped: scripts/gen_waverider_code.py refuses to write it)
             sector, floor = os.environ["DNFW_SMP_STORE_TEST"].split(",")
             defines.update({"STORE_SECTOR": sector + "u", "STORE_FLOOR": floor + "u"})
-        linked = cbuild.build([SOURCE, *LINK_SOURCES], base=base,
+        from ..sidecar import full_fix
+        alias = pathlib.Path(tmp) / 'sidecar_transport_bindings.S'
+        alias.write_text(full_fix.bindings())
+        sources = [SOURCE, *LINK_SOURCES]
+        for name in ('usb.c', 'wire.c'):
+            sources.remove(SOURCE.parents[1] / 'sidecar' / name)
+        sources.append(alias)
+        defines['DNFW_SC_DYNAMIC_INPUT'] = 1
+        linked = cbuild.build(sources, base=base,
                               entries=[ENTRY, POLL, OVERLAY, *LINK_ENTRIES],
                               include=[pathlib.Path(tmp)], defines=defines)
     # libgcc's 64-bit helpers use instructions the ColdFire lacks (an illegal-instruction

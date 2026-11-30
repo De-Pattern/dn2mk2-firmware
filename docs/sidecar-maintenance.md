@@ -3,7 +3,7 @@
 ## One protocol, two independently maintained endpoints
 
 The DN2 endpoint belongs in dn2mk2's regular source/build pipeline. The Pi
-endpoint belongs in Sidecar. External engines remain separate RMP packages;
+endpoint remains in a separate Sidecar companion branch; it is not submitted to Sidecar upstream here. External engines remain separate RMP packages;
 neither maintainer needs a private drum library to build or test the adapter.
 If only dn2mk2 merges first, an existing compatible Pi build can continue serving
 new DN2 releases. Pi upstream inclusion is useful but not a prerequisite for
@@ -22,7 +22,7 @@ never save catalog-row or Pi cache-slot numbers as identities.
 | Session | Token/lease, ACK then RESET, requested track(s) and return mode |
 | Metadata | v2 catalog/load/pages; v3 contextual metadata for existing built-ins |
 | Parts/returns | Eight independently owned mono lanes, before native processing |
-| Panel/catalog | Sixteen controls, at most two SYN pages, 32 catalog entries |
+| Panel/catalog | Sixteen controls, at most two SYN pages, 64 catalog entries, negotiated with a 32-entry fallback |
 | Saved sounds | Full canonical ID plus corruption detection; legacy records retained |
 
 Frozen wire fixtures live in the paired Sidecar repository under
@@ -31,8 +31,7 @@ actual portable encoder. The public SC Snare plugin provides an installable
 demo. Generated metadata-only fixtures exercise enums and all sixteen controls
 without proprietary DSP, samples or hardware.
 
-This is NOT a general capability-negotiation implementation. There is no new
-capability message in this contribution. Expanding capacities/widgets/formats
+This is NOT a general capability-negotiation implementation. Catalog capacity and USB input format have explicit opt-in markers; these are not a general capability message. Expanding capacities/widgets/formats
 needs an agreed, backward-compatible feature exchange and rejection behavior.
 Do not infer support from a product release number or silently change packet
 sizes/parameter meanings. Existing endpoints reject unsupported versions/modes.

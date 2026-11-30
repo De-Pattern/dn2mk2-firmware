@@ -25,6 +25,8 @@ int sc_pop(ScEvent *event);
 /* Legacy v1 or generic v2. Capacity/validation failure writes nothing. */
 enum { SC_PACKET_BYTES = 50, SC_GENERIC_BYTES = 98 };
 enum { SC_LEASE_FRAMES = 3000 }; /* two seconds at the stock 1500 Hz frame rate */
+/* Global budget for replaceable live controls; note/stop/mute edges bypass it. */
+enum { SC_STATE_INTERVAL_FRAMES = 5 }; /* at most 300 snapshots/s, round-robin */
 int sc_id_ok(const sc_u8 *id); /* canonical full ID, 32 bytes, NUL padded */
 sc_u32 sc_encode(const ScEvent *event, sc_u8 *packet, sc_u32 capacity);
 /* MIDI task only. Complete 50/98-byte packet, 1 submitted / 0 retry; never waits

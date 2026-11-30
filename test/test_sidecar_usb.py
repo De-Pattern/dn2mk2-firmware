@@ -28,6 +28,8 @@ def usb(compiled_runtime):
         cpu.mem_map(address, size)
     cpu.mem_write(0x40000400, built["content"])
     cpu.mem_write(pages.C_LOAD, built["c_chunk"]["code"])
+    cpu.mem_map(pages.LOAD, 0x3000)
+    cpu.mem_write(pages.LOAD, built["chunk"]["code"])
     for v in range(16):
         sound = 0x46A09001 + 1163 * v
         cpu.mem_write(0x800052A8 + 4 * v, struct.pack('>I', sound))
@@ -95,7 +97,7 @@ def test_actual_stock_usb_writer_publishes_complete_packet_without_wrap(usb,wire
         expected.extend(bytes((4 if i + 3 < len(wire) else 4 + len(group),)) + group + bytes(3 - len(group)))
     assert bytes(cpu.mem_read(0x4E6C4000, usb_size)) == bytes(expected)
     assert bytes(cpu.mem_read(0x4E6C4000+usb_size,4096-usb_size)) == b"\xA5" * (4096-usb_size)
-    for routine in (0x40001680, 0x40004734, 0x40005764, 0x40005A86, 0x400016D2):
+    for routine in (0x40001680, 0x400045D6, 0x40005764, 0x40005A86, 0x400016D2):
         assert routine in visited  # actual stock code, not mocked success
     assert 0x4000141A not in visited  # descriptor/event wait never entered
     assert len(visited) < 5000
@@ -394,6 +396,7 @@ def test_eight_track_session_keeps_parts_and_locks_independent(usb, session):
             f[84 + 73 * v + 48] = (owners[v] << 8) + (tick if owners[v] == changed else 0)
         f[17] = 0xFFFF if on else 0
         cpu.mem_write(frame, struct.pack(">1374H", *f))
+        cpu.mem_write(0x4058e8d4, struct.pack(">I", tick))
         call("sc_capture", frame, tracks, tick, 1)
         return struct.unpack(">1374H", bytes(cpu.mem_read(frame, 2748)))
 
@@ -408,8 +411,8 @@ def test_eight_track_session_keeps_parts_and_locks_independent(usb, session):
     rows = drain()
     assert sorted(rows) == [(part, 15 - part, 3, part << 8) for part in range(8)]
     # Hundreds of edits before a consumer pass coalesce independently per owner.
-    for tick in range(2, 202): feed(tick, changed=4)
-    assert drain() == [(4, 11, 1, (4 << 8) + 201)]
+    for tick in range(2, 203): feed(tick, changed=4)
+    assert drain() == [(4, 11, 1, (4 << 8) + 202)]
     assert get(layout["sc_overflows"]) == 0
     # Only defined return modes can be negotiated.
     bad = bytearray(session_packet(track=16)); bad[13] = 2
@@ -454,6 +457,7 @@ def test_live_session_drops_old_voice_smoothing_but_keeps_note_edges(usb,session
         f[17],f[18]=on,off
         for v in range(16):f[84+73*v+sc.RECORDS[0][1]]=tick*17+v
         cpu.mem_write(frame,struct.pack('>1374H',*f))
+        put(0x4058e8d4, tick)
         call('sc_capture',frame,tracks,tick,1)
     def drain():
         rows=[]
@@ -467,13 +471,16 @@ def test_live_session_drops_old_voice_smoothing_but_keeps_note_edges(usb,session
     assert all(r[0]==2 for r in rows)
     for tick in range(2,12):
         feed(tick);updates=drain();rows+=updates
-        assert len(updates)==1 and updates[0][0:2]==(2,1)
-        assert updates[0][3]==tick*17+2
+        if tick in (2, 7):
+            assert len(updates)==1 and updates[0][0:2]==(2,1)
+            assert updates[0][3]==tick*17+2
+        else:
+            assert updates == []  # stable controls sampled every five frames
     # New owner, old-owner OFF, then smoothed state: keep edges in capture order.
-    feed(12,on=1<<5);feed(13,off=1<<2);feed(14)
+    feed(12,on=1<<5);feed(13,off=1<<2);feed(17)
     edges=drain();rows+=edges
     assert [r[:2] for r in edges]==[(5,3),(2,5),(5,1)]
-    assert edges[-1][3]==14*17+5
+    assert edges[-1][3]==17*17+5
     assert [r[2] for r in rows]==list(range(1,len(rows)+1)) # RESET was sequence zero
     assert get(layout['sc_overflows'])==0
     if generic:
@@ -481,14 +488,42 @@ def test_live_session_drops_old_voice_smoothing_but_keeps_note_edges(usb,session
         # ON must capture the new identity before the note can reach the Pi.
         cpu.mem_write(ident,b'demo.tone'.ljust(32,b'\0'))
         assert call('sc_sound_store',0x46a09001+1163*2,ident)==1
-        feed(15);assert [r[:2] for r in drain()]==[(5,1)]
-        feed(16,on=1<<2)
+        feed(18);assert drain()==[]
+        feed(19,on=1<<2)
         assert call('sc_pop',event)==1
         assert bytes(cpu.mem_read(event+44,3))==bytes([2,0,8])
         assert call('sc_pop',event)==1
         assert bytes(cpu.mem_read(event+44,3))==bytes([2,0,3])
         assert bytes(cpu.mem_read(event+48,32)).rstrip(b'\0')==b'demo.tone'
         assert not drain()
+
+
+def test_sent_state_is_not_requeued_by_later_idle_polls(usb, session):
+    from .test_sidecar_capture import frame_for
+    cpu, put, get, _, _, _, _, call, layout = usb
+    request, packet_out, complete = session
+    assert request() == 1
+    call('sc_midi_poll'); complete()  # ACK
+    call('sc_midi_poll'); complete()  # RESET, sequence zero
+    frame, tracks = 0x46a00000, 0x46a02000
+    f = frame_for()
+    cpu.mem_write(tracks, struct.pack('>16I', *range(16)))
+    cpu.mem_write(frame, struct.pack('>1374H', *f))
+    put(0x4058e8d4, 1)
+    call('sc_capture', frame, tracks, 1, 1)
+    call('sc_midi_poll')
+    assert packet_out()[7:9] == bytes((0, 1))
+    complete()
+    for tick in (2, 6, 20):
+        put(0x4058e8d4, tick)
+        call('sc_midi_poll')
+        assert get(0x4058e224) == 0
+    f[17] = 1 << 2
+    cpu.mem_write(frame, struct.pack('>1374H', *f))
+    call('sc_capture', frame, tracks, 21, 1)
+    call('sc_midi_poll')
+    assert packet_out()[7:9] == bytes((0, 2))
+    assert get(layout['sc_sent']) == 3  # RESET, STATE, ON
 
 
 def test_native_owner_preserves_complete_processing_frame(usb, session):
@@ -506,6 +541,7 @@ def test_native_owner_preserves_complete_processing_frame(usb, session):
     for tick, edge in enumerate((17, 18), 1):
         f = original.copy(); f[edge] = 1 << 2
         cpu.mem_write(frame, struct.pack(">1374H", *f))
+        cpu.mem_write(0x4058e8d4, struct.pack(">I", tick))
         call("sc_capture", frame, tracks, tick, 1)
         expected = f.copy(); expected[84 + 73 * 2 + 25] = 0x5380
         assert struct.unpack(">1374H", bytes(cpu.mem_read(frame, 2748))) == tuple(expected)
