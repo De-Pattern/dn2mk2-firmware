@@ -163,11 +163,8 @@ static void reset(void)                         /* 12-TET, every track off, the 
 
 /* -- the audio interrupt ------------------------------------------------------------------- */
 
-void tn_retune(volatile u16 *f)
+static __attribute__((noinline)) void tn_retune_active(volatile u16 *f, const struct snap *s)
 {
-    const struct snap *s = &tn_snap[tn_sel & 1];
-    if (!s->mask)
-        return;
     int any = 0;
     for (u32 v = 0; v < 16; v++) {
         u32 t = VOICE_TRACK[v];
@@ -192,6 +189,14 @@ void tn_retune(volatile u16 *f)
         any = 1;
     }
     tn_frames += (u32)any;
+}
+
+void tn_retune(volatile u16 *f)
+{
+    /* Read one published snapshot; idle frames need none of the loop's register saves. */
+    const struct snap *s = &tn_snap[tn_sel & 1];
+    if (s->mask)
+        tn_retune_active(f, s);
 }
 
 /* -- the record ---------------------------------------------------------------------------- */
