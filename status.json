@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T21:35:48+00:00",
+ "updated": "2026-11-30T21:37:58+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "LOAD TO PROJECT takes a whole selection (ColdFire): LOAD TO PROJECT: 40 asked at once, all queued (the ",
     "+DRIVE keys and long names (ColdFire): held arrows repeat in the list and the action menu, FUNC + DOWN "
    ],
-   "log_written": "16:35"
+   "log_written": "16:37"
   }
  ]
 }
