@@ -2,12 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 FULL GATE",
-   "done": 0,
+   "done": 59,
    "total": 0,
-   "last": [],
+   "last": [
+    "FLEX buffers played by a ONESHOT track, on both processors (coupled)",
+    "FLEX",
+    "FLEX MUTE SRC"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.99,
+   "status": "running: stroute_stereo"
   },
   {
    "label": "community fork (kittito v0.646) \u00b7 ColdFire steps",
@@ -24,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): every step passed on its own; the full gate now. A community fork's build is gated beside it.",
- "updated": "2026-11-30T02:30:20+00:00"
+ "updated": "2026-11-30T02:33:23+00:00"
 }
