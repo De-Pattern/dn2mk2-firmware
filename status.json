@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T21:02:41+00:00",
+ "updated": "2026-11-30T21:04:52+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "trig held + D: the sample list (ColdFire): TRIG 1 held + D: the sample list opens as the trig's lock; l",
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t"
    ],
-   "log_written": "15:58"
+   "log_written": "16:03"
   }
  ]
 }
