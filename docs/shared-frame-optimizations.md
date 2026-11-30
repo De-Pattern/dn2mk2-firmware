@@ -68,3 +68,16 @@ byte-for-byte replay. The maintainer may regenerate it with the release
 toolchain. Full shipping gates, hardware timing and complete audio behavior
 remain release qualification work. No additional mandatory release stage is
 introduced for ordinary edits.
+
+## Composition with the independent Sidecar proposal
+
+A local v0.78 merge with PR #7 passed 67 focused checks without skips in
+20.59 seconds, including arrival-module packaging, all guarded hooks, disjoint
+helper regions, native pages, eight return lanes and saved-part recovery. RAM
+overlap verification and full mod application also passed. The new combined
+image has not been flashed or release-qualified.
+
+Keep the general runtime helper append before the bridge helper append, retain
+the separate arrival-module compose call and chunk, and regenerate the shared
+JSON. Neither PR depends on the other. No private plugins or test protocol are
+needed to build either proposal.
