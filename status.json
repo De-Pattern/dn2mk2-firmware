@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 59,
+   "done": 60,
    "total": 0,
    "last": [
-    "sample link (ColdFire)",
     "PROJECT RAM banks B..D",
-    "per-project pools (ColdFire)"
+    "per-project pools (ColdFire)",
+    "ERASE MOD DATA (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: erase"
+   "status": "running: boot_engine"
   }
  ],
  "note": "kittito's v0.646: on the machine sweep, its parts kept as they pass. v0.78: every step on both processors passed; the ColdFire steps resumed (47 kept), then the full gate. v0.76-t3 (TEST): stereo code cuts voices on 9-16; a new check comes next.",
- "updated": "2026-11-30T17:41:40+00:00"
+ "updated": "2026-11-30T17:47:43+00:00"
 }
