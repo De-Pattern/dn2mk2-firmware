@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 41,
+   "done": 42,
    "total": 0,
    "last": [
-    "+DRIVE browser (ColdFire)",
     "+DRIVE keys and long names (ColdFire)",
-    "DIRECT JUMP (ColdFire)"
+    "DIRECT JUMP (ColdFire)",
+    "parameter slides (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: slides-stock"
+   "status": "running: flexcore"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST): testers still hear voices 9-16 mono and a oneshot cut by FM voices; a new check for that is next. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): gate lanes resumed after the 2-hour job limit.",
- "updated": "2026-11-30T12:08:56+00:00"
+ "updated": "2026-11-30T12:11:59+00:00"
 }
