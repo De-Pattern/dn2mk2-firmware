@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T18:56:48+00:00",
+ "updated": "2026-11-30T18:57:17+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
@@ -7,15 +7,15 @@
    "done": 14,
    "total": 75,
    "frac": 0.187,
-   "status": "running: unit tests",
-   "state": "run",
+   "status": "FAILED: unit tests: 1 failed, 870 passed, 13 skipped in 493.80s (0:08:13)",
+   "state": "bad",
    "last": [
     "ColdFire: code 0x46af0000..0x46af1aac: no scale-8 addressing",
     "ColdFire: code 0x46708000..0x467087a8: no scale-8 addressing",
     "ColdFire: MAIN OS: 292 hit(s), all in appended data that never executes",
     "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec"
    ],
-   "log_written": "13:48"
+   "log_written": "13:57"
   }
  ]
 }
