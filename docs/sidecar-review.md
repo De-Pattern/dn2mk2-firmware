@@ -7,8 +7,7 @@ Compatible new engines are installed on the Pi without per-engine DN2 reflashes.
 
 ## Base and ownership
 
-Refreshed on 2026-11-30 against upstream main `6b6d6cb` (including the v0.77
-changes and v0.76-t3 announcement). The bridge remains guarded for Elektron
+Refreshed on 2026-11-30 against upstream main `68ee3ad` (v0.78). The bridge remains guarded for Elektron
 OS **1.11**. An upstream announcement or release number does not port those
 bindings to OS 1.12. This is a source review candidate, not a firmware release.
 
@@ -37,7 +36,7 @@ records, not a private engine implementation.
   Stereo input gives up separate DN2 input stems; all eight Pi-to-DN2 native
   return lanes remain. Unnegotiated full mode retains its payload format.
 
-General recording batching, full-mode USB copies and shared CPU optimizations
+General recording batching, arrival-position correction, full-mode USB copies and shared CPU optimizations
 are proposed independently in PR #6. This branch neither includes nor requires
 that PR. The two helper regions are disjoint; when merging both, append the
 general runtime helpers before the bridge helpers and regenerate the payload.
@@ -50,9 +49,10 @@ the production build. Comparison selectors remain compile-time test options.
 ## Proportionate validation
 
 See [validation receipt](sidecar-validation.json) for this revision's results.
-All 127 standalone bridge tests passed. A separate local merge with PR #6
-passed 61 focused checks, including embedded helper/hook composition. The
-receipt distinguishes these two configurations. Helper code stays in its separate existing reservation; composition
+The v0.78 refresh passed 86 focused checks, including native machine-list
+dispatch, pages, capture, USB transport, eight return lanes and saved-part
+recovery. The earlier v0.77 split passed all 127 standalone tests and 61 combined
+checks; those historical results are labeled separately in the receipt. Helper code stays in its separate existing reservation; composition
 asserts both renderer and helper bounds.
 The focused suite compiles once, then executes actual ColdFire routines under
 Unicorn. It uses original metadata fixtures and the separate public companion

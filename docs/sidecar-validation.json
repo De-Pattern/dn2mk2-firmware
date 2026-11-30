@@ -1,14 +1,14 @@
 {
   "scope": "Independent Sidecar bridge, excluding general optimizations in PR #6",
-  "upstream_base": "6b6d6cbe0b8c521ffab8f2f19868d83e6929808f",
+  "upstream_base": "68ee3adbee76fbd4ad0d2e9d84d1163d97a4fa28",
   "date": "2026-11-30",
   "elektron_os": "1.11",
-  "standalone_tests": "127 unique tests passed across bounded runs",
+  "standalone_tests": "86 focused tests passed in 49.81 seconds",
   "test_skips": 0,
-  "run_accounting": "Initial quiet run exceeded its worker deadline. Verbose/resume logs count each completed test once; a resume uses the same source-regenerated payload without repeating successful cases.",
+  "run_accounting": "One bounded v0.78 run; broader 127-case v0.77 result retained below, not relabeled as this build.",
   "generated_payload": {
     "path": "src/dnfw/mods/waverider_code.json",
-    "sha256": "06bb1bfe25518b86b2701268198d1f0498c54b483e50af8f4a13bf5fefc52803",
+    "sha256": "8e7d9652413860b88ce68918e81abe8f5a90176802362ee16600350d668ad20f",
     "edits": 95,
     "guards": 39,
     "composition_replay": "byte-for-byte"
@@ -18,29 +18,43 @@
     "full_mode_parity_cases": 17,
     "format_restarts": 6,
     "transition_phases": 7,
-    "receive": "unchanged native eight-lane path"
+    "receive": "unchanged native eight-lane path",
+    "scope": "Earlier standalone differential; stereo helper source unchanged in this v0.78 refresh."
   },
   "dsp_scope": "Only the shared ping/native-return object changes; all other upstream DSP objects are identical.",
   "hardware_validated": false,
   "limitations": [
     "MMIO completions are modeled, not physical USB timing.",
     "Stock latency parity, worst-case playback and complete filesystem project recall require hardware acceptance.",
-    "Private recording-spread experiment is excluded."
+    "Recording-arrival correction is proposed independently in PR #6; this bridge excludes it."
   ],
   "companion_source": "d60f3d9ddeea12aae3829396a9ac80857671fb22",
-  "combined_integration": {
-    "optimization_source": "a0ab8ea0cbd558f5df3a80abfa304e81a23bf619",
-    "bridge_source": "2e5e74c9f0a08420b3debdfbbf276267b64f7e41",
-    "local_integration_commit": "2f1665098a6df73d404d16d63616fd1edb5c5378",
-    "focused_tests": 61,
-    "skips": 0,
-    "generated_replay": "byte-for-byte",
-    "checks": [
-      "Both helper images are embedded without overlap.",
-      "All recording, full USB copy and stereo hook bytes are installed.",
-      "Shared CPU paths, recording semantics, pages, capture, eight native returns and saved-part recovery pass."
-    ],
-    "merge_resolution": "Retain the general helper append before the bridge helper append; regenerate the shared JSON.",
-    "hardware_validated": false
+  "prior_v077_validation": {
+    "upstream_base": "6b6d6cbe0b8c521ffab8f2f19868d83e6929808f",
+    "standalone_tests": "127 unique tests passed across bounded runs",
+    "test_skips": 0,
+    "run_accounting": "Initial quiet run exceeded its worker deadline. Verbose/resume logs count each completed test once; a resume uses the same source-regenerated payload without repeating successful cases.",
+    "generated_payload": {
+      "path": "src/dnfw/mods/waverider_code.json",
+      "sha256": "06bb1bfe25518b86b2701268198d1f0498c54b483e50af8f4a13bf5fefc52803",
+      "edits": 95,
+      "guards": 39,
+      "composition_replay": "byte-for-byte"
+    },
+    "combined_integration": {
+      "optimization_source": "a0ab8ea0cbd558f5df3a80abfa304e81a23bf619",
+      "bridge_source": "2e5e74c9f0a08420b3debdfbbf276267b64f7e41",
+      "local_integration_commit": "2f1665098a6df73d404d16d63616fd1edb5c5378",
+      "focused_tests": 61,
+      "skips": 0,
+      "generated_replay": "byte-for-byte",
+      "checks": [
+        "Both helper images are embedded without overlap.",
+        "All recording, full USB copy and stereo hook bytes are installed.",
+        "Shared CPU paths, recording semantics, pages, capture, eight native returns and saved-part recovery pass."
+      ],
+      "merge_resolution": "Retain the general helper append before the bridge helper append; regenerate the shared JSON.",
+      "hardware_validated": false
+    }
   }
 }
