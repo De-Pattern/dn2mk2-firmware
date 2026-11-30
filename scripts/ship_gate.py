@@ -1948,9 +1948,9 @@ def main() -> int:
             # DOWN to SLICE's place in the list (dividers skipped)
             from dnfw.waverider import coldfire as _cfw          # noqa: PLC0415
             _order = list(_cfw.LIST_NEW)
-            _keys = ",".join(["up,wait:3"] * (len(_order) + 4) + ["down,wait:3"] * _order.index(13))
+            _keys = ",".join(["up,wait:3"] * (len(_order) + 4) + ["png:c_top"] + ["down,wait:3"] * _order.index(13))
             vc = (f"wait:3,poke:{ty:#x}:03,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
-                  f"func-src,wait:20,{_keys},wait:4,yes,wait:20,types,call:{rv:#x}:0")
+                  f"func-src,wait:20,png:c_open,{_keys},wait:4,png:c_at,yes,wait:20,png:c_after,types,call:{rv:#x}:0")
             vjs = {k: work / f"voices1{k}.json" for k in "abc"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                           "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
