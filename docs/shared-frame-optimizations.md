@@ -26,6 +26,9 @@ DSP, sampler transport, UI-queue policy or private plugin code changes.
 python -m pytest -q test/test_interrupt_fastpaths.py test/test_tunings.py
 ```
 
+Refreshed result: **14 passed, no skips, in 5.13 seconds**. Generated composition
+retains 81 guarded edit sites and 39 guards, and replays byte for byte.
+
 The nine compiled checks execute real ColdFire source with stock calls stubbed
 and one synthetic continuous slide slot. They cover 100 deterministic lock
 tables, duplicate sentinels, null/invalid inputs, slide completion/cancellation,
