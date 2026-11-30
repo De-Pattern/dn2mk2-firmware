@@ -2217,7 +2217,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                  if ln.split("//")[0].strip() and not ln.split("//")[0].strip().startswith(".")
                  and not ln.split("//")[0].strip().endswith(":")]
         i = next(k for k, ln in enumerate(lines) if "its track's R half" in ln)
-        j = next(k for k, ln in enumerate(lines) if k > i and "the fade byte" in ln and "AND" in ln)
+        j = next(k for k, ln in enumerate(lines) if k > i and (("the fade byte" in ln and "AND" in ln)
+                                                               or "// the fade word" in ln))   # (t1..t3: the word)
         return load + offs[i + 1] // 2, load + offs[j + 1] // 2
     t4_sites = sum_hook_sites()
     t4 = {}
