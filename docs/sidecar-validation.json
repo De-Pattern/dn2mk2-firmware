@@ -1,30 +1,37 @@
 {
-  "scope": "Merge proposal; offline evidence only, no hardware or flash clearance",
-  "base": "348622ee462932ce2d146010ea4d7b1323c3b6bd",
-  "code_revision": "404317f7ca529704e14ffe5b60f1db47d7f46006",
-  "companion_code_revision": "857d21aa72a195d701909544555b6348615a0848",
+  "scope": "Public source proposal; offline checks, no flash clearance",
+  "upstream_base": "6b6d6cbe0b8c521ffab8f2f19868d83e6929808f",
+  "date": "2026-11-30",
+  "elektron_os": "1.11",
   "focused_tests": {
-    "passed": 125,
+    "passed": 136,
     "skipped": 0,
-    "seconds": 103.14,
-    "platform": "Windows / Python 3.14 / GCC ColdFire / Unicorn",
-    "command": "python -m pytest -q -p no:cacheprovider -p no:faulthandler test/test_sidecar_pages.py test/test_sidecar_capture.py test/test_sidecar_usb.py test/test_sidecar_ui.py test/test_sidecar_machlist.py test/test_sidecar_native_return.py test/test_sidecar_recovery.py"
+    "seconds": 48.22
   },
-  "public_demo": "sc.snare (metadata only)",
   "generated_chunks_match_compiled_source": true,
-  "executable_inputs_unchanged_from_v072_candidate": true,
-  "reused_image_evidence": {
-    "integrity_preflight": "passed",
-    "packaged_native_return_cases": 5
+  "chunk_sha256": {
+    "chunk": "a82bd5a9b92acf3431aa7f9f0a30407653e0d60cd7523e014de7a83d0573b795",
+    "c_chunk": "f0affb4117fd73ad04b9ebd7ac4afc323e7ac81cb4725cab9abbd30c342820c1",
+    "machines_chunk": "ebd0b5fa621c351bfdd4e4eaff62a8b045c7d109109eb1f5117365cbed6df84b"
   },
-  "frozen_wire_events": 14,
-  "saved_eight_part_receiver": "passed",
-  "not_run": [
-    "complete shipping gate",
-    "new image boot on hardware",
-    "project filesystem save/reopen",
-    "physical latency/alignment",
-    "worst-case eight-part playback"
+  "renderer_free_bytes": 436,
+  "upstream_dsp_objects_changed": [
+    "ping"
   ],
-  "revision_note": "Public no-reply author metadata; source tree preserved. This receipt-only update does not change tested code."
+  "usb_checks": {
+    "receive_state_cases": 245,
+    "payload_cases": 34,
+    "full_mode_parity_cases": 17,
+    "format_restarts": 6,
+    "dynamic_initial_phases": 7
+  },
+  "hardware_qualified": false,
+  "stock_latency_parity_proven": false,
+  "not_run": [
+    "new integrated image hardware boot",
+    "full shipping gate",
+    "full project filesystem save/reopen",
+    "physical end-to-end latency"
+  ],
+  "companion": "Separate Pi branch; no private DSP required for these checks"
 }
