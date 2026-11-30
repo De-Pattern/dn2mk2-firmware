@@ -11,7 +11,7 @@
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: inkey_arp_on"
+   "status": "running: inkey_arp_off"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); the stereo route, THRES and FLEX passed on both processors; the rest now.",
- "updated": "2026-11-30T00:04:43+00:00"
+ "updated": "2026-11-30T00:13:45+00:00"
 }
