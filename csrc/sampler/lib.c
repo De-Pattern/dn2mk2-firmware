@@ -778,6 +778,21 @@ u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
             *st = 1;
         return r;
     }
+    if (cmd == 32) {                            /* v0.79 (link 8): MOVE K (u16) into folder F */
+        u32 k = n >= 5 ? (u32)(rq[3] | rq[4] << 8) : 0xFFFFu, f = n >= 6 ? rq[5] : 0xFFu;
+        extern int smp_lib_move(int k, int f);
+        if (smp_lib_state != 2 || k >= LIB_CAP || f >= LIB_FOLDERS || smp_lib_move((int)k, (int)f) != 0)
+            *st = 1;
+        return r;
+    }
+    if (cmd == 33) {                            /* v0.79 (link 8): MOVE FOLDER F into P (0xFF: the top) */
+        u32 f = n >= 4 ? rq[3] : 0xFFu;
+        int parent = n >= 5 && rq[4] != 0xFFu ? rq[4] : -1;
+        extern int smp_lib_folder_move(int f, int parent);
+        if (f >= LIB_FOLDERS || smp_lib_folder_move((int)f, parent) != 0)
+            *st = 1;
+        return r;
+    }
     if (cmd == 23) {                            /* FOLDERS from F: four names */
         u32 f = n >= 4 ? rq[3] : 0;
         for (int j = 0; j < 4; j++, f++)
@@ -811,6 +826,55 @@ int smp_lib_move(int k, int f)
     lput(e + 60, entry_check(e));
     used_all();
     return index_sector_write(k);
+}
+
+/* v0.79 (link 8; the owner, 2026-11-30: "move folders from one to another, even sub-folders"):
+ * folder F, with everything inside it, into PARENT (-1: the top). Refused (-1): INCOMING or
+ * RECORDED, PARENT inside F (or F itself), past LIB_DEPTH with F's deepest folder, a folder of
+ * the same name already in PARENT, or a 31-letter name going inside a folder (30 there: rename
+ * it first). One record's sector is written: a power cut leaves F where it was or moved. */
+int smp_lib_folder_move(int f, int parent)
+{
+    if (smp_lib_state != 2 || f < 2 || f >= LIB_FOLDERS || !FNAMED(f) || parent >= LIB_FOLDERS
+        || parent == f || (parent >= 0 && !FNAMED(parent)))
+        return -1;
+    if (smp_lib_fpar[f] == parent)
+        return 0;
+    for (int g = parent, d = 0; g >= 0 && d <= LIB_DEPTH; g = smp_lib_fpar[g], d++)
+        if (g == f)                             /* into itself or a folder inside it */
+            return -1;
+    int high = 1;                               /* F's levels: F alone 1 */
+    for (int g = 0; g < LIB_FOLDERS; g++) {
+        if (!FNAMED(g))
+            continue;
+        int d = 1;
+        for (int h = g; h >= 0 && d <= LIB_DEPTH; h = smp_lib_fpar[h], d++)
+            if (h == f) {
+                if (d > high)
+                    high = d;
+                break;
+            }
+    }
+    if ((parent >= 0 ? fold_dep[parent] : 0) + high > LIB_DEPTH)
+        return -1;
+    char name[LIB_FOLDER_BYTES];
+    const u8 *d = FOLD + LIB_FOLDER_BYTES * (u32)f;
+    u32 len = 0;
+    while (len < LIB_FOLDER_BYTES - 1u && d[len])
+        len++;
+    if (parent >= 0 && len > LIB_FOLDER_BYTES - 2u)
+        return -1;
+    for (u32 k = 0; k < LIB_FOLDER_BYTES; k++)
+        name[k] = k < len ? (char)d[k] : 0;
+    if (folder_find_in(parent, (const u8 *)name, 0) >= 0)
+        return -1;
+    folder_set_in(f, name, parent);
+    int r = folder_write(f);
+    folder_tree();
+    if (r != 0)
+        return -1;
+    smp_lib_rev++;
+    return 0;
 }
 
 /* v0.33: CREATE FOLDER: NAME's folder (made if new) -> its index, -1 none (full, or the

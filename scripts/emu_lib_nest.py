@@ -19,7 +19,10 @@ write:
   tree: every folder's parent named, no loop, six deep at most, the old library's samples in
   their folders, every sample listed in a folder that is there;
 - a v0.39 reading the result sees each folder by its own name (the tag never in a name);
-- at every one of those points the firmware's tree is dnfw.sampler.libtree's of the records.
+- at every one of those points the firmware's tree is dnfw.sampler.libtree's of the records;
+- v0.79 (link 8): MOVE FOLDER moves a folder with all inside it (one sector), refuses a move into
+  itself or a folder inside it, INCOMING/RECORDED, past six levels, onto a name already there and a
+  31-letter name going inside; MOVE puts a sample into a folder; the tree reads back the same.
 """
 
 from __future__ import annotations
@@ -397,6 +400,78 @@ def run(cx):
     # entries, then its header last) and nowhere else; read back at boot; the next is one
     # sector's write; the superblock untouched (an older build reads the first 2,048 as ever);
     # and a power cut after each of the extension's writes leaves 2,048 or 2,049, never other
+    # v0.79 (link 8): MOVE FOLDER (33) and MOVE (32), the owner's "move folders from one to
+    # another, even sub-folders" in the sample tool
+    disk.clear()
+    disk.update(final)
+    mv = {}
+    mv["boot"] = boot()
+
+    def mvf(f, parent):
+        io["log"] = []
+        st, _r = sx(33, bytes([f, 0xFF if parent is None else parent]))
+        return st, [s_ for s_, _d in io["log"]]
+    a, _ = folder_in(None, "MV A")
+    b, _ = folder_in(a, "MV B")
+    c, _ = folder_in(None, "MV C")
+    c2, _ = folder_in(c, "MV C2")
+    st1, w1 = mvf(c, b)
+    _d, par = tree()
+    nm = names()
+    mv["c in b"] = (st1, len(w1), par[c] if par else None, path_of(c2, par, nm) if par else None)
+    facts["v0.79: MOVE FOLDER: a folder with a folder inside it moved into a sub-folder, one sector "
+          "written; its own folder moves with it"] = (
+        st1 == 0 and len(w1) == 1 and par[c] == b and path_of(c2, par, nm) == "MV A/MV B/MV C/MV C2")
+    st2, w2 = mvf(a, c2)
+    st3, w3 = mvf(a, a)
+    st4, w4 = mvf(0, a)
+    st4b, w4b = mvf(1, None)
+    facts["v0.79: MOVE FOLDER refused, nothing written: into a folder inside it, into itself, "
+          "INCOMING and RECORDED"] = (
+        st2 == 1 and st3 == 1 and st4 == 1 and st4b == 1 and not (w2 or w3 or w4 or w4b))
+    d1, _ = folder_in(None, "MV D1")
+    d2, _ = folder_in(d1, "MV D2")
+    d3, _ = folder_in(d2, "MV D3")
+    d4, _ = folder_in(d3, "MV D4")
+    d5, _ = folder_in(d4, "MV D5")
+    e, _ = folder_in(None, "MV E")
+    e2, _ = folder_in(e, "MV E2")
+    st5, w5 = mvf(e, d5)
+    st6, w6 = mvf(e, d4)
+    _d, par = tree()
+    nm = names()
+    facts["v0.79: MOVE FOLDER keeps six levels: a two-level folder refused under the fifth level, "
+          "taken under the fourth (its folder at the sixth)"] = (
+        st5 == 1 and not w5 and st6 == 0 and path_of(e2, par, nm) == "MV D1/MV D2/MV D3/MV D4/MV E/MV E2")
+    x_top, _ = folder_in(None, "MV X")
+    x_in, _ = folder_in(a, "MV X")
+    st7, w7 = mvf(x_top, a)
+    long_name = "L" * 31
+    lt, _ = folder_in(None, long_name)
+    st8, w8 = mvf(lt, a) if lt is not None else (None, [1])
+    st9, _w9 = mvf(c, None)
+    _d, par = tree()
+    facts["v0.79: MOVE FOLDER refused where a folder of that name is, and for a 31-letter name going "
+          "inside a folder (30 there); a folder moves back to the top"] = (
+        x_in not in (None, x_top) and st7 == 1 and not w7 and st8 == 1 and not w8 and st9 == 0 and par[c] == 0xFF)
+    rows = listing(64)
+    k0 = rows[0][0] if rows else None
+    io["log"] = []
+    st10, _ = sx(32, struct.pack("<HB", k0, b)) if k0 is not None else (None, b"")
+    w10 = len(io["log"])
+    rows2 = {r[0]: r[2] for r in listing(64)}
+    st11, _ = sx(32, struct.pack("<HB", 0x3FFF, b))
+    facts["v0.79: MOVE a sample into a folder: one sector written, listed there; a sample that isn't "
+          "there refused"] = st10 == 0 and w10 == 1 and rows2.get(k0) == b and st11 == 1
+    _d, par0 = tree()
+    nm0 = names()
+    ok_rb = boot()
+    _d, par1 = tree()
+    facts["v0.79: after the moves, the tree read back from the +Drive as at power-on is the same, and "
+          "reads as a tree"] = ok_rb and par0 == par1 and names() == nm0 and sound(par1, nm0)
+    notes["v079"] = {**mv, "st": [st2, st3, st4, st4b, st5, st6, st7, st8, st9, st10, st11]}
+    io.pop("log", None)
+
     X_AT, X_N = 0x6F0000, 1792
     disk.clear()
     disk.update(final)
