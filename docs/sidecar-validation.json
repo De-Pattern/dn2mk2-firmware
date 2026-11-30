@@ -1,0 +1,30 @@
+{
+  "scope": "Independent Sidecar bridge, excluding general optimizations in PR #6",
+  "upstream_base": "6b6d6cbe0b8c521ffab8f2f19868d83e6929808f",
+  "date": "2026-11-30",
+  "elektron_os": "1.11",
+  "standalone_tests": "127 unique tests passed across bounded runs",
+  "test_skips": 0,
+  "run_accounting": "Initial quiet run exceeded its worker deadline. Verbose/resume logs count each completed test once; a resume uses the same source-regenerated payload without repeating successful cases.",
+  "generated_payload": {
+    "path": "src/dnfw/mods/waverider_code.json",
+    "sha256": "06bb1bfe25518b86b2701268198d1f0498c54b483e50af8f4a13bf5fefc52803",
+    "edits": 95,
+    "guards": 39,
+    "composition_replay": "byte-for-byte"
+  },
+  "stereo_tests": {
+    "payload_cases": 34,
+    "full_mode_parity_cases": 17,
+    "format_restarts": 6,
+    "transition_phases": 7,
+    "receive": "unchanged native eight-lane path"
+  },
+  "dsp_scope": "Only the shared ping/native-return object changes; all other upstream DSP objects are identical.",
+  "hardware_validated": false,
+  "limitations": [
+    "MMIO completions are modeled, not physical USB timing.",
+    "Stock latency parity, worst-case playback and complete filesystem project recall require hardware acceptance.",
+    "Private recording-spread experiment is excluded."
+  ]
+}
