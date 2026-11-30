@@ -13,21 +13,34 @@ claim of stock latency parity or hardware qualification.
   avoid its register saves. New empty publications still restore old offsets.
 - Use one published tuning snapshot for the enabled-mask check and active
   helper. Disabled tracks and GRID/SLICE exclusions retain their behavior.
+- Batch repeated recording flag clears at two guarded native callers. Preserve
+  new-note initialization and the native fallback for other callers. This is
+  the already-reviewed implementation extracted from former bridge PR #5,
+  not the newer private recording-spread experiment.
+- Copy fixed-width native USB audio samples directly, retaining full packet
+  format, counters, descriptor handling and all receive lanes. No stereo input
+  negotiation, Pi endpoint or Sidecar adapter is required.
 
 Upstream now supplies the inactive-slide mask and sampler/MUTE SRC idle paths.
 The refresh retains those implementations, including recorder track LEVEL
 refresh. It does not carry a second slide-activity mask or claim those upstream
 savings as this PR's contribution. No feature is disabled and no project format,
-DSP, sampler transport, UI-queue policy or private plugin code changes.
+DSP, sampler transport, UI-queue policy or private plugin code changes. General
+recording/copy helpers occupy 512 reserved bytes in the existing page allocation;
+the separate Sidecar proposal uses the following region, without depending on
+these helpers. The helper implementations and their composer live under runtime/dt2.
 
 ## Focused validation
 
 ```
-python -m pytest -q test/test_interrupt_fastpaths.py test/test_tunings.py
+python -m pytest -q test/test_interrupt_fastpaths.py test/test_tunings.py test/test_recording_transport.py
 ```
 
-Refreshed result: **14 passed, no skips, in 5.13 seconds**. Generated composition
-retains 81 guarded edit sites and 39 guards, and replays byte for byte.
+Separated result: **23 passed, no skips, in 16.71 seconds**. The standalone USB
+copy differential also passed 20 transmit cases and 245 receive-state cases,
+including phase, skip/pad, marker, starvation and error states. No Sidecar
+source or Pi device was needed. Generated composition/replay is refreshed
+separately; this extraction adds three guarded native hook sites.
 
 The nine compiled checks execute real ColdFire source with stock calls stubbed
 and one synthetic continuous slide slot. They cover 100 deterministic lock

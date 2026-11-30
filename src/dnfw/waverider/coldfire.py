@@ -903,6 +903,8 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     # v0.45: PING removed (owner, 2026-11-08): its chunk (the FLTR list's 'Ping', the filter
     # names, the LOAD bound, slot_to_id, the descriptor, the curve) is no longer composed, so
     # all of those stay stock and a sound saved with filter 6 loads as Multi-Mode
+    from ..dt2 import runtime_helpers
+    chunk = runtime_helpers.append_and_patch(stock, chunk, layout, edit)
     return {"content": bytes(content), "edits": edits, "layout": layout,
             "chunk": {"load": pages.LOAD, "code": chunk},
             "c_chunk": {"load": pages.C_LOAD, "code": cimage},
