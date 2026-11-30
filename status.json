@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T22:08:43+00:00",
+ "updated": "2026-11-30T22:10:53+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 49,
+   "done": 52,
    "total": 75,
-   "frac": 0.653,
-   "status": "running: waverider_menu",
+   "frac": 0.693,
+   "status": "running: coupled_thres",
    "state": "run",
    "last": [
-    "parameter slides (ColdFire): SLIDE on: FREQ and FDBK ramp over 278 frames (1 step at 81 BPM), exact, la",
-    "FLEX out: an older project's FLEX track and recorder trigs (ColdFire): 26/26 checks: an older project's",
-    "RECORDER text inside its places, every state and R.LEN value (ColdFire): 5/5 checks: every centre-box m",
-    "KEYBOARD kept through grid recording (ColdFire): KEYBOARD on; RECORD (grid recording): off as stock; RE"
+    "KEYBOARD kept through grid recording (ColdFire): KEYBOARD on; RECORD (grid recording): off as stock; RE",
+    "microtuning: KB SETUP's TUNE, the TUNING page, the frame's retune (ColdFire): tn_retune tunes only tune",
+    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds ",
+    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed"
    ],
-   "log_written": "17:07"
+   "log_written": "17:09"
   }
  ]
 }
