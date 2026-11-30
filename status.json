@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T21:18:05+00:00",
+ "updated": "2026-11-30T21:20:17+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 41,
    "total": 75,
    "frac": 0.547,
-   "status": "running: waverider_menu",
+   "status": "running: drive_nest",
    "state": "run",
    "last": [
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
@@ -15,7 +15,7 @@
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
     "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on"
    ],
-   "log_written": "16:13"
+   "log_written": "16:18"
   }
  ]
 }
