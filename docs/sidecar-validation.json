@@ -26,5 +26,21 @@
     "MMIO completions are modeled, not physical USB timing.",
     "Stock latency parity, worst-case playback and complete filesystem project recall require hardware acceptance.",
     "Private recording-spread experiment is excluded."
-  ]
+  ],
+  "companion_source": "d60f3d9ddeea12aae3829396a9ac80857671fb22",
+  "combined_integration": {
+    "optimization_source": "a0ab8ea0cbd558f5df3a80abfa304e81a23bf619",
+    "bridge_source": "2e5e74c9f0a08420b3debdfbbf276267b64f7e41",
+    "local_integration_commit": "2f1665098a6df73d404d16d63616fd1edb5c5378",
+    "focused_tests": 61,
+    "skips": 0,
+    "generated_replay": "byte-for-byte",
+    "checks": [
+      "Both helper images are embedded without overlap.",
+      "All recording, full USB copy and stereo hook bytes are installed.",
+      "Shared CPU paths, recording semantics, pages, capture, eight native returns and saved-part recovery pass."
+    ],
+    "merge_resolution": "Retain the general helper append before the bridge helper append; regenerate the shared JSON.",
+    "hardware_validated": false
+  }
 }

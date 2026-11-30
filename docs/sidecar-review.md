@@ -50,8 +50,9 @@ the production build. Comparison selectors remain compile-time test options.
 ## Proportionate validation
 
 See [validation receipt](sidecar-validation.json) for this revision's results.
-The receipt distinguishes standalone bridge checks from combined integration
-checks. Helper code stays in its separate existing reservation; composition
+All 127 standalone bridge tests passed. A separate local merge with PR #6
+passed 61 focused checks, including embedded helper/hook composition. The
+receipt distinguishes these two configurations. Helper code stays in its separate existing reservation; composition
 asserts both renderer and helper bounds.
 The focused suite compiles once, then executes actual ColdFire routines under
 Unicorn. It uses original metadata fixtures and the separate public companion

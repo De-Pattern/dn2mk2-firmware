@@ -17,6 +17,8 @@ General recording batching, full-mode USB copies and shared CPU optimizations
 are in PR #6. Neither PR requires the other. Both generated payloads are built
 independently; merging both requires composing their disjoint helper regions
 and regenerating the shared payload. This replaces the mixed-scope PR #5.
+Standalone validation passed 127 tests; the local combined integration passed
+61 focused checks. Both payloads reproduce their composed edits byte for byte.
 
 The DN2 endpoint is proposed for upstream ownership so ordinary DN2MK2 releases
 can carry it. The Pi implementation remains a separate companion branch;
