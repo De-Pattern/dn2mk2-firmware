@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T21:11:30+00:00",
+ "updated": "2026-11-30T21:13:42+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 40,
+   "done": 41,
    "total": 75,
-   "frac": 0.533,
-   "status": "running: machine_sweep",
+   "frac": 0.547,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move",
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
     "trig held + D: the sample list (ColdFire): TRIG 1 held + D: the sample list opens as the trig's lock; l",
-    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t"
+    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
+    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on"
    ],
-   "log_written": "16:08"
+   "log_written": "16:13"
   }
  ]
 }
