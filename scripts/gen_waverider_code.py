@@ -78,6 +78,9 @@ def main() -> int:
         "machines_chunk": {"load": built["machines_chunk"]["load"],
                            "code": built["machines_chunk"]["code"].hex()},
     }
+    if "arrival_chunk" in built:
+        code["arrival_chunk"] = {"load": built["arrival_chunk"]["load"],
+                                 "code": built["arrival_chunk"]["code"].hex()}
     text = (json.dumps(code, indent=1) + "\n").encode()
     if "--check" in sys.argv[1:]:               # v0.33: the gate's: the committed code is the sources'
         same = OUT_JSON.read_bytes() == text

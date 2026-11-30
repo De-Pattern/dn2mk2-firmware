@@ -1,7 +1,6 @@
 # General recording, USB and CPU optimizations
 
-Refreshed against upstream main `6b6d6cb` on 2026-11-30, including its v0.77
-idle-work fixes. This source proposal has no Sidecar dependency and makes no
+Refreshed against upstream main `6b6d6cb` on 2026-11-30, including v0.78 and its earlier idle-work fixes. This source proposal has no Sidecar dependency and makes no
 claim of stock latency parity or hardware qualification.
 
 ## Remaining changes
@@ -16,7 +15,7 @@ claim of stock latency parity or hardware qualification.
 - Batch repeated recording flag clears at two guarded native callers. Preserve
   new-note initialization and the native fallback for other callers. This is
   the already-reviewed implementation extracted from former bridge PR #5,
-  not the newer private recording-spread experiment.
+  independent of the arrival-position correction below.
 - Copy fixed-width native USB audio samples directly, retaining full packet
   format, counters, descriptor handling and all receive lanes. No stereo input
   negotiation, Pi endpoint or Sidecar adapter is required.
@@ -30,13 +29,22 @@ recording/copy helpers occupy 512 reserved bytes in the existing page allocation
 the separate Sidecar proposal uses the following region, without depending on
 these helpers. The helper implementations and their composer live under runtime/dt2.
 
+## Recording placement
+
+The proposal now also preserves arrival-time positions and held-note clocks
+when live-record keys wait in the UI queue. It does not make audible dispatch
+simultaneous. See [record-arrival.md](record-arrival.md) for the bounded design,
+hardware A/B evidence and limitations. The module occupies a separate declared
+RAM chunk; it requires no Sidecar bridge or private benchmark selector.
+
 ## Focused validation
 
 ```
-python -m pytest -q test/test_interrupt_fastpaths.py test/test_tunings.py test/test_recording_transport.py
+python -m pytest -q test/test_interrupt_fastpaths.py test/test_tunings.py test/test_recording_transport.py test/test_record_arrival.py
 ```
 
-Separated result: **23 passed, no skips, in 16.71 seconds**. The standalone USB
+Current v0.78 result: **29 passed, no skips, in 29.29 seconds**, including
+the arrival cache, hook, packaging and periodic-register checks. The standalone USB
 copy differential also passed 20 transmit cases and 245 receive-state cases,
 including phase, skip/pad, marker, starvation and error states. No Sidecar
 source or Pi device was needed. Generated composition/replay is refreshed

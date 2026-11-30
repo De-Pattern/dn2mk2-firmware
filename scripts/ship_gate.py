@@ -200,6 +200,7 @@ FIRST = (("preflight", "preflight (never reused)"),
 # hour-long dead link last
 EMU = (("meter", "DSP load meter (ColdFire)"),
        ("keepsamp", "SAMP kept across sample machines (ColdFire)"),
+       ("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)"),
        ("functurn", "FUNC + turn (ColdFire)"),
        ("flexpool", "FLEX buffers in every sample machine's SAMP (ColdFire)"),
        ("aniz", "start-up animation, every frame"),
@@ -1925,6 +1926,61 @@ def main() -> int:
                     why = f"{facts} types={types} mem={m}"
                 return good, ("MACHINE SEL from ONESHOT to the next sample machine keeps SAMP" if good else why)
             later("keepsamp", "SAMP kept across sample machines (ColdFire)", "SAMP kept across sample machines (ColdFire)", [k_cmd, sorted(EMU_ENV.items())], k_body)
+
+        # 6k2. v0.78 (owner): a track switched to PERC or a Monomachine machine starts on VOICES 1
+        # (the VOICE SETUP page's own setter); one already there keeps what the user set. Run A:
+        # track 1 from a stock machine (type 3) to PERC (5) by MACHINE SEL: DYN (0) before, 1 after,
+        # track 2 untouched. Run B (its own emulator: a second MACHINE SEL in one run loses FUNC's
+        # release): track 1 on a Monomachine machine (6) with VOICES set to 3 by the page's setter,
+        # MACHINE SEL on to the next Monomachine machine (7): still 3
+        if "vc_track_voices" in lay:
+            kit = 0x4210C08C
+            ty = kit + 52 + 0xDE
+            rv, cs, sv = lay["vc_track_voices"], lay["vc_cfg_seen"], 0x40029094
+            va = (f"wait:3,poke:{ty:#x}:03,wait:4,tap:2,wait:6,call:{rv:#x}:0,call:{rv:#x}:1,"
+                  f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0,call:{rv:#x}:1")
+            vb = (f"wait:3,poke:{ty:#x}:06,wait:4,tap:2,wait:6,call:{rv:#x}:0,call:{sv:#x}:long@{cs:#x}:0:3,"
+                  f"call:{rv:#x}:0,func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
+            # Run C (v0.78, owner 2026-11-29: SLICE too): the rule itself, vc_one_voice (rec.c), asked for
+            # every machine type in MACHINE SEL's list on the compiled build. (Reaching SLICE through the
+            # menu here is not possible: the harness's power-on snapshot is a v0.14 boot whose MACHINE SEL
+            # list has no SLICE or FLEX; the machine sweep, from the build's own power-on, picks both.)
+            # Runs A and B hold that the commit gives VOICES 1 where the rule says so
+            from dnfw.waverider import coldfire as _cfw          # noqa: PLC0415
+            _order = list(_cfw.LIST_NEW)
+            vo = lay["vc_one_voice"]
+            vc = "wait:3," + ",".join(f"call:{vo:#x}:{t}" for t in _order)
+            vjs = {k: work / f"voices1{k}.json" for k in "abc"}
+            v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                          "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
+                      for k, st in (("a", va), ("b", vb), ("c", vc))}
+
+            def v_body(tdir):
+                got = {}
+                for k in "abc":
+                    rc, out = run(f"one voice {k}", v_cmds[k], logs, env=EMU_ENV, trace=tdir)
+                    if rc != 0 or not vjs[k].exists():
+                        return False, out[-800:]
+                    r = json.loads(vjs[k].read_text())
+                    fn = vo if k == "c" else rv
+                    c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == fn]
+                    got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
+                (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
+                from dnfw.mnm import machines as _mm                  # noqa: PLC0415
+                want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
+                rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
+                facts = {"A: before, track 1 and 2 on DYN": ca[0] == 0 and ca[1] == 0,
+                         "A: MACHINE SEL to PERC": ta == 5,
+                         "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
+                         "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
+                         "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
+                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want}
+                good = all(facts.values())
+                return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
+                              "track on VOICES 3 keeps 3 when switched to another; the rule gives one voice to PERC, "
+                              "SLICE and the Monomachine machines and to nothing else" if good else f"{facts} {got}")
+            later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
+                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).
