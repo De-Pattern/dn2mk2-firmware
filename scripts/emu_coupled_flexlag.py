@@ -170,10 +170,21 @@ def main() -> int:
     step = 86400000 // bpm120                                    # samples a step
     rep["numbers"]["setup"] = {"rt_trig": rtv, "bpm": bpm120 / 120, "step_samples": step}
     fired0 = c.long(lay["rt_fired"])
-    tap(20)                                                      # PLAY
     a_t, blk, log, sounds, flex = [], [], [], [], []
     rec_seen = rec_done = False
     rec_block = None
+    # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
+    # key's own periods, so the DSP's status is read there too (2026-11-28: v0.77's gate, step 0: the
+    # take began five blocks before the loop below first looked; rec_block and the search window
+    # were the loop's, not the take's)
+    press_blk = c.blocks                                         # PLAY's block: the take starts after it
+    for down in (True, False):
+        c.machine.pc = (P.press if down else P.release)(c.machine.m, c.panel.profile, *key(20))
+        for _ in range(3):
+            c.period()
+            st = c.last_status[0]
+            if st & 0xFF00 == 0x5A00 and st & 3 == 2 and not rec_seen:
+                rec_block, rec_seen = c.blocks, True
     n_periods = (4 * step) // 32 + 40                            # two passes and a margin
     for n in range(n_periods):
         if not c.period():
@@ -247,7 +258,7 @@ def main() -> int:
             w = c.dsp_word(base + 4 * k)
             for h in (w & 0xFFFF, w >> 16):
                 take.append((h - 65536 if h & 0x8000 else h) / 32768.0)
-    first_blk = blk[0] - 1 if blk else 0
+    first_blk = press_blk
     rec_lo = 32 * first_blk                                      # PLAY's block: the take starts after it
 
     def tcorr(start):                                            # the take against the input from START

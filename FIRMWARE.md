@@ -34,6 +34,10 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
+| v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
+| v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
+| v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
 | v0.76 | 2026-11-26 | **FLEX takes on their step** (they started a sixth of a step late: Dubmaster's 41 ms at 60 BPM, 18 at 120; now within ~2 ms) and **PERFORM macros that glide** (fine offsets moved smoothly, no zipper; D4) | `builds/v0.76-FLOW/` | yes |
 | v0.75 | 2026-11-25 | **Lighter P-I machines** (their block memory in the DSP's fast L1, bit-identical: PI-SD/PI-RS -47 %, PI-CC/RC/HH -36 %) and **FLEX takes of a track follow its LEVEL** (NiKo: they were recorded before it) | `builds/v0.75-PILEVEL/` | yes |
@@ -115,6 +119,123 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.78 — ONEVOICE (PERC, SLICE and Monomachine tracks start on one voice)
+
+`DN2mod_v0.78_ONEVOICE_OS1.11.syx`
+sha256 `637e6e0bda7a2f1b6b0a3e92c24d19acf58534a6ded6f334d9c8c7b5d234fb89`
+Gate: CLEARED TO FLASH, 2026-11-30 (every step, incl. the new voices1: a track made PERC, SLICE or a Monomachine machine starts on one voice, a Monomachine track set to more keeps them through MACHINE SEL, and the one-voice rule asked for every type in MACHINE SEL's list; passes reused only where every input was byte-identical). Source: commit `8be0ac8` (branch `voices1`).
+
+v0.77 LIGHTER, plus:
+
+**One voice for PERC, SLICE and Monomachine tracks** (owner: "default all monomachine and PERC
+tracks to one voice, then allow the user to increase manually"; "slice should definitely be locked
+to one voice"). When a track becomes PERC, SLICE or a Monomachine machine from any other kind of
+machine, its VOICES are set to 1 through the Digitone's own VOICE SETUP, so heavy machines no longer
+take voices from the rest of the kit by default. You can still raise VOICES on that track by hand.
+From one of these kinds to another (say, DYN to STAT) the track keeps the VOICES it has, and a saved
+pattern keeps what it was saved with.
+
+**Tests**
+1. The regression check (top of this file).
+2. An FM track on DYN, then MACHINE SEL to PERC: VOICE SETUP shows 1 voice for that track; the other
+   tracks keep theirs.
+3. A Monomachine track: VOICES to 3, then MACHINE SEL to another Monomachine machine: still 3.
+4. A REPITCH track on DYN, then MACHINE SEL to SLICE: 1 voice.
+5. A project saved before v0.78 loads with the VOICES it was saved with.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- Stereo samples are only in the TEST builds (v0.76-t3), not here; t3 still sends voices 9-16 mono on
+  some units (being fixed).
+- Everything listed for v0.77.
+
+## v0.77 — LIGHTER (less ColdFire work every audio frame)
+
+`DN2mod_v0.77_LIGHTER_OS1.11.syx`
+sha256 `c480c7b8edbf453a11921543b93342315d6f23f4c75bd550e9ac094c264dd887`
+Gate: CLEARED TO FLASH, 2026-11-29 (every step: preflight, DSP identity and hardware rules, ColdFire, unit, all ColdFire emulator steps incl. the new bootpoison (boot from reset with the mod's RAM full of garbage) and flexlag0 (a FLEX take on PLAY's first step), the coupled thres/flex/flexplay/mute/flexlag, boot from reset, fuzz, dead link; SHARC runner types 0-4 bit-identical to stock). Source: commit `6943bff` (branch `pi`).
+
+v0.76 FLOW, plus:
+
+**Less work every audio frame** (oksami: the mod's features cost every frame even when not in
+use). v0.77 skips the parts nothing is using:
+- the slide smoother when no slide is running;
+- MUTE SRC's voice pass when there is no FLEX track in the kit and nothing to fade;
+- the sampler's slot pass when no sample machine is playing.
+The sample voices are found in one scan a frame instead of several, and MUTE SRC reads the kit once.
+Measured in the ColdFire emulator (live recording with 7 keys): the audio interrupt averages
+41,288 instructions a frame, from v0.76's 42,347 (stock 1.11: 39,924). The sound is unchanged:
+the DSP code is the same as v0.76's.
+
+**Tests**
+1. The regression check (top of this file).
+2. A busy pattern: FM tracks, a PERC track, two sample tracks, slides on one track, the
+   sequencer playing: as v0.76, no gaps, no drift.
+3. FLEX: a take with MUTE SRC on, then off; a RECORDER TRK take of a track whose LEVEL you
+   change: the take follows LEVEL, as in v0.76.
+
+**Known issues**
+- A 1.11 build. The 1.12 test build (v0.73-t1) is pulled; use 1.11 builds for now.
+- Stereo samples are only in the TEST builds (v0.76-t2), not here.
+- Everything listed for v0.76.
+
+## v0.76-t3 — STEREO (TEST build: stereo on every voice)
+
+`DN2mod_v0.76-t3_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t3-STEREO/`)
+sha256 `5b7fc1a7de081655100808cd55bafa263eced162528b6031a7182252dee881f7`
+Gate: CLEARED TO FLASH, 2026-11-30 (every step, incl. the stereo route on both processors and the SHARC runner's stereo step, now with stereo notes on voices 9 and 15 and every voice's block checked; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `0560ae5` (branch `stereo-merge`).
+
+**A test build.** v0.76-t2 with one fix. Replaces v0.76-t2.
+
+**Fixed since v0.76-t2** (NiKo): a stereo sample played in stereo on voices 1-8 but went mono
+(L only) on voices 9-16, and with an FM chord taking the low voices the sampler could fall silent
+until a power cycle. The stereo code found a voice's audio through a table that is per voice only
+for the first two voices: on voice 9 it wrote the stereo voice's left side into voice 5's sound and
+left its own holding a level instead of sound. It now uses the table the DSP's own pan stage reads.
+The SHARC runner's stereo step now plays a stereo note on voices 9 and 15 and checks every voice's
+sound after the pan stage against the same run in mono; t2 fails that check, t3 passes.
+
+**Tests**
+1. NiKo's cases: an FM Tone chord on DYN (or 14 voices) playing beside a stereo sample track, both
+   for a few minutes: the sample stays stereo, nothing falls silent, no power cycle needed.
+2. Raise VOICES on the sample track and play enough notes that the sampler uses voices 9-16: still
+   stereo, left left and right right.
+3. The v0.76-t2 and v0.76-t1 tests (below).
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono; the waveform shows the left side.
+- Unverified on hardware: several stereo voices at once, voice stealing (the emulator sounds one voice).
+- Everything listed for v0.76.
+
+## v0.76-t2 — STEREO (TEST build: stereo samples stay stereo)
+
+`DN2mod_v0.76-t2_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t2-STEREO/`)
+sha256 `781b7f3351a57c3d0d9b98e626c7b2cf362130d1bc18c9551872487269c5015b`
+Gate: CLEARED TO FLASH, 2026-11-29 (every step, incl. the stereo route check on both processors and the SHARC runner's stereo step, now with a note that ends; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `8f68a92` (branch `stereo-merge`).
+
+**A test build.** v0.76-t1 with one fix. Replaces v0.76-t1.
+
+**Fixed since v0.76-t1**: stereo samples played in stereo at first, then in mono after a while
+(NiKo). Each stereo note took one of the four stereo slots and never gave it back, so after
+four notes every later one played the mono mix. A slot is now freed when its note's sample
+ends. The SHARC runner's stereo step checks it: a short stereo note holds its slot while it
+plays, the slot is free on every block after it ends, and the voice is silent after.
+
+**Tests**
+1. The v0.76-t1 tests, all of them (below).
+2. NiKo's case: play a stereo sample on a ONESHOT track many times, well past four notes, then
+   for a few minutes in a pattern. It stays stereo (left left, right right) the whole time.
+3. Four stereo notes held or ringing at once, then a fifth: the fifth plays the mono mix; once
+   one of the four ends, the next note is stereo again.
+4. A long stereo sample retriggered before it ends: still stereo after many retriggers.
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono.
+- Unverified on hardware: several stereo voices at once, voice stealing (the emulator sounds one voice).
+- Everything listed for v0.76.
 
 ## v0.76-t1 — STEREO (TEST build: true stereo samples)
 
