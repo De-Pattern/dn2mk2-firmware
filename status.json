@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 17,
+   "done": 20,
    "total": 0,
    "last": [
-    "Overbridge's code untouched",
-    "unit tests",
-    "DSP load meter (ColdFire)"
+    "SAMP kept across sample machines (ColdFire)",
+    "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
+    "FUNC + turn (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.425,
-   "status": "running: keepsamp"
+   "frac": 0.5,
+   "status": "running: flexpool"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): the one-voice check passed; both lanes now.",
- "updated": "2026-11-30T08:12:03+00:00"
+ "updated": "2026-11-30T08:15:06+00:00"
 }
