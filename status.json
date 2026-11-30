@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T18:34:50+00:00",
+ "updated": "2026-11-30T18:36:05+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
@@ -10,7 +10,7 @@
    "status": "running: setting up",
    "state": "run",
    "last": [],
-   "log_written": "12:52"
+   "log_written": "--"
   }
  ]
 }
