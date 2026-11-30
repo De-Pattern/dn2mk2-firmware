@@ -2,15 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 steps on both processors",
-   "done": 2,
+   "done": 18,
    "total": 0,
    "last": [
-    "preflight",
-    "ColdFire code current"
+    "THRES on both processors (coupled)",
+    "FLEX",
+    "FLEX buffers played by a ONESHOT track, on both processors (coupled)"
    ],
    "state": "run",
-   "frac": 0.05,
-   "status": "running: a step"
+   "frac": 0.45,
+   "status": "running: flexlag"
   },
   {
    "label": "v0.78 \u00b7 ColdFire steps",
@@ -27,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): both lanes.",
- "updated": "2026-11-30T05:52:09+00:00"
+ "updated": "2026-11-30T05:55:12+00:00"
 }
