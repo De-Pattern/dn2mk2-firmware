@@ -1,17 +1,13 @@
 {
  "gates": [
   {
-   "label": "v0.78 \u00b7 one-voice check",
-   "done": 15,
+   "label": "v0.78 \u00b7 ColdFire steps",
+   "done": 0,
    "total": 0,
-   "last": [
-    "ColdFire",
-    "ColdFire",
-    "Overbridge's code untouched"
-   ],
+   "last": [],
    "state": "run",
-   "frac": 0.375,
-   "status": "running: voices1a"
+   "frac": 0.0,
+   "status": "running"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -27,6 +23,6 @@
    "status": "running: thres"
   }
  ],
- "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): rebuilt with the rule as its own function, checked for every machine type.",
- "updated": "2026-11-30T07:44:58+00:00"
+ "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): the one-voice check passed; both lanes now.",
+ "updated": "2026-11-30T07:47:54+00:00"
 }
