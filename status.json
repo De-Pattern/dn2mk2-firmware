@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 59,
+   "done": 60,
    "total": 0,
    "last": [
-    "sample link (ColdFire)",
     "PROJECT RAM banks B..D",
-    "per-project pools (ColdFire)"
+    "per-project pools (ColdFire)",
+    "ERASE MOD DATA (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: erase"
+   "status": "running: boot_engine"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 MUTE on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner and every step on both processors but MUTE passed; MUTE and the last ColdFire steps now, then the full gate.",
- "updated": "2026-11-30T01:14:55+00:00"
+ "updated": "2026-11-30T01:17:58+00:00"
 }
