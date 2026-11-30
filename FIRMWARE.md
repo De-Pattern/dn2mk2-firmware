@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
 | v0.76 | 2026-11-26 | **FLEX takes on their step** (they started a sixth of a step late: Dubmaster's 41 ms at 60 BPM, 18 at 120; now within ~2 ms) and **PERFORM macros that glide** (fine offsets moved smoothly, no zipper; D4) | `builds/v0.76-FLOW/` | yes |
@@ -116,6 +117,35 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.76-t3 — STEREO (TEST build: stereo on every voice)
+
+`DN2mod_v0.76-t3_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t3-STEREO/`)
+sha256 `5b7fc1a7de081655100808cd55bafa263eced162528b6031a7182252dee881f7`
+Gate: CLEARED TO FLASH, 2026-11-30 (every step, incl. the stereo route on both processors and the SHARC runner's stereo step, now with stereo notes on voices 9 and 15 and every voice's block checked; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `0560ae5` (branch `stereo-merge`).
+
+**A test build.** v0.76-t2 with one fix. Replaces v0.76-t2.
+
+**Fixed since v0.76-t2** (NiKo): a stereo sample played in stereo on voices 1-8 but went mono
+(L only) on voices 9-16, and with an FM chord taking the low voices the sampler could fall silent
+until a power cycle. The stereo code found a voice's audio through a table that is per voice only
+for the first two voices: on voice 9 it wrote the stereo voice's left side into voice 5's sound and
+left its own holding a level instead of sound. It now uses the table the DSP's own pan stage reads.
+The SHARC runner's stereo step now plays a stereo note on voices 9 and 15 and checks every voice's
+sound after the pan stage against the same run in mono; t2 fails that check, t3 passes.
+
+**Tests**
+1. NiKo's cases: an FM Tone chord on DYN (or 14 voices) playing beside a stereo sample track, both
+   for a few minutes: the sample stays stereo, nothing falls silent, no power cycle needed.
+2. Raise VOICES on the sample track and play enough notes that the sampler uses voices 9-16: still
+   stereo, left left and right right.
+3. The v0.76-t2 and v0.76-t1 tests (below).
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono; the waveform shows the left side.
+- Unverified on hardware: several stereo voices at once, voice stealing (the emulator sounds one voice).
+- Everything listed for v0.76.
 
 ## v0.76-t2 — STEREO (TEST build: stereo samples stay stereo)
 
