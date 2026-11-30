@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 22,
+   "done": 24,
    "total": 0,
    "last": [
-    "FUNC + turn (ColdFire)",
-    "FLEX buffers in every sample machine's SAMP (ColdFire)",
-    "start-up animation, every frame"
+    "start-up animation, every frame",
+    "the instrument's own depacker on every repacked section",
+    "recorder screen (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.55,
-   "status": "running: depack_check"
+   "frac": 0.6,
+   "status": "running: mnmpages"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): the one-voice check passed; both lanes now.",
- "updated": "2026-11-30T08:18:09+00:00"
+ "updated": "2026-11-30T08:24:11+00:00"
 }
