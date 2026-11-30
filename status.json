@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 45,
+   "done": 47,
    "total": 0,
    "last": [
-    "FLEX on the ColdFire",
-    "RECORDER text inside its places, every state and R.LEN value (ColdFire)",
-    "KEYBOARD kept through grid recording (ColdFire)"
+    "KEYBOARD kept through grid recording (ColdFire)",
+    "KEYBOARD HOLD",
+    "the arp on MIDI tracks (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: kbhold"
+   "status": "running: inkey_arp_on"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner passed (incl. stereo notes on voices 9 and 15); the stereo route, THRES and FLEX passed on both processors; the rest now.",
- "updated": "2026-11-29T23:58:40+00:00"
+ "updated": "2026-11-30T00:04:43+00:00"
 }
