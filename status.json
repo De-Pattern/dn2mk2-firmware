@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T20:09:56+00:00",
+ "updated": "2026-11-30T20:12:09+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 28,
+   "done": 29,
    "total": 75,
-   "frac": 0.373,
+   "frac": 0.387,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "recorder screen (ColdFire): FUNC+VOICE opens it, knob A moves SRC four detents a choice (3: none, 12: t",
     "Monomachine pages and detents (ColdFire): the Monomachine pages drawn, each its own; a two-choice contr",
     "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
-    "stereo format 2 (ColdFire): format 2 read as stereo; TRIM moves a stereo slot 4 bytes a frame, a mono o"
+    "stereo format 2 (ColdFire): format 2 read as stereo; TRIM moves a stereo slot 4 bytes a frame, a mono o",
+    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock"
    ],
-   "log_written": "15:09"
+   "log_written": "15:12"
   }
  ]
 }
