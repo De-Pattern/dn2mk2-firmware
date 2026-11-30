@@ -56,5 +56,24 @@
       "merge_resolution": "Retain the general helper append before the bridge helper append; regenerate the shared JSON.",
       "hardware_validated": false
     }
+  },
+  "combined_integration": {
+    "optimization_source": "204a966b895e3660b96d26bc995ddd7b4bff0155",
+    "bridge_source": "4b4b559d9d3358a9fdf418da0d5ed11e168ff9c4",
+    "local_integration_commit": "f31c62783941cd0d39242cdd1bdf673caa081fa0",
+    "focused_tests": 67,
+    "skips": 0,
+    "seconds": 20.59,
+    "generated_replay": "byte-for-byte",
+    "generated_sha256": "556f308c27e8928cac9b79f8ff825eb88e2684c50929d2744bd241388c0baf72",
+    "checks": [
+      "General and bridge helper chunks coexist without overlap.",
+      "Arrival module matches sources; all guarded hooks are installed.",
+      "Periodic hook retains native frame, registers, stack and condition codes.",
+      "Eight return lanes, native pages, saved-part recovery and recording helpers pass.",
+      "Declared RAM has no overlap with other registered mods; full mod applies."
+    ],
+    "merge_resolution": "Retain general helper append before bridge helper append, retain arrival compose/chunk, regenerate shared JSON.",
+    "hardware_validated": false
   }
 }

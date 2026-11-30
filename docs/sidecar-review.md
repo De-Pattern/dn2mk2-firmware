@@ -39,7 +39,8 @@ records, not a private engine implementation.
 General recording batching, arrival-position correction, full-mode USB copies and shared CPU optimizations
 are proposed independently in PR #6. This branch neither includes nor requires
 that PR. The two helper regions are disjoint; when merging both, append the
-general runtime helpers before the bridge helpers and regenerate the payload.
+general runtime helpers before the bridge helpers, retain the separate
+arrival module composition/chunk, and regenerate the payload.
 
 Transport and persistent-ID helpers occupy unused space inside the existing
 pages reservation. Main renderer/graphics reservations do not grow. Timing
@@ -51,7 +52,8 @@ the production build. Comparison selectors remain compile-time test options.
 See [validation receipt](sidecar-validation.json) for this revision's results.
 The v0.78 refresh passed 86 focused checks, including native machine-list
 dispatch, pages, capture, USB transport, eight return lanes and saved-part
-recovery. The earlier v0.77 split passed all 127 standalone tests and 61 combined
+recovery. A fresh local merge with #6 also passed 67 focused checks,
+RAM-overlap verification and full mod application. The earlier v0.77 split passed all 127 standalone tests and 61 combined
 checks; those historical results are labeled separately in the receipt. Helper code stays in its separate existing reservation; composition
 asserts both renderer and helper bounds.
 The focused suite compiles once, then executes actual ColdFire routines under
