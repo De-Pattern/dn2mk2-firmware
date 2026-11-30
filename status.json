@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T19:41:31+00:00",
+ "updated": "2026-11-30T19:43:43+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 17,
+   "done": 18,
    "total": 75,
-   "frac": 0.227,
+   "frac": 0.24,
    "status": "running: fx_load",
    "state": "run",
    "last": [
-    "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec",
     "unit tests: 1111 passed, 13 skipped in 505.05s (0:08:25)",
     "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
-    "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC): R1: peak 0.658,"
+    "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC): R1: peak 0.658,",
+    "routed FX chains: the guard and the effects' deadline, no overrun (SHARC): C0: peak 0.668, overruns 0, "
    ],
-   "log_written": "14:31"
+   "log_written": "14:42"
   }
  ]
 }
