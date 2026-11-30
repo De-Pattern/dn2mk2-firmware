@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
-   "done": 19,
+   "done": 20,
    "total": 0,
    "last": [
-    "FLEX",
     "FLEX buffers played by a ONESHOT track, on both processors (coupled)",
+    "FLEX",
     "FLEX"
    ],
    "state": "run",
-   "frac": 0.475,
-   "status": "running: flexlag0"
+   "frac": 0.5,
+   "status": "running: mute"
   }
  ],
  "note": "kittito's v0.646 moved ahead (owner: post it asap): his gate's machine sweep now keeps each part's pass, so it resumes across jobs. v0.78: ColdFire steps paused (47 passed, kept), steps on both processors running. v0.76-t3 (TEST): stereo code cuts voices on 9-16; a new check comes next.",
- "updated": "2026-11-30T14:44:01+00:00"
+ "updated": "2026-11-30T14:50:04+00:00"
 }
