@@ -11,17 +11,18 @@
   },
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 2,
+   "done": 47,
    "total": 0,
    "last": [
-    "preflight",
-    "ColdFire code current"
+    "KEYBOARD kept through grid recording (ColdFire)",
+    "KEYBOARD HOLD",
+    "the arp on MIDI tracks (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.05,
-   "status": "running: a step"
+   "frac": 0.99,
+   "status": "running: inkey_arp_on"
   }
  ],
  "note": "kittito's v0.646: on the machine sweep, its parts kept as they pass. v0.78: every step on both processors passed; the ColdFire steps resumed (47 kept), then the full gate. v0.76-t3 (TEST): stereo code cuts voices on 9-16; a new check comes next.",
- "updated": "2026-11-30T16:33:12+00:00"
+ "updated": "2026-11-30T16:35:04+00:00"
 }
