@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 28,
+   "done": 29,
    "total": 0,
    "last": [
-    "PLAY two detents a choice (ColdFire)",
     "stock questions and held keys (ColdFire)",
-    "Monomachine start values (ColdFire)"
+    "Monomachine start values (ColdFire)",
+    "GRID allocate slice locks (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.7,
-   "status": "running: alloc"
+   "frac": 0.725,
+   "status": "running: multisel"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): the one-voice check passed; both lanes now.",
- "updated": "2026-11-30T08:33:16+00:00"
+ "updated": "2026-11-30T08:42:19+00:00"
 }
