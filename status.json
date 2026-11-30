@@ -2,12 +2,16 @@
  "gates": [
   {
    "label": "v0.78 \u00b7 ColdFire steps",
-   "done": 0,
+   "done": 37,
    "total": 0,
-   "last": [],
+   "last": [
+    "SLICE menus and SLICES keys (ColdFire)",
+    "sample list, browser, playhead (ColdFire)",
+    "MACHINE SEL columns, SYN held (ColdFire)"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.925,
+   "status": "running: machines-boot"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -24,5 +28,5 @@
   }
  ],
  "note": "v0.77 LIGHTER released; v0.76-t3 (TEST build, stereo on every voice) published; manual rewritten. v0.78 (PERC, SLICE and Monomachine tracks start on one voice): gate lanes resumed after the 2-hour job limit.",
- "updated": "2026-11-30T09:46:21+00:00"
+ "updated": "2026-11-30T09:49:24+00:00"
 }
