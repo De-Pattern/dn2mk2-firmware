@@ -783,7 +783,7 @@ void ms_frame(void *dst, const void *src, u32 n)
                 rt_lvl[t] = CTL_FRAME[FRAME_LEVEL(v)];
         }
         ms_skipped = 1;
-        return;
+        goto sidecar_capture;
     }
     if (ms_skipped) {                           /* the voices' tracks as they are now: no fade over */
         ms_skipped = 0;
@@ -814,6 +814,10 @@ void ms_frame(void *dst, const void *src, u32 n)
             f[FRAME_SLOT(v, s)] = (u16)((f[FRAME_SLOT(v, s)] * g) >> 8);
     }
     ms_idle = (u8)open;
+sidecar_capture:
+    ; /* The upstream MUTE SRC shortcut must still publish Pi voices. */
+    extern void sc_capture(volatile u16 *, const volatile u32 *, u32, u32);
+    sc_capture(CTL_FRAME, VOICE_TRACK, FRAMES, SEQ_PLAYING);
 }
 
 int rt_q_waiting(void)                          /* a QREC take not started yet */
