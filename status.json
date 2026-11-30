@@ -2,27 +2,31 @@
  "gates": [
   {
    "label": "v0.76-t3 TEST build \u00b7 ColdFire steps",
-   "done": 55,
+   "done": 56,
    "total": 0,
    "last": [
-    "the voice/load guardrail",
     "SLICE editor",
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"
+    "STRT/LEN/LOOP fine records swapped in and out (ColdFire)",
+    "STRT's knob against stock's fine FREQ (ColdFire)"
    ],
    "state": "run",
    "frac": 0.99,
-   "status": "running: fineknob"
+   "status": "running: waverider_menu"
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 MUTE on both processors",
-   "done": 0,
+   "done": 15,
    "total": 0,
-   "last": [],
+   "last": [
+    "ColdFire",
+    "ColdFire",
+    "Overbridge's code untouched"
+   ],
    "state": "run",
-   "frac": 0.0,
-   "status": "running"
+   "frac": 0.375,
+   "status": "running: mute"
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner and every step on both processors but MUTE passed; MUTE and the last ColdFire steps now, then the full gate.",
- "updated": "2026-11-30T00:50:42+00:00"
+ "updated": "2026-11-30T00:53:44+00:00"
 }
