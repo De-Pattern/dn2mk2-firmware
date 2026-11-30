@@ -34,6 +34,7 @@ Rules that keep it honest:
 
 | Feature | State | Gate | Evidence |
 |---|---|---|---|
+| **Shared frame-work reductions** | **PROPOSED; compiled checks passed** | Full release gate and hardware timing not run | [Scope, instruction counts and limitations](shared-frame-optimizations.md) |
 | **Extra LFO destinations** | **SHIPPED** | — | `docs/modulation-mask.md`, browser tool, PR #61 |
 | **Transient Swapper** | **SHIPPED** | — | `docs/pcm-hunt.md`, `docs/tran-mapping.md`, PR #64 |
 | **TRAN mapping** | **SOLVED** | — | `TRAN = 4 × slot − 8`; 32 of 34 reachable; `docs/tran-mapping.md` |

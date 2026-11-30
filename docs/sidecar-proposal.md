@@ -3,7 +3,7 @@
 A DN2 track can select a Pi engine by name, edit up to sixteen controls on its
 native SYN pages, sequence parameter locks, and recall the full engine identity.
 Eight mono Pi returns enter each assigned native filter/AMP/pan/FX chain.
-The eight-part session uses tracks 1–8; other tracks remain available for native
+The eight-part session uses tracks 1â€“8; other tracks remain available for native
 machines. New compatible engines need only a Pi package.
 
 This refresh merges current upstream main, including its v0.77 idle/recorder
@@ -12,6 +12,10 @@ and metadata caches, 64-entry catalog negotiation with legacy fallback,
 five-frame stable-control sampling with immediate note edges, guarded recording
 flag batching, fixed USB copies and optional stereo input. Eight native return
 lanes remain available in stereo input mode; separate DN2 input stems do not.
+
+The shared fast paths from PR #6 are included so the combined source is checked
+together. Reviewing/merging #6 first removes that common portion from this diff.
+The combined focused run passed **150 tests without skips**.
 
 The DN2 endpoint is proposed for upstream ownership so ordinary DN2MK2 releases
 can carry it. The Pi implementation remains a separate companion branch;

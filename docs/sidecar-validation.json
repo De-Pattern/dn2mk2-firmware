@@ -4,17 +4,17 @@
   "date": "2026-11-30",
   "elektron_os": "1.11",
   "focused_tests": {
-    "passed": 136,
+    "passed": 150,
     "skipped": 0,
-    "seconds": 48.22
+    "seconds": 54.54
   },
   "generated_chunks_match_compiled_source": true,
   "chunk_sha256": {
     "chunk": "a82bd5a9b92acf3431aa7f9f0a30407653e0d60cd7523e014de7a83d0573b795",
-    "c_chunk": "f0affb4117fd73ad04b9ebd7ac4afc323e7ac81cb4725cab9abbd30c342820c1",
+    "c_chunk": "1a80642f746380a94cf4ec5bdbaf7aa6477324e7abad0578a72f768a1afd5411",
     "machines_chunk": "ebd0b5fa621c351bfdd4e4eaff62a8b045c7d109109eb1f5117365cbed6df84b"
   },
-  "renderer_free_bytes": 436,
+  "renderer_free_bytes": 308,
   "upstream_dsp_objects_changed": [
     "ping"
   ],
@@ -33,5 +33,6 @@
     "full project filesystem save/reopen",
     "physical end-to-end latency"
   ],
-  "companion": "Separate Pi branch; no private DSP required for these checks"
+  "companion": "Separate Pi branch; no private DSP required for these checks",
+  "shared_optimizations_included": true
 }

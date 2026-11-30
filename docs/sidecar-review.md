@@ -47,6 +47,10 @@ the production build. Comparison selectors remain compile-time test options.
 ## Proportionate validation
 
 See [validation receipt](sidecar-validation.json) for this revision's results.
+The combined bridge plus shared fast paths passed 150 tests without skips,
+including `test/test_interrupt_fastpaths.py` and `test/test_tunings.py`.
+The renderer has 308 bytes remaining with this toolchain; helper code stays in
+its separate existing reservation. Future growth must respect both bounds.
 The focused suite compiles once, then executes actual ColdFire routines under
 Unicorn. It uses original metadata fixtures and the separate public companion
 server; no private plugin is required. Set `DNFW_STOCK_111` to a local stock
