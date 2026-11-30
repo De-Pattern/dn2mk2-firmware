@@ -1987,10 +1987,21 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         # when a stereo note lands on voices 9..16): the frame's records are per voice (the
         # ColdFire allocates voices), so the note is put on record V: ONESHOT there with the moving
         # words, record 0 MIDI, the same filter type
+        fm = [int(x) for x in os.environ.get("ST_FM", "").split(",") if x]   # dev: FM Tone notes on these records
+
+        def add_fm(f, b):
+            for v in fm:
+                f.header(FR.MACHINE, v, 0)
+                f.sound(v, machines.get(0, {}))
+                f.header(FR.NOTE, v, 0x3000 + 0x100 * v)
+                if b in trig:
+                    f.trigger(v)
+
         def fb(b):
             if not busy:
                 f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig)
                 f.header(FR.FILTER, 0, FR.FILTER_TO_DSP[cf])
+                add_fm(f, b)
                 return f.to_bytes()
             f = base_frame(sound, machines, t0=4, others={busy: ONE})
             f.sound(busy, sound)                     # the sound's own words (level, pan...), as track 0 has
@@ -2000,6 +2011,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             if b in trig:
                 f.trigger(busy)
             f.header(FR.FILTER, busy, FR.FILTER_TO_DSP[cf])
+            add_fm(f, b)
             return f.to_bytes()
         return fb
 
@@ -2058,6 +2070,23 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         r["tb"] = tb
         return r
     rpcm = [-(x // 2) for x in kpcm]
+    if os.environ.get("ST_FMPROBE") is not None:     # dev probe (NiKo/Senpai on t3): a stereo note beside FM voices
+        busy = int(os.environ["ST_FMPROBE"] or 0)
+        pr = {"mono": run(mono(kpcm), SM.FMT_I16, busy=busy), "mono_r": run(mono(rpcm), SM.FMT_I16, busy=busy),
+              "half": run(st(kpcm, rpcm), SM.FMT_I16S, busy=busy)}
+        for k, r in pr.items():
+            print(f"      fmprobe {k}: ok={r['ok']} vtrack={r.get('vtrack')}", flush=True)
+        for v in range(16):
+            same = [b_[v] for b_ in pr["half"]["vblk"]] == [b_[v] for b_ in pr["mono"]["vblk"]]
+            nz = any(any(b_[v]) for b_ in pr["mono"]["vblk"])
+            print(f"        voice {v}: block after pan half == mono {same}; sounding in mono {nz}", flush=True)
+        sb = lambda r, v, lo: [w[v * 64 + lo + i] for w in r.get("sbuf", []) for i in range(32)]   # noqa: E731
+        print(f"        stereo voice {busy}: L == mono {sb(pr['half'], busy, 0) == sb(pr['mono'], busy, 0)}, "
+              f"R == mono_r {sb(pr['half'], busy, 32) == sb(pr['mono_r'], busy, 32)}", flush=True)
+        for v in range(16):
+            if v != busy and (sb(pr["half"], v, 0) != sb(pr["mono"], v, 0) or sb(pr["half"], v, 32) != sb(pr["mono"], v, 32)):
+                print(f"        voice {v}'s stereo buffer DIFFERS between the stereo and the mono run", flush=True)
+        return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
     if os.environ.get("ST_PROBE"):          # a development probe: the busy runs alone, their voices
         busy = int(os.environ["ST_PROBE"])
         pr = {"mono": run(mono(kpcm), SM.FMT_I16, busy=busy), "half": run(st(kpcm, rpcm), SM.FMT_I16S, busy=busy),
