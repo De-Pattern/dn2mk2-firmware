@@ -1014,6 +1014,14 @@ int vc_track_voices(u32 t)
 /* v0.30: MACHINE SEL's commit (its call at 0x4005bba0): from one sample machine to another
  * the sample stays (the owner: switching between DT2 machines lost it; the commit resets the
  * sound to the new machine's defaults, SAMP to OFF). Anything else is stock's. */
+/* v0.78: the machine types a track starts on one voice when it is switched to from any other kind
+ * (owner: PERC and the Monomachine machines; 2026-11-29, SLICE). Its own function so the gate's step
+ * "voices1" can ask the compiled rule for every type */
+int vc_one_voice(int ty)
+{
+    return ty == 5 || ty == 13 || (ty >= 4 && mnm_index(ty - 4) >= 0);
+}
+
 u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
 {
     extern int gr_allowed(u32 track, u32 type);
@@ -1079,8 +1087,8 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
      * to the voices still free, keeps the pattern's voice setup and its change notice). From one
      * of these to another, and on a pattern load, the track's VOICES stay as they are */
     /* v0.78 (owner, 2026-11-29: "slice should definitely be locked to one voice"): SLICE (13) too */
-    int heavy = (int)type == 5 || (int)type == 13 || mnm_index((int)type - 4) >= 0;
-    int was_heavy = was == 5 || was == 13 || (was >= 4 && mnm_index(was - 4) >= 0);
+    int heavy = vc_one_voice((int)type);
+    int was_heavy = vc_one_voice(was);
     if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && heavy && !was_heavy) {
         u32 cfg = VC_OF(VC_PATTERN(VC_UI()));
         if (cfg && VC_VOICES(cfg, track) != 1)
