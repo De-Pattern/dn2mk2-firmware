@@ -2315,10 +2315,10 @@ wr_st_spost.:
       DM(0x200ac150) = ASTAT;
       R0 = DM(0x200abe00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d9b;                   // -> wr_st_spost_out.
+      IF EQ JUMP 0xbd5e2b;                   // -> wr_st_spost_out.
       R0 = DM(0x200abf00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5c69;                   // -> wr_st_sp_next0.
+      IF EQ JUMP 0xbd5c8d;                   // -> wr_st_sp_next0.
       R14 = DM(0x200abe50);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -2328,16 +2328,24 @@ wr_st_spost.:
       I4 = R0;                          // L: the voice's block
       R0 = 0x200ac480;
       I1 = R0;                          // R: the slot's block
+      R11 = LSHIFT R14 BY -1;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x257898;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I3 = R13;
-      R0 = DM(0, I3);                   // the track word
+      R0 = DM(0, I3);                   // the word holding the track entry
+      R11 = 1;
+      R11 = R14 AND R11;
+      IF EQ JUMP 0xbd5c37;                   // -> wr_st_sp_even0.
+      R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
+.GLOBAL wr_st_sp_even0.;
+wr_st_sp_even0.:
       R0 = LSHIFT R0 BY 1;              // x 2, its low 16 bits signed (stock: fext se)
       R1 = 0xFFFF;
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5c3a;                   // -> wr_st_sp_pos0.
+      IF EQ JUMP 0xbd5c4a;                   // -> wr_st_sp_pos0.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos0.;
@@ -2346,13 +2354,22 @@ wr_st_sp_pos0.:
       R13 = 0x259fe8;
       R13 = R13 + R0;
       I3 = R13;                         // its track's R half
+      R11 = LSHIFT R14 BY -2;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x2578b8;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I0 = R13;
-      R0 = DM(0, I0);                   // the fade word
+      R0 = DM(0, I0);                   // the word holding the fade byte
+      R11 = 3;
+      R11 = R14 AND R11;
+      R11 = LSHIFT R11 BY 3;
+      R11 = -R11;
+      R0 = LSHIFT R0 BY R11;
+      R11 = 0xFF;
+      R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5c54;                   // -> wr_st_sp_flat0.
+      IF EQ JUMP 0xbd5c78;                   // -> wr_st_sp_flat0.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat0.;
 wr_st_sp_flat0.:
@@ -2370,12 +2387,12 @@ wr_st_sp_s0.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5c59;                   // -> wr_st_sp_s0.
+      IF NE JUMP 0xbd5c7d;                   // -> wr_st_sp_s0.
 .GLOBAL wr_st_sp_next0.;
 wr_st_sp_next0.:
       R0 = DM(0x200abf28);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5ccf;                   // -> wr_st_sp_next1.
+      IF EQ JUMP 0xbd5d17;                   // -> wr_st_sp_next1.
       R14 = DM(0x200abe54);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -2385,16 +2402,24 @@ wr_st_sp_next0.:
       I4 = R0;                          // L: the voice's block
       R0 = 0x200ac500;
       I1 = R0;                          // R: the slot's block
+      R11 = LSHIFT R14 BY -1;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x257898;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I3 = R13;
-      R0 = DM(0, I3);                   // the track word
+      R0 = DM(0, I3);                   // the word holding the track entry
+      R11 = 1;
+      R11 = R14 AND R11;
+      IF EQ JUMP 0xbd5cc1;                   // -> wr_st_sp_even1.
+      R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
+.GLOBAL wr_st_sp_even1.;
+wr_st_sp_even1.:
       R0 = LSHIFT R0 BY 1;              // x 2, its low 16 bits signed (stock: fext se)
       R1 = 0xFFFF;
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5ca0;                   // -> wr_st_sp_pos1.
+      IF EQ JUMP 0xbd5cd4;                   // -> wr_st_sp_pos1.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos1.;
@@ -2403,13 +2428,22 @@ wr_st_sp_pos1.:
       R13 = 0x259fe8;
       R13 = R13 + R0;
       I3 = R13;                         // its track's R half
+      R11 = LSHIFT R14 BY -2;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x2578b8;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I0 = R13;
-      R0 = DM(0, I0);                   // the fade word
+      R0 = DM(0, I0);                   // the word holding the fade byte
+      R11 = 3;
+      R11 = R14 AND R11;
+      R11 = LSHIFT R11 BY 3;
+      R11 = -R11;
+      R0 = LSHIFT R0 BY R11;
+      R11 = 0xFF;
+      R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5cba;                   // -> wr_st_sp_flat1.
+      IF EQ JUMP 0xbd5d02;                   // -> wr_st_sp_flat1.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat1.;
 wr_st_sp_flat1.:
@@ -2427,12 +2461,12 @@ wr_st_sp_s1.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5cbf;                   // -> wr_st_sp_s1.
+      IF NE JUMP 0xbd5d07;                   // -> wr_st_sp_s1.
 .GLOBAL wr_st_sp_next1.;
 wr_st_sp_next1.:
       R0 = DM(0x200abf50);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d35;                   // -> wr_st_sp_next2.
+      IF EQ JUMP 0xbd5da1;                   // -> wr_st_sp_next2.
       R14 = DM(0x200abe58);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -2442,16 +2476,24 @@ wr_st_sp_next1.:
       I4 = R0;                          // L: the voice's block
       R0 = 0x200ac580;
       I1 = R0;                          // R: the slot's block
+      R11 = LSHIFT R14 BY -1;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x257898;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I3 = R13;
-      R0 = DM(0, I3);                   // the track word
+      R0 = DM(0, I3);                   // the word holding the track entry
+      R11 = 1;
+      R11 = R14 AND R11;
+      IF EQ JUMP 0xbd5d4b;                   // -> wr_st_sp_even2.
+      R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
+.GLOBAL wr_st_sp_even2.;
+wr_st_sp_even2.:
       R0 = LSHIFT R0 BY 1;              // x 2, its low 16 bits signed (stock: fext se)
       R1 = 0xFFFF;
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5d06;                   // -> wr_st_sp_pos2.
+      IF EQ JUMP 0xbd5d5e;                   // -> wr_st_sp_pos2.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos2.;
@@ -2460,13 +2502,22 @@ wr_st_sp_pos2.:
       R13 = 0x259fe8;
       R13 = R13 + R0;
       I3 = R13;                         // its track's R half
+      R11 = LSHIFT R14 BY -2;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x2578b8;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I0 = R13;
-      R0 = DM(0, I0);                   // the fade word
+      R0 = DM(0, I0);                   // the word holding the fade byte
+      R11 = 3;
+      R11 = R14 AND R11;
+      R11 = LSHIFT R11 BY 3;
+      R11 = -R11;
+      R0 = LSHIFT R0 BY R11;
+      R11 = 0xFF;
+      R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d20;                   // -> wr_st_sp_flat2.
+      IF EQ JUMP 0xbd5d8c;                   // -> wr_st_sp_flat2.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat2.;
 wr_st_sp_flat2.:
@@ -2484,12 +2535,12 @@ wr_st_sp_s2.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5d25;                   // -> wr_st_sp_s2.
+      IF NE JUMP 0xbd5d91;                   // -> wr_st_sp_s2.
 .GLOBAL wr_st_sp_next2.;
 wr_st_sp_next2.:
       R0 = DM(0x200abf78);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d9b;                   // -> wr_st_sp_next3.
+      IF EQ JUMP 0xbd5e2b;                   // -> wr_st_sp_next3.
       R14 = DM(0x200abe5c);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -2499,16 +2550,24 @@ wr_st_sp_next2.:
       I4 = R0;                          // L: the voice's block
       R0 = 0x200ac600;
       I1 = R0;                          // R: the slot's block
+      R11 = LSHIFT R14 BY -1;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x257898;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I3 = R13;
-      R0 = DM(0, I3);                   // the track word
+      R0 = DM(0, I3);                   // the word holding the track entry
+      R11 = 1;
+      R11 = R14 AND R11;
+      IF EQ JUMP 0xbd5dd5;                   // -> wr_st_sp_even3.
+      R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
+.GLOBAL wr_st_sp_even3.;
+wr_st_sp_even3.:
       R0 = LSHIFT R0 BY 1;              // x 2, its low 16 bits signed (stock: fext se)
       R1 = 0xFFFF;
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5d6c;                   // -> wr_st_sp_pos3.
+      IF EQ JUMP 0xbd5de8;                   // -> wr_st_sp_pos3.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos3.;
@@ -2517,13 +2576,22 @@ wr_st_sp_pos3.:
       R13 = 0x259fe8;
       R13 = R13 + R0;
       I3 = R13;                         // its track's R half
+      R11 = LSHIFT R14 BY -2;
+      R11 = LSHIFT R11 BY 2;
       R13 = 0x2578b8;
-      R13 = R13 + R12;
+      R13 = R13 + R11;
       I0 = R13;
-      R0 = DM(0, I0);                   // the fade word
+      R0 = DM(0, I0);                   // the word holding the fade byte
+      R11 = 3;
+      R11 = R14 AND R11;
+      R11 = LSHIFT R11 BY 3;
+      R11 = -R11;
+      R0 = LSHIFT R0 BY R11;
+      R11 = 0xFF;
+      R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d86;                   // -> wr_st_sp_flat3.
+      IF EQ JUMP 0xbd5e16;                   // -> wr_st_sp_flat3.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat3.;
 wr_st_sp_flat3.:
@@ -2541,7 +2609,7 @@ wr_st_sp_s3.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5d8b;                   // -> wr_st_sp_s3.
+      IF NE JUMP 0xbd5e1b;                   // -> wr_st_sp_s3.
 .GLOBAL wr_st_sp_next3.;
 wr_st_sp_next3.:
 .GLOBAL wr_st_spost_out.;

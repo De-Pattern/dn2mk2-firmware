@@ -2015,7 +2015,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             return f.to_bytes()
         return fb
 
-    def run(words, fmt, cf=0, trig=(1,), frames=None, busy=0):
+    def run(words, fmt, cf=0, trig=(1,), frames=None, busy=0, tracks=None, capture=None, tables=None):
         fb = fb_of(cf, trig, busy)
         nfr = len(kpcm) if frames is None else frames
         tb, mix = [], []
@@ -2029,7 +2029,18 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             for k, w in enumerate((at, nfr, rate_w, fmt)):
                 m2.poke(r.state, dsp.SMP_POOL_DDR + 8 + 4 * k, w)
             if busy and os.environ.get("ST_TRACK"):
-                m2.poke(r.state, ST.VOICE_TRACK + 4 * busy, int(os.environ["ST_TRACK"]))
+                m2.poke(r.state, ST.VOICE_TRACK + 2 * busy, int(os.environ["ST_TRACK"]))
+            # v0.76-t4: voices on tracks of their own (the runner's frames leave every voice on
+            # track 0, which hid t1..t3's track lookup: voice v's track word is at + 2 v)
+            envt = {int(a_): int(b_) for a_, b_ in (x.split(":") for x in os.environ.get("ST_TRACKS", "").split(",") if x)}
+            for a_, w_ in (tables or {}).items():
+                m2.poke(r.state, a_, w_)
+            for x in os.environ.get("ST_POKES", "").split(","):     # dev: raw words (ADDR:VALUE)
+                if x:
+                    a_, b_ = x.split(":")
+                    m2.poke(r.state, int(a_, 0), int(b_, 0))
+            for v_, t_ in {**envt, **(tracks or {})}.items():
+                m2.poke(r.state, ST.VOICE_TRACK + 2 * v_, t_)
         sbuf, ptrs, vblk = [], [], []
 
         anys = []
@@ -2050,10 +2061,10 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             def h(r):
                 if os.environ.get("ST_TRACE") and len(trace) < 400:
                     trace.append((hex(site), {n: hex(m2.word_reg(r, n) & 0xFFFFFFFF) for n in
-                                              ("CURLCNTR", "I0", "I1", "I2", "I3", "I4", "I5", "M4", "M5", "R0", "R1", "R2", "R4", "R8", "R12", "R14", "R15")}))
+                                              ("CURLCNTR", "I0", "I1", "I2", "I3", "I4", "I5", "M4", "M5", "M6", "M7", "R0", "R1", "R2", "R4", "R8", "R12", "R14", "R15")}))
             return h
         hooks = {dsp.PERC_SW: poke,
-                 **({sw: tr(sw) for sw in (0x1C9AF6,)} if os.environ.get("ST_TRACE") else {}),
+                 **({sw: tr(sw) for sw in [int(x, 0) for x in os.environ.get("ST_TRACE_AT", "0x1C9AF6").split(",")]} if os.environ.get("ST_TRACE") else {}),
                  # the pan stage's end (sw 0x1c9b33): each voice's stereo buffer, what the sends and
                  # the main bus read (the runner writes them since G12, sharc_dn2_fixups)
                  0x1C9B33: lambda r: (sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
@@ -2061,7 +2072,14 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                                       vblk.append([[m2.word(r.state, (m2.word(r.state, PAN_BLOCKS + 4 * v) or 0) + 4 * i) or 0
                                                     for i in range(BLOCK)] for v in range(16)])),
                  ST.SUM_POST_SITE + 3: after_sum}
+        cap = {"stock_trk": [], "stock_fade": [], "hook_i3": [], "hook_fade": []}
+        if capture:                          # v0.76-t4: what stock's sum and our sum hook read for each voice
+            hooks[0x1C251A] = lambda r_: cap["stock_trk"].append(m2.word_reg(r_, "R2") & 0xFFFFFFFF)
+            hooks[0x1C2522] = lambda r_: cap["stock_fade"].append(m2.word_reg(r_, "R1") & 0xFFFFFFFF)
+            hooks[capture[0]] = lambda r_: cap["hook_i3"].append(m2.word_reg(r_, "I3") & 0xFFFFFFFF)
+            hooks[capture[1]] = lambda r_: cap["hook_fade"].append(m2.word_reg(r_, "R0") & 0xFFFFFFFF)
         r = run_blocks(init, fb, blocks, extra_hooks=hooks)
+        r["cap"] = cap
         r["sbuf"], r["ptrs"], r["anys"], r["vtrack"] = sbuf, ptrs, anys, vtrack
         r["trace"] = trace
         r["vblk"] = vblk
@@ -2086,6 +2104,14 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         for v in range(16):
             if v != busy and (sb(pr["half"], v, 0) != sb(pr["mono"], v, 0) or sb(pr["half"], v, 32) != sb(pr["mono"], v, 32)):
                 print(f"        voice {v}'s stereo buffer DIFFERS between the stereo and the mono run", flush=True)
+        tbv = lambda r, t, lo: [w[t * 64 + lo + i] for w in r.get("tb", []) for i in range(32)]   # noqa: E731
+        for nm in ("mono", "mono_r", "half"):
+            print(f"        {nm}: nonzero words per track L/R: " + " ".join(
+                f"{t}:{sum(1 for x in tbv(pr[nm], t, 0) if x)}/{sum(1 for x in tbv(pr[nm], t, 32) if x)}" for t in range(16)), flush=True)
+        for t in range(16):
+            if any(tbv(pr["mono"], t, 0)) or any(tbv(pr["half"], t, 32)):
+                print(f"        track {t}: half L == mono L {tbv(pr['half'], t, 0) == tbv(pr['mono'], t, 0)}, half R == mono_r R "
+                      f"{tbv(pr['half'], t, 32) == tbv(pr['mono_r'], t, 32)}, half R == mono R {tbv(pr['half'], t, 32) == tbv(pr['mono'], t, 32)}", flush=True)
         return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
     if os.environ.get("ST_PROBE"):          # a development probe: the busy runs alone, their voices
         busy = int(os.environ["ST_PROBE"])
@@ -2169,6 +2195,44 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     # the note on a high voice. The runner's frame records are per voice (the ColdFire allocates
     # voices), so the ONESHOT is put on record V. t1/t2's hooks took the voice's block from a table
     # that is per voice only for voices 0 and 1: on voice 9 they wrote L into voice 5's block
+    # v0.76-t4 (NiKo and Senpai on t3: voices 9-16 left only, FM voices there cut): the sum hook found
+    # a stereo voice's track at VOICE_TRACK + 4 v and its fade at VOICE_FADE + 4 v; stock reads the
+    # track as 16-bit entry v and the fade as byte v (measured at its loop: I2 += 2, I5 += 1 a voice).
+    # The runner's voices are all on track 0, so it never showed. Here both tables hold a different
+    # value for every voice, a stereo note plays on voice V (0, 5, 9, 15), and what the hook reads for V
+    # (its track's R half, I3; its fade byte) must be what stock's own loop reads for voice V
+    t4_tables = {}
+    for k in range(8):                       # track entries: voice v -> track (v * 5 + 3) % 16
+        lo, hi = (2 * k * 5 + 3) % 16, ((2 * k + 1) * 5 + 3) % 16
+        t4_tables[ST.VOICE_TRACK + 4 * k] = lo | hi << 16
+    for k in range(4):                       # fade bytes: voice v -> 0x40 + v
+        t4_tables[ST.VOICE_FADE + 4 * k] = sum((0x40 + 4 * k + j) << (8 * j) for j in range(4))
+    def sum_hook_sites():
+        """slot 0's sum hook: the instruction after its track's R half is in I3, and after its fade byte"""
+        root = pathlib.Path(__file__).resolve().parents[1] / "csrc/waverider/sharc"
+        d = json.loads((root / "stereo.json").read_text())
+        offs, load = d["instruction_offsets"], d["load_sw"]
+        load = int(load, 0) if isinstance(load, str) else load
+        lines = [ln for ln in (root / "stereo.asm").read_text().splitlines()
+                 if ln.split("//")[0].strip() and not ln.split("//")[0].strip().startswith(".")
+                 and not ln.split("//")[0].strip().endswith(":")]
+        i = next(k for k, ln in enumerate(lines) if "its track's R half" in ln)
+        j = next(k for k, ln in enumerate(lines) if k > i and "the fade byte" in ln and "AND" in ln)
+        return load + offs[i + 1] // 2, load + offs[j + 1] // 2
+    t4_sites = sum_hook_sites()
+    t4 = {}
+    for v in (0, 5, 9, 15):
+        rr = run(st(kpcm, rpcm), SM.FMT_I16S, busy=v, capture=t4_sites, tables=t4_tables)
+        c = rr["cap"]
+        trk = (v * 5 + 3) % 16
+        want_i3 = (ST.TRACK_BUF + 128 + 256 * trk) & 0xFFFFFFFF
+        stock_trk = c["stock_trk"][v] if len(c["stock_trk"]) > v else None
+        stock_fade = c["stock_fade"][v] if len(c["stock_fade"]) > v else None
+        t4[v] = {"ok": rr["ok"], "stock_track_entry": stock_trk, "stock_fade": stock_fade,
+                 "hook_i3": [hex(x) for x in c["hook_i3"][:2]], "want_i3": hex(want_i3),
+                 "hook_fade": c["hook_fade"][:2],
+                 "pass": rr["ok"] and stock_trk == trk and bool(c["hook_i3"]) and all(x == want_i3 for x in c["hook_i3"])
+                         and stock_fade == 0x40 + v and bool(c["hook_fade"]) and all(x == 0x40 + v for x in c["hook_fade"])}
     for hv in HIGH_VOICES:
         runs[f"hi{hv}_mono"] = run(mono(kpcm), SM.FMT_I16, busy=hv)
         runs[f"hi{hv}_mono_r"] = run(mono(rpcm), SM.FMT_I16, busy=hv)
@@ -2199,6 +2263,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     flt = lambda w: struct.unpack("<f", struct.pack("<I", w))[0]                             # noqa: E731
     sb_peak = lambda r, lo_, hi_: max((abs(flt(w[i])) for w in r.get("sbuf", []) for i in range(lo_, hi_)), default=0.0)   # noqa: E731
     canon = [ST.STEREO_BUF + 0x100 * (i // 2) + 0x80 * (i % 2) for i in range(32)]
+    n["t4"] = t4
     n["stereo_buf"] = {"blocks": {k: len(r.get("sbuf", [])) for k, r in runs.items()},
                        "mono_peak_l": sb_peak(m, 0, 32), "mono_peak_r": sb_peak(m, 32, 64),
                        "lonly_peak_l": sb_peak(lo, 0, 32), "lonly_peak_r": sb_peak(lo, 32, 64),
@@ -2221,6 +2286,9 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
     checks = {
+        "v0.76-t4: the sum hook reads a stereo voice's track and fade where stock's own loop reads them "
+        "(voices 0, 5, 9, 15, every voice a different track and fade): its R into that voice's own track":
+            all(x["pass"] for x in t4.values()),
         "v0.76-t3: a stereo note on a high voice (" + ", ".join(map(str, HIGH_VOICES)) + "): its L and R each the "
         "mono sample of that channel, bit for bit, in the sampler and in every track buffer (L halves the "
         "mono run's, R halves the R run's), and every voice's block after the pan stage the mono run's "

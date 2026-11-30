@@ -149,8 +149,14 @@ PANRED = DATA_L2 + 0x4C          # 1: the pan hook sent an R side to PANTMP this
 PANTMP = DATA_L2 + 0x80          # 32 words: stock's own R side of a stereo voice (L x the R gain), dropped
 SUM_POST_SITE, SUM_POST_STOCK = 0x1C2557, "I2 = 0x25b768;"     # the instruction after it
 TRACK_BUF = 0x259F68             # 16 tracks x 64 words
-VOICE_TRACK = 0x257898           # each voice's track word
-VOICE_FADE = 0x2578B8            # each voice's fade word
+VOICE_TRACK = 0x257898           # each voice's track word: voice v at + 2 v (a long word a voice; v0.76-t4)
+VOICE_FADE = 0x2578B8            # each voice's fade word: voice v at + v (v0.76-t4)
+# v0.76-t4 (NiKo and Senpai on t3: a stereo note on voices 9-16 left only, and FM voices there cut):
+# t1..t3 read both at + 4 v. Measured in the runner at stock's sum (sw 0x1c2518/0x1c2520): I2 steps
+# 0x257898, 0x25789a, 0x25789c... (2 a voice), I5 0x2578b8, 0x2578b9... (1 a voice), I4 4 a voice.
+# So + 4 v read voice 2v's track for v 1..7 (right only when those voices share a track) and, for
+# v 8..15, the fade table: R went into another track's R half. The runner hid it: every voice there
+# is on track 0.
 # each voice's block pointer: the table stock's pan stage reads (sw 0x1c9aea: I2 = DM(I3, M5), I3 from
 # 0x254a60 by 4 a voice). v0.76-t3 (a tester on t2: stereo went mono on voices 9-16, and another track
 # could fall silent): t1/t2 read 0x257ea8, which is not a per-voice table when the hooks run (the runner:
@@ -750,10 +756,19 @@ def _sum_hooks(a: _Asm) -> None:
         a.e("I4 = R0;", "L: the voice's block")
         a.e(f"R0 = {RBLK + 4 * BLOCK * sl:#x};")
         a.e("I1 = R0;", "R: the slot's block")
+        # v0.76-t4: voice v's track is the 16-bit entry v at VOICE_TRACK (stock reads it at + 2 v):
+        # the aligned word holding it, its high half for an odd voice
+        a.e("R11 = LSHIFT R14 BY -1;")
+        a.e("R11 = LSHIFT R11 BY 2;")
         a.e(f"R13 = {VOICE_TRACK:#x};")
-        a.e("R13 = R13 + R12;")
+        a.e("R13 = R13 + R11;")
         a.e("I3 = R13;")
-        a.e("R0 = DM(0, I3);", "the track word")
+        a.e("R0 = DM(0, I3);", "the word holding the track entry")
+        a.e("R11 = 1;")
+        a.e("R11 = R14 AND R11;")
+        a.jump("EQ", f"wr_st_sp_even{sl}")
+        a.e("R0 = LSHIFT R0 BY -16;", "an odd voice: the high half")
+        a.label(f"wr_st_sp_even{sl}")
         a.e("R0 = LSHIFT R0 BY 1;", "x 2, its low 16 bits signed (stock: fext se)")
         a.e("R1 = 0xFFFF;")
         a.e("R0 = R0 AND R1;")
@@ -767,10 +782,21 @@ def _sum_hooks(a: _Asm) -> None:
         a.e(f"R13 = {TRACK_BUF + 128:#x};")
         a.e("R13 = R13 + R0;")
         a.e("I3 = R13;", "its track's R half")
+        # v0.76-t4: voice v's fade is byte v at VOICE_FADE (stock reads it at + v): the aligned word
+        # holding it, shifted down by 8 (v & 3), its low byte
+        a.e("R11 = LSHIFT R14 BY -2;")
+        a.e("R11 = LSHIFT R11 BY 2;")
         a.e(f"R13 = {VOICE_FADE:#x};")
-        a.e("R13 = R13 + R12;")
+        a.e("R13 = R13 + R11;")
         a.e("I0 = R13;")
-        a.e("R0 = DM(0, I0);", "the fade word")
+        a.e("R0 = DM(0, I0);", "the word holding the fade byte")
+        a.e("R11 = 3;")
+        a.e("R11 = R14 AND R11;")
+        a.e("R11 = LSHIFT R11 BY 3;")
+        a.e("R11 = -R11;")
+        a.e("R0 = LSHIFT R0 BY R11;")
+        a.e("R11 = 0xFF;")
+        a.e("R0 = R0 AND R11;", "the fade byte")
         a.e("R1 = 0;")
         a.e("R0 = PASS R0;")
         a.jump("EQ", f"wr_st_sp_flat{sl}")
