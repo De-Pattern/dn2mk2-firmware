@@ -2,16 +2,16 @@
  "gates": [
   {
    "label": "kittito v0.646 \u00b7 ColdFire steps",
-   "done": 20,
+   "done": 22,
    "total": 0,
    "last": [
-    "routed FX chains",
-    "the Digitakt's sample machines into MnM Reverb, routed and in their own slot (SHARC)",
-    "routed FX chains in a fuller project"
+    "routed FX chains in a fuller project",
+    "SAMP kept across sample machines (ColdFire)",
+    "FUNC + turn (ColdFire)"
    ],
    "state": "run",
-   "frac": 0.5,
-   "status": "running: keepsamp"
+   "frac": 0.55,
+   "status": "running: aniz_check"
   },
   {
    "label": "v0.78 \u00b7 steps on both processors",
@@ -28,5 +28,5 @@
   }
  ],
  "note": "kittito's v0.646 moved ahead (owner: post it asap): his gate's machine sweep now keeps each part's pass, so it resumes across jobs. v0.78: ColdFire steps paused (47 passed, kept), steps on both processors running. v0.76-t3 (TEST): stereo code cuts voices on 9-16; a new check comes next.",
- "updated": "2026-11-30T14:17:21+00:00"
+ "updated": "2026-11-30T14:20:24+00:00"
 }
