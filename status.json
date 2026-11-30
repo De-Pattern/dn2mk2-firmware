@@ -15,18 +15,18 @@
   },
   {
    "label": "v0.76-t3 TEST build \u00b7 MUTE on both processors",
-   "done": 15,
+   "done": 16,
    "total": 0,
    "last": [
     "ColdFire",
-    "ColdFire",
-    "Overbridge's code untouched"
+    "Overbridge's code untouched",
+    "FLEX MUTE SRC"
    ],
-   "state": "run",
-   "frac": 0.375,
-   "status": "running: mute"
+   "state": "ok",
+   "frac": 1,
+   "status": "finished (partial run: passes recorded)"
   }
  ],
  "note": "v0.77 LIGHTER released. v0.76-t3 (TEST build, the stereo voice 9-16 fix): the DSP runner and every step on both processors but MUTE passed; MUTE and the last ColdFire steps now, then the full gate.",
- "updated": "2026-11-30T01:42:03+00:00"
+ "updated": "2026-11-30T01:48:06+00:00"
 }
