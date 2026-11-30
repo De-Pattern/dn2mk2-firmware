@@ -1,21 +1,21 @@
 {
- "updated": "2026-11-30T23:12:31+00:00",
+ "updated": "2026-11-30T23:14:42+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
  "gates": [
   {
    "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 60,
+   "done": 61,
    "total": 75,
-   "frac": 0.8,
-   "status": "running: fuzz_ui",
+   "frac": 0.813,
+   "status": "running: seq_load",
    "state": "run",
    "last": [
-    "per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each p",
     "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20458",
     "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
-    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his"
+    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an"
    ],
-   "log_written": "17:52"
+   "log_written": "18:13"
   }
  ]
 }
