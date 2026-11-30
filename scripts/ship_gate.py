@@ -1941,14 +1941,15 @@ def main() -> int:
                   f"func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0,call:{rv:#x}:1")
             vb = (f"wait:3,poke:{ty:#x}:06,wait:4,tap:2,wait:6,call:{rv:#x}:0,call:{sv:#x}:long@{cs:#x}:0:3,"
                   f"call:{rv:#x}:0,func-src,wait:20,down,wait:4,yes,wait:20,types,call:{rv:#x}:0")
-            # Run C (v0.78, owner 2026-11-29): track 1 from REPITCH (11) to SLICE (13): DYN before, 1 after.
-            # MACHINE SEL's cursor does not open on the track's own machine in the sample column (from
-            # REPITCH, DOWN landed on GRID; from GRID, on MIDI), so SLICE is reached as the machine sweep
-            # reaches every machine: UP to the top, then DOWN to SLICE's place in the list (dividers skipped)
+            # Run C (v0.78, owner 2026-11-29): track 1 from a stock machine (3, as run A) to SLICE (13): DYN
+            # before, 1 after. Opened on a sample machine, MACHINE SEL shows a different list (from REPITCH,
+            # DOWN landed on GRID, from GRID on MIDI, and UP to the top then DOWN 17 on MIDI), so SLICE is
+            # reached from a stock machine as the machine sweep reaches every machine: UP to the top, then
+            # DOWN to SLICE's place in the list (dividers skipped)
             from dnfw.waverider import coldfire as _cfw          # noqa: PLC0415
             _order = list(_cfw.LIST_NEW)
             _keys = ",".join(["up"] * (len(_order) + 4) + ["down"] * _order.index(13))
-            vc = (f"wait:3,poke:{ty:#x}:0b,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
+            vc = (f"wait:3,poke:{ty:#x}:03,wait:4,tap:2,wait:6,call:{rv:#x}:0,"
                   f"func-src,wait:20,{_keys},wait:4,yes,wait:20,types,call:{rv:#x}:0")
             vjs = {k: work / f"voices1{k}.json" for k in "abc"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
@@ -1970,7 +1971,7 @@ def main() -> int:
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: a REPITCH track on DYN": cc[0] == 0,
+                         "C: a stock-machine track on DYN": cc[0] == 0,
                          "C: MACHINE SEL to SLICE, then VOICES 1": tc == 13 and cc[1] == 1}
                 good = all(facts.values())
                 return good, ("a track switched to PERC or SLICE starts on VOICES 1 (track 2 untouched); a "
