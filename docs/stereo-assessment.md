@@ -451,3 +451,15 @@ against the same trace and are stock's own per-voice reads.
 per voice): L and R each bit for bit the mono sample of that channel, every track buffer's L half
 the mono run's and R half the R run's, and **every voice's block after the pan stage** the mono
 run's. t2's code fails it (voice 5's block changed, voice 9's wrong).
+
+## Stereo combs: first measurement (2026-12-01)
+
+`0xb81526` (the comb filters, sw 0x1c9c08) traced over `step_stereo`'s comb runs (4 blocks each,
+voice 0, `$SP/comb_foot.py`): 8 calls, R4 = 0x253a60 (voice 0's comb state), R8 the voice's block
+in (32 words), R12 its own output buffer (32 words, which the body then mixes in at sw
+0x1c9c12..0x1c9c44). Per call it reads the state between R4+0x24 and R4+0x14c (about 0x130 bytes)
+and writes only R4+0x24..0x28; it reads and writes four regions of about 0x74 bytes at
+0x2ff9b0, 0x2ffad0, 0x2ffbf0 and 0x2ffd10 (stride 0x120). Open: whether those four regions are
+the delay lines (four comb taps) or scratch, whether they are per voice, and how far they reach at a
+low FREQ (a long delay) -- the next probe runs voices 0, 5, 9 and 15 at the lowest and highest
+FREQ. If per voice and this small, an R copy for four stereo slots is a few KB, within the L2 room.
