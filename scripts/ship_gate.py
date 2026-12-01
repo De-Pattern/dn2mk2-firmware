@@ -1667,7 +1667,10 @@ def main() -> int:
                     ns += [f"poke:{cur:#x}:00000000", "wait:3", "turn:3:1", "wait:3"] + snap_                     # 22: pushed, two detents
                     ns += ["press:44", "wait:3", "release:44", "wait:4", mem(lay["smp_fb_open"]), mem(lay["smp_fb_store"]),
                            mem(lay["smp_fb_folder"]), "png:n1"]
-                    ns += ["right", "wait:4"] + clock(20000) + ["press:14", "wait:4"] + clock(20700) + clock(20850) + clock(21000) + [
+                    # (v0.79: the menu's first press can take ~10 M instructions to be read after the menu opens --
+                    # v0.79's SMP tag gone moved it past the old wait:4 -- so the press is read before the
+                    # clock runs on; the repeat's own timing is still what is checked)
+                    ns += ["right", "wait:4"] + clock(20000) + ["press:14", "wait:16"] + clock(20700) + clock(20850) + clock(21000) + [
                            "release:14", "wait:3", mem(mcur), mem(lay["smp_fb_menu"]),
                            "png:n2", "no", "wait:4", "no", "wait:4", mem(lay["smp_fb_folder"]), mem(lay["smp_fb_open"])]
                     # v0.41: in INCOMING with the cursor on its first row, encoder A jittering (+1, -1,
@@ -1681,8 +1684,13 @@ def main() -> int:
                     for _ in range(6):
                         ns += ["spin:0:1", mem(cur), "spin:0:-1", mem(cur)]
                     ns += ["png:n4"]
-                    ns += ["spin:5:1", mem(cur), "spin:5:1", mem(cur), "spin:5:1", mem(cur),
-                           "spin:5:-1", mem(cur), "spin:5:-1", mem(cur), "spin:5:-1", mem(cur)]
+                    # (v0.79: a hand's pace, a detent every ~0.25 s: the clock on and ~60 M instructions
+                    # between detents, as the 250 MHz ColdFire would run. Spun 40 ms apart, as before, the
+                    # panel's own speed-up could take two detents as more or merge them, and whether it
+                    # did moved with how long the build's code took -- v0.78 itself failed this fact
+                    # once the steps before it took longer)
+                    for k, d in enumerate((1, 1, 1, -1, -1, -1)):
+                        ns += clock(30000 + 400 * k) + [f"spin:5:{d}", "wait:50", mem(cur)]
                     njs = work / "drivenav.json"
                     n_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                              "--snapshot", snap, "--steps", ",".join(ns), "--png-dir", work / "drivenav", "--json", njs]
