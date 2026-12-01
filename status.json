@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T03:34:43+00:00",
+ "updated": "2026-12-01T03:37:05+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t4, source 5324ef6).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 28,
    "total": 75,
    "frac": 0.373,
-   "status": "running: waverider_menu",
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
     "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
@@ -15,7 +15,7 @@
     "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
     "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
    ],
-   "log_written": "22:33"
+   "log_written": "22:35"
   }
  ]
 }
