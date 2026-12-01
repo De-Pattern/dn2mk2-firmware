@@ -506,3 +506,12 @@ In order:
 4. Audit every per-voice address in stereo.py against the stock instruction that steps it over all
    sixteen voices (one table here); `_pre_hook` to save and restore the one STEREO_PTR entry it
    changes instead of writing all sixteen from a formula.
+
+**QA's check run on t4 (ST_FMPROBE=9 and =15, R = -L/2):** the voice's stereo buffer is right
+(L == the mono run's, R == the mono R run's), and every track buffer "matches" -- but the track
+buffers match for **both** mono samples: track 0's R half is the same whether the voice plays L's
+sample or R's. So the high voice contributes nothing to the track buffers in the runner (the
+FM voices below it are all that track 0 holds). Every track-buffer check on voices 9 and 15 since
+t3 was vacuous: it could not have failed. This is the blind spot. Next: find what gives a voice
+above 8 its level in the sum on the unit (the ColdFire's allocation writes, absent from the
+runner's frames), model it, and require t4 to fail before any fix.
