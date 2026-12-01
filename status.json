@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T04:02:39+00:00",
+ "updated": "2026-12-01T04:05:04+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t4, source 5324ef6).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 37,
    "total": 75,
    "frac": 0.493,
-   "status": "running: sharc_waverider_m5",
+   "status": "running: machine_sweep",
    "state": "run",
    "last": [
     "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N",
@@ -15,7 +15,7 @@
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t"
    ],
-   "log_written": "23:01"
+   "log_written": "23:02"
   }
  ]
 }
