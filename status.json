@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T03:08:46+00:00",
+ "updated": "2026-12-01T03:10:02+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 2bd33f5).",
  "gates": [
   {
@@ -7,15 +7,15 @@
    "done": 40,
    "total": 75,
    "frac": 0.533,
-   "status": "running: waverider_menu",
-   "state": "run",
+   "status": "FAILED: +DRIVE keys and long names (ColdFire): {'held DOWN in the action menu steps on': Fa",
+   "state": "bad",
    "last": [
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
     "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
     "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued"
    ],
-   "log_written": "22:06"
+   "log_written": "22:10"
   }
  ]
 }
