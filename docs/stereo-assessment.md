@@ -528,3 +528,15 @@ voices 0..7 reach the sum; on the unit, voices 9..16 reach it by that other rout
 hooks touch. Next: find the writer of those words (a static search over section 7 and the
 ColdFire's DSP commands), model it so the runner sums all sixteen, then t1..t4 must fail a check
 reading the right output for a stereo voice 9..16 with R != L.
+
+**Stock's sum loop setup** (sw 0x1c2509..): `I5 = 0x2578b8` (fade bytes), `I2 = 0x257898` (track
+entries), `I4 = 0x257ea8` (block pointers), loop count 16. With the runner's table
+`[v0, v1, 0, 0, v2, v3, 0, 0, ...]` read a word per pass, passes 0, 1, 4, 5, 8, 9, 12, 13 get voices
+0..7 and passes 2, 3, 6, 7, 10, 11, 14, 15 get a null block. The reading that fits: the table is
+filled in pairs from two groups of eight, `{a, a+1, b, b+1}`, the second group (voices 8..15) never
+filled in the runner. If so, the sum's pass number is not the voice number for most voices, and
+the track entry / fade byte our sum hook reads for voice v (entry v) may belong to another voice --
+which the runner cannot show, its tracks and fades all zero. A static search found no immediate
+writer of the table: it is filled at boot, or by computed addresses, or from outside the DSP.
+Settled only on the unit: a diagnostic build (QA B) that dumps `0x257898..0x2578c8`,
+`0x257ea8..0x257ee8` and `0x254a60..0x254aa0` while a sample plays on voice 9+.
