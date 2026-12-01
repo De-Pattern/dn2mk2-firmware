@@ -476,3 +476,15 @@ the +DRIVE preview retrigger (M3); B10; the Monomachine tables to L2.
 5. A trig held and SAMP turned: no list with full names (the DT2's preset pool / preset locks). Owner:
    presets for sample machines later, if not risky or costly in CPU.
 6. A browser like the DT2's, with RAM use shown; assigning samples to banks.
+
+## Requests, 2026-12-01 (owner: "add that to the list")
+
+1. **Save or export a project with its samples, as the Digitakt does.** Asked on Discord. Today (v0.38+)
+   each project keeps its own sample pool on the unit (PROJECT RAM is per project, saved as it changes,
+   power-loss safe; SAVE PROJECT AS takes it along: `pools.c`, "the pool stays, and is the new slot's").
+   But the audio lives in the mod's +Drive region, not in the stock project, so an Elektron Transfer
+   project backup carries no samples. What would close it: an export of a project with its pool's samples
+   (names, slots and banks, slice tables) from DN2 Sample Import to the computer, and the matching import
+   that puts them back into the same slots of a chosen project. To decide first: a file format (a folder
+   of WAVs plus a manifest, or one archive), and whether it rides on the existing link commands (the
+   library's reads) or needs new ones.
