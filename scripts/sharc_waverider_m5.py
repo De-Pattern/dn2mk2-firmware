@@ -112,7 +112,7 @@ class Image:
 def snapshot_path(dk, stock: bytes, work: pathlib.Path) -> pathlib.Path:
     reader, _, _ = m1.reader_code(False, work)
     m2mach = m2.Machine(dk, stock, reader, testtable.table())
-    snap = OUT / f"m2_init_{m2mach.sha[:12]}.snap"
+    snap = OUT / f"m2_init_{m2mach.sha[:12]}{fx.SNAP_TAG}.snap"
     if not snap.exists():
         raise SystemExit(f"{snap.name} missing: run scripts/sharc_waverider_voice.py once "
                          "(it builds and caches the engine-init snapshot, ~18 min)")
