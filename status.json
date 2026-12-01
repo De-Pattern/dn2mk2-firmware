@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T11:08:07+00:00",
+ "updated": "2026-12-01T11:10:26+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 39837a9).",
  "gates": [
   {
    "label": "v0.79 \u00b7 full gate (laptop)",
-   "done": 42,
+   "done": 43,
    "total": 75,
-   "frac": 0.56,
-   "status": "running: slides",
+   "frac": 0.573,
+   "status": "running: flexcore",
    "state": "run",
    "last": [
-    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
     "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued",
     "+DRIVE keys and long names (ColdFire): held arrows repeat in the list and the action menu, FUNC + DOWN ",
-    "DIRECT JUMP (ColdFire): off and a program-change cue: stock's state every tick; on: switched 2 tick(s) "
+    "DIRECT JUMP (ColdFire): off and a program-change cue: stock's state every tick; on: switched 2 tick(s) ",
+    "parameter slides (ColdFire): SLIDE on: FREQ and FDBK ramp over 278 frames (1 step at 81 BPM), exact, la"
    ],
-   "log_written": "05:55"
+   "log_written": "06:08"
   }
  ]
 }
