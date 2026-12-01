@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T10:42:19+00:00",
+ "updated": "2026-12-01T10:44:40+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 39837a9).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued",
     "+DRIVE keys and long names (ColdFire): held arrows repeat in the list and the action menu, FUNC + DOWN "
    ],
-   "log_written": "05:42"
+   "log_written": "05:44"
   }
  ]
 }
