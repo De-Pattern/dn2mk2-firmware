@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T09:00:13+00:00",
+ "updated": "2026-12-01T09:02:33+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t4, source 5324ef6).",
  "gates": [
   {
    "label": "v0.76-t4 \u00b7 full gate (laptop)",
-   "done": 61,
+   "done": 62,
    "total": 75,
-   "frac": 0.813,
-   "status": "running: fine_knob",
+   "frac": 0.827,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled): on the Co",
     "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled): on the ColdF",
     "stereo: a stereo note is its L and R halves, on both processors (coupled): on the ColdFire and the DSP ",
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire): 27/27 passed: STRT/LEN/LOOP carry FREQ's fine"
+    "STRT/LEN/LOOP fine records swapped in and out (ColdFire): 27/27 passed: STRT/LEN/LOOP carry FREQ's fine",
+    "STRT's knob against stock's fine FREQ (ColdFire): 1/1 cases; every knob step whose inputs a stock FREQ "
    ],
-   "log_written": "03:50"
+   "log_written": "04:02"
   }
  ]
 }
