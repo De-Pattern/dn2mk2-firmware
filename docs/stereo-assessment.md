@@ -473,3 +473,13 @@ the DSP's stack. So a right-side pass needs, per stereo slot, R's own copy of th
 output buffer of 32 words for R; then the body's mix (sw 0x1c9c12..0x1c9c44) done again for R's
 block. Memory is no limit (about 0x90 bytes a slot); the cost is the comb run twice for a stereo
 voice, and the mix to repeat. Still to confirm: the comb state's stride per voice (voices 5, 9, 15).
+
+**The comb's mix (sw 0x1c9c05..0x1c9c44), first read:** R12 is set from DM 0x4e02 (the comb's own
+output buffer) just before the call at 0x1c9c08; after it, 0x1c9c12 reloads the same DM 0x4e02 and
+a short loop (8a_rel back-jumps at 0x1c9c1a and 0x1c9c3f, a 12a counter at 0x1c9c2d) adds that buffer
+into the voice's block with a gain read through I1/I5. Plan for the right side: one wrapper over
+the whole span (0x1c9c05 to 0x1c9c44), not just the call -- the span re-run for R with R's two
+state words swapped in, R's block in place of L's and a 32-word R output buffer in place of DM
+0x4e02's, its relative jumps relocated into the wrapper's copy. Then the MONO fallback for combs
+goes, and the runner's stereo step adds: comb on a stereo note with R = L bit for bit the mono
+run, R silent leaves L exact and R's comb output differs, every other voice untouched.
