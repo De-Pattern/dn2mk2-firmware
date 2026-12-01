@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T16:18:32+00:00",
+ "updated": "2026-12-01T16:19:28+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 39837a9).",
  "gates": [
   {
    "label": "v0.79 \u00b7 full gate (laptop)",
-   "done": 71,
+   "done": 73,
    "total": 75,
-   "frac": 0.947,
-   "status": "running: waverider_menu",
-   "state": "run",
+   "frac": 0.973,
+   "status": "CLEARED TO FLASH",
+   "state": "ok",
    "last": [
-    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
-    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
     "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0",
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an"
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an",
+    "sample link, dead link (ColdFire): dead (nothing gets through): the RAM check gives up after four secon",
+    "SHARC runner: wipe: all steps PASS, incl. types 0-4 bit-identical to stock [reused: no input changed]; "
    ],
-   "log_written": "11:17"
+   "log_written": "11:19"
   }
  ]
 }
