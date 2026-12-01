@@ -47,6 +47,9 @@ u32 dg_fetches D = 0, dg_wholes D = 0;
 
 static u32 w(int k) { return k >= 0 && k < (int)DG_N ? dg_show[k] : 0u; }
 static u32 h16(int k) { return (w(1 + k / 2) >> (16 * (k & 1))) & 0xFFFFu; }       /* track entry k */
+/* a held peak for the screen (x x x 1e10): as it is below 100000, then thousands (k), then millions (M) */
+static int pk(int k) { u32 v = w(k); return v < 100000u ? (int)v : v < 100000000u ? (int)(v / 1000u) : (int)(v / 1000000u); }
+static const char *pkk(int k) { u32 v = w(k); return v < 100000u ? "" : v < 100000000u ? "k" : "M"; }
 static u32 b8(int k) { return (w(9 + k / 4) >> (8 * (k & 3))) & 0xFFu; }          /* fade byte k */
 
 int dg_visible(void) { return dg_up; }
@@ -130,8 +133,8 @@ void dg_draw(void *c)
     case 3:                                      /* the stereo slots */
         TEXT(c, FONT, 2, Y(0), LEFT, "4 SLOTS ANY %d #%d", (int)w(45), (int)(w(0) & 0xFFFF));
         for (int sl = 0; sl < 4; sl++)
-            TEXT(c, FONT, 2, Y(1 + sl), LEFT, "S%d V%d %s M%d R%d", sl, (int)w(46 + sl) + 1,
-                 w(50 + sl) ? "ON " : "off", (int)w(54 + sl), (int)w(186 + sl));
+            TEXT(c, FONT, 2, Y(1 + sl), LEFT, "S%d V%d %s M%d R%d%s", sl, (int)w(46 + sl) + 1,
+                 w(50 + sl) ? "ON " : "off", (int)w(54 + sl), pk(186 + sl), pkk(186 + sl));
         break;
     default:                                     /* every voice's stereo buffer, L and R */
     {
@@ -140,8 +143,8 @@ void dg_draw(void *c)
         for (int r = 0; r < 8; r++) {
             int v = v0 + r;
             TEXT(c, FONT, 2, Y7(1 + r), LEFT, "V%d", v + 1);
-            TEXT(c, FONT, 24, Y7(1 + r), LEFT, "L %d", (int)w(198 + 2 * v));
-            TEXT(c, FONT, 76, Y7(1 + r), LEFT, "R %d", (int)w(199 + 2 * v));
+            TEXT(c, FONT, 24, Y7(1 + r), LEFT, "L %d%s", pk(198 + 2 * v), pkk(198 + 2 * v));
+            TEXT(c, FONT, 76, Y7(1 + r), LEFT, "R %d%s", pk(199 + 2 * v), pkk(199 + 2 * v));
         }
         break;
     }
