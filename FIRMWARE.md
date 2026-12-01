@@ -34,9 +34,10 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
 | v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
-| v0.76-t4 (TEST) | 2026-12-01 | TEST build: **stereo on voices 9-16, for real** (fixes t3: the stereo code read the wrong voice's track and fade, so stereo could still go mono or come out on another track as voices were stolen and reused). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.78 is out on the release line) | `builds/test/v0.76-t4-STEREO/` | yes |
+| v0.76-t4 (TEST) | 2026-12-01 | TEST build: **stereo on voices 9-16** -- NOT fixed on the unit: voices 9-16 still play L only (a tester, 2026-12-01; being measured). (t4 changed t3's sum hook: the stereo code read the wrong voice's track and fade, so stereo could still go mono or come out on another track as voices were stolen and reused). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.78 is out on the release line) | `builds/test/v0.76-t4-STEREO/` | yes |
 | v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
@@ -121,6 +122,49 @@ Every flash, every version:
 
 ---
 
+## v0.79 — MOVES (move samples and folders on the +Drive; no mod screen over a stock dialog)
+
+`DN2mod_v0.79_MOVES_OS1.11.syx`
+sha256 `10559a825030ec324c0fb9a57a2e57c17f46c66b5480d7c5860cf1f4d94510f2`
+Gate: CLEARED TO FLASH, 2026-12-01 (every step, incl. the new dialogs step: no mod screen drawn over a stock question, progress or message box; the sample library's MOVE checks: a sample into a folder, a folder with all inside it into another or to the top, every refusal, six levels deep, one sector written, read back; oksami's interrupt fast-path checks; passes reused only where every input was byte-identical). Source: commit `39837a9` (branch `v079`; on the owner's laptop runner).
+
+v0.78 ONEVOICE, plus:
+
+**Move samples and folders** (owner). The Sample Import page on the patcher site can now move
+samples and folders on the +Drive: drag onto a folder or onto the path at the top, or tick and use
+**Move to…**. A folder moves with everything inside it, sub-folders too, into another folder or to
+the top. The instrument refuses a move that would put a folder inside itself, go deeper than six
+levels, or clash with a name already there, and nothing is changed when it refuses. The page shows
+these controls only on v0.79 or later (link 8). The computer's own samples now show in their
+folders too, opening and closing like Elektron Transfer's.
+
+**No mod screen over a stock dialog** (an idea from w0ts's DN2 Wishes fork). When the Digitone
+asks a question, shows progress or a message, the mod's own pages now stay out of the way; before,
+only the NAME screen did.
+
+**Lighter interrupt work** (oksami, PR #6). The slide and record locks are found in one scan of a
+trig's locks instead of three, and PERFORM and microtuning skip their per-frame work when nothing is
+active.
+
+**Smaller things**
+- The SMP tag on a sample machine's track box is gone; stock's SYN shows (owner).
+
+**Tests**
+1. The regression check (top of this file).
+2. Sample Import: move a sample into a folder, then a folder with a sub-folder into another
+   folder, then back to the top. Check on the Digitone that the samples are where the page says
+   and still load.
+3. Try to move a folder into its own sub-folder: refused, nothing changes.
+4. SAVE PROJECT AS and a sample LOAD while on a mod page: the stock question and progress boxes
+   show clean, nothing of the mod's page drawn over them.
+5. PERFORM macros, microtuning and slides/REC locks behave as on v0.78.
+
+**Known issues**
+- On a mod page, stock's "KB Octave" pop-up (KEYBOARD, or UP in KEYBOARD mode) is drawn under the
+  mod's page, so you don't see it; the octave still changes. Planned for v0.80.
+- Stereo samples are only in the TEST builds (v0.76-t4), not here; on voices 9-16 they still play left only (being measured).
+- Everything listed for v0.78.
+
 ## v0.78 — ONEVOICE (PERC, SLICE and Monomachine tracks start on one voice)
 
 `DN2mod_v0.78_ONEVOICE_OS1.11.syx`
@@ -147,7 +191,7 @@ pattern keeps what it was saved with.
 
 **Known issues**
 - A 1.11 build. Use 1.11 builds.
-- Stereo samples are only in the TEST builds (v0.76-t4), not here.
+- Stereo samples are only in the TEST builds (v0.76-t4), not here; on voices 9-16 they still play left only (being measured).
 - Everything listed for v0.77.
 
 ## v0.77 — LIGHTER (less ColdFire work every audio frame)
@@ -185,6 +229,12 @@ the DSP code is the same as v0.76's.
 `DN2mod_v0.76-t4_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t4-STEREO/`)
 sha256 `8b56717f3689453ef74a018bb066888aa32b84e6eaaf1a742225695d2f6ea229`
 Gate: CLEARED TO FLASH, 2026-12-01 (every step, incl. the new check that the stereo code reads each voice's track and fade exactly where the DSP's own mixing loop reads them, on voices 0, 5, 9 and 15 with every voice on a different track; t3 fails that check, t4 passes; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `5324ef6` (branch `stereo-merge`).
+
+**Known issue, found after release (2026-12-01): t4 does not fix voices 9-16.** On the unit a stereo
+sample there still plays the left channel only, on the main out and the track outputs; alone on a
+high voice it plays the mono mix. The emulator checks below could not show it (in the emulator a
+voice above 8 never reaches the track mix). No new stereo test build until the cause is measured on
+a unit and reproduced in the emulator.
 
 **A test build.** v0.76-t3 with one fix. Replaces v0.76-t3.
 
