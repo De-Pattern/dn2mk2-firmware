@@ -74,6 +74,7 @@ typedef signed char s8;
 #define SET_MAGIC 0x444E3253u                                   /* 'DN2S': the mod's settings */
 #define SET_VERSION 1u
 #define SET_JUMP 1u                                             /* flags bit 0: DIRECT JUMP on */
+#define SET_AUTOPV 2u                                           /* v0.80: bit 1, the browser's AUTO-PREVIEW */
 _Static_assert(SET_SECTOR >= POOL_STORE_END && SET_SECTOR < LIB_SECTOR && SET_SECTOR >= STOCK_STORE_END,
                "the settings sector lies in our region, between the pool's image and the library");
 
@@ -91,6 +92,16 @@ int jmp_loaded __attribute__((section(".data"))) = 0;     /* the sector read (or
 u8 jmp_dirty __attribute__((section(".data"))) = 0;       /* to be written */
 u32 jmp_reads __attribute__((section(".data"))) = 0;      /* sectors read / written, for the check */
 u32 jmp_writes __attribute__((section(".data"))) = 0;
+static u32 set_changed __attribute__((section(".data"))) = 0;   /* v0.80: bits changed here before the sector was read */
+extern u8 smp_autopv;                                     /* (csrc/sampler/rec.c) */
+
+/* v0.80: a setting changed elsewhere (AUTO-PREVIEW): written with the rest; changed before the
+ * sector is read, the read keeps it and takes only the others */
+void jmp_set_changed(u32 bit)
+{
+    set_changed |= bit;
+    jmp_dirty = 1;
+}
 static u32 sector[128] __attribute__((section(".data")));
 
 static int set_ok(void)
@@ -115,10 +126,14 @@ void jmp_poll(void)
         return;
     if (!jmp_loaded) {
         jmp_loaded = 1;
-        if (!jmp_dirty && BLK_READ(SET_SECTOR, 512u, sector) == 0) {
+        if ((!jmp_dirty || set_changed) && BLK_READ(SET_SECTOR, 512u, sector) == 0) {
             jmp_reads++;
-            if (sector[0] == SET_MAGIC && sector[1] == SET_VERSION && sector[3] == set_check(sector))
-                jmp_on = (sector[2] & SET_JUMP) != 0;
+            if (sector[0] == SET_MAGIC && sector[1] == SET_VERSION && sector[3] == set_check(sector)) {
+                if (!jmp_dirty || (set_changed & SET_JUMP) == 0)
+                    jmp_on = (sector[2] & SET_JUMP) != 0;
+                if ((set_changed & SET_AUTOPV) == 0)
+                    smp_autopv = (sector[2] & SET_AUTOPV) != 0;
+            }
         }
     }
     extern int smp_er_lock;                     /* v0.39: ERASE MOD DATA (erase.c): nothing written */
@@ -128,7 +143,7 @@ void jmp_poll(void)
             sector[k] = 0;
         sector[0] = SET_MAGIC;
         sector[1] = SET_VERSION;
-        sector[2] = jmp_on ? SET_JUMP : 0;
+        sector[2] = (jmp_on ? SET_JUMP : 0) | (smp_autopv ? SET_AUTOPV : 0);
         sector[3] = set_check(sector);
         if (BLK_WRITE(SET_SECTOR, 512u, sector) == 0)
             jmp_writes++;
@@ -171,7 +186,7 @@ int jmp_key(void *view, void *ev)
     if ((code == K_YES || code == K_NO) && EV_PRESSED(ev) && !EV_FUNC(ev)
         && KEY_HELD(K_PTN) && !KEY_HELD(K_FUNC)) {
         jmp_on = code == K_YES;
-        jmp_dirty = 1;
+        jmp_set_changed(SET_JUMP);
         say(view, jmp_on ? "DIRECT JUMP ON" : "DIRECT JUMP OFF");
         return 1;
     }

@@ -28,7 +28,8 @@ steps since) wrapped by its new length. Scenarios:
 - `pc`: the setting on, A02 cued through the sequencer's cue routine directly (0x400d93f0,
   as program changes, chains and songs cue): stock's timing.
 - `persist`: PTN + YES, then a power-on (the setting's RAM back to its boot values; the UI
-  reads the sector); PTN + NO, a power-on again.
+  reads the sector); PTN + NO, a power-on again. v0.80: then a sector with AUTO-PREVIEW on too
+  (flags bit 1): a power-on reads both, and PTN + NO writes DIRECT JUMP off keeping that bit.
 - `rapid` (v0.40, the owner's "works ~70% of the time, not when rapid-fired"): the setting on,
   four patterns (A01 16 steps, A02 12, A03 7 at 2x, A04 5), cued one after another, each a
   given number of ISR entries after the previous switch (0, 1, 2 ... 47, then 60, 72, 95: every
@@ -114,7 +115,7 @@ def main() -> int:
                 m.write(va, blob)
         sys.path.insert(0, str(HERE.parent / "src"))
         lay = json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
-        syms = {k: v for k, v in lay.items() if k.startswith("jmp_")}
+        syms = {k: v for k, v in lay.items() if k.startswith("jmp_") or k == "smp_autopv"}
     m.flush()
 
     # the +Drive: served here (the emulator's device is 15 MB and reads zeros)
@@ -271,9 +272,26 @@ def main() -> int:
         panel.settle(5_000_000)
         out.update(on_after_no=sym("jmp_on"), sector_after_no=sector())
         out["after_boot_2"] = boot()
+        ap_ok = True
+        if "smp_autopv" in syms:
+            # v0.80: the browser's AUTO-PREVIEW shares the sector (flags bit 1). A sector with both on
+            # (as v0.80 writes it): a power-on reads both; PTN + NO then writes DIRECT JUMP off and
+            # keeps AUTO-PREVIEW's bit
+            words = [0x444E3253, 1, 3]
+            words.append((~words[0] ^ words[1] ^ words[2]) & 0xFFFFFFFF)
+            disk[SET_SECTOR] = struct.pack(">4I", *words) + bytes(512 - 16)
+            m.write(syms["smp_autopv"], b"\0")
+            boot()
+            out["ap_jump_after_boot"] = sym("jmp_on")
+            out["ap_after_boot"] = sym("smp_autopv")
+            press_with_ptn(NO, "ptn_no_ap")
+            panel.settle(5_000_000)
+            out.update(ap_on_after_no=sym("smp_autopv"), ap_sector_after_no=sector())
+            ap_ok = (out["ap_after_boot"] == 1 and out["ap_jump_after_boot"] == 1 and out["ap_on_after_no"] == 1
+                     and (out["ap_sector_after_no"] or "").startswith("444e32530000000100000002"))
         out["writes"] = [f"{s:#x}" for s in io["writes"]]
         out["reads"] = [f"{s:#x}" for s in io["reads"]]
-        out["ok"] = (out["on"] == 1 and out["after_boot_1"] == 1 and out["on_after_no"] == 0
+        out["ok"] = (ap_ok and out["on"] == 1 and out["after_boot_1"] == 1 and out["on_after_no"] == 0
                      and out["after_boot_2"] == 0 and set(io["writes"]) == {SET_SECTOR}
                      and set(io["reads"]) <= {SET_SECTOR} and not faults
                      and (out["sector_after_yes"] or "").startswith("444e325300000001")

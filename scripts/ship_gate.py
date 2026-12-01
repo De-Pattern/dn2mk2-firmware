@@ -224,6 +224,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("colsw", "MACHINE SEL columns, SYN held (ColdFire)"),
        ("machines", "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)"),
        ("drive", "+DRIVE browser (ColdFire)"),
+       ("autopv", "+DRIVE AUTO-PREVIEW (ColdFire)"),
        ("drivenav", "+DRIVE keys and long names (ColdFire)"),
        ("jump", "DIRECT JUMP (ColdFire)"),
        ("slides", "parameter slides (ColdFire)"),
@@ -1625,6 +1626,80 @@ def main() -> int:
                                   if good else why)
                 later("drive", "+DRIVE browser (ColdFire)", "+DRIVE browser (ColdFire)",
                       [d_cmd] + ([dn_cmd] if nest else []) + [sorted(EMU_ENV.items())], d_body)
+
+                # 6l1. v0.80 AUTO-PREVIEW (the DT2's): INCOMING with six samples. RIGHT, the menu's last row
+                # (the seventh: the list scrolls), YES: ticked, the menu stays; NO: the cursor's sample plays
+                # at once. DOWN: the next. DOWN held, stepping on by itself: nothing until let go, then the
+                # one it stopped on. YES let go does not stop it. Unticked: it stops, and a move plays nothing.
+                # The setting goes to the mod's settings sector
+                if "smp_autopv" in lay and "smp_ap_starts" in lay:
+                    TICK_ = 0x4058E8D4
+                    aidx = b"".join(lent(LDATA + 4 * k, 1000, 0, f"inc {k}") for k in range(6))
+                    asteps = [f"poke:{LRAM + 0x200:#x}:{aidx.hex()}", f"poke:{LRAM + 0x200 + 2048 * 64:#x}:{fold.hex()}",
+                              f"poke:{lay['smp_lib_state']:#x}:00000002", f"call:{lay['smp_lib_refresh']:#x}"]
+                    AP, AS, PV = lay["smp_autopv"], lay["smp_ap_starts"], lay["smp_pv_state"]
+                    look_ = [mem(AP), mem(AS), mem(PV), mem(lay["smp_fb_cur"])]
+
+                    def clk(t):
+                        return [f"poke:{TICK_:#x}:{t:08x}", "wait:2"]
+                    aps = base + lead + asteps + samp_all(3) + [f"poke:{lay['smp_overlay_dirty']:#x}:00000001", "wait:10"] + turn(2) + [
+                        "wait:10", "press:17", "wait:2", "yes", "wait:2", "release:17", "wait:8",
+                        "up", "wait:4", "yes", "wait:6", "yes", "wait:6"] + look_ + [              # 0: in INCOMING, off
+                        "right", "wait:4"] + ["down", "wait:2"] * 6 + ["png:m1", "yes", "wait:4", "png:m2"] + look_ + [  # 1: ticked
+                        mem(lay["smp_fb_menu"]), "no", "wait:6"] + look_ + [                         # 2: menu shut: row 0 plays
+                        "down", "wait:6"] + look_ + [                                               # 3: row 1
+                        "yes", "wait:6"] + look_                                                    # 4: YES (a tick) let go: plays on
+                    aps += clk(100) + ["press:14", "wait:16"] + look_ + clk(700) + clk(850) + clk(1000) + look_   # 5, 6: held
+                    aps += ["release:14", "wait:16"] + look_                                         # 7: let go: where it stopped
+                    aps += ["right", "wait:4"] + ["down", "wait:2"] * 6 + ["yes", "wait:4", "no", "wait:6"] + look_   # 8: unticked
+                    aps += ["up", "wait:6"] + look_                                                  # 9: a move: nothing
+                    # (the emulator has no +Drive: the sector's write is asked, jmp_dirty; emu_jump's persist
+                    # scenario reads and writes AUTO-PREVIEW's bit through a disk)
+                    aps += ["wait:20"] + ([mem(lay["jmp_dirty"])] if "jmp_dirty" in lay else [])
+                    ajs = work / "autopv.json"
+                    ap_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                              "--snapshot", snap, "--steps", ",".join(aps), "--png-dir", work / "autopv", "--json", ajs]
+
+                    def ap_body(tdir):
+                        rc, out = run("auto-preview", ap_cmd, logs, env=EMU_ENV, trace=tdir)
+                        if rc != 0 or not ajs.exists():
+                            return False, out[-800:]
+                        r = json.loads(ajs.read_text())
+                        m = r["memory"]
+
+                        seen_, vals_ = set(), {}          # each mem step's key: the address, then "@<its place>"
+                        for i_, st_ in enumerate(x for x in aps if x.startswith("mem:")):
+                            a_ = hex(int(st_.split(":")[1], 16))
+                            key_ = a_ if a_ not in seen_ else f"{a_}@{i_}"
+                            seen_.add(a_)
+                            vals_.setdefault(a_, []).append(int(m[key_], 16))
+
+                        def col(va):
+                            return vals_[hex(va)]
+                        on, st, pv, cu = col(AP), col(AS), col(PV), col(lay["smp_fb_cur"])
+                        on = [x >> 24 for x in on]          # (a byte: the word's first)
+                        sh = r["screens"]
+                        facts = {"off: nothing plays in the list": on[0] == 0 and st[0] == 0,
+                                 "the menu's seventh row, YES: ticked, the menu still up": on[1] == 1 and st[1] == 0
+                                 and int(m[hex(lay["smp_fb_menu"])], 16) == 1,
+                                 "its tick box drawn (the row changed)": pathlib.Path(sh["m1"]).read_bytes()
+                                 != pathlib.Path(sh["m2"]).read_bytes(),
+                                 "menu shut: the cursor's sample plays at once": st[2] == 1 and pv[2] != 0,
+                                 "DOWN: the next plays": st[3] == 2 and cu[3] == 1 and pv[3] != 0,
+                                 "YES let go: it plays on": st[4] == 2 and pv[4] != 0,
+                                 "DOWN pressed: the next at once": st[5] == 3 and cu[5] == 2,
+                                 "held, stepping on by itself: nothing new": cu[6] > 2 and st[6] == 3,
+                                 "let go: the one it stopped on": st[7] == 4 and cu[7] == cu[6] and pv[7] != 0,
+                                 "unticked: it stops": on[8] == 0 and pv[8] == 0,
+                                 "off, a move plays nothing": st[9] == 4 and pv[9] == 0}
+                        if "jmp_dirty" in lay:
+                            facts["the setting asked to be written to the settings sector"] = col(lay["jmp_dirty"])[0] >> 24 == 1
+                        good = all(facts.values())
+                        return good, ("AUTO-PREVIEW: ticked in the action menu, each sample the cursor lands on plays "
+                                      "at once; a held arrow plays only where it stops; unticked, nothing"
+                                      if good else f"{facts} on={on} starts={st} pv={pv} cur={cu}")
+                    later("autopv", "+DRIVE AUTO-PREVIEW (ColdFire)", "+DRIVE AUTO-PREVIEW (ColdFire)",
+                          [ap_cmd, sorted(EMU_ENV.items())], ap_body)
 
                 # 6l2. v0.39 (the owner, v0.38): +DRIVE's keys as Elektron's lists, and long names
                 # as the DT2's. A folder of 17: "SHORT ONE.WAV", then 16 hi-hats whose names are

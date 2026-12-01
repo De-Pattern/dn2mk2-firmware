@@ -610,6 +610,7 @@ static void rec_wave_add(u32 frames, int peak)
 static void rpt_poll(void);
 
 static void fb_pv_poll(void);
+static void fb_autopv_poll(void);
 /* v0.51 (impbox; owner: per track): FLEX REC's settings are the FLEX track's, kept in its sound
  * (rectrig.c fx_get / fx_set): with the panel up on a FLEX track the panel's values are loaded from
  * it (rec_poll, every pass: a pattern change shows the new pattern's), and a knob turned there
@@ -662,6 +663,7 @@ void rec_poll(void)
     sn_poll();                                  /* v0.54: the stock NAME screen's answer */
     smp_marquee_poll();                         /* v0.39: the selected long name's marquee */
     fb_pv_poll();
+    fb_autopv_poll();                           /* v0.80 */
     extern void rt_poll(void);
     extern int rt_manual, rt_q_waiting(void);
     if (bn_active()) {                          /* v0.51: FLEX REC shows the track's own settings */
@@ -1449,8 +1451,10 @@ extern void smp_lib_preview_stop(void);
 extern u32 smp_lib_frames(int k);
 extern u32 smp_slot_frames(int k, int *i16);
 
+static int fb_pv_auto __attribute__((section(".data"))) = 0;   /* v0.80: the playing one is AUTO-PREVIEW's */
 static void fb_preview_stop(void)
 {
+    fb_pv_auto = 0;
     if (fb_pv == 1)
         smp_command(CMD_PREVIEW, 0, 0, 0, 0);
     else if (fb_pv == 2)
@@ -1629,6 +1633,7 @@ static void rpt_start(u32 code)
  * FILE NAME's arrows (owner): 0.4 s, then 12.5 a second, until let go */
 static u32 lrpt_code __attribute__((section(".data"))) = 0;
 static u32 lrpt_next __attribute__((section(".data"))) = 0;
+static u32 lrpt_reps __attribute__((section(".data"))) = 0;    /* v0.80: steps the hold has made by itself */
 static void lst_step(u32 code);
 /* v0.39: one step, then (held) on by itself: the browser's every level and its action menu
  * (v0.30..v0.38 repeated only the browser's list: the two stores and the action menu, LOAD
@@ -1637,6 +1642,7 @@ static void lst_press(u32 code)
 {
     lst_step(code);
     lrpt_code = code;
+    lrpt_reps = 0;
     lrpt_next = *(volatile u32 *)0x4058E8D4u + RPT_WAIT;
 }
 #define FB_PAGE 6                               /* v0.39: the browser's rows: FUNC + an arrow, a pushed knob */
@@ -1704,7 +1710,63 @@ static void lrpt_poll(void)
     if ((int)(now - lrpt_next) < 0)
         return;
     lrpt_next = now + RPT_STEP;
+    lrpt_reps++;
     lst_step(lrpt_code);
+}
+
+/* v0.80 AUTO-PREVIEW (owner: as the Digitakt II's sample browser, "AUTO-PREVIEW" ticked in its
+ * action menu): with it on, the browser previews each sample the cursor lands on, at once, and
+ * a new move stops it (a folder, the top, the end of the list: nothing plays). An arrow held
+ * down and stepping on by itself previews nothing until it is let go, then the sample it
+ * stopped on: no burst of starts. It plays as FUNC + YES's does (fb_preview: the first ten
+ * seconds), but a key let go does not stop it. The setting is the instrument's, kept with
+ * DIRECT JUMP's in the mod's settings sector (jump.c). */
+u8 smp_autopv __attribute__((section(".data"))) = 0;
+u32 smp_ap_starts __attribute__((section(".data"))) = 0;      /* (for the gate) */
+static int ap_store __attribute__((section(".data"))) = -9;
+static int ap_folder __attribute__((section(".data"))) = 0, ap_cur __attribute__((section(".data"))) = 0;
+static int ap_f __attribute__((section(".data"))) = -9, ap_slot __attribute__((section(".data"))) = -9;
+static void fb_autopv_poll(void)
+{
+    if (!smp_fb_open || !smp_autopv || smp_fb_store < 0) {
+        ap_store = ap_f = ap_slot = -9;         /* (opened or turned on again: the cursor's sample plays) */
+        return;
+    }
+    if (smp_fb_menu || (lrpt_code && lrpt_reps))
+        return;                                 /* the menu up; an arrow held: where it stops */
+    int n = smp_fb_count(), i = smp_fb_cur;
+    if (n > 0 && i > n - 1)
+        i = n - 1;                              /* (as the draw holds it) */
+    if (smp_fb_store == ap_store && smp_fb_folder == ap_folder && i == ap_cur)
+        return;
+    ap_store = smp_fb_store;
+    ap_folder = smp_fb_folder;
+    ap_cur = i;
+    int slot, f = smp_fb_item(i, &slot);
+    if (f == ap_f && slot == ap_slot)
+        return;                                 /* the same row */
+    ap_f = f;
+    ap_slot = slot;
+    if (fb_pv)
+        fb_preview_stop();
+    if (slot >= 0) {
+        fb_preview(slot);
+        if (fb_pv) {
+            fb_pv_auto = 1;
+            smp_ap_starts++;
+        }
+    }
+}
+
+/* the action menu's AUTO-PREVIEW row (smp_page.c's menus): YES ticks or unticks it */
+void smp_autopv_toggle(void)
+{
+    extern void jmp_set_changed(u32 bit);
+    smp_autopv = !smp_autopv;
+    jmp_set_changed(2u);                        /* jump.c SET_AUTOPV */
+    if (!smp_autopv && fb_pv_auto)
+        fb_preview_stop();
+    ap_store = ap_f = ap_slot = -9;
 }
 
 static void rpt_poll(void)
@@ -2043,8 +2105,8 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
         lrpt_code = 0;                          /* v0.30: and the list's */
     if (rec_pv_on && it[0] == IT_KEY && !down && (code == K_YES || code == K_FUNC))
         preview(0);                             /* FUNC + YES let go: the preview stops */
-    if (fb_pv && it[0] == IT_KEY && !down && (code == K_YES || code == K_FUNC))
-        fb_preview_stop();                      /* v0.33: and the browser's */
+    if (fb_pv && !fb_pv_auto && it[0] == IT_KEY && !down && (code == K_YES || code == K_FUNC))
+        fb_preview_stop();                      /* v0.33: and the browser's (v0.80: not AUTO-PREVIEW's) */
     /* v0.35: a held key's repeat (bit 3 with bit 0: the stock UI's key task sends these
      * while a key stays down, and stock's own handlers take them only where a hold means
      * something, its lists' arrows). Ours read every bit-0 item as a press, so a held
@@ -2327,7 +2389,10 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
                     lst_press(code);            /* v0.39: held, it goes on */
                 else if (code == K_NO || code == K_LEFT)
                     smp_fb_menu = 0;
-                else if (code == K_YES && act == 3) {      /* v0.29: SELECT ALL (or CLEAR ALL) */
+                else if (code == K_YES && act == 9) {      /* v0.80: AUTO-PREVIEW: ticked or not, */
+                    extern void smp_autopv_toggle(void);    /* the menu stays (the DT2's) */
+                    smp_autopv_toggle();
+                } else if (code == K_YES && act == 3) {      /* v0.29: SELECT ALL (or CLEAR ALL) */
                     smp_fb_menu = 0;
                     if (on_folder)
                         smp_fb_mark_folder(f);  /* (a folder: all it holds) */

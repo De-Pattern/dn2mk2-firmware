@@ -1675,6 +1675,7 @@ static int lib_actions(int on_folder, signed char *out)
         out[n++] = 5;                           /* MOVE SELECTED */
     out[n++] = 2;                               /* DELETE */
     out[n++] = 7;                               /* CREATE FOLDER */
+    out[n++] = 9;                               /* v0.80: AUTO-PREVIEW, last as the DT2's */
     return n;
 }
 
@@ -1683,21 +1684,22 @@ int smp_fb_nactions(int on_folder)
     signed char a[8];
     if (smp_fb_store == 1)
         return lib_actions(on_folder, a);
-    return on_folder ? 3 : 5;                   /* v0.45: SELECT UNUSED */
+    return on_folder ? 4 : 6;                   /* v0.45: SELECT UNUSED; v0.80: AUTO-PREVIEW */
 }
 
 /* the action at place A of the SAMPLE ACTION menu: 0 LOAD TO TRK, 1 RENAME, 2 DELETE (in
  * PROJECT RAM: UNLOAD), 3 SELECT ALL, 4 LOAD TO PROJECT (v0.31: +DRIVE), 5 MOVE SELECTED,
- * 6 MOVE HERE, 7 CREATE FOLDER (v0.33: +DRIVE), 8 SELECT UNUSED (v0.45: PROJECT RAM) */
+ * 6 MOVE HERE, 7 CREATE FOLDER (v0.33: +DRIVE), 8 SELECT UNUSED (v0.45: PROJECT RAM),
+ * 9 AUTO-PREVIEW (v0.80: both) */
 int smp_fb_action(int on_folder, int a)
 {
-    static const signed char ram_s[5] = {0, 1, 2, 3, 8}, ram_f[3] = {3, 2, 8};   /* v0.45: 8 SELECT UNUSED, last: DELETE keeps its place */
+    static const signed char ram_s[6] = {0, 1, 2, 3, 8, 9}, ram_f[4] = {3, 2, 8, 9};   /* v0.45: 8 SELECT UNUSED, last: DELETE keeps its place; v0.80: 9 AUTO-PREVIEW */
     if (smp_fb_store == 1) {
         signed char l[8];
         int n = lib_actions(on_folder, l);
         return l[a < 0 ? 0 : a > n - 1 ? n - 1 : a];
     }
-    return on_folder ? ram_f[a < 0 ? 0 : a > 2 ? 2 : a] : ram_s[a < 0 ? 0 : a > 4 ? 4 : a];
+    return on_folder ? ram_f[a < 0 ? 0 : a > 3 ? 3 : a] : ram_s[a < 0 ? 0 : a > 5 ? 5 : a];
 }
 
 /* v0.39: ERASE MOD DATA's screens (erase.c; the keys in rec.c): the two questions, the
@@ -1947,8 +1949,10 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             return;
         }
         int all = on_folder ? smp_fb_folder_full(f) : smp_fb_here_full();   /* v0.40: a list: its own */
-        for (int a = 0; a < smp_fb_nactions(on_folder); a++) {
-            int y = 46 - 9 * a;
+        /* v0.80: six rows show; the cursor past them scrolls the list (+DRIVE's sample menu has seven) */
+        int na = smp_fb_nactions(on_folder), top = smp_fb_mcur > 5 ? smp_fb_mcur - 5 : 0;
+        for (int a = top; a < na && a < top + 6; a++) {
+            int y = 46 - 9 * (a - top);
             int act = smp_fb_action(on_folder, a);
             const char *w = smp_fb_store == 1 ? "DELETE" : "UNLOAD";
             if (act == 4)
@@ -1965,6 +1969,10 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
                 TEXT(c, FONT, 68, y, 0, "%s", "NEW FOLDER");
             else if (act == 8)
                 TEXT(c, FONT, 68, y, 0, "%s", "SEL UNUSED");
+            else if (act == 9) {                /* v0.80: the DT2's "AUTO-PREVIEW", its tick box stock's glyph */
+                extern unsigned char smp_autopv;
+                TEXT(c, FONT, 68, y, 0, "AUTO-PREVIEW %c", smp_autopv ? 0x16 : 0x15);
+            }
             else if (act == 2) {
                 if (del > 1)
                     TEXT(c, FONT, 68, y, 0, "%s %d", w, del);

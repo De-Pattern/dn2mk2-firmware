@@ -168,7 +168,8 @@ def steps(lay):
           "down", "wait:2", "yes", "wait:6"] + look("selall")                   # 10
     s += ["right", "wait:4", "down", "wait:2", "down", "wait:2", "yes", "wait:6"] + look("clrall")  # 11: CLEAR ALL
     # CREATE FOLDER in KICKS (the cursor on a sample): "NEW", YES
-    s += ["right", "wait:4"] + ["down", "wait:2"] * 6 + ["yes", "wait:8", "yes", "wait:10"] + look("made")   # 12
+    # (v0.80: CREATE FOLDER is the 6th row, AUTO-PREVIEW the 7th, last: five DOWNs, no longer "to the end")
+    s += ["right", "wait:4"] + ["down", "wait:2"] * 5 + ["yes", "wait:8", "yes", "wait:10"] + look("made")   # 12
     # NO to TSP; DOWN to LEADS, RIGHT, DELETE (the 3rd of a folder's), asked, YES
     s += ["no", "wait:6", "down", "wait:2", "right", "wait:4", "down", "wait:2", "down", "wait:2", "yes", "wait:6",
           mem(lay["smp_fb_menu"]), "png:ask1", "yes", "wait:8"] + look("dleads")   # 13: LEADS gone
