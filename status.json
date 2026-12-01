@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T17:29:16+00:00",
+ "updated": "2026-12-01T17:31:37+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t90, source 007040f).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
     "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
    ],
-   "log_written": "12:27"
+   "log_written": "12:30"
   }
  ]
 }
