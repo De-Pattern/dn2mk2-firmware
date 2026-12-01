@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01T01:21:39+00:00",
+ "updated": "2026-12-01T01:22:35+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 0009570).",
  "gates": [
   {
@@ -7,15 +7,15 @@
    "done": 15,
    "total": 75,
    "frac": 0.2,
-   "status": "running: unit tests",
-   "state": "run",
+   "status": "FAILED: unit tests: 2 failed, 895 passed, 28 skipped in 383.10s (0:06:23)",
+   "state": "bad",
    "last": [
     "ColdFire: code 0x467b8000..0x467b8684: no scale-8 addressing",
     "ColdFire: code 0x46708000..0x4670869c: no scale-8 addressing",
     "ColdFire: MAIN OS: 312 hit(s), all in appended data that never executes",
     "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec"
    ],
-   "log_written": "20:15"
+   "log_written": "20:22"
   }
  ]
 }
