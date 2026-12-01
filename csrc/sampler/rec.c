@@ -1915,6 +1915,7 @@ u32 smp_held_hi __attribute__((section(".data"), aligned(4))) = 0;
 int smp_knob_d __attribute__((section(".data"))) = 0;       /* v0.32: the last knob turn (fmt.c func_turn) */
 u32 smp_knob_at __attribute__((section(".data"))) = 0;
 int smp_knob_code __attribute__((section(".data"))) = 0;     /* v0.48: which knob (1..8: A..H), its value shown */
+u32 smp_knob_n __attribute__((section(".data"))) = 0;        /* v0.80: knob events, one each (smp_page.c's read-outs) */
 
 /* v0.64 KEYBOARD HOLD (docs/kbhold.md; the owner, 2026-11-19/20): PTN + KEYBOARD (below, in
  * smp_ui_pop) turns kh_on, and with it stock's own sustain (what MIDI CC 64 sets) on all 16
@@ -1951,6 +1952,7 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
         smp_knob_d = (signed char)it[8];
         smp_knob_at = *(volatile u32 *)0x4058E8D4u;
         smp_knob_code = (int)code;
+        smp_knob_n++;
         /* v0.55: SAMP at 127 turned up on a sample machine's SRC page: on to the FLEX buffers
          * (the stock knob stops at the record's 127, so this turn never reaches the setter) */
         extern int smp_samp_page(void);

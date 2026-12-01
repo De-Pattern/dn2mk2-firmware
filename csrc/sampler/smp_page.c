@@ -37,6 +37,7 @@ typedef unsigned short u16;
 #define RECORD(id) ((const int *)(0x401F7F94u + 60u * (id)))
 extern int smp_values_held(void);                /* v0.35: SYN held long: the pages show their values (rec.c) */
 #define NAME_SHORT(id) (*(const char **)(0x401F7F94u + 60u * (id) + 0x30u))
+#define NAME_LONG(id)  (*(const char **)(0x401F7F94u + 60u * (id) + 0x28u))
 
 #define CELL_X(k) (21 + 26 * (k))         /* v0.20: the DT2's centres, 33 + 26 k (its own screen, measured) */
 #define TOP_Y 34
@@ -1977,6 +1978,41 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
     }
 }
 
+/* v0.80 (owner: SLCE and LEN as the Digitakt II shows them): turning SLCE or LEN on a SLICE or
+ * GRID track shows "Slice Select=7" / "Slice Length=1" in the title bar. It is stock's own
+ * pop-up (popup_show, the call and "%s=%s" format stock's ParameterPageView uses at 0x4006782a,
+ * and the DT2 OS's), so it looks, slides and times out exactly as every stock read-out; page.c
+ * draws it over our page. The names are the records' long names (the DT2's: dnfw.sampler
+ * machines); the value is the record's own text, as under the knob. Once a knob event: the
+ * page is drawn after the UI item is handled, so the value is the one the turn wrote (or, a
+ * trig held, its lock). */
+#define POPUP_SHOW ((void (*)(u32, const char *, ...))0x400562E6u)
+#define POPUP_HOLDER (*(volatile u32 *)0x446478C8u)
+u32 sl_readouts __attribute__((section(".data"))) = 0;      /* (for the gate) */
+static void slice_readout(void *view, int kind, const u32 *ids)
+{
+    extern int smp_knob_code, rec_overlay;
+    extern u32 smp_knob_at, smp_knob_n;
+    static u32 shown_n __attribute__((section(".data"))) = 0;
+    if (kind != SMP_SLICE_KIND && kind != SMP_GRID_KIND)
+        return;
+    int i = smp_knob_code - 1;
+    if (i < 0 || i > 7 || smp_knob_n == shown_n || rec_overlay || smp_fb_open
+        || *(volatile u32 *)0x4058E8D4u - smp_knob_at >= VALUE_SHOW)   /* as the value under the knob */
+        return;
+    u32 id = ids[i];
+    if (id != SMP_SLICE_ID && id != SMP_SLEN_ID)
+        return;
+    shown_n = smp_knob_n;
+    u32 p = POPUP_HOLDER;
+    if (!p)
+        return;
+    char vb[32];
+    val_text(view, id, vb);
+    POPUP_SHOW(p, "%s=%s", NAME_LONG(id), vb);
+    sl_readouts++;
+}
+
 void smp_page_draw(void *view, void *c, int kind, int wave)
 {
     u32 ids[8];
@@ -1986,6 +2022,7 @@ void smp_page_draw(void *view, void *c, int kind, int wave)
     slc_seen_draw = wr_draws;                   /* v0.42: drawn in this screen (slice.c's page_up) */
     for (int i = 0; i < 8; i++)
         ids[i] = smp_ids[SMP_IDX(kind)][i];
+    slice_readout(view, kind, ids);             /* v0.80: "Slice Select=7" in the title bar */
     if (!wave) {                                /* page 1: the widgets and their labels */
         for (int i = 0; i < 8; i++) {
             cell_i = i;

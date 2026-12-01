@@ -211,6 +211,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("question", "stock questions and held keys (ColdFire)"),
        ("dialogs", "nothing of ours over a stock dialog (ColdFire)"),
        ("popup", "stock's pop-up over our pages (ColdFire)"),
+       ("readout", "SLCE / LEN read-outs (ColdFire)"),
        ("mnmdefaults", "Monomachine start values (ColdFire)"),
        ("alloc", "GRID allocate slice locks (ColdFire)"),
        ("multisel", "multi-select delete (ColdFire)"),
@@ -1980,6 +1981,48 @@ def main() -> int:
                               "in and up" if good else str(facts))
             later("popup", "stock's pop-up over our pages (ColdFire)",
                   "stock's pop-up over our pages (ColdFire)", [p_cmds["a"], p_cmds["b"], sorted(EMU_ENV.items())], pop_body)
+
+        # 6j4. v0.80: SLCE / LEN read-outs as the Digitakt II's ("Slice Select=7"): track 1 on SLICE, knob E
+        # (SLCE) then F (LEN) each call stock's pop-up once, with its own text; knob A (TUNE) calls it not; the
+        # title strip shows each and stock's countdown takes it away
+        if "sl_readouts" in lay and "smp_question_up" in lay:
+            kit_ = 0x4210C08C
+            snd_ = kit_ + 52
+            R_ = lay["sl_readouts"]
+            ro = (f"wait:3,poke:{snd_ + 0xDE:#x}:0d,poke:{snd_ + 0x6A:#x}:0000,wait:4,tap:2,wait:8,png:page,"
+                  f"spin:4:1,wait:4,png:e1,wait:6,png:e2,mem:{R_:#x}:4,spin:5:1,wait:4,png:f1,wait:6,png:f2,"
+                  f"mem:{R_:#x}:4,spin:0:1,wait:10,mem:{R_:#x}:4,wait:300,png:gone,mem:{R_:#x}:4")
+            rjs = work / "readout.json"
+            r_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                     "--snapshot", snap, "--steps", ro, "--png-dir", work / "readout", "--json", rjs]
+
+            def ro_body(tdir):
+                from PIL import Image                   # noqa: PLC0415
+                rc, out = run("slice read-outs", r_cmd, logs, env=EMU_ENV, trace=tdir)
+                if rc != 0 or not rjs.exists():
+                    return False, out[-800:]
+                r = json.loads(rjs.read_text())
+                m = r["memory"]
+                k_ = f"{R_:#x}"
+                n = [int(m[k_], 16)] + [int(m[f"{k_}@{i}"], 16) for i in (1, 2, 3)]
+                sh = r["screens"]
+
+                def strip(name):
+                    im = Image.open(sh[name]).convert("L")
+                    sc = im.size[0] // 128
+                    return [[im.getpixel((x * sc + sc // 2, y * sc + sc // 2)) > 128 for x in range(17, 128)]
+                            for y in range(10)]
+                facts = {"SLCE: one read-out": n[0] == 1, "LEN: one more": n[1] == 2,
+                         "TUNE: none": n[2] == 2 and n[3] == 2,
+                         "SLCE's text in the title bar": strip("e2") != strip("page"),
+                         "LEN's, another text": strip("f2") != strip("e2") and strip("f2") != strip("page"),
+                         "shown as it slides in": strip("e1") != strip("page"),
+                         "stock's countdown ends it": strip("gone") not in (strip("e2"), strip("f2"))}
+                good = all(facts.values())
+                return good, ("SLCE and LEN each show their read-out in the title bar once a turn, other knobs none"
+                              if good else f"{facts} n={n}")
+            later("readout", "SLCE / LEN read-outs (ColdFire)", "SLCE / LEN read-outs (ColdFire)",
+                  [r_cmd, sorted(EMU_ENV.items())], ro_body)
 
         # 6k. v0.30: MACHINE SEL from one sample machine to another keeps SAMP (owner: the stock
         # commit resets the sound to the new machine's defaults, SAMP to OFF). Track 1 on
