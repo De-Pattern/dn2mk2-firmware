@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T17:26:55+00:00",
+ "updated": "2026-12-01T17:29:16+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t90, source 007040f).",
  "gates": [
   {
    "label": "v0.76-t90 \u00b7 full gate (laptop)",
-   "done": 27,
+   "done": 28,
    "total": 75,
-   "frac": 0.36,
-   "status": "running: waverider_menu",
+   "frac": 0.373,
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
-    "Monomachine pages and detents (ColdFire): the Monomachine pages drawn, each its own; a two-choice contr",
     "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
     "stereo format 2 (ColdFire): format 2 read as stereo; TRIM moves a stereo slot 4 bytes a frame, a mono o",
-    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock"
+    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
+    "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
    ],
-   "log_written": "12:26"
+   "log_written": "12:27"
   }
  ]
 }
