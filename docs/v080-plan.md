@@ -30,3 +30,17 @@ holding an arrow (the repeat) previews only where it stops (no burst of starts).
 Gate: the browser step gains AUTO-PREVIEW on/off: on, DOWN onto a sample starts its preview (the
 DSP command sent once), the next DOWN stops it and starts the next; off, nothing previews; a held
 DOWN starts one preview, where it stops.
+
+## Status (2026-12-01)
+1. **Done** (`d3607231`): the pop-up view (vtable `0x402004d8`) is found among the screen's views
+   and its draw (`0x400f854a`) called after our page. Gate step `popup`: KEYBOARD's pop-up over the
+   RECORDER is pixel for pixel stock's, sliding in and up; v0.79 fails it.
+2. **Done** (`c6669dfb`): `smp_page.c slice_readout`. Stock's own pages do not show "%s=%s" for
+   most knobs (vtable slot 236 says which), so ours calls `popup_show` itself, once a knob event
+   (`smp_knob_n`, counted in `smp_ui_pop`: the emulator's clock does not move, so the turn's time
+   cannot tell events apart). Text: the records' long names ("Slice Select", "Slice Length", the
+   DT2's) and the value text the knob's label shows. Gate step `readout`.
+3. **Done** (`76607ad1`): action 9 in both stores' menus (last; the menu scrolls past six rows);
+   `rec.c fb_autopv_poll` and `smp_autopv_toggle`; the setting in `jump.c`'s sector, flags bit 1.
+   Gate step `autopv`; `emu_jump.py persist` reads and keeps the bit; `emu_drive_nest.py` reaches
+   CREATE FOLDER with five DOWNs (now 6th of 7).
