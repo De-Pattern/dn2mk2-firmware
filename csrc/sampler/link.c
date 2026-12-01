@@ -1875,6 +1875,40 @@ static void save_poll(void)
     }
 }
 
+/* -- STEREO DIAGNOSTIC (branch stereo-diag, the owner's unit only): a SEND of N pool words from
+ * word WOFF into DST through the TDM link back, as save_window does, only while nothing else uses
+ * it. smp_diag_whole: every packet in. smp_diag_release: the link back left as it was. */
+int smp_diag_fetch(volatile u8 *dst, u32 woff, u32 n)
+{
+    if (sstate || smp_lstate != L_IDLE || (rx_dest && rx_dest != dst))
+        return 0;
+    for (u32 k = 0; k < sizeof rx_have / sizeof rx_have[0]; k++)
+        rx_have[k] = 0;
+    rx_dest = 0;
+    rx_base = woff;
+    rx_n = n;
+    rx_dest = dst;
+    smp_command(CMD_SEND, woff, n, 0, 0);
+    return 1;
+}
+
+int smp_diag_whole(volatile u8 *dst, u32 n)
+{
+    if (rx_dest != dst)
+        return 0;
+    u32 packets = (n + TX_WORDS - 1) / TX_WORDS;
+    for (u32 p = 0; p < packets; p++)
+        if (!(rx_have[p >> 5] & 1u << (p & 31)))
+            return 0;
+    return 1;
+}
+
+void smp_diag_release(volatile u8 *dst)
+{
+    if (rx_dest == dst)
+        rx_dest = 0;
+}
+
 /* -- v0.22: after a recording, the DT2's TRIM and NAME (rec.c) -------------------------------- */
 
 static int dir_due __attribute__((section(".data"))) = 0;       /* DIR to the +Drive when idle (v0.65: bit b, bank b's page) */

@@ -218,6 +218,10 @@ void wr_screen(void *screen, void *canvas)
     extern void gr_draw(void *canvas);
     if (gr_visible())
         gr_draw(canvas);
+    extern int dg_visible(void);                /* stereo-diag: the voices 9-16 diagnostic, over everything */
+    extern void dg_draw(void *canvas);
+    if (dg_visible())
+        dg_draw(canvas);
 }
 
 /* the UI loop's redraw test, as stock (and the names kept current, once a loop; and

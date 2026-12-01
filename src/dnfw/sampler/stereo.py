@@ -68,7 +68,7 @@ SLOTS = 4                        # stereo voices at most (the cap: docs/stereo-a
 BLOCK = 32                       # samples a block
 
 # placement (L2: inside 0x200A9200..0x200B0000, the room proven on units; loaded with zeros)
-CODE_L2 = 0x200A9400
+CODE_L2 = 0x200A9200            # stereo-diag: from the proven room's start (was 0x200A9400)
 CODE_SW = 0xB80000 + (CODE_L2 - 0x20000000) // 2
 DATA_L2 = 0x200ABE00             # (0x200ac000 and 0x3000 bytes until the generic wrapper, 2026-11-14)
 DATA_BYTES = 0x4180
@@ -169,6 +169,16 @@ assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + D
 assert max(SIZES) <= RBLK - PRE and LADDR + 4 * SLOTS * len(STAGES) <= SAVE_IN
 assert DMEM + 4 * SLOTS * 16 <= PRE and len(STAGES) <= 16 and SNAP_POST + 4 * 48 <= RST
 assert DATA_L2 + DATA_BYTES <= 0x200B0000
+
+# -- STEREO DIAGNOSTIC (branch stereo-diag; the owner's unit only, never released) -------------
+# NiKo on t4: a stereo sample on voices 9-16 plays L only, on the main out and the track outputs;
+# the runner cannot show why (its sum table holds voices 0..7 only). Each block, after stock's sum,
+# this copies what the sum and our hooks read into the pool's DIAG area (the recordings' area's
+# last 4 KB), where the ColdFire fetches it with SEND (csrc/sampler/diag.c) and shows it while FUNC
+# is held. Read-only towards everything else: it changes no block, table or track.
+POOL_DDR = 0x84000000           # dnfw.waverider.dsp.SMP_POOL_DDR
+DIAG_WORDS = 230                 # w0..101, then each peak's integer 128 words on (w186..229)
+DIAG_DECAY = 0x3F7FDF3B          # 0.9995 a block: a peak held about a second
 
 SAVED = [f"R{r}" for r in range(16)] + ["I0", "I1", "I3", "I4", "ASTAT"]
 
@@ -716,6 +726,12 @@ def _pre_hook(a: _Asm) -> None:
     voice's entry, whatever the slots hold now). The blocks are already L and R (the pan
     hook; v0.54-t1 made them here, after the pan stage had read them)."""
     a.label("wr_st_spre")
+    DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
+    for k_, r_ in enumerate(DG_REGS):                # stereo-diag: the held peaks, then stock's own path
+        a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
+    _diag_peaks(a)
+    for k_, r_ in enumerate(DG_REGS):
+        a.e(f"{r_} = DM({SAVE_SUM + 4 * k_:#x});")
     a.e(f"DM({SAVE_SUM:#x}) = R0;")
     a.e(f"R0 = DM({PANRED:#x});")
     a.e("R0 = PASS R0;")
@@ -732,6 +748,106 @@ def _pre_hook(a: _Asm) -> None:
     a.lines.append("")
 
 
+def _diag_off() -> int:
+    """the DIAG area's pool byte offset: the recordings' area's last 4 KB (below the bank pages)"""
+    from dnfw.sampler import machines as SM
+    return SM.BANK_AREA - 0x1000
+
+
+def _diag(a: _Asm) -> None:
+    """the diagnostic snapshot (see DIAG_WORDS), from inside wr_st_spost after its register save:
+    w0 a block count; w1..8 VOICE_TRACK's 8 words (16-bit entries); w9..12 VOICE_FADE's 4 words
+    (bytes); w13..28 0x257ea8's 16 words (the sum's block pointers); w29..44 VOICE_BLOCK's 16
+    words; w45 ANY; w46..49 VOICE[slot]; w50..53 LADDR[slot][0]; w54..57 MONO[slot]; w58..61
+    RBLK[slot]'s peak; w62 'DIAG' once the peaks are zeroed; w63..69 unused; w70..101 the stereo
+    buffers' halves, w70 + 2 v voice v's L side, w71 + 2 v its R side. A peak: the largest x * x of the block, held (x DIAG_DECAY a block), times 1e10,
+    as an integer. Clobbers R0..R4, R12, R13, R15, I1, I3 (all in SAVE_SUM)."""
+    base = POOL_DDR + _diag_off()
+    a.e(f"R0 = {base:#x};")
+    a.e("I3 = R0;")
+    a.e("R0 = DM(0, I3);")
+    a.e("R0 = R0 + 1;", "the block count")
+    a.e("DM(I3, M6) = R0;")
+    for src, n, nm in ((0x257898, 8, "trk"), (0x2578B8, 4, "fade"), (0x257EA8, 16, "sumblk"),
+                       (VOICE_BLOCK, 16, "vblk")):
+        _set(a, 1, src)
+        _copy(a, f"wr_dg_{nm}", n)
+    for addr, n in ((ANY, 1), (VOICE, SLOTS), (LADDR, SLOTS), (MONO, SLOTS)):
+        if addr == LADDR:
+            for sl in range(SLOTS):
+                a.e(f"R0 = DM({laddr(sl, 0):#x});")
+                a.e("DM(I3, M6) = R0;")
+            continue
+        _set(a, 1, addr)
+        _copy(a, f"wr_dg_w{addr:x}", n)
+
+
+def _diag_peaks(a: _Asm) -> None:
+    """the diagnostic's held peaks (w58..61 RBLK, w70..101 the stereo buffers' halves; their
+    integers 128 words on), taken at SUM_PRE_SITE: after the pan stage has filled the stereo
+    buffers and before anything downstream consumes them (at the sum's end they are empty).
+    Run inside a full register save (SAVE_SUM)."""
+    base = POOL_DDR + _diag_off()
+    # the held peaks start at zero: the area is whatever the pool held, so the first block (no
+    # magic in w62 yet) zeroes w58..101 and sets it
+    a.e(f"R0 = {base + 4 * 62:#x};")
+    a.e("I1 = R0;")
+    a.e("R0 = DM(0, I1);")
+    a.e("R1 = 0x44494147;", "'DIAG'")
+    a.e("COMP(R0, R1);")
+    a.jump("EQ", "wr_dg_zeroed")
+    a.e("DM(0, I1) = R1;")
+    a.e(f"R0 = {base + 4 * 58:#x};")
+    a.e("I1 = R0;")
+    a.e("R0 = 0;")
+
+    def zero():
+        a.e("DM(I1, M6) = R0;")
+    _loop(a, "wr_dg_zero", 44, zero)
+    a.e("R0 = 0x44494147;")
+    a.e(f"DM({base + 4 * 62:#x}) = R0;", "(the loop above passed over w62)")
+    a.label("wr_dg_zeroed")
+
+    def peaks(name: str, first_src: int, step: int, first_out: int, n: int) -> None:
+        """N held peaks: half-blocks (32 words) from FIRST_SRC, STEP bytes apart, into DIAG
+        words FIRST_OUT on (floats), and each one's integer x 1e10 128 words on. R4 the count,
+        R1 the source, R2 the float's address"""
+        a.e(f"R4 = {n};")
+        a.e(f"R1 = {first_src:#x};")
+        a.e(f"R2 = {base + 4 * first_out:#x};")
+        a.label(name)
+        a.e("I1 = R1;")
+        a.e("F3 = 0;")
+
+        def ops():
+            a.e("F0 = DM(I1, M6);")
+            a.e("F0 = F0 * F0;")
+            a.e("F3 = MAX(F3, F0);")
+        _loop(a, name + "_s", BLOCK, ops)
+        a.e("I1 = R2;")
+        a.e("F0 = DM(0, I1);", "the held peak")
+        a.e(f"R12 = {DIAG_DECAY:#x};")
+        a.e("F0 = F0 * F12;")
+        a.e("F0 = MAX(F0, F3);")
+        a.e("DM(0, I1) = F0;")
+        a.e("R12 = 0x501502f9;", "1e10")
+        a.e("F0 = F0 * F12;")
+        a.e("R0 = TRUNC F0;")
+        a.e("R13 = 512;")
+        a.e("R13 = R2 + R13;")
+        a.e("I1 = R13;")
+        a.e("DM(0, I1) = R0;", "its integer, 128 words on")
+        a.e(f"R12 = {step:#x};")
+        a.e("R1 = R1 + R12;")
+        a.e("R12 = 4;")
+        a.e("R2 = R2 + R12;")
+        a.e("R4 = R4 - 1;")
+        a.jump("NE", name)
+    peaks("wr_dg_rb", RBLK, 4 * BLOCK, 58, SLOTS)
+    # every voice's stereo buffer, a half at a time: half 2v its L side, 2v + 1 its R side (w70..101)
+    peaks("wr_dg_sb", STEREO_BUF, 4 * BLOCK, 70, 32)
+
+
 def _sum_hooks(a: _Asm) -> None:
     """stage 4: wr_st_spost, at SUM_POST_SITE (just after stock's voices-into-tracks sum). For
     each stereo slot in use, its voice's track's R half gets g x R - g x L added, sample by
@@ -740,6 +856,7 @@ def _sum_hooks(a: _Asm) -> None:
     halves are never touched; with R == L every word added is exactly zero."""
     a.label("wr_st_spost")
     a.save(SAVE_SUM)
+    _diag(a)                                    # the stereo diagnostic (branch stereo-diag)
     a.e(f"R0 = DM({ANY:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_spost_out")
