@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T15:42:53+00:00",
+ "updated": "2026-12-01T15:45:13+00:00",
  "note": "Gating on the owner's laptop runner (v0.79, source 39837a9).",
  "gates": [
   {
    "label": "v0.79 \u00b7 full gate (laptop)",
-   "done": 68,
+   "done": 69,
    "total": 75,
-   "frac": 0.907,
+   "frac": 0.92,
    "status": "running: boot_check",
    "state": "run",
    "last": [
-    "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire): banks B..D: B005 ",
     "per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each p",
     "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
-    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip"
+    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
+    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his"
    ],
-   "log_written": "10:31"
+   "log_written": "10:42"
   }
  ]
 }
