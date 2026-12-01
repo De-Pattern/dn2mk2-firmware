@@ -36,6 +36,7 @@ Every flash, every version:
 |---|---|---|---|---|
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
 | v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
+| v0.76-t4 (TEST) | 2026-12-01 | TEST build: **stereo on voices 9-16, for real** (fixes t3: the stereo code read the wrong voice's track and fade, so stereo could still go mono or come out on another track as voices were stolen and reused). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.78 is out on the release line) | `builds/test/v0.76-t4-STEREO/` | yes |
 | v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
 | v0.76-t1 (TEST) | 2026-11-28 | TEST build: **true stereo samples** (the second try; v0.54-t1 was pulled). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t1-STEREO/` | yes |
@@ -146,8 +147,7 @@ pattern keeps what it was saved with.
 
 **Known issues**
 - A 1.11 build. Use 1.11 builds.
-- Stereo samples are only in the TEST builds (v0.76-t3), not here; t3 still sends voices 9-16 mono on
-  some units (being fixed).
+- Stereo samples are only in the TEST builds (v0.76-t4), not here.
 - Everything listed for v0.77.
 
 ## v0.77 — LIGHTER (less ColdFire work every audio frame)
@@ -180,13 +180,45 @@ the DSP code is the same as v0.76's.
 - Stereo samples are only in the TEST builds (v0.76-t2), not here.
 - Everything listed for v0.76.
 
+## v0.76-t4 — STEREO (TEST build: stereo on voices 9-16, for real)
+
+`DN2mod_v0.76-t4_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t4-STEREO/`)
+sha256 `8b56717f3689453ef74a018bb066888aa32b84e6eaaf1a742225695d2f6ea229`
+Gate: CLEARED TO FLASH, 2026-12-01 (every step, incl. the new check that the stereo code reads each voice's track and fade exactly where the DSP's own mixing loop reads them, on voices 0, 5, 9 and 15 with every voice on a different track; t3 fails that check, t4 passes; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `5324ef6` (branch `stereo-merge`).
+
+**A test build.** v0.76-t3 with one fix. Replaces v0.76-t3.
+
+**Fixed since v0.76-t3** (NiKo, Senpai): on voices 9-16 a stereo sample could still go mono, or
+play on the wrong track's output, as voices were stolen and reused (UNISON makes that happen fast). The
+stereo code looked up which track a voice belongs to, and how far its fade had got, in two DSP
+tables that pack two voices (track) and four voices (fade) to a word; t3 stepped through them one
+word per voice, so most voices read another voice's entry, and from voice 9 on it read the fade
+table as if it were the track table. It now
+reads them the way the DSP's own mixing loop does. The emulator's runner had hidden this because
+all its voices were on track 1; the new check puts every voice on its own track.
+
+**Tests**
+1. NiKo's and Senpai's cases: UNISON on a stereo sample track, and an FM Tone chord on DYN beside
+   a stereo sample track, both for a few minutes: the sample stays stereo, each side on its own
+   track's output, nothing falls silent.
+2. Raise VOICES on the sample track and play enough notes that the sampler uses voices 9-16: still
+   stereo, left left and right right.
+3. The v0.76-t3, t2 and t1 tests (below).
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono; the waveform shows the left side.
+- v0.76 underneath: it doesn't have v0.77's LIGHTER or v0.78's ONEVOICE. Stereo moves onto the
+  release line once t4 holds on hardware.
+- Everything listed for v0.76.
+
 ## v0.76-t3 — STEREO (TEST build: stereo on every voice)
 
 `DN2mod_v0.76-t3_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t3-STEREO/`)
 sha256 `5b7fc1a7de081655100808cd55bafa263eced162528b6031a7182252dee881f7`
 Gate: CLEARED TO FLASH, 2026-11-30 (every step, incl. the stereo route on both processors and the SHARC runner's stereo step, now with stereo notes on voices 9 and 15 and every voice's block checked; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `0560ae5` (branch `stereo-merge`).
 
-**A test build.** v0.76-t2 with one fix. Replaces v0.76-t2.
+**A test build.** v0.76-t2 with one fix. Replaced by v0.76-t4.
 
 **Fixed since v0.76-t2** (NiKo): a stereo sample played in stereo on voices 1-8 but went mono
 (L only) on voices 9-16, and with an FM chord taking the low voices the sampler could fall silent
