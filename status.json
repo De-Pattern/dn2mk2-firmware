@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T04:37:34+00:00",
+ "updated": "2026-12-01T04:39:53+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t4, source 5324ef6).",
  "gates": [
   {
    "label": "v0.76-t4 \u00b7 full gate (laptop)",
-   "done": 38,
+   "done": 39,
    "total": 75,
-   "frac": 0.507,
-   "status": "running: drive_nest",
+   "frac": 0.52,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move",
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
-    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on"
+    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
+    "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued"
    ],
-   "log_written": "23:26"
+   "log_written": "23:37"
   }
  ]
 }
