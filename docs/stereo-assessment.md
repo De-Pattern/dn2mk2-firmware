@@ -463,3 +463,13 @@ and writes only R4+0x24..0x28; it reads and writes four regions of about 0x74 by
 the delay lines (four comb taps) or scratch, whether they are per voice, and how far they reach at a
 low FREQ (a long delay) -- the next probe runs voices 0, 5, 9 and 15 at the lowest and highest
 FREQ. If per voice and this small, an R copy for four stereo slots is a few KB, within the L2 room.
+
+**Second probe (FREQ at 0x0000 and at 0x7f00, nothing moving, 6 blocks):** the same footprint at
+both ends, so no delay line that grows with the period. What the comb keeps from one block to the
+next is two words of its state, R4+0x24 and R4+0x28; the rest of its state it only reads (its
+parameters, six taps 0x38 apart). The ~0x74-byte regions are not delay lines: there is one more of
+them for each block run, 0x120 lower each time, and each is written before it is read -- scratch on
+the DSP's stack. So a right-side pass needs, per stereo slot, R's own copy of those two words and an
+output buffer of 32 words for R; then the body's mix (sw 0x1c9c12..0x1c9c44) done again for R's
+block. Memory is no limit (about 0x90 bytes a slot); the cost is the comb run twice for a stereo
+voice, and the mix to repeat. Still to confirm: the comb state's stride per voice (voices 5, 9, 15).
