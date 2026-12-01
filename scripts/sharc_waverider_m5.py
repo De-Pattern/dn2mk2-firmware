@@ -1982,7 +1982,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 w[i] = max(0, min(0x7F00, base[i] + d)) & 0xFF00
         return {**w, **smp_words({SM.TUNE_REC: 60 + 3 * (b % 5)})}
 
-    def fb_of(cf, trig=(1,), busy=0):
+    def fb_of(cf, trig=(1,), busy=0, pans=None):
         # BUSY = V > 0 (v0.76-t3, NiKo on t2: stereo goes mono, and the sampler can fall silent,
         # when a stereo note lands on voices 9..16): the frame's records are per voice (the
         # ColdFire allocates voices), so the note is put on record V: ONESHOT there with the moving
@@ -1997,12 +1997,20 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 if b in trig:
                     f.trigger(v)
 
+        def panned(f):                      # v0.76-t5: PAN (frame index 89) per voice record
+            for v_, w_ in (pans or {}).items():
+                f.param(v_, 89, w_)
+            return f
+
         def fb(b):
+            return panned_bytes(b)
+
+        def panned_bytes(b):
             if not busy:
                 f = base_frame(sound, machines, t0=ONE, overrides=moving(b), trigger=b in trig)
                 f.header(FR.FILTER, 0, FR.FILTER_TO_DSP[cf])
                 add_fm(f, b)
-                return f.to_bytes()
+                return panned(f).to_bytes()
             f = base_frame(sound, machines, t0=4, others={busy: ONE})
             f.sound(busy, sound)                     # the sound's own words (level, pan...), as track 0 has
             for slot, w in {**machines.get(1, {}), TUN1: TUN1_ZERO, **moving(b)}.items():
@@ -2012,11 +2020,11 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 f.trigger(busy)
             f.header(FR.FILTER, busy, FR.FILTER_TO_DSP[cf])
             add_fm(f, b)
-            return f.to_bytes()
+            return panned(f).to_bytes()
         return fb
 
-    def run(words, fmt, cf=0, trig=(1,), frames=None, busy=0, tracks=None, capture=None, tables=None):
-        fb = fb_of(cf, trig, busy)
+    def run(words, fmt, cf=0, trig=(1,), frames=None, busy=0, tracks=None, capture=None, tables=None, pans=None):
+        fb = fb_of(cf, trig, busy, pans)
         nfr = len(kpcm) if frames is None else frames
         tb, mix = [], []
         done = []
@@ -2238,6 +2246,19 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         runs[f"hi{hv}_mono"] = run(mono(kpcm), SM.FMT_I16, busy=hv)
         runs[f"hi{hv}_mono_r"] = run(mono(rpcm), SM.FMT_I16, busy=hv)
         runs[f"hi{hv}_half"] = run(st(kpcm, rpcm), SM.FMT_I16S, busy=hv)
+    # v0.76-t5 (the owner's QA, 2026-12-01: NiKo's "voices 9-16 left only" since t1): the pan hook took a
+    # voice's R gain 0x38 apart from 0x254f90; stock's are 0x1c apart from 0x254f74 (the runner stepped
+    # that load twice too far until G13). A stereo note on EVERY voice, its PAN hard left and hard right,
+    # every other voice's at centre: its stereo buffer's R side must be the mono R sample's on the same
+    # voice and pan, bit for bit, and sound at hard right. t1..t4 fail it (below 8 another voice's gain,
+    # from 8 a word past the sixteen)
+    pv = {}
+    for v in range(16):
+        for pn, pw in (("L", 0x0000), ("R", 0x7F00)):
+            pans = {u: 0x4000 for u in range(16)}
+            pans[v] = pw
+            pv[(v, pn)] = (run(mono(rpcm), SM.FMT_I16, busy=v, pans=pans),
+                           run(st(kpcm, rpcm), SM.FMT_I16S, busy=v, pans=pans))
     # every filter type (FR.FILTER_NAMES), R = L against mono: the stereo pass, or for the comb
     # filters (0xb81526, not wrapped) the fallback to mono, leaves every track buffer as mono's
     for cf in range(1, len(FR.FILTER_NAMES)):
@@ -2286,7 +2307,21 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_m[t * 64:t * 64 + 64]) for t in range(16)])
                 and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
+    def pv_ok(v, pn):
+        mr, hh = pv[(v, pn)]
+        if not (mr["ok"] and hh["ok"]) or len(hh["sbuf"]) != blocks or len(mr["sbuf"]) != blocks:
+            return False
+        rs = lambda r: [w[v * 64 + 32 + i] for w in r["sbuf"] for i in range(32)]   # noqa: E731
+        loud = max((abs(flt(x)) for x in rs(mr)), default=0.0)
+        return rs(hh) == rs(mr) and (pn == "L" or loud > 0.00002)
+    pv_bad = sorted(f"{v}{pn}" for (v, pn) in pv if not pv_ok(v, pn))
+    n["pan_voices_failing"] = pv_bad
     checks = {
+        "v0.76-t5: a stereo note on every voice (0..15), its PAN hard left and hard right, every other voice "
+        "at centre: its stereo buffer's R side is the mono R sample's on that voice and pan, bit for bit, "
+        "and sounds at hard right (t1..t4 took the R gain 0x38 apart from 0x254f90: another voice's, or past "
+        "the sixteen from voice 8)":
+            not pv_bad,
         "v0.76-t4: the sum hook reads a stereo voice's track and fade where stock's own loop reads them "
         "(voices 0, 5, 9, 15, every voice a different track and fade): its R into that voice's own track":
             all(x["pass"] for x in t4.values()),

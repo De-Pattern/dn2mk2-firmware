@@ -137,13 +137,18 @@ LPOST = RST + SLOTS * SLOT_STRIDE   # [slot]: what L's last call left
 # with 1.0 again; the hook before the sum makes L = r2 x (r1 x LAMP) and R = r2 x (r1 x R), stock's
 # own multiplies in its order.
 SUM_PRE_SITE, SUM_PRE_STOCK = 0x1C2512, "R4 = 0x413a068e;"     # the instruction before the sum
-# the pan stage (sw 0x1c9ae7..0x1c9b30, measured 2026-11-25 with the runner's G12): for each voice
+# the pan stage (sw 0x1c9ae7..0x1c9b30, measured 2026-11-25 with the runner's G12; the R gains' place
+# corrected 2026-12-01 with G13, the owner's QA): for each voice
 # its block x an L gain ramp to STEREO_BUF + 0x100 v and x an R gain ramp to that + 0x80, through
 # the table STEREO_PTR (voice v: its L address, its R address). The R gain is the voice's word
 # at PAN_GR0 + PAN_STRIDE v, its step a sample at PAN_STEP_R + PAN_STRIDE v (first sample: the
 # gain as it stands). The hook is on the instruction that leaves SIMD after the loop before it.
 PAN_SITE, PAN_STOCK = 0x1C9AD2, "BIT CLR MODE1 0x200000;"
-PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254F90, 0x254F98, 0x38
+# v0.76-t5: 0x1c apart from 0x254f74 (stock's loop steps I4 by a post-modify of 7 normal words, Type
+# 4b (1,1,1)). t1..t4 used 0x38 from 0x254f90, as the runner stepped that instruction before G13: on the
+# unit voice v got voice 2v+1's R gain, and for v >= 8 a word past the 16 gains (zero): R silent on
+# voices 9..16, NiKo's report since t1
+PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254F74, 0x254F7C, 0x1C
 STEREO_PTR, STEREO_BUF = 0x258EE8, 0x257EE8
 PANRED = DATA_L2 + 0x4C          # 1: the pan hook sent an R side to PANTMP this block
 PANTMP = DATA_L2 + 0x80          # 32 words: stock's own R side of a stereo voice (L x the R gain), dropped
@@ -676,9 +681,10 @@ def _pan_hook(a: _Asm) -> None:
             a.e("F0 = F2 * F0;")
             a.e("DM(I3, M6) = F0;")
         _loop(a, f"wr_st_pn_s{sl}", BLOCK, one)
-        # the R gain and its step: the voice's words (PAN_STRIDE apart: 64 v - 8 v)
-        a.e("R12 = LSHIFT R14 BY 6;")
-        a.e("R13 = LSHIFT R14 BY 3;")
+        # the R gain and its step: the voice's words (PAN_STRIDE apart: 32 v - 4 v)
+        assert PAN_STRIDE == 0x1C
+        a.e("R12 = LSHIFT R14 BY 5;")
+        a.e("R13 = LSHIFT R14 BY 2;")
         a.e("R12 = R12 - R13;")
         a.e(f"R13 = {PAN_GR0:#x};")
         a.e("R13 = R13 + R12;")
