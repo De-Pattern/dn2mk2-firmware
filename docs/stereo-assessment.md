@@ -552,3 +552,9 @@ nothing else playing, the high voice gets no slot at all (the mix: the fallback 
 sum hook (t4) and the block table (t3) are downstream of this. Next: the diagnostic build (slot,
 R peak after the render and before the sum, the order voices and slots are handled in a block),
 then make the runner do what the unit does; t1..t4 must fail; then the fix.
+
+## 2026-12-01: "15 available" is not the stereo bug (owner)
+The owner: it comes from v0.78's one-voice lock. With that firmware installed, a track whose machine
+is locked to one voice automatically, but was loaded before (never opened as a newly created
+machine), does not show its locked voice in VOICE SETUP; the total just reads one less (15 of 16).
+So it is the lock's display, not a stereo slot or a missing voice. Struck from the stereo questions.

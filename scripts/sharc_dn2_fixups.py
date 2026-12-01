@@ -24,7 +24,7 @@ post-fix), or replaces the step outright:
       out right only with it).                                   ("simd 17a")
   G3  (LW) register-pair transfers in Types 4b and 3b read Unknown and write
       nothing; Types 3a, 14a, 15a and 15b already do the pair.   ("lw ...")
-  G12 (2026-12-01) Type 4b's (l, x, w) = (1, 1, 1) is the plain normal word (this core: a
+  G13 (2026-12-01) Type 4b's (l, x, w) = (1, 1, 1) is the plain normal word (this core: a
       long-word pair, x8), and a (lw) modifier steps in normal words (this core: x8). Both as
       upstream digikit now has them (TYPE4B_ACCESS_WIDTHS; _access_modifier_scale), PRM
       p.13-32 and p.6-9. Engine-init snapshots made without it are not reused (SNAP_TAG).
@@ -103,10 +103,10 @@ def bind(tools_dir: str) -> None:
     ACCESS_WIDTHS, UREG_CODES = _aw, _uc
     _dm_read, _dm_write, _simd_active = _r, _w, _sa
     Const, _signed = _c, _s
-    _g12()
+    _g13()
 
 
-# -- G12 (2026-12-01; found by the owner's QA from a static read, confirmed against upstream digikit) ---
+# -- G13 (2026-12-01; found by the owner's QA from a static read, confirmed against upstream digikit) ---
 # This runner core (6f812e9) keys Type 4b's (l, x, w) = (1, 1, 1) as a long-word access: an 8-byte pair,
 # its immediate modifier x8. The PRM (p.13-32, BH/BHSE for Type 4b) has no (lw) row for 4b: (1, 1, 1) is
 # the plain normal word, x4. Upstream digikit corrected exactly this (sharc_core/encoding.py
@@ -115,14 +115,14 @@ def bind(tools_dir: str) -> None:
 # stock's pan stage stepped its per-voice gains 0x38 apart (the unit: 0x1c) and the boot loop that
 # builds the voice-block table (sw 0x1c14de, a 3b (lw) store with M0 = 2) wrote [v0, v1, 0, 0, v2, ..]
 # instead of sixteen pointers. Applied by this module (digikit itself is not modified).
-G12_APPLIED = False
-# engine-init snapshots made before G12 hold the boot loop's mis-stepped tables: their names carry this
-SNAP_TAG = "_g12"
+G13_APPLIED = False
+# engine-init snapshots made before G13 hold the boot loop's mis-stepped tables: their names carry this
+SNAP_TAG = "_g13"
 
 
-def _g12() -> None:
-    global G12_APPLIED
-    if G12_APPLIED:
+def _g13() -> None:
+    global G13_APPLIED
+    if G13_APPLIED:
         return
     from sharc_core import forms as _forms  # noqa: PLC0415
     import sharc_core.memory as _mem  # noqa: PLC0415
@@ -146,7 +146,7 @@ def _g12() -> None:
     for mod in (_mem, _fmv, _fdg, _fcp):
         if getattr(mod, "_access_modifier_scale", None) is orig_scale:
             mod._access_modifier_scale = scale
-    G12_APPLIED = True
+    G13_APPLIED = True
 
 
 def F(f, name):
@@ -338,7 +338,7 @@ class Fixups:
 
     @staticmethod
     def is_long(t, f) -> bool:
-        if t == "3b":                           # (G12: Type 4b has no (lw) form)
+        if t == "3b":                           # (G13: Type 4b has no (lw) form)
             return ACCESS_WIDTHS.get((F(f, "l"), F(f, "x"), F(f, "w"))) == "long-word"
         if t in ("3a", "15b"):
             return bool(F(f, "l"))
@@ -419,7 +419,7 @@ class Fixups:
             mv = s.uregs[32 + F(f, "m")]
             if not isinstance(mv, Const):
                 return None
-            off = _signed(mv.value, 32) * 4         # (G12: a (lw) modifier steps in normal words)
+            off = _signed(mv.value, 32) * 4         # (G13: a (lw) modifier steps in normal words)
             code = F(f, "ureg")
         addr = iv.value if F(f, "u") else (iv.value + off) & 0xFFFFFFFF
         if F(f, "d"):
