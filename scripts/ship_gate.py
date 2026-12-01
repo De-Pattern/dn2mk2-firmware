@@ -210,6 +210,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("playdet", "PLAY two detents a choice (ColdFire)"),
        ("question", "stock questions and held keys (ColdFire)"),
        ("dialogs", "nothing of ours over a stock dialog (ColdFire)"),
+       ("popup", "stock's pop-up over our pages (ColdFire)"),
        ("mnmdefaults", "Monomachine start values (ColdFire)"),
        ("alloc", "GRID allocate slice locks (ColdFire)"),
        ("multisel", "multi-select delete (ColdFire)"),
@@ -1944,6 +1945,41 @@ def main() -> int:
                               "open" if good else f"{facts} q={qa},{qb}")
             later("dialogs", "nothing of ours over a stock dialog (ColdFire)",
                   "nothing of ours over a stock dialog (ColdFire)", [d_cmds["a"], d_cmds["b"], sorted(EMU_ENV.items())], dl_body)
+
+        # 6j3. v0.80: stock's pop-up strip over our pages (v0.79's known issue: KEYBOARD's "KB Octave" /
+        # scale pop-up hidden under a mod page). Run A: the RECORDER open, then KEYBOARD (tap 18); run B:
+        # KEYBOARD on the stock page. The strip (x 17..127, the top 10 rows) must be pixel for pixel B's,
+        # and must have changed in A (the pop-up drawn). v0.79 fails it: the RECORDER covers the strip
+        if "smp_question_up" in lay and "rec_overlay" in lay:
+            pa = "wait:5,press:17,wait:3,tap:49,wait:3,release:17,wait:10,png:rec,tap:18,wait:4,png:p1,wait:6,png:p2"
+            pb = "wait:5,png:page,tap:18,wait:4,png:p1,wait:6,png:p2"
+            pjs = {k: work / f"popup{k}.json" for k in "ab"}
+            p_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                          "--snapshot", snap, "--steps", st, "--png-dir", work / f"popup{k}", "--json", pjs[k]]
+                      for k, st in (("a", pa), ("b", pb))}
+
+            def pop_body(tdir):
+                from PIL import Image                   # noqa: PLC0415
+                shots = {}
+                for k in "ab":
+                    rc, out = run(f"popup {k}", p_cmds[k], logs, env=EMU_ENV, trace=tdir)
+                    if rc != 0 or not pjs[k].exists():
+                        return False, out[-800:]
+                    shots[k] = json.loads(pjs[k].read_text())["screens"]
+
+                def strip(path):
+                    im = Image.open(path).convert("L")
+                    sc = im.size[0] // 128
+                    return [[im.getpixel((x * sc + sc // 2, y * sc + sc // 2)) > 128 for x in range(17, 128)]
+                            for y in range(10)]
+                facts = {"the pop-up drawn over the RECORDER": strip(shots["a"]["p2"]) != strip(shots["a"]["rec"]),
+                         "pixel for pixel the stock page's pop-up": strip(shots["a"]["p2"]) == strip(shots["b"]["p2"]),
+                         "so too while it slides in": strip(shots["a"]["p1"]) == strip(shots["b"]["p1"])}
+                good = all(facts.values())
+                return good, ("KEYBOARD's pop-up over the RECORDER is drawn exactly as over a stock page, sliding "
+                              "in and up" if good else str(facts))
+            later("popup", "stock's pop-up over our pages (ColdFire)",
+                  "stock's pop-up over our pages (ColdFire)", [p_cmds["a"], p_cmds["b"], sorted(EMU_ENV.items())], pop_body)
 
         # 6k. v0.30: MACHINE SEL from one sample machine to another keeps SAMP (owner: the stock
         # commit resets the sound to the new machine's defaults, SAMP to OFF). Track 1 on

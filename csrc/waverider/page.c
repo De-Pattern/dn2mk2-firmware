@@ -216,6 +216,15 @@ void wr_screen(void *screen, void *canvas)
         smp_list_draw(canvas);
     else
         tn_kb_draw(canvas);                     /* KB SETUP's H slot, when KB SETUP is on top */
+    /* v0.80: stock's pop-up strip (KB Octave, a parameter's "Name=value", ...) again over our page.
+     * Stock draws it as part of the screen (its view, vtable 0x402004d8, draw slot 4 = 0x400f854a:
+     * the strip at the bottom, sliding in over 9 frames, only while its counter is above 0); our
+     * page, drawn after stock's, covered it. The same call on the same view: the same pixels, the
+     * same timing, and nothing drawn when no pop-up is up */
+    extern u32 smp_view_of(u32 want);
+    u32 popv = smp_view_of(0x402004D8u);
+    if (popv)
+        ((void (*)(void *, void *))0x400F854Au)((void *)popv, canvas);
     extern int gr_visible(void);                /* v0.69: the guardrail's message, over everything */
     extern void gr_draw(void *canvas);
     if (gr_visible())
