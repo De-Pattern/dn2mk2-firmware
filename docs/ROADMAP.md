@@ -488,3 +488,9 @@ the +DRIVE preview retrigger (M3); B10; the Monomachine tables to L2.
    that puts them back into the same slots of a chosen project. To decide first: a file format (a folder
    of WAVs plus a manifest, or one archive), and whether it rides on the existing link commands (the
    library's reads) or needs new ones.
+2. **VOICE SETUP and the one-voice lock (v0.78 ONEVOICE).** Owner, 2026-12-01: a track whose machine was
+   loaded before the one-voice firmware went on (never opened as a newly created machine) is locked to one
+   voice, but VOICE SETUP does not show that track's locked voice; the total just reads one less ("15
+   available" of 16, NiKo's report on the stereo tests). Fix: VOICE SETUP shows the lock for every
+   track it applies to, however the machine came to be loaded; the count and the shown locks agree. When
+   it is fixed and released: a handoff for RIFT (owner: "give me a handoff for rift once its in").
