@@ -540,3 +540,15 @@ which the runner cannot show, its tracks and fades all zero. A static search fou
 writer of the table: it is filled at boot, or by computed addresses, or from outside the DSP.
 Settled only on the unit: a diagnostic build (QA B) that dumps `0x257898..0x2578c8`,
 `0x257ea8..0x257ee8` and `0x254a60..0x254aa0` while a sample plays on voice 9+.
+
+**The unit's answer (a tester on t4, the L-saw / R-sine sample, 2026-12-01):** with a held 8-note
+FM chord pushing the sample to voice 9+: (a) saw left, nothing right -- on the main out, on the
+track's own outputs, and with PAN hard left or right. With the chord released (the sample alone,
+on a high voice): (c) both mixed on both sides. So R is silent **before** the sum and the pan
+(both paths lose it the same way): the R render or R pass for a high voice yields nothing, or its
+R block is zeroed after it is rendered (the once-a-block zeroing, if the unit runs voices 8..15 at
+another point of the block than the runner does), or the voice is matched to the wrong slot. With
+nothing else playing, the high voice gets no slot at all (the mix: the fallback for no slot). The
+sum hook (t4) and the block table (t3) are downstream of this. Next: the diagnostic build (slot,
+R peak after the render and before the sum, the order voices and slots are handled in a block),
+then make the runner do what the unit does; t1..t4 must fail; then the fix.
