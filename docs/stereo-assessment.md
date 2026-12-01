@@ -515,3 +515,16 @@ FM voices below it are all that track 0 holds). Every track-buffer check on voic
 t3 was vacuous: it could not have failed. This is the blind spot. Next: find what gives a voice
 above 8 its level in the sum on the unit (the ColdFire's allocation writes, absent from the
 runner's frames), model it, and require t4 to fail before any fix.
+
+**Why the high voices add nothing in the runner (2026-12-01, at the sum loop `0x1c2515`):** the
+block-pointer table the sum reads, `0x257ea8`, holds in the runner
+`[v0, v1, 0, 0, v2, v3, 0, 0, v4, v5, 0, 0, v6, v7, 0, 0]` -- only voices 0..7's blocks, in pairs,
+with two empty words after each pair -- while the pan stage's table (`0x254a60`) lists all sixteen
+blocks 0x80 apart. Nothing writes `0x257ea8` while the runner plays (traced): it comes from the
+snapshot as set up at boot. So in the runner voices 8..15 are never summed into the tracks, and on
+the unit something fills the empty words (voices 8..15, a second group of eight -- QA's "two
+groups" question) that the runner does not model. Every stereo fix so far was checked where only
+voices 0..7 reach the sum; on the unit, voices 9..16 reach it by that other route, which none of our
+hooks touch. Next: find the writer of those words (a static search over section 7 and the
+ColdFire's DSP commands), model it so the runner sums all sixteen, then t1..t4 must fail a check
+reading the right output for a stereo voice 9..16 with R != L.
