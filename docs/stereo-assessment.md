@@ -483,3 +483,26 @@ state words swapped in, R's block in place of L's and a 32-word R output buffer 
 0x4e02's, its relative jumps relocated into the wrapper's copy. Then the MONO fallback for combs
 goes, and the runner's stereo step adds: comb on a stereo note with R = L bit for bit the mono
 run, R silent leaves L exact and R's comb output differs, every other voice untouched.
+
+## t4 still left-only on voices 9-16 (2026-12-01): the plan before any t5
+
+NiKo on t4: voices 9-16 still left only. No stereo build until the failure is reproduced and
+measured (owner). Correction to the QA handoff: the per-voice stereo buffers (`0x257ee8 + 0x100 v`)
+ARE filled in the runner since G12 (the pan stage, through `0x258ee8`), and `_pan_hook` writes R
+there; that was not the gap. What no check has done: R != L on a voice above 8, read at the R side
+of that voice's stereo buffer and at the main bus R (`0x25bbe8`), and the path after the stereo
+buffers (`0x1c1fb0` into `0x258f68`) has no R != L check at all.
+
+In order:
+1. The unit first (QA step A): a fixed test sample (L 200 Hz saw, R 330 Hz sine), sample pushed to
+   voice 9+ by a held FM chord; which of (a) saw left / silence right, (b) saw both sides, (c) both
+   mixed, on the main out and the track outputs, with PAN hard L/R, chord released, and whether plain
+   v0.76 also shows 15 voices on DYN.
+2. Runner today: voices 9 and 15, R != L, the stereo buffer's R side and the main bus R
+   (ST_FMPROBE; then a gate check). t1..t4 must fail whatever check is kept.
+3. If neither settles it: a diagnostic build for the owner's unit (voice, slot, ANY, ODD, MONO,
+   RBLK peak, stereo-buffer R peak, STEREO_PTR entry vs assumed), ideally a dump of
+   0x254a00..0x25c000 while voice 9 plays, loaded into the runner as its state.
+4. Audit every per-voice address in stereo.py against the stock instruction that steps it over all
+   sixteen voices (one table here); `_pre_hook` to save and restore the one STEREO_PTR entry it
+   changes instead of writing all sixteen from a formula.
