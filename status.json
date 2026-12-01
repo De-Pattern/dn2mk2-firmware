@@ -1,21 +1,16 @@
 {
- "updated": "2026-11-30T23:27:32+00:00",
- "note": "Gating on the owner's laptop runner (kittito-v0.646, source 537880a).",
+ "updated": "2026-12-01T01:15:00+00:00",
+ "note": "Gating on the owner's laptop runner (v0.79, source 0009570).",
  "gates": [
   {
-   "label": "kittito-v0.646 \u00b7 full gate (laptop)",
-   "done": 64,
+   "label": "v0.79 \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 0.853,
-   "status": "CLEARED TO FLASH",
-   "state": "ok",
-   "last": [
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an",
-    "the sequencer under load with an FX route: pattern mode, a song's cue, the arp, pages (ColdFire): audio",
-    "sample link, dead link (ColdFire): dead (nothing gets through): the RAM check gives up after four secon",
-    "SHARC runner: wipe: all steps PASS, incl. types 0-4 bit-identical to stock; stock: all steps PASS, incl"
-   ],
-   "log_written": "18:27"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
