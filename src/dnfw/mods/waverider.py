@@ -92,6 +92,9 @@ def _chunks() -> list[tuple[int, bytes, str]]:
     if "machines_chunk" in SPEC:
         out.append((SPEC["machines_chunk"]["load"], bytes.fromhex(SPEC["machines_chunk"]["code"]),
                     "the machine shims, names, attributes and MACHINE SEL list (PERC, RESONATOR, CZ)"))
+    if "arrival_chunk" in SPEC:
+        out.append((SPEC["arrival_chunk"]["load"], bytes.fromhex(SPEC["arrival_chunk"]["code"]),
+                    "bounded live-record panel arrival positions and note lengths"))
     md = _md_ui()
     if md is not None:
         out.append(md)

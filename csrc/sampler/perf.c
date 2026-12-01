@@ -223,7 +223,7 @@ static void put_back(int i)
         put_back_voice(i, v);
 }
 
-void pf_apply(void)
+static __attribute__((noinline)) void pf_apply_active(void)
 {
     int s = pf_tsel;
     u32 g = pf_gen;
@@ -269,6 +269,14 @@ void pf_apply(void)
             pf_frames++;
         }
     }
+}
+
+void pf_apply(void)
+{
+    /* A new publication must retire old offsets even when its target list is empty.
+     * Keep the active body's register saves out of an unchanged, empty frame. */
+    if (pf_gen != seen_gen || nlive)
+        pf_apply_active();
 }
 
 /* -- the record ---------------------------------------------------------------------------- */
