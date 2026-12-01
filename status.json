@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-01T03:44:04+00:00",
+ "updated": "2026-12-01T03:46:20+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t4, source 5324ef6).",
  "gates": [
   {
    "label": "v0.76-t4 \u00b7 full gate (laptop)",
-   "done": 32,
+   "done": 34,
    "total": 75,
-   "frac": 0.427,
-   "status": "running: sharc_waverider_m5",
+   "frac": 0.453,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "GRID allocate slice locks (ColdFire): GRID's ALLOCATE SLICE: LINEAR locks slices 1..3 on three placed t",
-    "multi-select delete (ColdFire): FUNC + YES marks a folder's samples; SELECT ALL a folder's; DELETE take",
     "SELECT UNUSED (ColdFire): SELECT UNUSED marks the loaded slots no pattern's kit or SAMP lock uses (5 of",
-    "overlays let go (ColdFire): the sample list lets go when another track is active; YES on a SLICE page a"
+    "overlays let go (ColdFire): the sample list lets go when another track is active; YES on a SLICE page a",
+    "recorder flow (ColdFire): SAVING on to TRIM; TRIM's ends move; FUNC + YES previews while held, its play",
+    "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N"
    ],
-   "log_written": "22:43"
+   "log_written": "22:45"
   }
  ]
 }
