@@ -558,3 +558,22 @@ The owner: it comes from v0.78's one-voice lock. With that firmware installed, a
 is locked to one voice automatically, but was loaded before (never opened as a newly created
 machine), does not show its locked voice in VOICE SETUP; the total just reads one less (15 of 16).
 So it is the lock's display, not a stereo slot or a missing voice. Struck from the stereo questions.
+
+## 2026-12-01: G13 (the runner's Type 4b / (lw) stepping) against released v0.76
+QA found, from a static read, that this runner core runs Type 4b (l, x, w) = (1, 1, 1) as a long-word
+pair stepped x8 and (lw) modifiers x8; the PRM and upstream digikit say a normal word and x4. G13
+corrects both in our fixups (digikit untouched); engine-init snapshots are keyed `_g13`.
+- The boot loop's voice-block table (0x257ea8) now holds sixteen blocks in order, 0x80 apart
+  (`0x804acf90` .. `0x804ad710`), and nothing is written past it into 0x257ee8. Before: `[v0, v1, 0, 0, ..]`
+  with v8.. written over the stereo buffers. Exactly QA's prediction.
+- Released v0.76 (proven on units) under G13: SHARC parts wipe, stock, garbage, stress, chords, smp,
+  mnm+frame, decode+map+voice+guard and link+rec+mainrec+pvmix+tdm all pass, types 0-4 bit-identical to
+  stock. (The scoped G12's widening had broken link and mainrec; G13 does not.) stereo fails, as it
+  must: v0.76 has no stereo code.
+- flexlevel fails three facts, all of the form "on the runner a take comes out at its source's level".
+  Under G13 the v0.50-unity take renders 4.0 dB (out of the amp 4.4 dB) under its source; before, 0 dB.
+  The unit was measured losing 6 dB there (TRK_HW_DB = 6, NiKo's numbers), "in stages the runner does
+  not model". So G13 moves the runner most of the way to what the unit does: further evidence for it.
+  The three facts were measured on the faulty runner; re-deriving them (the remaining ~1.6 dB, and
+  whether TRK_HW_DB's note changes) is for the owner to decide, not to be loosened here.
+- mainmark and recwhole not yet run under G13.
