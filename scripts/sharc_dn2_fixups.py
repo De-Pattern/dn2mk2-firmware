@@ -74,6 +74,7 @@ Two accelerations, each measured against the emulated code it replaces:
 from __future__ import annotations
 
 import collections
+import os
 import dataclasses
 import math
 import struct
@@ -117,12 +118,12 @@ def bind(tools_dir: str) -> None:
 # instead of sixteen pointers. Applied by this module (digikit itself is not modified).
 G13_APPLIED = False
 # engine-init snapshots made before G13 hold the boot loop's mis-stepped tables: their names carry this
-SNAP_TAG = "_g13"
+SNAP_TAG = "" if os.environ.get("DNFW_G13") == "0" else "_g13"   # (dev: DNFW_G13=0 runs without it)
 
 
 def _g13() -> None:
     global G13_APPLIED
-    if G13_APPLIED:
+    if G13_APPLIED or os.environ.get("DNFW_G13") == "0":
         return
     from sharc_core import forms as _forms  # noqa: PLC0415
     import sharc_core.memory as _mem  # noqa: PLC0415
@@ -279,8 +280,8 @@ class Fixups:
         if t == "7a" and (F(f, "w") or F(f, "l")):
             return None
         s = runner.state
-        if not (G12_LO <= s.pc_sw <= G12_HI):
-            return None                             # (only where it was measured: G12_LO's note)
+        if not (G12_LO <= s.pc_sw <= G12_HI) and os.environ.get("DNFW_G12_WIDE") != "1":
+            return None                             # (only where it was measured: G12_LO's note; dev: DNFW_G12_WIDE=1)
         if not getattr(s, "assume_nw32", False):
             return None                             # (the runner scales by 1 already)
         bank = 8 if F(f, "g") else 0

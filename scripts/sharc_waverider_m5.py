@@ -2050,6 +2050,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             for v_, t_ in {**envt, **(tracks or {})}.items():
                 m2.poke(r.state, ST.VOICE_TRACK + 2 * v_, t_)
         sbuf, ptrs, vblk = [], [], []
+        gains = []                           # (dev, ST_PV_DEBUG: the pan stage's gain words per voice)
 
         anys = []
 
@@ -2075,6 +2076,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                  **({sw: tr(sw) for sw in [int(x, 0) for x in os.environ.get("ST_TRACE_AT", "0x1C9AF6").split(",")]} if os.environ.get("ST_TRACE") else {}),
                  # the pan stage's end (sw 0x1c9b33): each voice's stereo buffer, what the sends and
                  # the main bus read (the runner writes them since G12, sharc_dn2_fixups)
+                 0x1C9AE4: lambda r: gains.append([[m2.word(r.state, base_ + 0x1C * v_) or 0 for v_ in range(16)]
+                                                   for base_ in (0x254DB4, 0x254F74)]) if os.environ.get("ST_PV_DEBUG") else None,
                  0x1C9B33: lambda r: (sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
                                                    for i in range(16 * 64)]),
                                       vblk.append([[m2.word(r.state, (m2.word(r.state, PAN_BLOCKS + 4 * v) or 0) + 4 * i) or 0
@@ -2091,6 +2094,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         r["sbuf"], r["ptrs"], r["anys"], r["vtrack"] = sbuf, ptrs, anys, vtrack
         r["trace"] = trace
         r["vblk"] = vblk
+        r["gains"] = gains
         r["odd"] = (m2.word(r["state"].state, ST.ODD) or 0) if r.get("state") is not None else None
         r.pop("state", None)
         r["tb"] = tb
@@ -2331,9 +2335,22 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             ls = lambda r: [w[v * 64 + i] for w in r["sbuf"] for i in range(32)]        # noqa: E731
             pk = lambda xs: max((abs(flt(x)) for x in xs if flt(x) == flt(x)), default=0.0)   # noqa: E731
             snd = sorted({u for blk in mr.get("sbuf", []) for u in range(16) if any(blk[u * 64:u * 64 + 64])})
+            if not mr["ok"]:
+                print(f"      pv {v}{pn}: mono_r not ok: " + str({k_: str(x_)[:200] for k_, x_ in mr.items() if k_ in ("halt", "why", "stopped", "error", "blocks_done", "reason")}), flush=True)
             print(f"      pv {v}{pn}: ok {mr['ok']}/{hh['ok']} R equal {rs(hh) == rs(mr)} "
                   f"mono_r R {pk(rs(mr)):.6f} L {pk(ls(mr)):.6f}; half R {pk(rs(hh)):.6f} L {pk(ls(hh)):.6f}; "
                   f"buffers sounding (mono_r) {snd}", flush=True)
+            for nm_, rr_ in (("mono_r", mr), ("half", hh)):
+                print(f"        {nm_} R peak per buffer: " + " ".join(f"{u}:{pk([w[u * 64 + 32 + i] for w in rr_['sbuf'] for i in range(32)]):.4f}" for u in range(16)), flush=True)
+                print(f"        {nm_} L peak per buffer: " + " ".join(f"{u}:{pk([w[u * 64 + i] for w in rr_['sbuf'] for i in range(32)]):.4f}" for u in range(16)), flush=True)
+                g_ = rr_.get("gains") or []
+                if g_:
+                    print(f"        {nm_} block 2 gains L: {[round(flt(x), 4) for x in g_[min(2, len(g_) - 1)][0]]}", flush=True)
+                    print(f"        {nm_} block 2 gains R: {[round(flt(x), 4) for x in g_[min(2, len(g_) - 1)][1]]}", flush=True)
+                vb_ = rr_.get("vblk") or []
+                if vb_:
+                    print(f"        {nm_} block 2 voice blocks' peaks (into the pan stage): {[round(max((abs(flt(x)) for x in vb_[min(2, len(vb_) - 1)][u] if flt(x) == flt(x)), default=0), 4) for u in range(16)]}", flush=True)
+                print(f"        {nm_} voices in the sampler: {sorted({x for blk in rr_.get('smp', []) for x in blk})}, vtrack {rr_.get('vtrack', [None])[:1]}", flush=True)
     n["pan_voices_failing"] = pv_bad
     n["pan_voice_of_record"] = pv_where
     checks = {

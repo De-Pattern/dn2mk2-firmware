@@ -577,3 +577,23 @@ corrects both in our fixups (digikit untouched); engine-init snapshots are keyed
   The three facts were measured on the faulty runner; re-deriving them (the remaining ~1.6 dB, and
   whether TRK_HW_DB's note changes) is for the owner to decide, not to be loosened here.
 - mainmark and recwhole not yet run under G13.
+
+## 2026-12-01 (evening): the fix (QA's constants) under G13, and what is not yet proven
+- **The gain layout, seen directly.** In the runner under G13, with frame record 1 panned hard left and
+  the rest at centre, the words at `0x254db4 + 0x1c v` (L) and `0x254f74 + 0x1c v` (R) read 0.1096 for
+  every v but v = 1: L 0.155, R 0.0. So the per-voice gains are 0x1c apart from those bases, as QA read
+  them; `0x254f90 + 0x38 v` is not a per-voice array.
+- **The existing stereo facts:** with the fix (`PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254f74, 0x254f7c,
+  0x1c`) every one passes; the same tree with t1..t4's constants back (branch `negctl/t4-pan`) fails the
+  pan-stage ones (R = L, R silent, the retrigger: every voice's stereo buffer against mono).
+- **The new per-voice fact** (a stereo note on frame record 0..15, PAN hard left and hard right, the
+  rest at centre: every voice's stereo buffer R side the mono R sample's): the negative control fails
+  30 of 32 cases; the fix passes records 0, 4, 8, 12 and fails the others. On the others the note does
+  not reach the pan stage at all, in the mono run too: the sampler plays it (voice v's output, peak 0.89)
+  but every voice block into the pan stage is zero. So the fact says nothing there yet, and is not in
+  the gate. Not caused by the pans (no pans set: record 1 reaches no stereo buffer, record 4 does);
+  widening G12 does not change it. Records 0, 4, 8, 12 = 0x70 apart = 4 x 0x1c: something between
+  the sampler and the pan stage in the runner still steps a per-voice table 4x too far, or the
+  runner's frames give only those records a sounding chain. Open.
+- So: the fix is right where the runner can show it (the layout, voices 0/4/8/12, every older fact),
+  and the unit (t90's screens, the t4 PAN-hard-left test) is the confirmation for the rest.
