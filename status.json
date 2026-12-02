@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T03:41:55+00:00",
+ "updated": "2026-12-02T03:44:01+00:00",
  "note": "Gating on the owner's laptop runner (v0.80, source ab71583).",
  "gates": [
   {
    "label": "v0.80 \u00b7 full gate (laptop)",
-   "done": 60,
+   "done": 61,
    "total": 75,
-   "frac": 0.8,
-   "status": "running: coupled_flex",
+   "frac": 0.813,
+   "status": "running: coupled_flexlag",
    "state": "run",
    "last": [
-    "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire): MACHINE SEL refuses ",
     "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed",
     "THRES on both processors (coupled): 2/2 checks: on the ColdFire and the DSP together, a -34 dB tone on ",
-    "FLEX: a recorder trig's take played by a note, on both processors (coupled): on the ColdFire and the DS"
+    "FLEX: a recorder trig's take played by a note, on both processors (coupled): on the ColdFire and the DS",
+    "FLEX buffers played by a ONESHOT track, on both processors (coupled): on the ColdFire and the DSP toget"
    ],
-   "log_written": "21:55"
+   "log_written": "22:43"
   }
  ]
 }
