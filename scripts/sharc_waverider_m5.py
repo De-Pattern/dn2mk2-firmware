@@ -2051,6 +2051,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 m2.poke(r.state, ST.VOICE_TRACK + 2 * v_, t_)
         sbuf, ptrs, vblk = [], [], []
         gains = []                           # (dev, ST_PV_DEBUG: the pan stage's gain words per voice)
+        vbt = []                             # (dev, ST_TRACE_VB/ST_TRACE_PCS: a block's peak at those pcs)
+        vba = []                             # (dev, ST_TRACE_ALL=pc: every voice block's peak there)
 
         anys = []
 
@@ -2076,6 +2078,13 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                  **({sw: tr(sw) for sw in [int(x, 0) for x in os.environ.get("ST_TRACE_AT", "0x1C9AF6").split(",")]} if os.environ.get("ST_TRACE") else {}),
                  # the pan stage's end (sw 0x1c9b33): each voice's stereo buffer, what the sends and
                  # the main bus read (the runner writes them since G12, sharc_dn2_fixups)
+                 **{pc_: (lambda pc__: (lambda r: vbt.append((pc__, max((abs(struct.unpack("<f", struct.pack("<I", m2.word(r.state, int(os.environ["ST_TRACE_VB"], 0) + 4 * i_) or 0))[0])
+                                                                  for i_ in range(32)), default=0.0)))))(pc_)
+                    for pc_ in ([int(x_, 0) for x_ in os.environ.get("ST_TRACE_PCS", "").split(",") if x_]
+                                if os.environ.get("ST_TRACE_VB") else [])},
+                 **({int(os.environ["ST_TRACE_ALL"], 0): lambda r: vba.append([max((abs(struct.unpack("<f", struct.pack("<I", m2.word(r.state, (m2.word(r.state, 0x254A60 + 4 * u_) or 0) + 4 * i_) or 0))[0])
+                                                                        for i_ in range(32)), default=0.0) for u_ in range(16)])}
+                    if os.environ.get("ST_TRACE_ALL") else {}),
                  0x1C9AE4: lambda r: gains.append([[m2.word(r.state, base_ + 0x1C * v_) or 0 for v_ in range(16)]
                                                    for base_ in (0x254DB4, 0x254F74)]) if os.environ.get("ST_PV_DEBUG") else None,
                  0x1C9B33: lambda r: (sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
@@ -2095,6 +2104,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         r["trace"] = trace
         r["vblk"] = vblk
         r["gains"] = gains
+        r["vbt"] = vbt
+        r["vba"] = vba
         r["odd"] = (m2.word(r["state"].state, ST.ODD) or 0) if r.get("state") is not None else None
         r.pop("state", None)
         r["tb"] = tb
@@ -2350,6 +2361,14 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 vb_ = rr_.get("vblk") or []
                 if vb_:
                     print(f"        {nm_} block 2 voice blocks' peaks (into the pan stage): {[round(max((abs(flt(x)) for x in vb_[min(2, len(vb_) - 1)][u] if flt(x) == flt(x)), default=0), 4) for u in range(16)]}", flush=True)
+                if rr_.get("vbt"):
+                    seen_ = {}
+                    for pc_, pkv in rr_["vbt"]:
+                        seen_.setdefault(pc_, []).append(round(pkv, 4))
+                    for pc_, vals_ in seen_.items():
+                        print(f"        {nm_} block peak at sw {pc_:#x}: {vals_[:24]}", flush=True)
+                for k_, row_ in enumerate((rr_.get("vba") or [])[:6]):
+                    print(f"        {nm_} hit {k_}: every voice block's peak: {[round(x_, 3) for x_ in row_]}", flush=True)
                 print(f"        {nm_} voices in the sampler: {sorted({x for blk in rr_.get('smp', []) for x in blk})}, vtrack {rr_.get('vtrack', [None])[:1]}", flush=True)
     n["pan_voices_failing"] = pv_bad
     n["pan_voice_of_record"] = pv_where
