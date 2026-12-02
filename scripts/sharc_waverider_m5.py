@@ -2253,7 +2253,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     # voice and pan, bit for bit, and sound at hard right. t1..t4 fail it (below 8 another voice's gain,
     # from 8 a word past the sixteen)
     pv = {}
-    for v in range(16):
+    pv_voices = [int(x) for x in os.environ.get("ST_PV_VOICES", "").split(",") if x] or list(range(16))   # (dev: fewer)
+    for v in pv_voices:
         for pn, pw in (("L", 0x0000), ("R", 0x7F00)):
             pans = {u: 0x4000 for u in range(16)}
             pans[v] = pw
@@ -2307,15 +2308,34 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_m[t * 64:t * 64 + 64]) for t in range(16)])
                 and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
+    pv_where = {}
+
     def pv_ok(v, pn):
+        # (the frame's record v is not voice v at the pan stage -- records 0..3 sound on voices 0, 4, 8,
+        # 12 -- so every voice's R side is compared, and the voice where the note sounds is found)
         mr, hh = pv[(v, pn)]
         if not (mr["ok"] and hh["ok"]) or len(hh["sbuf"]) != blocks or len(mr["sbuf"]) != blocks:
             return False
-        rs = lambda r: [w[v * 64 + 32 + i] for w in r["sbuf"] for i in range(32)]   # noqa: E731
-        loud = max((abs(flt(x)) for x in rs(mr)), default=0.0)
-        return rs(hh) == rs(mr) and (pn == "L" or loud > 0.00002)
+        rs = lambda r, u: [w[u * 64 + 32 + i] for w in r["sbuf"] for i in range(32)]   # noqa: E731
+        ls = lambda r, u: [w[u * 64 + i] for w in r["sbuf"] for i in range(32)]        # noqa: E731
+        pk = lambda xs: max((abs(flt(x)) for x in xs if flt(x) == flt(x) and abs(flt(x)) < 1e6), default=0.0)   # noqa: E731
+        side = rs if pn == "R" else ls                 # (the note sounds on the side it is panned to)
+        loud = [pk(side(mr, u)) for u in range(16)]
+        u = max(range(16), key=lambda k: loud[k])
+        pv_where[f"{v}{pn}"] = u
+        return loud[u] > 0.00002 and all(rs(hh, k) == rs(mr, k) for k in range(16))
     pv_bad = sorted(f"{v}{pn}" for (v, pn) in pv if not pv_ok(v, pn))
+    if os.environ.get("ST_PV_DEBUG"):
+        for (v, pn), (mr, hh) in sorted(pv.items()):
+            rs = lambda r: [w[v * 64 + 32 + i] for w in r["sbuf"] for i in range(32)]   # noqa: E731
+            ls = lambda r: [w[v * 64 + i] for w in r["sbuf"] for i in range(32)]        # noqa: E731
+            pk = lambda xs: max((abs(flt(x)) for x in xs if flt(x) == flt(x)), default=0.0)   # noqa: E731
+            snd = sorted({u for blk in mr.get("sbuf", []) for u in range(16) if any(blk[u * 64:u * 64 + 64])})
+            print(f"      pv {v}{pn}: ok {mr['ok']}/{hh['ok']} R equal {rs(hh) == rs(mr)} "
+                  f"mono_r R {pk(rs(mr)):.6f} L {pk(ls(mr)):.6f}; half R {pk(rs(hh)):.6f} L {pk(ls(hh)):.6f}; "
+                  f"buffers sounding (mono_r) {snd}", flush=True)
     n["pan_voices_failing"] = pv_bad
+    n["pan_voice_of_record"] = pv_where
     checks = {
         "v0.76-t5: a stereo note on every voice (0..15), its PAN hard left and hard right, every other voice "
         "at centre: its stereo buffer's R side is the mono R sample's on that voice and pan, bit for bit, "
