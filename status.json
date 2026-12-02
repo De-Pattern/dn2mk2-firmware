@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T02:25:33+00:00",
+ "updated": "2026-12-02T02:27:40+00:00",
  "note": "Gating on the owner's laptop runner (v0.80, source ab71583).",
  "gates": [
   {
    "label": "v0.80 \u00b7 full gate (laptop)",
-   "done": 51,
+   "done": 52,
    "total": 75,
-   "frac": 0.68,
+   "frac": 0.693,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "RECORDER text inside its places, every state and R.LEN value (ColdFire): 6/6 checks: every centre-box m",
     "KEYBOARD kept through grid recording (ColdFire): KEYBOARD on; RECORD (grid recording): off as stock; RE",
     "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire): PTN + KEYBOARD turns stock's sus",
-    "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks "
+    "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks ",
+    "the arp's offsets and the track's transpose in key: arpscale, degreetranspose (ColdFire): arp offsets m"
    ],
-   "log_written": "21:25"
+   "log_written": "21:26"
   }
  ]
 }
