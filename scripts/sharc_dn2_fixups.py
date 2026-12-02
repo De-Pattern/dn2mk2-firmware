@@ -249,6 +249,8 @@ class Fixups:
 
     def note(self, what: str, pc: int) -> None:
         self.counts[what] += 1
+        if pc not in self.sites[what] and os.environ.get("DNFW_FX_TRACE"):   # (dev: each new site, once)
+            print(f"[fx] {what} at sw {pc:#x}", file=sys.stderr, flush=True)
         self.sites[what].add(pc)
 
     # -- dispatch ------------------------------------------------------------------
