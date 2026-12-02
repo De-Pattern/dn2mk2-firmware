@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T19:18:28+00:00",
+ "updated": "2026-12-02T19:20:49+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5, source 2b54a06).",
  "gates": [
   {
    "label": "v0.76-t5 \u00b7 full gate (laptop)",
-   "done": 21,
+   "done": 22,
    "total": 75,
-   "frac": 0.28,
-   "status": "running: sharc_waverider_m5",
+   "frac": 0.293,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps ",
     "FUNC + turn (ColdFire): FUNC + turn: PERC's first control keeps stock's octave jumps; other controls of",
     "FLEX buffers in every sample machine's SAMP (ColdFire): SAMP past 127 to the FLEX buffers B1..B8 by the",
-    "start-up animation, every frame: all 20 frames, each his, in order, to the intro's end; the panel showe"
+    "start-up animation, every frame: all 20 frames, each his, in order, to the intro's end; the panel showe",
+    "the instrument's own depacker on every repacked section: section 3, section 7: the instrument's depacke"
    ],
-   "log_written": "14:17"
+   "log_written": "14:20"
   }
  ]
 }
