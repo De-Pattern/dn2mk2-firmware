@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02T22:50:21+00:00",
+ "updated": "2026-12-02T22:52:34+00:00",
  "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 18,
    "total": 75,
    "frac": 0.24,
-   "status": "running: waverider_menu",
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
     "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec",
@@ -15,7 +15,7 @@
     "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
     "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
    ],
-   "log_written": "17:50"
+   "log_written": "17:52"
   }
  ]
 }
