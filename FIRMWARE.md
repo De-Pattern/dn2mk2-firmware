@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.80 | 2026-12-02 | **Preview** (AUTO-PREVIEW in the +DRIVE browser's action menu, as the DT2's; SLCE / LEN read-outs "Slice Select=7" / "Slice Length=1" in the title bar; the KB Octave and every stock pop-up now shown over the mod's pages) | `builds/v0.80-PREVIEW/` | yes |
 | v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
 | v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
@@ -121,6 +122,53 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.80 — PREVIEW (AUTO-PREVIEW in +DRIVE; SLCE / LEN read-outs; stock pop-ups over the mod's pages)
+
+`DN2mod_v0.80_PREVIEW_OS1.11.syx`
+sha256 `1242468296d4f6ab556928761218a2b78c60009d125cdbaf6c97d395ebde6d91`
+Gate: CLEARED TO FLASH, 2026-12-02 (every step, incl. the new popup step: KEYBOARD's pop-up over the
+RECORDER pixel for pixel as over a stock page, sliding in and up, v0.79 failing it; readout: SLCE and
+LEN each one read-out a turn with their own text, other knobs none; autopv: ticked in the menu, each
+sample the cursor lands on plays at once, a held arrow plays only where it stops, unticked nothing;
+DIRECT JUMP's persist case now also reads and keeps AUTO-PREVIEW's bit). Source: commit `ab71583`
+(branch `v080`; on the owner's laptop runner).
+
+v0.79 MOVES, plus:
+
+**AUTO-PREVIEW** (owner, as the Digitakt II's sample browser). The +DRIVE and PROJECT RAM browser's
+action menu (RIGHT) has a new last row, **AUTO-PREVIEW**, with a tick box. YES ticks it. Ticked, every
+sample the cursor lands on plays at once (the first ten seconds, as FUNC + YES's preview), and moving
+on stops it; folders play nothing. Holding an arrow down plays nothing while the list runs on, then the
+sample it stopped on. Letting go of YES or FUNC does not stop it. The setting is the instrument's, kept
+with DIRECT JUMP's (not per project). The menu now scrolls when it has more than six rows.
+
+**SLCE and LEN read-outs** (owner, as the Digitakt II's). Turning SLCE or LEN on a SLICE or GRID track
+shows "Slice Select=7" or "Slice Length=1" in the title bar, with the Digitone's own pop-up: it looks,
+slides in and times out like every stock read-out. The value under the knob still shows too.
+
+**Stock pop-ups over the mod's pages** (v0.79's known issue). The KB Octave pop-up (KEYBOARD, or UP in
+KEYBOARD mode), and every other stock title-bar read-out, was drawn under the mod's pages and so never
+seen. It is now drawn over them.
+
+**Tests**
+1. The regression check (top of this file).
+2. +DRIVE browser: RIGHT on a sample, the last row AUTO-PREVIEW, YES: the box ticks, the menu stays.
+   NO: the sample under the cursor plays. DOWN: the next plays. Hold DOWN: nothing until you let go,
+   then the one it stopped on. On a folder: nothing. Untick: nothing plays as you move.
+3. Power off and on: AUTO-PREVIEW as you left it.
+4. A SLICE track: turn SLCE, then LEN: "Slice Select=N" / "Slice Length=N" in the title bar, then it
+   goes away as stock's do.
+5. On a mod page (a sample machine's, the RECORDER, PERC): KEYBOARD: the KB Octave pop-up shows.
+
+**Known issues**
+- This is a 1.11 build.
+- VOICE SETUP does not show the one-voice lock on a track whose machine was loaded before v0.78 (the
+  count reads one less: "15 available"). On the list.
+- Stereo samples are only in the stereo TEST build (v0.76-t4), and on voices 9-16 they still play left
+  only. The cause is found (the stereo code read the right-side pan gain from the wrong place) and
+  confirmed in the corrected emulator; a test build follows once it is confirmed on a unit.
+- Everything listed for v0.79.
 
 ## v0.79 — MOVES (move samples and folders on the +Drive; no mod screen over a stock dialog)
 
