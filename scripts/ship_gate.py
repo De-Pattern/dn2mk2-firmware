@@ -55,6 +55,13 @@ failure:
 6s. **DIRECT JUMP** (`emu_jump.py`, docs/jump.md): the sequencer ticked through stock's own ISR;
    off is stock's state every tick; on, every track goes on from its own step (Elektron's rule); a cue
    that is not the PTN view's stays stock's; the setting persists in its sector.
+6m. **the working project's mirror** (v0.81, `emu_mirror.py`, docs/poweron-restore.md): the live
+   project serialised into the power-on image, 32 sounds given every type -1..TYPES_LAST, restored
+   with stock's own restore, cleared and serialised again: every type back, version 3, kits' version
+   and tail magic, no default constructor called. Stock's own bound with the mod's types is the
+   negative control (it must fail); stock with types -1..4 the positive one. Then MACHINE SEL's own
+   commit on two tracks (a stock type, our last), the UI run on: the active kit's record holds both
+   (the change goes through a queued job); with that job stopped it must not (negative control).
 6q. **UI fuzz** (v0.33, `emu_fuzz_ui.py`): the sample pages driven at random, two seeds.
    v0.34 (docs/timing-model.md): with the audio interrupt firing on its own at its real
    cadence through the real vectors, preempting the mod's UI code; a CPU exception, the
@@ -227,6 +234,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("autopv", "+DRIVE AUTO-PREVIEW (ColdFire)"),
        ("drivenav", "+DRIVE keys and long names (ColdFire)"),
        ("jump", "DIRECT JUMP (ColdFire)"),
+       ("mirror", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)"),
        ("slides", "parameter slides (ColdFire)"),
        ("flexcore", "FLEX on the ColdFire: recorder trigs, ARM, the panel, an older BOUNCE track's trigs (ColdFire)"),
        ("rectext", "RECORDER text inside its places, every state and R.LEN value (ColdFire)"),
@@ -2599,6 +2607,8 @@ def main() -> int:
             jruns = [("off", "pp", True), ("off", "pp", False), ("pc", "pp", False), ("on", "pp", False),
                      ("ref", "pp", True), ("on", "pt", False), ("ref", "pt", True), ("on", "odd", False),
                      ("persist", "pp", False), ("rapid", "pp", False)]
+            if "boot_rec" in lay:
+                jruns.append(("boot", "pp", False))     # v0.81: the power-on record, PTN + FUNC + NO
             jcmds = [[a.venv, "-u", "scripts/emu_jump.py", "--build", bdir, "--snapshot", snap, "--scenario", sc,
                       "--variant", var, "--png-dir", jdir / "screens", "--json", jdir / f"{sc}_{var}_{'stock' if st else 'build'}.json"]
                      + (["--stock"] if st else []) for sc, var, st in jruns]
@@ -2641,6 +2651,11 @@ def main() -> int:
                 if not rp.get("ok"):
                     why.append(f"rapid fire: {rp.get('n_bad')} of {rp.get('cues')} cues not switched at the next "
                                f"boundary from where the pattern was, e.g. {rp.get('bad', [])[:2]}")
+                bt = res.get(("boot", "pp", False))
+                if bt is not None and not bt.get("ok"):
+                    why.append(f"power-on record: taken {bt.get('boot_rec')}, stock's words {bt.get('boot_want')}; "
+                               f"shown by FUNC + NO {bt.get('shown_func_no')}, by PTN + FUNC + NO "
+                               f"{bt.get('shown_ptn_func_no')}; writes {bt.get('writes')}")
                 on = res[("on", "pp", False)]
                 return not why, ("; ".join(why) if why else
                                  f"off and a program-change cue: stock's state every tick; on: switched "
@@ -2650,8 +2665,66 @@ def main() -> int:
                                  f"{res[('on', 'odd', False)]['jmp']['jmp_last']}), and from PLAY where stock plays it; "
                                  "the setting written, read back at power-on, turned off; v0.40: rapid fire, "
                                  f"{res[('rapid', 'pp', False)].get('cues')} cues at every phase after a switch "
-                                 "(pairs, PTN held across two), each at the next boundary")
+                                 "(pairs, PTN held across two), each at the next boundary"
+                                 + ("; v0.81: the power-on record taken at the first poll equals stock's boot words "
+                                    "and the mirror's count of kits not all FM TONE, shown once by PTN + FUNC + NO (stock's pop-up), "
+                                    "not by FUNC + NO alone, nothing written" if bt is not None else ""))
             later("jump", "DIRECT JUMP (ColdFire)", "DIRECT JUMP (ColdFire)", [*jcmds, sorted(EMU_ENV.items())], jump_body)
+
+        # 6m. the working project's mirror (v0.81, QA 2026-12-02, docs/poweron-restore.md): power-on
+        # restores the active project from a RAM image dumped to flash at power-off, never from the
+        # +Drive. A sound SAVE and LOAD disagree about comes back as a default FM TONE. Here: the
+        # live project serialised, 32 sounds given every type, restored by stock's own restore,
+        # serialised again: every type back, no default constructor. Controls: stock with -1..4
+        # (must pass), stock's LOAD bound with our types (must fail: the step can see a loss)
+        mdir = work / "mirror"
+        mdir.mkdir(exist_ok=True)
+        mruns = [("build", "roundtrip", False, []), ("stock", "roundtrip", True, []),
+                 ("negative", "roundtrip", True, ["--types-last", "20"]),
+                 ("type", "type", False, []), ("type-stock", "type", True, []),
+                 ("type-negative", "type", True, ["--block-save"])]
+        mcmds = [[a.venv, "-u", "scripts/emu_mirror.py", "--scenario", sc, "--build", bdir, "--snapshot", snap,
+                  "--png-dir", mdir / nm, "--json", mdir / f"{nm}.json"] + (["--stock"] if st else []) + extra
+                 for nm, sc, st, extra in mruns]
+
+        def mirror_body(tdir):
+            res = {}
+            for (nm, _sc, _st, _x), cmd in zip(mruns, mcmds):
+                rc, out = run(f"mirror {nm}", cmd, logs, env=EMU_ENV, trace=tdir)
+                got = re.findall(r"^emu_mirror \w+: (\{.*\})$", out, re.M)
+                if not got:
+                    return False, f"{nm}: no result (rc {rc}): {out[-600:]}"
+                res[nm] = json.loads(got[-1])
+                if res[nm].get("faults"):
+                    return False, f"{nm}: faults {res[nm]['faults']}"
+            b, s0, neg = res["build"], res["stock"], res["negative"]
+            why = []
+            if not s0.get("ok"):
+                why.append(f"stock control failed: {s0.get('bad')[:3]} defaults {s0.get('defaults')}")
+            if neg.get("ok") or not neg.get("bad"):
+                why.append("negative control passed: the step cannot see a type lost by LOAD")
+            if not b.get("ok"):
+                why.append(f"types lost: {b.get('bad')[:4]}, defaults {b.get('defaults')}, "
+                           f"restore {b.get('restore_ok')}, converted {b.get('converted')}, kits {b.get('kits')}")
+            if b.get("types") != list(range(-1, b.get("types_last", -2) + 1)):
+                why.append(f"not every type tried: {b.get('types')}")
+            t, ts, tn = res["type"], res["type-stock"], res["type-negative"]
+            if not ts.get("ok"):
+                why.append(f"type: stock control failed: changed {ts.get('changed')}")
+            if tn.get("ok") or tn.get("changed"):
+                why.append("type: negative control passed: the step cannot see a type that never reaches the mirror")
+            if not t.get("ok"):
+                why.append(f"type: MACHINE SEL's commit did not reach the mirror: plan {t.get('plan')}, "
+                           f"changed {t.get('changed')}, held {t.get('held')}")
+            return not why, ("; ".join(why) if why else
+                             f"{len(b['types'])} types (-1..{b['types_last']}) on 32 sounds: serialised, restored "
+                             "by stock's restore, serialised again: every type back, version 3, kits version 4 and "
+                             f"tail magic, 0 default constructors; stock -1..4 the same; stock's bound with ours loses "
+                             f"{len(neg['bad'])} (the step sees a loss); MACHINE SEL's commit of types {[ty for _, ty in t['plan']]} "
+                             f"reaches the active kit's record (kit {t['kits_changed']}) and nothing else, as stock's "
+                             "does; with the mirror's SAVE job stopped it does not (the step sees it)")
+        later("mirror", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)",
+              [*mcmds, sorted(EMU_ENV.items())], mirror_body)
 
         # 6s. parameter slides (docs/slides.md, scripts/emu_slides.py): on the ColdFire, a trig's
         # locks applied as the frame ISR's note block applies them, then the real frame ISR every

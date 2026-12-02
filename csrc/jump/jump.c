@@ -173,9 +173,46 @@ void jmp_hold_say(u32 on)
         say((void *)v, on ? "KB HOLD ON" : "KB HOLD OFF");
 }
 
+/* v0.81 (QA 2026-12-02, docs/poweron-restore.md): the power-on restore's record, read-only.
+ * Power-on restores the working project from the mirror image a power-fail routine dumped to
+ * one of two eMMC banks, never from the +Drive. Taken once, at the first rec_poll after boot
+ * (the restore has run; nothing of ours touches it): stock's boot flags, the bank it read, its
+ * "restore failed" and "header rejected" words, and how many of the mirror's 129 kit records
+ * hold any machine but FM TONE (0 when every kit came back as stock's default). Shown with PTN held + FUNC + NO as stock's own
+ * pop-up. Nothing here writes anything but these words. */
+#define BOOT_FLAGS (*(volatile u32 *)0x40287520u)
+#define BOOT_BANK (*(volatile u32 *)0x40295B0Cu)
+#define BOOT_FAILED (*(volatile u32 *)0x405CD858u)
+#define BOOT_REJECTED (*(volatile u32 *)0x42431D44u)
+#define MIRROR_KITS ((const volatile u8 *)(0x405CD96Cu + 0xAE0200u))
+#define POPUP_SHOW ((void (*)(u32, const char *, ...))0x400562E6u)
+#define POPUP_HOLDER (*(volatile u32 *)0x446478C8u)
+u32 boot_rec[6] __attribute__((section(".data"))) = {0, 0, 0, 0, 0, 0};  /* taken, flags, bank, failed, rejected, kits not all FM TONE */
+u32 boot_shown __attribute__((section(".data"))) = 0;                    /* (for the gate) */
+
+void boot_rec_take(void)
+{
+    if (boot_rec[0])
+        return;
+    u32 fm = 0;
+    for (u32 k = 0; k < 129u; k++) {
+        const volatile u8 *kit = MIRROR_KITS + 0x2A00u * k;
+        u32 t = 0;
+        while (t < 16u && kit[0x3Cu + 0x167u * t + 244u] == 0)
+            t++;
+        fm += t != 16u;
+    }
+    boot_rec[1] = BOOT_FLAGS;
+    boot_rec[2] = BOOT_BANK;
+    boot_rec[3] = BOOT_FAILED;
+    boot_rec[4] = BOOT_REJECTED;
+    boot_rec[5] = fm;
+    boot_rec[0] = 1;
+}
+
 /* the PTN view's key handler (its vtable slot 0x402008cc points here): PTN held, a fresh
  * YES or NO without FUNC sets DIRECT JUMP on or off (stock: either closes the PTN view);
- * everything else is stock's */
+ * v0.81: PTN held, FUNC + NO shows the power-on record; everything else is stock's */
 int jmp_key(void *view, void *ev)
 {
     u32 code = *(u32 *)((u8 *)ev + 12);
@@ -188,6 +225,15 @@ int jmp_key(void *view, void *ev)
         jmp_on = code == K_YES;
         jmp_set_changed(SET_JUMP);
         say(view, jmp_on ? "DIRECT JUMP ON" : "DIRECT JUMP OFF");
+        return 1;
+    }
+    if (code == K_NO && EV_PRESSED(ev) && EV_FUNC(ev) && KEY_HELD(K_PTN) && boot_rec[0]) {
+        u32 p = POPUP_HOLDER;
+        if (p) {
+            POPUP_SHOW(p, "BOOT B%d F%x R%d H%d K%d", (int)(boot_rec[2] & 0xFFu), boot_rec[1],
+                       (int)(boot_rec[3] != 0), (int)(boot_rec[4] != 0), (int)boot_rec[5]);
+            boot_shown++;
+        }
         return 1;
     }
     return PTN_VIEW_KEY(view, ev);

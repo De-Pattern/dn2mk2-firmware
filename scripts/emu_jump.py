@@ -87,7 +87,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--build", required=True, help="a directory with the build's section_3_MAIN_OS.bin")
     p.add_argument("--snapshot", required=True)
-    p.add_argument("--scenario", required=True, choices=("off", "on", "ref", "pc", "persist", "rapid"))
+    p.add_argument("--scenario", required=True, choices=("off", "on", "ref", "pc", "persist", "rapid", "boot"))
     p.add_argument("--variant", default="pp", choices=("pp", "pt", "odd"))
     p.add_argument("--stock", action="store_true", help="install nothing: the control")
     p.add_argument("--png-dir", default=None)
@@ -115,7 +115,7 @@ def main() -> int:
                 m.write(va, blob)
         sys.path.insert(0, str(HERE.parent / "src"))
         lay = json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
-        syms = {k: v for k, v in lay.items() if k.startswith("jmp_") or k == "smp_autopv"}
+        syms = {k: v for k, v in lay.items() if k.startswith(("jmp_", "boot_")) or k == "smp_autopv"}
     m.flush()
 
     # the +Drive: served here (the emulator's device is 15 MB and reads zeros)
@@ -250,6 +250,38 @@ def main() -> int:
     def sector():
         s = disk.get(SET_SECTOR)
         return None if s is None else s[:16].hex()
+
+    if a.scenario == "boot":
+        # v0.81 (docs/poweron-restore.md): the power-on restore's record, taken at the first
+        # rec_poll; PTN held + FUNC + NO shows it as stock's pop-up, FUNC + NO alone is stock's
+        FUNC = (2, 0)
+        MIRROR_KITS = A(0x405CD96C) + 0xAE0200
+        blob = m.read(MIRROR_KITS, 0x2A00 * 129)
+        fm = sum(not all(blob[0x2A00 * k + 0x3C + 0x167 * t + 244] == 0 for t in range(16)) for k in range(129))
+        rec = [int.from_bytes(m.read(syms["boot_rec"] + 4 * i, 4), "big") for i in range(6)]
+        want = [1, u32(A(0x40287520)), u32(A(0x40295B0C)), u32(A(0x405CD858)), u32(A(0x42431D44)), fm]
+        out.update(boot_rec=rec, boot_want=want)
+        shown0 = sym("boot_shown", 4)
+        panel.hold(FUNC, 2_000_000)
+        panel.tap(NO, after=3_000_000)
+        panel.let_go(FUNC, 3_000_000)
+        out["shown_func_no"] = sym("boot_shown", 4) - shown0
+        panel.hold(PTN, 3_000_000)
+        panel.hold(FUNC, 2_000_000)
+        panel.tap(NO, after=3_000_000)
+        out["png_boot"] = panel.screen("ptn_func_no")
+        panel.let_go(FUNC, 2_000_000)
+        panel.let_go(PTN, 3_000_000)
+        out["shown_ptn_func_no"] = sym("boot_shown", 4) - shown0
+        out["on_after"] = sym("jmp_on")
+        out["writes"] = [f"{s_:#x}" for s_ in io["writes"]]
+        out["ok"] = (rec == want and out["shown_func_no"] == 0 and out["shown_ptn_func_no"] == 1
+                     and out["on_after"] == 0 and not io["writes"] and not faults)
+        out["faults"] = faults
+        print(f"emu_jump {a.scenario}: {json.dumps(out)}", flush=True)
+        if a.json:
+            pathlib.Path(a.json).write_text(json.dumps(out, indent=1))
+        return 0 if out["ok"] else 1
 
     if a.scenario in ("on", "persist", "pc", "rapid"):
         press_with_ptn(YES, "ptn_yes")
