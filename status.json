@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T02:31:51+00:00",
+ "updated": "2026-12-02T02:33:57+00:00",
  "note": "Gating on the owner's laptop runner (v0.80, source ab71583).",
  "gates": [
   {
    "label": "v0.80 \u00b7 full gate (laptop)",
-   "done": 57,
+   "done": 58,
    "total": 75,
-   "frac": 0.76,
-   "status": "running: waverider_menu",
+   "frac": 0.773,
+   "status": "running: coupled_thres",
    "state": "run",
    "last": [
-    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds ",
     "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire): [MOD] + [FX] opens PERFORM a",
     "PERFORM: the offsets and each project's macros record (ColdFire): the macros' offsets land on the mirro",
-    "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire): MACHINE SEL refuses "
+    "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire): MACHINE SEL refuses ",
+    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed"
    ],
-   "log_written": "21:31"
+   "log_written": "21:32"
   }
  ]
 }
