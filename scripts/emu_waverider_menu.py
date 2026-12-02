@@ -1034,6 +1034,43 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                      and all(s >= STORE_SECTOR for s in disk))
         out["load_to_project"] = lp_ok
         ok = ok and lp_ok
+        # v0.84 (kittito: ticked samples not all loaded; moog: "nothing happens" with the pool
+        # full): 20 samples asked to load at once: the queue takes all 20 and all 20 land in the
+        # pool (v0.31..v0.83's queue held 16 and dropped the rest); then the pool refusing one:
+        # the title bar's POOL FULL said once, with how many were let go
+        many_ok = False
+        if "smp_fb_load_project" in syms:
+            ks = []
+            for j in range(20):
+                r_ = send(f"MANY {j:02d}", 0, bytes(rng.randrange(256) for _ in range(400)))
+                ks.append(r_[0] if r_ else None)
+            done0 = long("smp_lp_done")
+            q0 = long("smp_lp_queued")
+            # (the browser's own LOAD TO PROJECT, ticks and keys, is emu_drive_nest.py's: from the UI
+            # it queues every tick; here the queue itself takes 20 and the pool gets all 20)
+            for k_ in ks:
+                if k_ is not None:
+                    call("smp_lib_load", k_)
+            queued = long("smp_lp_queued") - q0
+            for _ in range(20000):
+                period()
+                call("smp_boot")
+                call("smp_fb_load_poll")
+                if long("smp_lp_done") - done0 >= 20 and long("smp_lstate") in (0, 4):
+                    break
+            loaded = long("smp_lp_done") - done0
+            told0 = long("smp_lp_told")
+            machine.write(syms["smp_lp_full"], struct.pack(">i", 1))
+            call("smp_fb_load_poll")
+            told1, left1, full1 = long("smp_lp_told"), long("smp_lp_left"), long("smp_lp_full")
+            call("smp_fb_load_poll")                 # nothing new: said once
+            told2 = long("smp_lp_told")
+            out["many"] = {"sent": sum(k_ is not None for k_ in ks), "loaded": loaded, "told": [told0, told1, told2],
+                           "left": left1, "full_after": full1, "queued": queued}
+            many_ok = (None not in ks and queued == 20 and loaded == 20 and told1 == told0 + 1 and left1 >= 1
+                       and full1 == 0 and told2 == told1)
+        out["load_many"] = many_ok
+        ok = ok and many_ok
         # v0.39 (the owner, v0.38: "all of them show as if loaded onto Slot 3 while I only loaded
         # one, and now they sound the same when I preview"): a pack's samples of one length
         # whose names are one for their 35 characters (the host tools keep 35; this pool has

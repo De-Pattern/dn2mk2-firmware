@@ -2304,7 +2304,7 @@ extern const char *smp_lib_name(int k);
 extern int smp_lib_read(int k, u32 off, u32 bytes, void *buf);
 extern u8 *smp_lib_stage(void);
 extern int smp_lib_busy(void);
-#define LPQ 16
+#define LPQ 512                                 /* v0.84: was 16 (more ticked were dropped); the pool's slots are fewer */
 static short lp_q[LPQ] __attribute__((section(".data")));
 static u32 lp_head __attribute__((section(".data"))) = 0, lp_tail __attribute__((section(".data"))) = 0;
 static int lp_k __attribute__((section(".data"))) = -1;      /* the library entry being copied */
@@ -2329,6 +2329,14 @@ int smp_lib_load(int k)                          /* -> 0 queued */
 }
 
 int smp_lib_pending(void) { return (int)(lp_head - lp_tail) + (lp_k >= 0); }
+
+/* v0.84: the pool full: what is still queued is let go (-> how many); one being copied goes on */
+int smp_lib_drop_pending(void)
+{
+    int n = (int)(lp_head - lp_tail);
+    lp_tail = lp_head;
+    return n;
+}
 
 /* the pool slot holding library entry K (same frames, same short name), or -1 */
 static void stem7(const char *ln, char *st)

@@ -666,6 +666,8 @@ void rec_poll(void)
     smp_marquee_poll();                         /* v0.39: the selected long name's marquee */
     fb_pv_poll();
     fb_autopv_poll();                           /* v0.80 */
+    extern void smp_fb_load_poll(void);
+    smp_fb_load_poll();                         /* v0.84: LOAD TO PROJECT past the queue's 16 */
     extern void rt_poll(void);
     extern int rt_manual, rt_q_waiting(void);
     if (bn_active()) {                          /* v0.51: FLEX REC shows the track's own settings */

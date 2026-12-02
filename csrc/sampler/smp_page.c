@@ -1483,6 +1483,49 @@ void smp_fb_delete(int slot, int folder)
     smp_fb_unmark_all();
 }
 
+/* v0.84 (kittito, 2026-11-12: "selecting several samples does not load them all"; moog, 11-01:
+ * LOAD TO PROJ "nothing happens" with the pool full): link.c's queue held 16 and v0.31..v0.83
+ * dropped the rest without a word; it now holds 512, more than the pool's slots. When the pool
+ * has no slot or no room left (link.c's smp_lp_full), or the queue refuses one, the title bar
+ * says so: "POOL FULL: n NOT LOADED" (what was refused and what was still waiting). */
+#ifndef POPUP_SHOW
+#define POPUP_SHOW ((void (*)(u32, const char *, ...))0x400562E6u)
+#define POPUP_HOLDER (*(volatile u32 *)0x446478C8u)
+#endif
+u32 smp_lp_told __attribute__((section(".data"))) = 0;      /* POOL FULL said (for the gate) */
+u32 smp_lp_left __attribute__((section(".data"))) = 0;      /* how many it let go, the last time */
+static u32 lp_refused __attribute__((section(".data"))) = 0;
+
+void smp_fb_load_poll(void)
+{
+    extern int smp_lp_full;
+    extern int smp_lib_pending(void), smp_lib_drop_pending(void);
+    if (!smp_lp_full && !lp_refused)
+        return;
+    u32 left = lp_refused + (smp_lp_full ? 1u + (u32)smp_lib_drop_pending() : 0u);
+    smp_lp_full = 0;
+    lp_refused = 0;
+    static u32 told_at __attribute__((section(".data"))) = 0;
+    u32 now = *(volatile u32 *)0x4058E8D4u;
+    smp_lp_left = left;
+    if (smp_lp_told && now - told_at < 1500u)
+        return;                                 /* (one burst, said once) */
+    told_at = now;
+    u32 p = POPUP_HOLDER;
+    if (p)
+        POPUP_SHOW(p, "POOL FULL: %d NOT LOADED", (int)left);
+    smp_lp_told++;
+}
+
+static void load_one(int k, int *n)
+{
+    extern int smp_lib_load(int k);
+    if (smp_lib_load(k) == 0)
+        (*n)++;
+    else if (smp_lib_used(k))
+        lp_refused++;                           /* the queue full: said as POOL FULL */
+}
+
 int smp_fb_load_project(int slot, int folder)
 {
     int n = 0;
@@ -1497,13 +1540,13 @@ int smp_fb_load_project(int slot, int folder)
             if (!lb_marks[k >> 5])
                 k |= 31;                        /* v0.45: a word with nothing ticked, skipped */
             else if (lb_marked(k) && smp_lib_used(k))
-                n += smp_lib_load(k) == 0;
+                load_one(k, &n);
     } else if (slot >= 0)
-        n += smp_lib_load(slot) == 0;
+        load_one(slot, &n);
     else if (folder != -1)
         for (int k = 0; k < LB_CAP; k++)
             if (lb_under(k, folder))            /* v0.40: and its folders' */
-                n += smp_lib_load(k) == 0;
+                load_one(k, &n);
     smp_fb_unmark_all();
     return n;
 }
@@ -1994,8 +2037,10 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
  * machines); the value is the record's own text, as under the knob. Once a knob event: the
  * page is drawn after the UI item is handled, so the value is the one the turn wrote (or, a
  * trig held, its lock). */
+#ifndef POPUP_SHOW
 #define POPUP_SHOW ((void (*)(u32, const char *, ...))0x400562E6u)
 #define POPUP_HOLDER (*(volatile u32 *)0x446478C8u)
+#endif
 u32 sl_readouts __attribute__((section(".data"))) = 0;      /* (for the gate) */
 static void slice_readout(void *view, int kind, const u32 *ids)
 {
