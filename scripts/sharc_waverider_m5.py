@@ -3323,7 +3323,10 @@ def step_mainmark(init, sound, machines) -> dict:
                 command(r, 32, SM.CMD_STOP)
             for k in range(32):
                 x = bits(sig[32 * b + k] if b < n else 0.0)
-                for at in (SM.IN_BUF, SM.MAIN_TAP):
+                # v0.76-t5: track 0's bucket too (the TRK take's source). On the old runner (G3's 4b
+                # misread, before G13) the TRK take read the poked IN block and was never silent; on
+                # the corrected runner the bucket holds the track's own (silent) audio, so it is fed
+                for at in (SM.IN_BUF, SM.MAIN_TAP, SM.TRK_BUF):
                     m2.poke(r.state, at + 4 * k, x)
                     m2.poke(r.state, at + 0x80 + 4 * k, x)
             cur["b"] += 1
