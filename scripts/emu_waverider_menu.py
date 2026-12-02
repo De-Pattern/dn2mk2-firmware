@@ -1673,6 +1673,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         # offset (across a sector's end too), and nothing past the image; it writes nothing
         peek_ok = False                         # (a build without the link has nothing to read)
         if "smp_rx" in syms:
+            sys.path.insert(0, str(HERE.parent / "tools"))
+            from dn2probe import pack7 as _p7, unpack7 as _u7     # noqa: PLC0415
             bufp = SENTINEL + 0x1000
             prep = []
 
@@ -1683,15 +1685,15 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             hp = uc.hook_add(UC_HOOK_CODE, at_send_p, begin=SYSEX_SENDER, end=SYSEX_SENDER)
 
             def peek(off):
-                msg = bytes([0xF0, 0, 0x20, 0x3C, 0x7D, 1]) + pack7(struct.pack(">HBI", 7, 36, off)) + b"\xF7"
+                msg = bytes([0xF0, 0, 0x20, 0x3C, 0x7D, 1]) + _p7(struct.pack(">HBI", 7, 36, off)) + b"\xF7"
                 machine.write(bufp, msg)
                 prep.clear()
                 call("smp_rx", bufp, len(msg), 2)
                 if not prep:
                     return None, b""
-                m_ = unpack7(prep[-1][6:-1])
+                m_ = _u7(prep[-1][6:-1])
                 return m_[3], m_[4:]
-            w0 = len(io["writes"])
+            w0 = io["writes"]                   # (a count here)
             img = lambda o, n: b"".join(disk.get(STORE_SECTOR + 1 + (o + k) // 512, bytes(512))[(o + k) % 512:(o + k) % 512 + 1]
                                         for k in range(n))
             peeks = {}
@@ -1701,9 +1703,9 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             st_past, d_past = peek(SM.POOL_BYTES - 111)
             st_far, _ = peek(0xFFFFFFF0)
             peek_ok = (all(peeks.values()) and st_past == 1 and len(d_past) == 0 and st_far == 1
-                       and len(io["writes"]) == w0)
+                       and io["writes"] == w0)
             out["peek"] = {"reads": {hex(k): v for k, v in peeks.items()}, "past": st_past, "far": st_far,
-                           "writes": len(io["writes"]) - w0}
+                           "writes": io["writes"] - w0}
             uc.hook_del(hp)
         out["ok"] = (out["saved"] == 1 and got == exp and entry[0] == base + rec_off
                      and entry[1] == 3000 and entry[3] == 1 and hdr[:4] == b"DN2Q"
