@@ -2086,7 +2086,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                                                                         for i_ in range(32)), default=0.0) for u_ in range(16)])}
                     if os.environ.get("ST_TRACE_ALL") else {}),
                  0x1C9AE4: lambda r: gains.append([[m2.word(r.state, base_ + 0x1C * v_) or 0 for v_ in range(16)]
-                                                   for base_ in (0x254DB4, 0x254F74)]) if os.environ.get("ST_PV_DEBUG") else None,
+                                                   for base_ in (0x254DB4, 0x254F74, 0x254BF4)]) if os.environ.get("ST_PV_DEBUG") else None,
                  0x1C9B33: lambda r: (sbuf.append([m2.word(r.state, ST.STEREO_BUF + 4 * i) or 0
                                                    for i in range(16 * 64)]),
                                       vblk.append([[m2.word(r.state, (m2.word(r.state, PAN_BLOCKS + 4 * v) or 0) + 4 * i) or 0
@@ -2358,6 +2358,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 if g_:
                     print(f"        {nm_} block 2 gains L: {[round(flt(x), 4) for x in g_[min(2, len(g_) - 1)][0]]}", flush=True)
                     print(f"        {nm_} block 2 gains R: {[round(flt(x), 4) for x in g_[min(2, len(g_) - 1)][1]]}", flush=True)
+                    for b_ in range(min(6, len(g_))):
+                        print(f"        {nm_} block {b_} ramp (0x254bf4) v0..5: {[round(flt(x), 4) for x in g_[b_][2][:6]]}", flush=True)
                 vb_ = rr_.get("vblk") or []
                 if vb_:
                     print(f"        {nm_} block 2 voice blocks' peaks (into the pan stage): {[round(max((abs(flt(x)) for x in vb_[min(2, len(vb_) - 1)][u] if flt(x) == flt(x)), default=0), 4) for u in range(16)]}", flush=True)

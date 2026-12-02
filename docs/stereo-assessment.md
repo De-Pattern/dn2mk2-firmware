@@ -601,3 +601,14 @@ corrects both in our fixups (digikit untouched); engine-init snapshots are keyed
   (0.011 -> 0.033 over blocks 2-5); record 1's is in no voice block at all, though the sampler plays it.
   So stock's per-voice chain outputs nothing for records other than 0/4/8/12 in the runner under G13.
   Handed to QA (a 4x stride somewhere between the render and the pan stage, or the frame transport).
+- 2026-12-02 (QA's reply): **G12 is not a pan-stage fact.** Stock's per-voice set-up (sw 0x1c8c3b..,
+  at engine init) forms voice v's records with plain MODIFYs (0x1c8ca6 `I0 = MODIFY(I1, M4)`, M4 =
+  28 v; 0x1c8cb8, M2 = 0x70 v). With G12 narrow the runner scaled them x4, so only voices 0/4/8/12
+  were set up. Confirmed: in the init snapshot built with G12 everywhere (`_g13_g12w`; the earlier
+  "widening does nothing" test had reused a narrow-G12 snapshot), the ramp records at
+  0x254bf4 + 0x1c v and the pan records at 0x254db4 + 0x1c v read (1.0, 0.0) for all sixteen voices;
+  with G12 narrow, for 0, 4, 8, 12 only. G12 fires at init at 0x1c8ca6, 0x1c8cb8, 0x1c8dc5.
+- Still open: with that snapshot, record 1's ramp record is alive during the note (0.52 -> 0.82),
+  but voice 1's block (0x254a60 + 4) is empty at the pan loop's start, though the sampler renders the
+  note (0.89). So the render's output does not reach voice 1's block: a second mis-scaled step
+  between the render and the chain, or our sampler's own output address for voice v.
