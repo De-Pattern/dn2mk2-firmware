@@ -118,7 +118,9 @@ def bind(tools_dir: str) -> None:
 # instead of sixteen pointers. Applied by this module (digikit itself is not modified).
 G13_APPLIED = False
 # engine-init snapshots made before G13 hold the boot loop's mis-stepped tables: their names carry this
-SNAP_TAG = "" if os.environ.get("DNFW_G13") == "0" else "_g13"   # (dev: DNFW_G13=0 runs without it)
+SNAP_TAG = ("" if os.environ.get("DNFW_G13") == "0" else "_g13") + ("_g12w" if os.environ.get("DNFW_G12_WIDE") == "1" else "")
+# (dev: DNFW_G13=0 runs without G13; DNFW_G12_WIDE=1 applies G12 everywhere. Each changes the boot
+# set-up, so each has its own engine-init snapshot: QA, 2026-12-02)
 
 
 def _g13() -> None:
