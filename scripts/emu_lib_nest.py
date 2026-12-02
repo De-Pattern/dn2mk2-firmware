@@ -472,6 +472,37 @@ def run(cx):
     notes["v079"] = {**mv, "st": [st2, st3, st4, st4b, st5, st6, st7, st8, st9, st10, st11]}
     io.pop("log", None)
 
+    # v0.82 (link 9): the names' ends. LIST and FOLDERS send a name's first 24 letters; TAILS (34)
+    # and FTAILS (35) send the rest, and write nothing
+    long_s = "LONG PACK - TRAP AND 808S KICK 0042"          # 35 letters, the most a name holds
+    assert len(long_s) == 35
+    ls_k = send(long_s, a, bytes(600))
+    long_f = "LONG FOLDER NAME FOR TAILS TEST"[:30]          # 30 letters inside a folder
+    lf, _ = folder_in(a, long_f)
+    io["log"] = []
+    tails_ok, f_ok = False, False
+    if ls_k is not None:
+        row = {r[0]: r for r in listing(ls_k + 4)}.get(ls_k)
+        st12, tp = sx(34, struct.pack("<H", ls_k))
+        tail = tp[4 + 2:4 + 2 + 12].split(b"\0")[0].decode() if st12 == 0 and len(tp) >= 18 else None
+        k_echo = struct.unpack_from("<H", tp, 4)[0] if len(tp) >= 6 else None
+        tails_ok = row is not None and k_echo == ls_k and row[1] + (tail or "") == long_s
+        notes["v082_tails"] = {"k": ls_k, "head": row[1] if row else None, "tail": tail, "st": st12}
+    if lf is not None:
+        f0 = lf - lf % 4
+        _st, fp = sx(23, bytes([f0]))
+        st13, ftp = sx(35, bytes([f0]))
+        j = lf - f0
+        head = fp[24 * j:24 * j + 24].split(b"\0")[0].decode()
+        ftail = ftp[7 * j:7 * j + 7].split(b"\0")[0].decode() if st13 == 0 and len(ftp) >= 28 else None
+        f_ok = head + (ftail or "") == long_f
+        notes["v082_ftails"] = {"f": lf, "head": head, "tail": ftail, "st": st13}
+    st14, emp = sx(34, struct.pack("<H", 0x3FF0))
+    facts["v0.82: TAILS gives a 35-letter name's last 11 letters after LIST's 24; FTAILS a 30-letter folder's "
+          "last 6 after FOLDERS' 24; an empty entry's tail is empty; nothing written"] = (
+        tails_ok and f_ok and st14 == 0 and emp[6:18] == bytes(12) and not io["log"])
+    io.pop("log", None)
+
     X_AT, X_N = 0x6F0000, 1792
     disk.clear()
     disk.update(final)

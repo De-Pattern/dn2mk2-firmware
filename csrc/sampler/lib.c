@@ -764,6 +764,24 @@ u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
         }
         return r;
     }
+    if (cmd == 34) {                            /* v0.82 (link 9): the names' ends from K, four entries */
+        u32 k = n >= 5 ? (u32)(rq[3] | rq[4] << 8) : 0;
+        put32(rp + r, smp_lib_state == 2 ? (u32)smp_lib_count() : 0); r += 4;
+        for (int j = 0; j < 4; j++, k++) {      /* LIST sends a name's first 24 of its 35 letters */
+            int used = k < LIB_CAP && smp_lib_used((int)k);
+            rp[r++] = (u8)k; rp[r++] = (u8)(k >> 8);
+            for (u32 c = 24; c < LIB_NAME; c++)
+                rp[r++] = used ? E(k)[24 + c] : 0;
+        }
+        return r;
+    }
+    if (cmd == 35) {                            /* v0.82 (link 9): the folders' names' ends from F, four */
+        u32 f = n >= 4 ? rq[3] : 0;              /* FOLDERS sends 24 of a name's 30 or 31 letters */
+        for (int j = 0; j < 4; j++, f++)
+            for (u32 c = 24; c < LIB_FOLDER_BYTES - 1u; c++)
+                rp[r++] = f < LIB_FOLDERS && smp_lib_state == 2 ? FOLD[LIB_FOLDER_BYTES * f + c] : 0;
+        return r;
+    }
     if (cmd == 22) {                            /* DELETE K */
         u32 k = n >= 5 ? (u32)(rq[3] | rq[4] << 8) : 0xFFFFu;
         extern int smp_lib_delete(int k);
