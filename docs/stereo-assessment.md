@@ -597,3 +597,7 @@ corrects both in our fixups (digikit untouched); engine-init snapshots are keyed
   runner's frames give only those records a sounding chain. Open.
 - So: the fix is right where the runner can show it (the layout, voices 0/4/8/12, every older fact),
   and the unit (t90's screens, the t4 PAN-hard-left test) is the confirmation for the rest.
+- 2026-12-02: traced. At the pan loop's start (sw 0x1c9ae7), record 4's note is in voice 4's block
+  (0.011 -> 0.033 over blocks 2-5); record 1's is in no voice block at all, though the sampler plays it.
+  So stock's per-voice chain outputs nothing for records other than 0/4/8/12 in the runner under G13.
+  Handed to QA (a 4x stride somewhere between the render and the pan stage, or the frame transport).
