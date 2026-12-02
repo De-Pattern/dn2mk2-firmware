@@ -1669,10 +1669,46 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                    header=hdr[:12].hex(), sent_back=dsp["sent_back"],
                    heard=long("smp_tdm_heard"), disk_writes=io["writes"],
                    routing_changed=route.get("changed", 0), name=name.decode("latin-1"), count=count)
+        # v0.83 (link 10): PEEK reads the image back as the +Drive holds it, 112 bytes at any
+        # offset (across a sector's end too), and nothing past the image; it writes nothing
+        peek_ok = False                         # (a build without the link has nothing to read)
+        if "smp_rx" in syms:
+            bufp = SENTINEL + 0x1000
+            prep = []
+
+            def at_send_p(uc_, address, size, user):
+                sp = uc.reg_read(K.UC_M68K_REG_A7)
+                b_, n_, _ab, _port = struct.unpack(">4I", bytes(uc.mem_read(sp + 4, 16)))
+                prep.append(bytes(uc.mem_read(b_, n_)))
+            hp = uc.hook_add(UC_HOOK_CODE, at_send_p, begin=SYSEX_SENDER, end=SYSEX_SENDER)
+
+            def peek(off):
+                msg = bytes([0xF0, 0, 0x20, 0x3C, 0x7D, 1]) + pack7(struct.pack(">HBI", 7, 36, off)) + b"\xF7"
+                machine.write(bufp, msg)
+                prep.clear()
+                call("smp_rx", bufp, len(msg), 2)
+                if not prep:
+                    return None, b""
+                m_ = unpack7(prep[-1][6:-1])
+                return m_[3], m_[4:]
+            w0 = len(io["writes"])
+            img = lambda o, n: b"".join(disk.get(STORE_SECTOR + 1 + (o + k) // 512, bytes(512))[(o + k) % 512:(o + k) % 512 + 1]
+                                        for k in range(n))
+            peeks = {}
+            for o in (0, 8 + 16 * slot, 500, rec_off + 1400, SM.POOL_BYTES - 112):
+                st_, d_ = peek(o)
+                peeks[o] = st_ == 0 and len(d_) == 116 and struct.unpack_from("<I", d_, 0)[0] == o and d_[4:] == img(o, 112)
+            st_past, d_past = peek(SM.POOL_BYTES - 111)
+            st_far, _ = peek(0xFFFFFFF0)
+            peek_ok = (all(peeks.values()) and st_past == 1 and len(d_past) == 0 and st_far == 1
+                       and len(io["writes"]) == w0)
+            out["peek"] = {"reads": {hex(k): v for k, v in peeks.items()}, "past": st_past, "far": st_far,
+                           "writes": len(io["writes"]) - w0}
+            uc.hook_del(hp)
         out["ok"] = (out["saved"] == 1 and got == exp and entry[0] == base + rec_off
                      and entry[1] == 3000 and entry[3] == 1 and hdr[:4] == b"DN2Q"
                      and name == b"REC041" and count >= slot + 1
-                     and not route.get("changed"))
+                     and not route.get("changed") and peek_ok)
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check

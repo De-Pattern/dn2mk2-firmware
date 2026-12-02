@@ -94,7 +94,7 @@ def test_lib_c_is_the_model():
     assert "g < 64" not in page and "f < 64" not in page
     assert "cmd == 30" in c and "cmd == 31" in c and "folder_path(rq + 3" in c
     link = (ROOT / "csrc/sampler/link.c").read_text()
-    assert re.search(r"#define PROTO (\d+)", link).group(1) == "9"     # v0.82: TAILS (34), FTAILS (35)
+    assert re.search(r"#define PROTO (\d+)", link).group(1) == "10"    # v0.83: PEEK (36); v0.82: TAILS (34), FTAILS (35)
     assert "cmd == 30 || cmd == 31 || cmd == 32 || cmd == 33 || cmd == 34 || cmd == 35" in link
     assert "cmd == 32" in c and "cmd == 33" in c and "smp_lib_folder_move(" in c
     # (LIST's reply, 132 bytes, fits the reply buffer: it ran on into rq before v0.40)

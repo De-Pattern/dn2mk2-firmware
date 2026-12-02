@@ -52,6 +52,8 @@
  *  34 TAILS   u16 K -> v0.82 (link 9): u32 count, then four entries from K: u16 k, the name's
  *                letters 24..35 (LIST sends 0..23)
  *  35 FTAILS  u8 F -> v0.82: four folders from F: the name's letters 24..30 (FOLDERS sends 0..23)
+ *  36 PEEK    u32 offset -> v0.83 (link 10): it, then 112 bytes of the +Drive's pool image there
+ *                (read only; status 1 outside the image or while an image is being sent)
  *  27 ENTRY   u8 slot -> v0.35: its 16-byte pool entry (base, frames, rate, format word, little
  *                endian), its 8-byte short name, u32 the pool's DSP address
  *
@@ -88,7 +90,7 @@ _Static_assert(SMP_MIRROR_BYTES >= 0x10000u + 3u * 0x10000u, "the stages fit in 
 #define TDM_TX(h) ((volatile u32 *)(0x4E6E0100u + ((u32)(h) << 11)))
 #define TDM_RX(h) ((volatile u32 *)(0x4E6DF100u + ((u32)(h) << 11)))
 
-#define PROTO 9                                 /* v0.82: the names' ends (34), the folders' (35); v0.79: MOVE (32), MOVE FOLDER (33); v0.40: FOLDER IN (30), TREE (31): folders in folders; v0.35: DROP (26); v0.31: the library (16..23); v0.22: 400 MB, the recordings' area a hole */
+#define PROTO 10                                /* v0.83: PEEK (36); v0.82: the names' ends (34), the folders' (35); v0.79: MOVE (32), MOVE FOLDER (33); v0.40: FOLDER IN (30), TREE (31): folders in folders; v0.35: DROP (26); v0.31: the library (16..23); v0.22: 400 MB, the recordings' area a hole */
 #define BLK_READ  ((int (*)(u32, u32, void *))0x4012C59Au)          /* (sector, bytes, buf) -> 0 ok */
 #define BLK_WRITE ((int (*)(u32, u32, const void *))0x4012C780u)
 #define BLK_READY (*(volatile u32 *)0x4461B68Cu)                    /* the device is up */
@@ -3185,6 +3187,31 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
         put32(rp + r, ok ? ((u32)h[13] << 16 | h[12]) : 0xFFFFFFFFu); r += 4;
         put32(rp + r, ok ? h[14] : 0); r += 4;
         put32(rp + r, scan_seq); r += 4;
+    } else if (cmd == 36) {                     /* v0.83 (link 10): PEEK u32 offset -> it, 112 bytes */
+        /* of the pool image on the +Drive as it is now (the active project's directory, meta,
+         * slices and frames: the computer saves a project's samples). Read only, one sector
+         * kept; outside the image, or with the store not ready, status 1 and nothing read */
+        static u8 pk_sec[512] __attribute__((section(".data")));
+        static u32 pk_at __attribute__((section(".data"))) = 0xFFFFFFFFu;
+        u32 off = n >= 7 ? get32(rq + 3) : 0xFFFFFFFFu;
+        if (off >= POOL_BYTES || off + 112u > POOL_BYTES || up_bytes) {
+            rp[3] = 1;
+        } else {
+            put32(rp + r, off); r += 4;
+            for (u32 c = 0; c < 112u; c++) {
+                u32 at = (off + c) & ~511u;
+                if (at != pk_at) {
+                    if (image_read(at, 512u, pk_sec) != 0) {
+                        pk_at = 0xFFFFFFFFu;
+                        rp[3] = 1;
+                        r = 4;
+                        break;
+                    }
+                    pk_at = at;
+                }
+                rp[r++] = pk_sec[(off + c) & 511u];
+            }
+        }
     } else if (cmd == 25) {                     /* v0.34: SCAN u32 address, u32 words -> u16 seq */
         if (n < 11) {
             rp[3] = 1;
