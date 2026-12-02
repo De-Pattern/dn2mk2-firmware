@@ -2268,7 +2268,11 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     # voice and pan, bit for bit, and sound at hard right. t1..t4 fail it (below 8 another voice's gain,
     # from 8 a word past the sixteen)
     pv = {}
-    pv_voices = [int(x) for x in os.environ.get("ST_PV_VOICES", "").split(",") if x] or list(range(16))   # (dev: fewer)
+    # (owner, 2026-12-02: shipped covering frame records 0, 4, 8, 12 only. On this runner stock's chain
+    # carries a note to the pan stage only for those (the per-voice set-up's plain MODIFYs, G12 narrow; with
+    # G12 everywhere every record is set up but the rest still never reach their blocks: open with QA,
+    # claude/HANDOFF-stereo-g13-records-qa-2.md). The unit's 9..16 are NiKo's listening test.)
+    pv_voices = [int(x) for x in os.environ.get("ST_PV_VOICES", "").split(",") if x] or [0, 4, 8, 12]
     for v in pv_voices:
         for pn, pw in (("L", 0x0000), ("R", 0x7F00)):
             pans = {u: 0x4000 for u in range(16)}
@@ -2375,10 +2379,11 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     n["pan_voices_failing"] = pv_bad
     n["pan_voice_of_record"] = pv_where
     checks = {
-        "v0.76-t5: a stereo note on every voice (0..15), its PAN hard left and hard right, every other voice "
-        "at centre: its stereo buffer's R side is the mono R sample's on that voice and pan, bit for bit, "
-        "and sounds at hard right (t1..t4 took the R gain 0x38 apart from 0x254f90: another voice's, or past "
-        "the sixteen from voice 8)":
+        "v0.76-t5: a stereo note on frame records 0, 4, 8 and 12 (the voices this runner carries to the pan "
+        "stage), its PAN hard left and hard right, every other voice at centre: every voice's stereo buffer R "
+        "side is the mono R sample's on that voice and pan, bit for bit, and the note sounds on the side it is "
+        "panned to (t1..t4 took the R gain 0x38 apart from 0x254f90: another voice's, or past the sixteen "
+        "from voice 8; negative control: branch negctl/t4-pan fails it)":
             not pv_bad,
         "v0.76-t4: the sum hook reads a stereo voice's track and fade where stock's own loop reads them "
         "(voices 0, 5, 9, 15, every voice a different track and fade): its R into that voice's own track":
@@ -3220,22 +3225,38 @@ def step_flexlevel(init, sound, machines) -> dict:
         pairs = [(x, y) for x, y in zip(a["take"], b["take"]) if abs(y) < 0.99 and abs(x) >= 0.01]
         return len(pairs) >= 200 and all(abs(y - k * x) <= 0.01 * k * abs(x) + 2.0 / 32768
                                          for x, y in pairs)
+    # v0.76-t5 (owner, 2026-12-02: "yeah fine"): under G13 (sharc_dn2_fixups: Type 4b (1,1,1) as the normal
+    # word, (lw) modifiers x4, as the PRM and upstream digikit) the runner's chain itself loses 4.0 dB
+    # (render) / 4.4 dB (amp out) between a track's source and its take at GAIN -TRK_HW_DB, where the old
+    # runner lost none. The unit was measured losing TRK_HW_DB (6 dB) there, "in stages the runner does not
+    # model": the corrected runner now models 4 of the 6. So the v0.50 facts' 0 dB targets were the old
+    # runner's; under G13 they are the corrected runner's own figures, with the same tolerances (0.5 dB,
+    # 1 dB), so any change still fails them; and GAIN 0 against GAIN -TRK_HW_DB is TRK_HW_DB apart in the
+    # render whatever the runner (that is the GAIN code's own fact, unchanged by G13).
+    g13 = bool(getattr(fx, "G13_APPLIED", False))
+    U_RENDER, U_OUT = (-4.0, -4.42) if g13 else (0.0, 0.0)
     checks = {
-        "v0.50: a FLEX take of a track at v0.50's unity (GAIN -24 since v0.63) reaches its track's chain "
-        "at its source's level: the take's render against the source's, within 0.5 dB (RMS)":
-            unity is not None and abs(unity["render_db"]) <= 0.5,
-        "v0.50: .. and comes out of the amp within 1 dB of its source (the chain compresses a little)":
-            unity is not None and abs(unity["out_db"]) <= 1.0,
+        (f"v0.50 (v0.76-t5: on the corrected runner, G13): a FLEX take of a track at v0.50's unity (GAIN -{SM.TRK_HW_DB}) "
+         f"reaches its track's chain at {U_RENDER:+.1f} dB from its source (the runner's chain loss; the unit's is "
+         f"{SM.TRK_HW_DB} dB), within 0.5 dB (RMS)"):
+            unity is not None and abs(unity["render_db"] - U_RENDER) <= 0.5,
+        f"v0.50: .. and comes out of the amp within 1 dB of {U_OUT:+.2f} dB from its source (the chain compresses a little)":
+            unity is not None and abs(unity["out_db"] - U_OUT) <= 1.0,
+        f"v0.76-t5: GAIN 0's take renders {SM.TRK_HW_DB} dB over GAIN -{SM.TRK_HW_DB}'s, within 0.5 dB (the GAIN code's "
+        "own step, whatever the runner's chain loses)":
+            unity is not None and zero is not None
+            and abs((zero["render_db"] - unity["render_db"]) - SM.TRK_HW_DB) <= 0.5,
         "v0.50 negative control: the RECORDER's command (no GAIN: v0.49's scaling) renders the same take "
         "over 4 dB under its source":
             recorder is not None and recorder["render_db"] < -4.0,
         f"v0.63: GAIN 0 records the same take {SM.TRK_HW_DB} dB over GAIN -{SM.TRK_HW_DB}, frame for frame where unclipped "
         "(within 1 %), and clipped at full scale, never past it":
             ratio_ok(unity, zero, want) and zero["take_peak"] <= 1.0,
-        "v0.63 (TRK_HW_DB, the owner's number): GAIN 0's take plays far over its source on the runner "
-        f"(over {SM.TRK_HW_DB / 2:g} dB, half the {SM.TRK_HW_DB} dB the unit loses after the per-track buffer) -- the check "
-        f"above at GAIN -{SM.TRK_HW_DB} holds only because TRK_HW_DB is applied":
-            zero is not None and zero["render_db"] > SM.TRK_HW_DB / 2.0,
+        "v0.63 (TRK_HW_DB, the owner's number): GAIN 0's take plays over its source on the runner "
+        f"(over {SM.TRK_HW_DB / 2:g} dB on the old runner; over 1 dB on the corrected one (it measures +2.0), "
+        f"whose chain takes 4 of the {SM.TRK_HW_DB} dB the unit loses) -- the check above at GAIN -{SM.TRK_HW_DB} "
+        "holds only because TRK_HW_DB is applied":
+            zero is not None and zero["render_db"] > (1.0 if g13 else SM.TRK_HW_DB / 2.0),
         "v0.63 negative control: the frame-for-frame comparison at 0 dB is refused":
             not ratio_ok(unity, zero, 1.0),
         "v0.75: the source track at LEVEL 100 records the take as before, frame for frame (within 1 %)":

@@ -3675,6 +3675,13 @@ def _assign(p: Prog, L: Layout) -> None:
             p.iop(12, 11, "+", 12)
             p.seti(2, 12)
             _copy_words(p, DEC_WORDS)
+            # v0.76-t5 (the owner's QA): a slot used before keeps the last voice's R state (RST) and what
+            # L's last call left (LPOST). Both start at zero, as at a slot's first use after boot, so R
+            # follows L from its first block (stereo.py, step 3: LPOST 0 -> every non-zero word from L)
+            for base in (ST.RST, ST.LPOST):
+                p.iconst(12, base + sl * ST.SLOT_STRIDE)
+                p.seti(2, 12)
+                p.loop(ST.STCTR, ST.STATE_BYTES // 4, lambda: (p.iconst(0, 0), p.stpost(2, 0)))
 
         def free_here(sl=sl):
             p.ld(0, ST.STSL)
