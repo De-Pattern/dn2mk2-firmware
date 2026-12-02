@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T23:01:30+00:00",
+ "updated": "2026-12-02T23:03:42+00:00",
  "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
  "gates": [
   {
    "label": "v0.81 \u00b7 full gate (laptop)",
-   "done": 23,
+   "done": 25,
    "total": 75,
-   "frac": 0.307,
+   "frac": 0.333,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "FUNC + turn (ColdFire): FUNC + turn: PERC's first control keeps stock's octave jumps; other controls of",
-    "FLEX buffers in every sample machine's SAMP (ColdFire): SAMP past 127 to the FLEX buffers B1..B8 by the",
     "start-up animation, every frame: all 20 frames, each his, in order, to the intro's end; the panel showe",
-    "the instrument's own depacker on every repacked section: section 3, section 7: the instrument's depacke"
+    "the instrument's own depacker on every repacked section: section 3, section 7: the instrument's depacke",
+    "recorder screen (ColdFire): FUNC+VOICE opens it, knob A moves SRC four detents a choice (3: none, 12: t",
+    "Monomachine pages and detents (ColdFire): the Monomachine pages drawn, each its own; a two-choice contr"
    ],
-   "log_written": "18:00"
+   "log_written": "18:03"
   }
  ]
 }
