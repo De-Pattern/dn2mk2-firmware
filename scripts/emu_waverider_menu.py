@@ -1697,7 +1697,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             peeks = {}
             for o in (0, 8 + 16 * slot, 500, rec_off + 1400, SM.POOL_BYTES - 112):
                 st_, d_ = peek(o)
-                peeks[o] = st_ == 0 and len(d_) == 116 and struct.unpack_from("<I", d_, 0)[0] == o and d_[4:] == img(o, 112)
+                peeks[o] = st_ == 0 and len(d_) == 116 and struct.unpack_from(">I", d_, 0)[0] == o and d_[4:] == img(o, 112)
             st_past, d_past = peek(SM.POOL_BYTES - 111)
             st_far, _ = peek(0xFFFFFFF0)
             peek_ok = (all(peeks.values()) and st_past == 1 and len(d_past) == 0 and st_far == 1
