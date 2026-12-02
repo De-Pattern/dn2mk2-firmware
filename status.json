@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T19:32:36+00:00",
+ "updated": "2026-12-02T19:35:13+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5, source 2b54a06).",
  "gates": [
   {
    "label": "v0.76-t5 \u00b7 full gate (laptop)",
-   "done": 28,
+   "done": 31,
    "total": 75,
-   "frac": 0.373,
-   "status": "running: sharc_waverider_m5",
+   "frac": 0.413,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
-    "stereo format 2 (ColdFire): format 2 read as stereo; TRIM moves a stereo slot 4 bytes a frame, a mono o",
-    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
-    "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
+    "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW ",
+    "GRID allocate slice locks (ColdFire): GRID's ALLOCATE SLICE: LINEAR locks slices 1..3 on three placed t",
+    "multi-select delete (ColdFire): FUNC + YES marks a folder's samples; SELECT ALL a folder's; DELETE take",
+    "SELECT UNUSED (ColdFire): SELECT UNUSED marks the loaded slots no pattern's kit or SAMP lock uses (5 of"
    ],
-   "log_written": "14:28"
+   "log_written": "14:35"
   }
  ]
 }
