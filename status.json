@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T23:08:15+00:00",
+ "updated": "2026-12-02T23:10:28+00:00",
  "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
  "gates": [
   {
    "label": "v0.81 \u00b7 full gate (laptop)",
-   "done": 28,
+   "done": 29,
    "total": 75,
-   "frac": 0.373,
-   "status": "running: waverider_menu",
+   "frac": 0.387,
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
-    "Monomachine pages and detents (ColdFire): the Monomachine pages drawn, each its own; a two-choice contr",
     "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
     "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
-    "nothing of ours over a stock dialog (ColdFire): with the RECORDER open, a stock question is drawn exact"
+    "nothing of ours over a stock dialog (ColdFire): with the RECORDER open, a stock question is drawn exact",
+    "stock's pop-up over our pages (ColdFire): KEYBOARD's pop-up over the RECORDER is drawn exactly as over "
    ],
-   "log_written": "18:08"
+   "log_written": "18:09"
   }
  ]
 }
