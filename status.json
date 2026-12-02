@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02T19:47:29+00:00",
+ "updated": "2026-12-02T19:49:54+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5, source 2b54a06).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N",
     "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move"
    ],
-   "log_written": "14:45"
+   "log_written": "14:49"
   }
  ]
 }
