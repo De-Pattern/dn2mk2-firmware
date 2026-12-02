@@ -1970,14 +1970,14 @@ wr_st_pn_s0.:
       DM(I3, M6) = F0;
       R15 = R15 - 1;
       IF NE JUMP 0xbd581f;                   // -> wr_st_pn_s0.
-      R12 = LSHIFT R14 BY 5;
-      R13 = LSHIFT R14 BY 2;
+      R12 = LSHIFT R14 BY 6;
+      R13 = LSHIFT R14 BY 3;
       R12 = R12 - R13;
-      R13 = 0x254f74;
+      R13 = 0x254f90;
       R13 = R13 + R12;
       I3 = R13;
       R5 = DM(0, I3);                   // F5: the R gain
-      R13 = 0x254f7c;
+      R13 = 0x254f98;
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
@@ -2040,14 +2040,14 @@ wr_st_pn_s1.:
       DM(I3, M6) = F0;
       R15 = R15 - 1;
       IF NE JUMP 0xbd58a2;                   // -> wr_st_pn_s1.
-      R12 = LSHIFT R14 BY 5;
-      R13 = LSHIFT R14 BY 2;
+      R12 = LSHIFT R14 BY 6;
+      R13 = LSHIFT R14 BY 3;
       R12 = R12 - R13;
-      R13 = 0x254f74;
+      R13 = 0x254f90;
       R13 = R13 + R12;
       I3 = R13;
       R5 = DM(0, I3);                   // F5: the R gain
-      R13 = 0x254f7c;
+      R13 = 0x254f98;
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
@@ -2110,14 +2110,14 @@ wr_st_pn_s2.:
       DM(I3, M6) = F0;
       R15 = R15 - 1;
       IF NE JUMP 0xbd5925;                   // -> wr_st_pn_s2.
-      R12 = LSHIFT R14 BY 5;
-      R13 = LSHIFT R14 BY 2;
+      R12 = LSHIFT R14 BY 6;
+      R13 = LSHIFT R14 BY 3;
       R12 = R12 - R13;
-      R13 = 0x254f74;
+      R13 = 0x254f90;
       R13 = R13 + R12;
       I3 = R13;
       R5 = DM(0, I3);                   // F5: the R gain
-      R13 = 0x254f7c;
+      R13 = 0x254f98;
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
@@ -2180,14 +2180,14 @@ wr_st_pn_s3.:
       DM(I3, M6) = F0;
       R15 = R15 - 1;
       IF NE JUMP 0xbd59a8;                   // -> wr_st_pn_s3.
-      R12 = LSHIFT R14 BY 5;
-      R13 = LSHIFT R14 BY 2;
+      R12 = LSHIFT R14 BY 6;
+      R13 = LSHIFT R14 BY 3;
       R12 = R12 - R13;
-      R13 = 0x254f74;
+      R13 = 0x254f90;
       R13 = R13 + R12;
       I3 = R13;
       R5 = DM(0, I3);                   // F5: the R gain
-      R13 = 0x254f7c;
+      R13 = 0x254f98;
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample

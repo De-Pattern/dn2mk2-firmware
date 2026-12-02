@@ -148,7 +148,7 @@ PAN_SITE, PAN_STOCK = 0x1C9AD2, "BIT CLR MODE1 0x200000;"
 # 4b (1,1,1)). t1..t4 used 0x38 from 0x254f90, as the runner stepped that instruction before G13: on the
 # unit voice v got voice 2v+1's R gain, and for v >= 8 a word past the 16 gains (zero): R silent on
 # voices 9..16, NiKo's report since t1
-PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254F74, 0x254F7C, 0x1C
+PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254F90, 0x254F98, 0x38   # NEGATIVE CONTROL: t1..t4's
 STEREO_PTR, STEREO_BUF = 0x258EE8, 0x257EE8
 PANRED = DATA_L2 + 0x4C          # 1: the pan hook sent an R side to PANTMP this block
 PANTMP = DATA_L2 + 0x80          # 32 words: stock's own R side of a stereo voice (L x the R gain), dropped
@@ -682,9 +682,8 @@ def _pan_hook(a: _Asm) -> None:
             a.e("DM(I3, M6) = F0;")
         _loop(a, f"wr_st_pn_s{sl}", BLOCK, one)
         # the R gain and its step: the voice's words (PAN_STRIDE apart: 32 v - 4 v)
-        assert PAN_STRIDE == 0x1C
-        a.e("R12 = LSHIFT R14 BY 5;")
-        a.e("R13 = LSHIFT R14 BY 2;")
+        a.e("R12 = LSHIFT R14 BY 6;")
+        a.e("R13 = LSHIFT R14 BY 3;")
         a.e("R12 = R12 - R13;")
         a.e(f"R13 = {PAN_GR0:#x};")
         a.e("R13 = R13 + R12;")
