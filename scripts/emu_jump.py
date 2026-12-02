@@ -143,6 +143,15 @@ def main() -> int:
     faults = []
     uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, us: faults.append(f"{u.reg_read(K.UC_M68K_REG_PC):#x}"),
                 begin=FAULT_REPORTER, end=FAULT_REPORTER)
+    if os.environ.get("JUMP_TRACE_AT"):             # dev: each event a handler at this address gets
+        _ta = int(os.environ["JUMP_TRACE_AT"], 0)
+
+        def _tr(u, ad, sz, us):
+            sp_ = u.reg_read(K.UC_M68K_REG_A7)
+            ev_ = struct.unpack(">I", bytes(u.mem_read(sp_ + 8, 4)))[0]
+            print(f"  trace {_ta:#x}: code {struct.unpack('>I', bytes(u.mem_read(ev_ + 12, 4)))[0]} "
+                  f"ev {bytes(u.mem_read(ev_, 24)).hex()}", flush=True)
+        uc.hook_add(UC_HOOK_CODE, _tr, begin=_ta, end=_ta)
     png = pathlib.Path(a.png_dir or (pathlib.Path(a.build) / "jump-screens"))
     panel = Panel(m, png_dir=str(png))
     panel.settle(20_000_000)
@@ -266,13 +275,22 @@ def main() -> int:
         panel.tap(NO, after=3_000_000)
         panel.let_go(FUNC, 3_000_000)
         out["shown_func_no"] = sym("boot_shown", 4) - shown0
+        # PTN and FUNC are both on button group 2: the panel's hold() sends the group's whole
+        # state, so the second is held with the first in its mask (as the unit sends them)
+        pin, prof = panel.panelin, panel.profile
+        assert PTN[0] == FUNC[0] == 2
         panel.hold(PTN, 3_000_000)
-        panel.hold(FUNC, 2_000_000)
+        out["png_ptn"] = panel.screen("ptn_held")
+        m.pc = pin.press(m.m, prof, 2, FUNC[1], held=1 << PTN[1])
+        panel.settle(2_000_000)
+        out["png_ptn_func"] = panel.screen("ptn_func_held")
         panel.tap(NO, after=3_000_000)
         out["png_boot"] = panel.screen("ptn_func_no")
-        panel.let_go(FUNC, 2_000_000)
+        m.pc = pin.release(m.m, prof, 2, FUNC[1], held=1 << PTN[1])
+        panel.settle(2_000_000)
         panel.let_go(PTN, 3_000_000)
         out["shown_ptn_func_no"] = sym("boot_shown", 4) - shown0
+        out["popup_holder"] = u32(A(0x446478C8))
         out["on_after"] = sym("jmp_on")
         out["writes"] = [f"{s_:#x}" for s_ in io["writes"]]
         out["ok"] = (rec == want and out["shown_func_no"] == 0 and out["shown_ptn_func_no"] == 1

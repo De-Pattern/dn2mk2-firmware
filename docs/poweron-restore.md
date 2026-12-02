@@ -45,7 +45,7 @@ H<rejected> K<kits>`, taken once at the first poll after power-on, read-only:
 
 | field | from | means |
 |---|---|---|
-| B | `0x40295b0c` | the bank the restore read (0 = A, 1 = B) |
+| B | `0x40295b0c` | the bank the restore read (0 = A, 1 = B; -1 none) |
 | F | `0x40287520` | stock's boot flags (hex) |
 | R | `0x405cd858` | 1: the image was refused, a default project was built |
 | H | `0x42431d44` | 1: a bank's header was rejected |

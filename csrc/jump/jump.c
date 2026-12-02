@@ -227,10 +227,10 @@ int jmp_key(void *view, void *ev)
         say(view, jmp_on ? "DIRECT JUMP ON" : "DIRECT JUMP OFF");
         return 1;
     }
-    if (code == K_NO && EV_PRESSED(ev) && EV_FUNC(ev) && KEY_HELD(K_PTN) && boot_rec[0]) {
+    if (code == K_NO && EV_PRESSED(ev) && KEY_HELD(K_FUNC) && KEY_HELD(K_PTN) && boot_rec[0]) {
         u32 p = POPUP_HOLDER;
         if (p) {
-            POPUP_SHOW(p, "BOOT B%d F%x R%d H%d K%d", (int)(boot_rec[2] & 0xFFu), boot_rec[1],
+            POPUP_SHOW(p, "BOOT B%d F%x R%d H%d K%d", (int)boot_rec[2], boot_rec[1],
                        (int)(boot_rec[3] != 0), (int)(boot_rec[4] != 0), (int)boot_rec[5]);
             boot_shown++;
         }
