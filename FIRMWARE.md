@@ -166,8 +166,8 @@ seen. It is now drawn over them.
 - VOICE SETUP does not show the one-voice lock on a track whose machine was loaded before v0.78 (the
   count reads one less: "15 available"). On the list.
 - Stereo samples are only in the stereo TEST build (v0.76-t4), and on voices 9-16 they still play left
-  only. The cause is found (the stereo code read the right-side pan gain from the wrong place) and
-  confirmed in the corrected emulator; a test build follows once it is confirmed on a unit.
+  only. The likely cause is found (the stereo code read the right-side pan gain from the wrong place),
+  and the emulator agrees as far as it can show; a test build follows once it is confirmed on a unit.
 - Everything listed for v0.79.
 
 ## v0.79 — MOVES (move samples and folders on the +Drive; no mod screen over a stock dialog)
