@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-02T23:05:54+00:00",
+ "updated": "2026-12-02T23:08:15+00:00",
  "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
  "gates": [
   {
    "label": "v0.81 \u00b7 full gate (laptop)",
-   "done": 26,
+   "done": 28,
    "total": 75,
-   "frac": 0.347,
+   "frac": 0.373,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "the instrument's own depacker on every repacked section: section 3, section 7: the instrument's depacke",
-    "recorder screen (ColdFire): FUNC+VOICE opens it, knob A moves SRC four detents a choice (3: none, 12: t",
     "Monomachine pages and detents (ColdFire): the Monomachine pages drawn, each its own; a two-choice contr",
-    "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M"
+    "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
+    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
+    "nothing of ours over a stock dialog (ColdFire): with the RECORDER open, a stock question is drawn exact"
    ],
-   "log_written": "18:03"
+   "log_written": "18:08"
   }
  ]
 }
