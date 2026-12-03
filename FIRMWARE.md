@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
 | v0.80 | 2026-12-02 | **Preview** (AUTO-PREVIEW in the +DRIVE browser's action menu, as the DT2's; SLCE / LEN read-outs "Slice Select=7" / "Slice Length=1" in the title bar; the KB Octave and every stock pop-up now shown over the mod's pages) | `builds/v0.80-PREVIEW/` | yes |
 | v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
@@ -122,6 +123,51 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.81 — BOOTCHECK (a read-out of what power-on restored, and the working project's save checked in the gate)
+
+`DN2mod_v0.81_BOOTCHECK_OS1.11.syx`
+sha256 `6daf3069d7ee671974bff706e5d3adb00ce1aeabd2678120cfa9c597942b152f`
+Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step, incl. the new mirror: every machine type through the Digitone's own save and restore of the working project, and a MACHINE SEL change reaching it, each with a control that must pass and one that must fail; and DIRECT JUMP's new boot run: the power-on record read and shown by PTN + FUNC + NO). Source: commit `5dd1450` (branch `v081`).
+
+v0.80 PREVIEW, plus:
+
+**The power-on record.** A tester's project came back from a power cycle with every machine on FM
+TONE while its patterns were fine. The Digitone doesn't restore your working project from the
++Drive at power-on: it keeps a copy in memory and writes it to internal flash when the power goes,
+and reads that back when you switch on. Nothing of the mod's is on that path (docs/poweron-restore.md),
+but the next time it happens we want to know which way it went. Straight after power-on, hold
+**PTN**, then press **FUNC + NO**: the title bar shows
+
+    BOOT B0 F4 R0 H0 K12
+
+- **B**: which of the two flash copies it read (0 or 1; -1 none),
+- **F**: the Digitone's own boot flags,
+- **R**: 1 if the copy was refused and an empty project made instead,
+- **H**: 1 if a copy's header was rejected,
+- **K**: how many kits hold any machine other than FM TONE.
+
+It only reads; it changes nothing. If your machines ever come back as FM TONE, a photo of this
+straight after power-on is what to send.
+
+**Tests**
+1. The regression check (top of this file).
+2. Power on, hold PTN, press FUNC + NO: BOOT ... shows in the title bar. Release: the PTN menu as before.
+3. FUNC + NO without PTN: as before (nothing new).
+4. PTN + YES / PTN + NO still set DIRECT JUMP on and off.
+5. Make a project with a few machines of the mod's on several tracks, change one track's machine,
+   wait a few seconds, power off and on: the machines are as you left them, and K counts those kits.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- If a power cut happens while the Digitone writes its working copy, stock firmware can come back
+  with old kits under new patterns; this build doesn't change that, it shows it (BOOT ... R0 with K
+  lower than the kits you used). SAVE PROJECT keeps a copy on the +Drive that this doesn't touch.
+- A FLEX take at GAIN 0 plays back quieter than its source (a tester, 2026-12-02; the gate's
+  older emulator read it as level). Being fixed.
+- The +DRIVE and slice editor previews play a sample that isn't 48 kHz at 48 kHz (a 44.1 kHz
+  sample about a semitone and a half high); on a track it plays at its own pitch. Being fixed.
+- Everything listed for v0.80.
 
 ## v0.80 — PREVIEW (AUTO-PREVIEW in +DRIVE; SLCE / LEN read-outs; stock pop-ups over the mod's pages)
 
