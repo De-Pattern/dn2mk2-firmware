@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T06:25:51+00:00",
+ "updated": "2026-12-03T06:28:06+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.648-t2, source 93ed88f).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "unit tests: 1549 passed, 13 skipped in 1006.03s (0:16:46)",
     "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is "
    ],
-   "log_written": "01:25"
+   "log_written": "01:27"
   }
  ]
 }
