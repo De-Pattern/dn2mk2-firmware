@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T17:12:22+00:00",
+ "updated": "2026-12-03T17:14:38+00:00",
  "note": "Gating on the owner's laptop runner (v0.85, source 4e56b73).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 31,
    "total": 75,
    "frac": 0.413,
-   "status": "running: waverider_menu",
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
     "nothing of ours over a stock dialog (ColdFire): with the RECORDER open, a stock question is drawn exact",
@@ -15,7 +15,7 @@
     "SLCE / LEN read-outs (ColdFire): SLCE and LEN each show their read-out in the title bar once a turn, ot",
     "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
    ],
-   "log_written": "12:10"
+   "log_written": "12:13"
   }
  ]
 }
