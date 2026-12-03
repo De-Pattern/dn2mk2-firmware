@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T01:30:29+00:00",
+ "updated": "2026-12-03T01:32:42+00:00",
  "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
  "gates": [
   {
    "label": "v0.81 \u00b7 full gate (laptop)",
-   "done": 55,
+   "done": 59,
    "total": 75,
-   "frac": 0.733,
-   "status": "running: waverider_menu",
+   "frac": 0.787,
+   "status": "running: coupled_thres",
    "state": "run",
    "last": [
-    "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks ",
-    "the arp's offsets and the track's transpose in key: arpscale, degreetranspose (ColdFire): arp offsets m",
-    "microtuning: KB SETUP's TUNE, the TUNING page, the frame's retune (ColdFire): tn_retune tunes only tune",
-    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds "
+    "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire): [MOD] + [FX] opens PERFORM a",
+    "PERFORM: the offsets and each project's macros record (ColdFire): the macros' offsets land on the mirro",
+    "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire): MACHINE SEL refuses ",
+    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed"
    ],
-   "log_written": "20:27"
+   "log_written": "20:31"
   }
  ]
 }
