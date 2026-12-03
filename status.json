@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T09:54:32+00:00",
+ "updated": "2026-12-03T09:56:49+00:00",
  "note": "Gating on the owner's laptop runner (v0.83, source ac6a4d0).",
  "gates": [
   {
    "label": "v0.83 \u00b7 full gate (laptop)",
-   "done": 37,
+   "done": 38,
    "total": 75,
-   "frac": 0.493,
+   "frac": 0.507,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "SELECT UNUSED (ColdFire): SELECT UNUSED marks the loaded slots no pattern's kit or SAMP lock uses (5 of",
     "overlays let go (ColdFire): the sample list lets go when another track is active; YES on a SLICE page a",
     "recorder flow (ColdFire): SAVING on to TRIM; TRIM's ends move; FUNC + YES previews while held, its play",
-    "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N"
+    "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N",
+    "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move"
    ],
-   "log_written": "04:51"
+   "log_written": "04:55"
   }
  ]
 }
