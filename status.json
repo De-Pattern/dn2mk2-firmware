@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T18:24:22+00:00",
+ "updated": "2026-12-03T18:26:38+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
    "label": "v0.76-t5b \u00b7 full gate (laptop)",
-   "done": 15,
+   "done": 20,
    "total": 75,
-   "frac": 0.2,
-   "status": "running: unit tests",
+   "frac": 0.267,
+   "status": "running: aniz_check",
    "state": "run",
    "last": [
-    "ColdFire: code 0x467b8000..0x467b8684: no scale-8 addressing",
-    "ColdFire: code 0x46708000..0x4670869c: no scale-8 addressing",
-    "ColdFire: MAIN OS: 324 hit(s), all in appended data that never executes",
-    "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec"
+    "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps ",
+    "FUNC + turn (ColdFire): FUNC + turn: PERC's first control keeps stock's octave jumps; other controls of",
+    "FLEX buffers in every sample machine's SAMP (ColdFire): SAMP past 127 to the FLEX buffers B1..B8 by the"
    ],
-   "log_written": "13:18"
+   "log_written": "13:26"
   }
  ]
 }
