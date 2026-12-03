@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T16:12:40+00:00",
+ "updated": "2026-12-03T16:14:57+00:00",
  "note": "Gating on the owner's laptop runner (v0.83, source ac6a4d0).",
  "gates": [
   {
    "label": "v0.83 \u00b7 full gate (laptop)",
-   "done": 73,
+   "done": 74,
    "total": 75,
-   "frac": 0.973,
-   "status": "running: boot_check",
+   "frac": 0.987,
+   "status": "running: fuzz_ui",
    "state": "run",
    "last": [
-    "per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each p",
     "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
     "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
-    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his"
+    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
+    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0"
    ],
-   "log_written": "11:02"
+   "log_written": "11:13"
   }
  ]
 }
