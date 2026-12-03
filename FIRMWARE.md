@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
 | v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
 | v0.80 | 2026-12-02 | **Preview** (AUTO-PREVIEW in the +DRIVE browser's action menu, as the DT2's; SLCE / LEN read-outs "Slice Select=7" / "Slice Length=1" in the title bar; the KB Octave and every stock pop-up now shown over the mod's pages) | `builds/v0.80-PREVIEW/` | yes |
 | v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
@@ -123,6 +124,44 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.83 — EXPORT (save a project's samples to your computer and put them back)
+
+`DN2mod_v0.83_EXPORT_OS1.11.syx`
+sha256 `f965a78f72f6822611c3bc1232f0ea768affe5d5569132ca5106fd5b46cf325b`
+Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step; the sample link's save run now also reads the +Drive's pool image back at five places, across a sector's end and at the image's end, compares every byte with what the +Drive holds, refuses past the end, and writes nothing). Source: commit `ac6a4d0` (branch `v083`).
+
+v0.81 BOOTCHECK, plus (v0.82 NAMES was folded into this build rather than released on its own):
+
+**Whole names on the Sample Import page.** The page used to get only the first 24 letters of each
++Drive sample's and folder's name, so sample packs whose names share a long start ("CYMATICS - TRAP
+& 808S KICK 01", "... KICK 02") all looked the same there. With this build the page asks for the rest
+and shows each name whole (35 letters for a sample, 30 or 31 for a folder). The page works as before with older builds.
+
+**Save a project's samples.** Asked on Discord (as the Digitakt does). An Elektron Transfer project
+backup carries no samples, because the mod keeps a project's samples in its own part of the +Drive.
+Now, on the Sample Import page, open the **Project slots** tab and press **Save project's samples…**:
+the page reads the active project's samples back from the unit and saves one .zip: a WAV for each
+slot (mono or stereo, at its rate), and manifest.json with each slot's number, short and long name,
+folder and slice table. To put them back, drop that .zip on the left: every sample goes to the slot it
+came from, with its names, folder and slices; then **Send** (Replace all · choose each slot).
+Sample link 10.
+
+**Tests**
+1. The regression check (top of this file).
+2. A project with a few samples (one sliced, one with a long name, one in a folder): Save project's
+   samples…: a .zip with one WAV per slot and manifest.json. The WAVs play on the computer.
+3. A new project, drop that .zip on Sample Import, Send: the same samples in the same slots, the
+   long names, folders and slices as before.
+4. With an older build on the unit the button stays greyed out.
+5. Send a sample whose name is longer than 24 letters (and a folder of 25-30 letters) from Sample
+   Import, reconnect: the right-hand pane shows the whole names. The +DRIVE browser: names as before.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- Bank A's slots (SAMP 1-122) only; banks B-D aren't saved yet.
+- Reading back is about as fast as sending: a large project takes a few minutes.
+- Everything listed for v0.81.
 
 ## v0.81 — BOOTCHECK (a read-out of what power-on restored, and the working project's save checked in the gate)
 
