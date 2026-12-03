@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-03T05:54:44+00:00",
- "note": "Gating on the owner's laptop runner (v0.81, source 5dd1450).",
+ "updated": "2026-12-03T05:55:52+00:00",
+ "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
-   "label": "v0.81 \u00b7 full gate (laptop)",
-   "done": 77,
+   "label": "v0.76-t5b \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 1.0,
-   "status": "CLEARED TO FLASH",
-   "state": "ok",
-   "last": [
-    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0",
-    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an",
-    "sample link, dead link (ColdFire): dead (nothing gets through): the RAM check gives up after four secon",
-    "SHARC runner: wipe: all steps PASS, incl. types 0-4 bit-identical to stock; stock: all steps PASS, incl"
-   ],
-   "log_written": "00:54"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
