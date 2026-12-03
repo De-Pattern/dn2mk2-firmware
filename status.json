@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-03T18:16:16+00:00",
- "note": "Gating on the owner's laptop runner (v0.85, source 4e56b73).",
+ "updated": "2026-12-03T18:17:27+00:00",
+ "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
-   "label": "v0.85 \u00b7 full gate (laptop)",
-   "done": 42,
+   "label": "v0.76-t5b \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 0.56,
-   "status": "FAILED: +DRIVE AUTO-PREVIEW (ColdFire): {'off: nothing plays in the list': True, \"the menu'",
-   "state": "bad",
-   "last": [
-    "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
-    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
-    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
-    "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued"
-   ],
-   "log_written": "13:16"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
