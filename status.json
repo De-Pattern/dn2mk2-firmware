@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T20:12:31+00:00",
+ "updated": "2026-12-03T20:14:48+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
    "label": "v0.76-t5b \u00b7 full gate (laptop)",
-   "done": 54,
+   "done": 55,
    "total": 75,
-   "frac": 0.72,
-   "status": "running: coupled_thres",
+   "frac": 0.733,
+   "status": "running: coupled_flex",
    "state": "run",
    "last": [
-    "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire): [MOD] + [FX] opens PERFORM a",
     "PERFORM: the offsets and each project's macros record (ColdFire): the macros' offsets land on the mirro",
     "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire): MACHINE SEL refuses ",
-    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed"
+    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed",
+    "THRES on both processors (coupled): 2/2 checks: on the ColdFire and the DSP together, a -34 dB tone on "
    ],
-   "log_written": "15:11"
+   "log_written": "15:14"
   }
  ]
 }
