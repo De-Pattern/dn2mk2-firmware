@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T16:54:16+00:00",
+ "updated": "2026-12-03T16:56:35+00:00",
  "note": "Gating on the owner's laptop runner (v0.85, source 4e56b73).",
  "gates": [
   {
@@ -7,7 +7,7 @@
    "done": 22,
    "total": 75,
    "frac": 0.293,
-   "status": "running: depack_check",
+   "status": "running: sharc_waverider_m5",
    "state": "run",
    "last": [
     "PERC, SLICE and Monomachine tracks start on one voice (ColdFire): a track switched to PERC starts on VO",
@@ -15,7 +15,7 @@
     "FLEX buffers in every sample machine's SAMP (ColdFire): SAMP past 127 to the FLEX buffers B1..B8 by the",
     "start-up animation, every frame: all 20 frames, each his, in order, to the intro's end; the panel showe"
    ],
-   "log_written": "11:53"
+   "log_written": "11:54"
   }
  ]
 }
