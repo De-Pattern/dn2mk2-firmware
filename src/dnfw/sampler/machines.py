@@ -194,6 +194,7 @@ REC_GAIN = 0x2E0080                        # v0.50: a FLEX take's GAIN index (0 
 # recorder command (REC_GAIN's gap); with it, SRC IN and the recorder armed or recording, pvmix
 # adds the input (IN_BUF, L and R) to the main mix at unity, after the MAIN tap
 REC_MON = REC_GAIN + 8
+PV_DM = REC_GAIN + 16                       # v0.85: the stepped preview's five words (program.PV_WORDS), to 0x2e00a4
 MON_BIT = 30
 # v0.50 (impbox: FLEX takes far quieter than their source): measured on the SHARC runner
 # (2026-11-12, step 3f flexlevel: track 0 ONESHOT looping at its defaults, each track routed to

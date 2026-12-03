@@ -47,6 +47,7 @@ SC_WORDS = ("t", "count", "tr", "trig", "sbase", "type", "rate", "kill",
             "rst", "rent", "rpos", "rmax", "rsrc", "rthr", "rbase", "rchan", "rpk",
             "rseq", "rmode",
             "tr0", "note", "segnext")                  # v0.18: TUNE's transposition alone; the note; WERP's boundary                           # v0.15: the last command's sequence; armed on 0 THRES, 1 PLAY
+PV_WORDS = ("pvstep", "pvpos", "pvfr", "pvcnt", "pvbase")
 GRAIN = 2048                              # STRETCH's grain, output samples (43 ms); two, half apart
 TEMPO_OFFSET = 216                        # the frame's tempo word: BPM x 120 (docs/modulation-display.md)
 
@@ -55,6 +56,10 @@ class Layout:
     def __init__(self, state: int, scratch: int, pool: int, exp2: int, tables: int = 0, dec: int = 0):
         self.state, self.pool, self.exp2, self.dec = state, pool, exp2, dec
         self.C = {w: scratch + 4 * k for k, w in enumerate(SC_WORDS)}
+        # v0.85: the preview at the sample's rate: its step (16.16 frames a frame), the frame it
+        # is on and the fraction, its frames, the window's first word. Not in the scratch (its
+        # 64 words are full): in the gap after REC_MON, before W2_RND_DM (dnfw.waverider.dsp)
+        self.C.update({w: SM.PV_DM + 4 * k for k, w in enumerate(PV_WORDS)})
         # PM.exp2 reads the table through L.T; v0.18: the DT2 reader's tables (tables_bytes)
         self.T = {"exp2": exp2, "poly": tables, "decim": tables + 4 * POLY_ROWS * POLY_TAPS,
                   "gain": tables + 4 * POLY_ROWS * POLY_TAPS + 16}
@@ -2201,6 +2206,10 @@ def recorder(p: Prog, L: Layout) -> None:
                 p.seti(1, 5)
                 p.ldi(6, 0, 1)                # the frames' address
                 p.ldi(7, 1, 1)                # their count
+                p.ldi(12, 2, 1)               # v0.85: its rate (rate / 48000, a float, as ONESHOT reads it)
+                p.iconst(13, 16)
+                p.fix_by(12, 12, 13)          # 16.16
+                p.st(C["pvstep"], 12)
                 p.ld(8, cmd + 12)             # first
                 p.ld(9, cmd + 16)             # end
 
@@ -2221,6 +2230,9 @@ def recorder(p: Prog, L: Layout) -> None:
                 p.iop(7, 7, "MAX", 12)
                 p.iconst(8, 0)                # the window: [0, count)
                 p.ipass(9, 7)
+                p.ld(12, cmd + 20)            # v0.85: its rate in the last word's bits 8..31 (8.16)
+                p.lsh(12, 12, -8)             # (0: an older ColdFire, the rate as before)
+                p.st(C["pvstep"], 12)
             p.iconst(12, PREVIEW_AT)
             p.if_(5, "EQ", 12, at_offset, of_slot, kind="i")
             p.iconst(12, -2)                  # first, on a word
@@ -2235,7 +2247,26 @@ def recorder(p: Prog, L: Layout) -> None:
             p.st(C["pva"], 6)
             p.st(C["pvn"], 9)
             p.st(C["pvl0"], 6)                # v0.30: where it starts again if it loops
-            p.ld(8, cmd + 20)                 # (the command's last word: nonzero, loop)
+            # v0.85: the stepped mixer's window: its first word, its frames, from frame 0. A
+            # step of 0 or more than 4 (a rate past 192 kHz, or no rate) is 1.0: word for word
+            p.st(C["pvbase"], 6)
+            p.lsh(12, 9, 1)
+            p.st(C["pvcnt"], 12)
+            p.iconst(12, 0)
+            p.st(C["pvpos"], 12)
+            p.st(C["pvfr"], 12)
+            p.ld(12, C["pvstep"])
+            p.iconst(13, 4 << 16)
+
+            def unit_step():
+                p.iconst(12, 1 << 16)
+                p.st(C["pvstep"], 12)
+            p.if_(12, "GT", 13, unit_step, kind="i")
+            p.ld(12, C["pvstep"])
+            p.ifz(12, "LE", unit_step)
+            p.ld(8, cmd + 20)                 # (the command's last word: bit 0, loop; v0.85: only bit 0)
+            p.iconst(12, 1)
+            p.iop(8, 8, "AND", 12)
             p.ifz(8, "NE", lambda: (p.iconst(12, PV_LOOP), p.iop(9, 9, "OR", 12)))
             p.st(C["pvln"], 9)
         p.if_(2, "EQ", 12, preview, kind="i")
@@ -3320,7 +3351,123 @@ def pvmix(p: Prog, L: Layout) -> None:
                 p.st(C["pva"], 13)
             p.ifz(2, "NE", loop)
         p.ifz(0, "EQ", again)
-    p.if_(0, "GT", 12, some, kind="i")
+
+    # v0.85 (a tester: a +DRIVE preview "around 1 semitone higher" than the sample on a ONESHOT
+    # track): a sample not at 48 kHz steps through its frames at its rate, as ONESHOT does: per
+    # output frame, the frame at pvpos and the next, apart by the fraction pvfr / 65536,
+    # linearly; at the window's end it stops, or a looping preview wraps. 48 kHz (a step of
+    # exactly 1.0) is the word-for-word mixer above, unchanged
+    def stepped():
+        p.iconst(0, 0)
+        p.st(C["pvk"], 0)
+
+        def frame():
+            p.ld(0, C["pvn"])
+
+            def live():
+                p.ld(1, C["pvpos"])
+                p.ld(2, C["pvcnt"])
+
+                def at_end():                 # a loop wraps; else it stops
+                    p.ld(3, C["pvln"])
+                    p.iconst(12, PV_LOOP)
+                    p.iop(3, 3, "AND", 12)
+
+                    def wrap():
+                        p.ld(1, C["pvpos"])
+                        p.ld(2, C["pvcnt"])
+                        p.iop(1, 1, "-", 2)
+                        p.st(C["pvpos"], 1)
+
+                    def stop():
+                        p.iconst(0, 0)
+                        p.st(C["pvn"], 0)
+                    p.ifz(3, "NE", wrap, stop)
+                p.if_(1, "GE", 2, at_end, kind="i")
+                p.ld(0, C["pvn"])
+
+                def mixin():
+                    for which in (0, 1):      # the frame at pvpos (R3), then the next (R2)
+                        p.ld(1, C["pvpos"])
+                        if which:
+                            p.iconst(12, 1)
+                            p.iop(1, 12, "+", 1)
+                            p.ld(2, C["pvcnt"])
+                            p.iconst(12, 1)
+                            p.iop(12, 2, "-", 12)
+                            p.iop(1, 1, "MIN", 12)    # the last frame holds
+                        p.lsh(12, 1, -1)              # its word,
+                        p.lsh(12, 12, 2)              # four bytes each
+                        p.ld(13, C["pvbase"])
+                        p.iop(13, 13, "+", 12)
+                        p.seti(1, 13)
+                        p.ldi(13, 0, 1)
+                        p.iconst(12, 1)
+                        p.iop(12, 1, "AND", 12)       # odd: the high half; even: the low, on top
+                        p.ipass(1, 13)
+
+                        def low():
+                            p.lsh(1, 13, 16)
+
+                        def high():
+                            p.iconst(12, 0xFFFF0000 - (1 << 32))
+                            p.iop(1, 13, "AND", 12)
+                        p.ifz(12, "EQ", low, high)
+                        p.iconst(12, -33)             # int16 / 131072, the word mixer's level
+                        p.float_(3 - which, 1, 12)
+                    p.fop(2, 2, "-", 3)               # (next - this) x fraction + this
+                    p.ld(1, C["pvfr"])
+                    p.iconst(12, -16)
+                    p.float_(1, 1, 12)
+                    p.fop(2, 2, "*", 1)
+                    p.fop(3, 3, "+", 2)
+                    p.ld(1, C["pvk"])
+                    p.lsh(12, 1, 2)
+                    p.iconst(13, SM.MIX_BUF)
+                    p.iop(13, 13, "+", 12)
+                    p.seti(1, 13)
+                    for k in (0, 32):
+                        p.ldi(0, k, 1)
+                        p.fop(0, 0, "+", 3)
+                        p.sti(k, 1, 0)
+                    p.ld(1, C["pvfr"])                # on by the step
+                    p.ld(2, C["pvstep"])
+                    p.iconst(12, 0xFFFF)
+                    p.iop(13, 2, "AND", 12)
+                    p.iop(1, 13, "+", 1)
+                    p.lsh(13, 1, -16)                 # the fraction's carry
+                    p.iop(1, 1, "AND", 12)
+                    p.st(C["pvfr"], 1)
+                    p.lsh(2, 2, -16)
+                    p.iop(2, 13, "+", 2)
+                    p.ld(1, C["pvpos"])
+                    p.ipass(13, 2)
+                    p.iop(1, 13, "+", 1)
+                    p.st(C["pvpos"], 1)
+                p.ifz(0, "GT", mixin)
+            p.ifz(0, "GT", live)
+            p.ld(1, C["pvk"])
+            p.iconst(12, 1)
+            p.iop(1, 12, "+", 1)
+            p.st(C["pvk"], 1)
+        _loop16(p, C, frame, 32)
+        p.ld(0, C["pvn"])                     # still on: pvn the words left (at least 1)
+
+        def left():
+            p.ld(1, C["pvcnt"])
+            p.ld(2, C["pvpos"])
+            p.iop(1, 1, "-", 2)
+            p.lsh(1, 1, -1)
+            p.iconst(12, 1)
+            p.iop(1, 1, "MAX", 12)
+            p.st(C["pvn"], 1)
+        p.ifz(0, "GT", left)
+
+    def which():
+        p.ld(1, C["pvstep"])
+        p.iconst(12, 1 << 16)
+        p.if_(1, "EQ", 12, some, stepped, kind="i")
+    p.if_(0, "GT", 12, which, kind="i")
 
 
 def mon(p: Prog, L: Layout) -> None:

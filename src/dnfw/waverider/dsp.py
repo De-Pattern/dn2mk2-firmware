@@ -109,7 +109,8 @@ MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 SMP_L2_LOAD = PERC_L2_LOAD + PERC_L2_SPAN    # 0x200e4000 (v0.59; 0x200e3000 v0.24..v0.58; 0x200d4000 v0.17..v0.23, 0x200d0000 until v0.16)
 SMP_L2_SPAN = 0x6000                         # v0.28: 24 KB (the re-latch took the code past 19 KB; 20 KB v0.18..v0.27, 32 KB until v0.16)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
-PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - 0x400           # v0.25: pvmix.asm (wr_pvmix)
+PVMIX_ROOM = 0x600                           # its place: the last 1.5 KB of the sample machines' L2 span (v0.85: 1 KB before; the stepped preview)
+PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB
 PVMIX_SW = 0xB80000 + (PVMIX_L2_LOAD - 0x20000000) // 2
 SMP_STATE_DM, SMP_STATE_STRIDE = 0x2DEF00, 128  # 16 voices x 128 bytes (v0.15)
 SMP_SCRATCH_DM = 0x2DF700                    # after 16 x 128 bytes of state (v0.15)
@@ -213,7 +214,6 @@ CALL_SITE_STOCK = bytes.fromhex("040f26003884")
 # these same three instructions (absolute: the call, its pushes and its return are stock's).
 PVMIX_SITE_SW = 0x1C9FD2
 PVMIX_SITE_STOCK = bytes.fromhex("04181c003f9dfe5f00814d18c09f1c00da9f")
-PVMIX_ROOM = 0x400                           # its place: the last 1 KB of the sample machines' L2 span
 
 
 class DspError(ValueError):
@@ -297,6 +297,7 @@ def spans() -> list[tuple[str, int, bytes]]:
         ("the fast link's scratch and packet buffer (zeros; v0.16)", SMP_LINK_DM, bytes(0x500)),
         ("sample machines' decimators: 16 voices x 48 bytes (zeros; v0.18)", SMP_DEC_DM, bytes(16 * 48)),
         ("the recorder's GAIN: index, factor (zeros; v0.50)", REC_GAIN_DM, bytes(8)),
+        ("the stepped preview's words (zeros; v0.85)", REC_GAIN_DM + 16, bytes(20)),
         # v0.45: PING removed: ping.asm is the shared tail alone (still at PING_SW; every
         # machine of ours returns through it). PING's state span went with it; the stub pads
         # with zeros to REGION's end, so those bytes still load as zeros.

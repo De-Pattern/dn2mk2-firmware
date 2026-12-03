@@ -2512,13 +2512,26 @@ void smp_lib_preview_stop(void)
     pv_k = -1;
 }
 
+/* v0.85: a library sample's rate (its float ratio, rate / 48000) as CMD_PREVIEW's last word:
+ * 8.16 fixed in bits 8..31, bit 0 the loop (0 here). 0 when it is not a plain ratio up to 4:
+ * the DSP then plays word for word, as before */
+static u32 pv_rate_word(u32 fbits)
+{
+    u32 e = (fbits >> 23) & 0xFFu, m = (fbits & 0x7FFFFFu) | 0x800000u;
+    if (fbits >> 31 || e < 110u || e > 129u)
+        return 0;                               /* negative, tiny, or 4 and more */
+    u32 q = e >= 134u ? m << (e - 134u) : m >> (134u - e);   /* m x 2^(e - 127 - 23 + 16) */
+    return q < (1u << 24) ? q << 8 : 0;
+}
+
 static void pv_poll(void)
 {
     if (smp_pv_state == 2 && pv_k < 0)
         smp_pv_state = 0;                           /* the +Drive refused it */
     if (smp_pv_state == 2 && (l_kind != K_PREVIEW || smp_lstate == L_DONE || smp_lstate == L_IDLE
                           || l_off - pv_off >= (pv_bytes < PV_START ? pv_bytes : PV_START))) {
-        smp_command(CMD_PREVIEW, PREVIEW_AT, pv_off, (pv_bytes / 2u), 0);
+        extern u32 smp_lib_rate(int k);
+        smp_command(CMD_PREVIEW, PREVIEW_AT, pv_off, (pv_bytes / 2u), pv_rate_word(smp_lib_rate(pv_k)));
         smp_pv_state = 3;
     }
 }

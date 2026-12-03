@@ -2305,15 +2305,22 @@ def step_rec(init, sound, machines, blocks) -> dict:
     exact1 = smp_exact(rec) if ok1 else (0, 1, 1)
     C = SL.layout().C
     pv1 = (m2.word(st, C["pva"]), m2.word(st, C["pvn"])) if ok1 else None
+    pv1_step = m2.word(st, C["pvstep"]) if ok1 else None      # v0.85: a 48 kHz slot's step, 1.0
     rec.pop("state", None)
+    if os.environ.get("PV85_DEBUG"):
+        print("pv1_step", pv1_step)
 
     # v0.33: +DRIVE's preview, at an offset into the pool (PREVIEW_AT): 4,800 frames at 64 KB
     # in; then one past the pool's end and too long, held to its last ten seconds' room
     pv_at = {}
-    for name, (off, fr) in (("at", (0x10000, 4800)), ("clamped", (0x7FFFFFF0, 0x7FFFFFFF))):
-        def at_dispatch_p(r, off=off, fr=fr, seen={"b": 0}):
+    # v0.85: the last word, bits 8..31, its rate (8.16; 0: 1.0), bit 0 its loop
+    for name, (off, fr, last) in (("at", (0x10000, 4800, 0)), ("clamped", (0x7FFFFFF0, 0x7FFFFFFF, 0)),
+                                  ("rate", (0x10000, 4800, 60211 << 8)), ("rate loop", (0x10000, 4800, 60211 << 8 | 1)),
+                                  ("no rate", (0x10000, 4800, 1)), ("past 4", (0x10000, 4800, (5 << 16) << 8))):
+        def at_dispatch_p(r, off=off, fr=fr, last=last, seen={"b": 0}):
             if seen["b"] == 1:
                 command(r, 9, SM.CMD_PREVIEW, src=SP.PREVIEW_AT, chan=off, thres=fr)
+                m2.poke(r.state, cmd_at + 20, last)
             seen["b"] += 1
 
         def frames_p(b):
@@ -2321,7 +2328,11 @@ def step_rec(init, sound, machines, blocks) -> dict:
         rp = run_blocks(init, frames_p, 3, extra_hooks={m3.DISPATCH: at_dispatch_p})
         sp = rp["state"].state if rp["ok"] else None
         pv_at[name] = (m2.word(sp, C["pva"]), m2.word(sp, C["pvn"]), m2.word(sp, C["pvl0"])) if rp["ok"] else None
+        pv_at[name + " step"] = (m2.word(sp, C["pvstep"]), (m2.word(sp, C["pvln"]) or 0) & SP.PV_LOOP,
+                                 m2.word(sp, C["pvcnt"]), m2.word(sp, C["pvbase"])) if rp["ok"] else None
         rp.pop("state", None)
+    if os.environ.get("PV85_DEBUG"):
+        print("pv_at", pv_at)
 
     # run 2: TRK6, MONO L
     g = SM.TRK_GAIN
@@ -2522,6 +2533,14 @@ def step_rec(init, sound, machines, blocks) -> dict:
             pv_at.get("at") == (dsp.SMP_POOL_DDR + 0x10000, 2400, dsp.SMP_POOL_DDR + 0x10000)
             and pv_at.get("clamped") == (dsp.SMP_POOL_DDR + SM.POOL_BYTES - SP.PREVIEW_BYTES,
                                          SP.PREVIEW_BYTES // 4, dsp.SMP_POOL_DDR + SM.POOL_BYTES - SP.PREVIEW_BYTES),
+        "v0.85: PREVIEW's step: a 48 kHz slot 1.0; +DRIVE's from the last word (44.1 kHz: 60211 / 65536), its "
+        "loop from bit 0 alone; no rate, or 4 and more, 1.0; its window (frames, first word) for the stepped mixer":
+            pv1_step == 1 << 16
+            and pv_at.get("rate step") == (60211, 0, 4800, dsp.SMP_POOL_DDR + 0x10000)
+            and pv_at.get("rate loop step") == (60211, SP.PV_LOOP, 4800, dsp.SMP_POOL_DDR + 0x10000)
+            and (pv_at.get("no rate step") or [None])[:2] == (1 << 16, SP.PV_LOOP)
+            and (pv_at.get("past 4 step") or [None])[:2] == (1 << 16, 0)
+            and (pv_at.get("at step") or [None])[0] == 1 << 16,
         "SAMP 124 plays the recording back": ok1 and len(back) == play * BLOCK and V.peak(back) > 0.3,
         "TRK6, MONO L: track 6's bucket's left (the voices' routing elsewhere), back to its level, "
         "into SAMP 125 at 8 MB into the recordings' area (within 2 LSB)":
@@ -2862,7 +2881,16 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
         for k in range(64):
             put(SM.IN_BUF + 4 * k, in_blk[k])
 
-    def run(image, words_left, mix0=mix_in, loop=False, mon=None):
+    def poke_step(put, words_left, step, pos=0, fr=0):
+        """v0.85: the stepped preview's window as CMD_PREVIEW leaves it (step None: word for word,
+        the step 1.0 every earlier case has)"""
+        put(C["pvstep"], 1 << 16 if step is None else step)
+        put(C["pvbase"], REC_AT)
+        put(C["pvcnt"], 2 * words_left)
+        put(C["pvpos"], pos)
+        put(C["pvfr"], fr)
+
+    def run(image, words_left, mix0=mix_in, loop=False, mon=None, step=None, pos=0, fr=0):
         r = init_on(snap, m2mach, image).fresh_call(dsp.PVMIX_SITE_SW, regs=regs)
         poke_mon(lambda a, v: m2.poke(r.state, a, v), mon)
         for k in range(64):
@@ -2874,6 +2902,8 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
         if loop:                                # v0.30: a looping preview (the slice editor's D)
             m2.poke(r.state, C["pvl0"], REC_AT)
             m2.poke(r.state, C["pvln"], words_left | SP.PV_LOOP)
+        if image is not stock:
+            poke_step(lambda a_, v_: m2.poke(r.state, a_, v_), words_left, step, pos, fr)
         before = dict(r.state.overlay)
         # the call made, back in the driver. The emulator notes a CJUMP's return as the
         # instruction after its delay slots and checks the callee's return against it; the
@@ -2890,7 +2920,7 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
     def mix(r):
         return [m2.word(r.state, SM.MIX_BUF + 4 * k) or 0 for k in range(64)]
 
-    def model(words_left, mix0, loop=False, mon=None):
+    def model(words_left, mix0, loop=False, mon=None, step=None, pos=0, fr=0):
         from dnfw.perc.dsl import Mem
         mem = Mem(lambda a: 0)
         poke_mon(mem.put, mon)
@@ -2903,11 +2933,13 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
         if loop:
             mem.put(C["pvl0"], REC_AT)
             mem.put(C["pvln"], words_left | SP.PV_LOOP)
+        poke_step(mem.put, words_left, step, pos, fr)
         SP.pvmix_run(L, mem)
+        model.pos = (mem.get(C["pvpos"]), mem.get(C["pvfr"]))
         return [mem.get(SM.MIX_BUF + 4 * k) for k in range(64)], mem.get(C["pva"]), mem.get(C["pvn"])
 
     own = {C[w] for w in ("pva", "pvn", "pvk", "pvs0", "pvs1", "pvs2", "pvs3", "pvs12", "pvs13", "pvsi", "pvsa",
-                          "pvl0", "pvln")}
+                          "pvl0", "pvln", "pvstep", "pvpos", "pvfr", "pvcnt", "pvbase")}
     own |= {SM.MAIN_TAP + 4 * k for k in range(64)}     # v0.37: the MAIN tap is the preview's too
     out, checks = {}, {}
     # v0.59 MON: on, IN, armed (1) / recording (2): the input added; off, MAIN (1), a track (2),
@@ -2957,6 +2989,51 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
                      "regs_differing": {str(k): [str(a), str(b)] for k, (a, b) in list(rd.items())[:12]}}
         if os.environ.get("PVMIX_DEBUG"):
             print(name, out[name])
+    # v0.85: a preview at the sample's rate (a tester: +DRIVE's preview "around 1 semitone higher"
+    # than ONESHOT at C5). 44.1 kHz (step 0.91875), 96 kHz (2.0), 22.05 kHz, from mid-window with
+    # a fraction, at the window's end (it stops), and looping (it wraps): each the model's mix
+    # exactly, and the position moved on by 32 x the step (or wrapped). The model itself: frame
+    # k of the block is the source frames at floor(p) and floor(p) + 1 apart by p's fraction,
+    # p = start + k x step, at a quarter level (the word mixer's)
+    src = []
+    for w in pairs:
+        src += [((w & 0xFFFF) ^ 0x8000) - 0x8000, (((w >> 16) & 0xFFFF) ^ 0x8000) - 0x8000]
+    for name, left, loop, step, pos, fr in (("44.1k", 40, False, 60211, 0, 0), ("96k", 40, False, 2 << 16, 3, 0),
+                                            ("22.05k", 40, False, 30106, 10, 0x8000),
+                                            ("44.1k end", 20, False, 60211, 30, 0x4000),
+                                            ("44.1k loop", 20, True, 60211, 30, 0x4000)):
+        want, pva, pvn = model(left, mix_in, loop, None, step, pos, fr)
+        endpos = model.pos
+        rm, hm, _ = run(m5, left, loop=loop, step=step, pos=pos, fr=fr)
+        ok = hm[0] == "stop"
+        got = mix(rm)
+        checks[f"v0.85 {name}: the mix as the model's"] = ok and got == want
+        checks[f"v0.85 {name}: the position as the model's"] = ok and (
+            m2.word(rm.state, C["pvpos"]), m2.word(rm.state, C["pvfr"]), m2.word(rm.state, C["pvn"])) == (*endpos, pvn)
+        # the model against the formula, frame by frame (what "at the sample's rate" means)
+        p0 = pos * 65536 + fr
+        n = 2 * left
+        ref, stopped = [], False
+        for k in range(32):
+            q = p0 + k * step
+            i = q >> 16
+            if i >= n and not loop:
+                stopped = True
+            if stopped:
+                ref.append(None)
+                continue
+            i %= n
+            a_, b_ = src[i], src[min(i + 1, n - 1)]
+            ref.append((a_ + (b_ - a_) * ((q & 0xFFFF) / 65536)) / 32768 / 4)
+        mixf = [struct.unpack("<f", struct.pack("<I", x))[0] for x in mix_in]
+        wantf = [struct.unpack("<f", struct.pack("<I", x))[0] for x in want]
+        err = max((abs((wantf[k] - mixf[k]) - (ref[k] or 0.0)) for k in range(32)), default=0)
+        checks[f"v0.85 {name}: the model's frames are the source at its rate, interpolated (within 1e-6)"] = err < 1e-6
+        out[f"v0.85 {name}"] = {"how": [str(x) for x in hm], "err": err, "endpos": list(endpos)}
+    # the negative control: the step left at 1.0 (word for word) does not make 44.1k's frames
+    want1, _, _ = model(40, mix_in, False, None, 1 << 16, 0, 0)
+    want441, _, _ = model(40, mix_in, False, None, 60211, 0, 0)
+    checks["v0.85 negative control: at step 1.0 the mix is not 44.1k's"] = want1 != want441
     return {"ok": all(checks.values()), "checks": checks, "numbers": out}
 
 
