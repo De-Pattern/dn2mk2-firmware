@@ -1650,20 +1650,16 @@ def main() -> int:
 
                     def clk(t):
                         return [f"poke:{TICK_:#x}:{t:08x}", "wait:2"]
-                    # v0.84: the menu's six DOWNs pressed as a hand does, held two frames each (a tap's
-                    # press and release inside one UI pass was missed at some points of the run: the
-                    # cursor stopped a row short, at a place that moved with the build's timing)
-                    DOWN6 = ["press:14", "wait:2", "release:14", "wait:4"] * 6
                     aps = base + lead + asteps + samp_all(3) + [f"poke:{lay['smp_overlay_dirty']:#x}:00000001", "wait:10"] + turn(2) + [
                         "wait:10", "press:17", "wait:2", "yes", "wait:2", "release:17", "wait:8",
                         "up", "wait:4", "yes", "wait:6", "yes", "wait:6"] + look_ + [              # 0: in INCOMING, off
-                        "right", "wait:4"] + DOWN6 + ["png:m1", "yes", "wait:4", "png:m2"] + look_ + [  # 1: ticked
+                        "right", "wait:4"] + ["down", "wait:2"] * 6 + ["png:m1", "yes", "wait:4", "png:m2"] + look_ + [  # 1: ticked
                         mem(lay["smp_fb_menu"]), "no", "wait:6"] + look_ + [                         # 2: menu shut: row 0 plays
                         "down", "wait:6"] + look_ + [                                               # 3: row 1
                         "yes", "wait:6"] + look_                                                    # 4: YES (a tick) let go: plays on
                     aps += clk(100) + ["press:14", "wait:16"] + look_ + clk(700) + clk(850) + clk(1000) + look_   # 5, 6: held
                     aps += ["release:14", "wait:16"] + look_                                         # 7: let go: where it stopped
-                    aps += ["right", "wait:4"] + DOWN6 + ["yes", "wait:4", "no", "wait:6"] + look_   # 8: unticked
+                    aps += ["right", "wait:4"] + ["down", "wait:2"] * 6 + ["yes", "wait:4", "no", "wait:6"] + look_   # 8: unticked
                     aps += ["up", "wait:6"] + look_                                                  # 9: a move: nothing
                     # (the emulator has no +Drive: the sector's write is asked, jmp_dirty; emu_jump's persist
                     # scenario reads and writes AUTO-PREVIEW's bit through a disk)
