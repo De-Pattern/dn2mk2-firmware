@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-03T09:07:30+00:00",
- "note": "Gating on the owner's laptop runner (kittito-v0.648-t2, source 93ed88f).",
+ "updated": "2026-12-03T09:08:37+00:00",
+ "note": "Gating on the owner's laptop runner (v0.83, source ac6a4d0).",
  "gates": [
   {
-   "label": "kittito-v0.648-t2 \u00b7 full gate (laptop)",
-   "done": 22,
+   "label": "v0.83 \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 0.293,
-   "status": "FAILED: live recording of notes and parameter locks across machines (ColdFire): rs",
-   "state": "bad",
-   "last": [
-    "the Digitakt's sample machines into MnM Reverb, routed and in their own slot (SHARC): S1: peak 0.745, o",
-    "routed FX chains in a fuller project: no frame overrun (SHARC): C4: peak 0.855, overruns 0, voices out ",
-    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps ",
-    "BUG-05 microtimed DTIM lock playback (ColdFire): , 896), (4, 895, 895), (8, 895, 895)], lock onsets [31"
-   ],
-   "log_written": "04:07"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
