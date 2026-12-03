@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T19:58:50+00:00",
+ "updated": "2026-12-03T20:01:08+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire): PTN + KEYBOARD turns stock's sus",
     "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks "
    ],
-   "log_written": "14:56"
+   "log_written": "15:00"
   }
  ]
 }
