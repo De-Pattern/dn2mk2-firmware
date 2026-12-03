@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T17:31:23+00:00",
+ "updated": "2026-12-03T17:33:51+00:00",
  "note": "Gating on the owner's laptop runner (v0.85, source 4e56b73).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move",
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not"
    ],
-   "log_written": "12:31"
+   "log_written": "12:32"
   }
  ]
 }
