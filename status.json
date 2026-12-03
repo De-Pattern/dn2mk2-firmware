@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T07:12:02+00:00",
+ "updated": "2026-12-03T07:14:17+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.648-t2, source 93ed88f).",
  "gates": [
   {
    "label": "kittito-v0.648-t2 \u00b7 full gate (laptop)",
-   "done": 20,
+   "done": 21,
    "total": 75,
-   "frac": 0.267,
-   "status": "running: waverider_menu",
+   "frac": 0.28,
+   "status": "running: emulib",
    "state": "run",
    "last": [
-    "routing switched mid-note; MnM Filter exact; an FX track's notes on new voices (SHARC): R1: peak 0.67, ",
     "routed FX chains: the guard and the effects' deadline, no overrun (SHARC): C0: peak 0.681, overruns 0, ",
     "the Digitakt's sample machines into MnM Reverb, routed and in their own slot (SHARC): S1: peak 0.745, o",
-    "routed FX chains in a fuller project: no frame overrun (SHARC): C4: peak 0.855, overruns 0, voices out "
+    "routed FX chains in a fuller project: no frame overrun (SHARC): C4: peak 0.855, overruns 0, voices out ",
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
    ],
-   "log_written": "02:11"
+   "log_written": "02:12"
   }
  ]
 }
