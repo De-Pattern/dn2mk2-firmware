@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T16:35:08+00:00",
+ "updated": "2026-12-03T16:37:00+00:00",
  "note": "Gating on the owner's laptop runner (v0.83, source ac6a4d0).",
  "gates": [
   {
    "label": "v0.83 \u00b7 full gate (laptop)",
-   "done": 74,
+   "done": 77,
    "total": 75,
-   "frac": 0.987,
-   "status": "running: fuzz_ui",
-   "state": "run",
+   "frac": 1.0,
+   "status": "CLEARED TO FLASH",
+   "state": "ok",
    "last": [
-    "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
-    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
-    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
-    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0"
+    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0",
+    "UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): 3/3 runs pass (the arp scenario an",
+    "sample link, dead link (ColdFire): dead (nothing gets through): the RAM check gives up after four secon",
+    "SHARC runner: wipe: all steps PASS, incl. types 0-4 bit-identical to stock [reused: no input changed]; "
    ],
-   "log_written": "11:13"
+   "log_written": "11:36"
   }
  ]
 }
