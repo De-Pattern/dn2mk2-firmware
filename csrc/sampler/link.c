@@ -2330,12 +2330,30 @@ int smp_lib_load(int k)                          /* -> 0 queued */
 
 int smp_lib_pending(void) { return (int)(lp_head - lp_tail) + (lp_k >= 0); }
 
-/* v0.84: the pool full: what is still queued is let go (-> how many); one being copied goes on */
-int smp_lib_drop_pending(void)
+/* v0.84 (kittito, 2026-11-12: "selecting several samples does not load them all"; moog, 11-01:
+ * LOAD TO PROJ "nothing happens" with the pool full): the queue held 16 and v0.31..v0.83 dropped
+ * the rest of a LOAD TO PROJECT without a word; it holds 512 now, more than the pool's slots.
+ * When the pool has no slot or no room left (smp_lp_full, set by lp_poll), what is still queued
+ * is let go and the title bar says so, once: "POOL FULL: n NOT LOADED" (rec_poll calls this) */
+u32 smp_lp_told __attribute__((section(".data"))) = 0;      /* POOL FULL said (for the gate) */
+u32 smp_lp_left __attribute__((section(".data"))) = 0;      /* how many it let go, the last time */
+void smp_fb_load_poll(void)
 {
-    int n = (int)(lp_head - lp_tail);
+    static u32 told_at __attribute__((section(".data"))) = 0;
+    if (!smp_lp_full)
+        return;
+    u32 left = 1u + (lp_head - lp_tail);        /* the one refused and those still queued */
     lp_tail = lp_head;
-    return n;
+    smp_lp_full = 0;
+    smp_lp_left = left;
+    u32 now = *(volatile u32 *)0x4058E8D4u;
+    if (smp_lp_told && now - told_at < 1500u)
+        return;                                 /* (one burst, said once) */
+    told_at = now;
+    u32 p = *(volatile u32 *)0x446478C8u;      /* stock's pop-up (smp_page.c's slice read-out) */
+    if (p)
+        ((void (*)(u32, const char *, ...))0x400562E6u)(p, "POOL FULL: %d NOT LOADED", (int)left);
+    smp_lp_told++;
 }
 
 /* the pool slot holding library entry K (same frames, same short name), or -1 */
