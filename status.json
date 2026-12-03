@@ -1,19 +1,19 @@
 {
- "updated": "2026-12-03T11:43:41+00:00",
+ "updated": "2026-12-03T11:46:05+00:00",
  "note": "Gating on the owner's laptop runner (v0.83, source ac6a4d0).",
  "gates": [
   {
    "label": "v0.83 \u00b7 full gate (laptop)",
-   "done": 51,
+   "done": 52,
    "total": 75,
-   "frac": 0.68,
+   "frac": 0.693,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "FLEX on the ColdFire: recorder trigs, ARM, the panel, an older BOUNCE track's trigs (ColdFire): 26/26 c",
     "RECORDER text inside its places, every state and R.LEN value (ColdFire): 6/6 checks: every centre-box m",
     "KEYBOARD kept through grid recording (ColdFire): KEYBOARD on; RECORD (grid recording): off as stock; RE",
-    "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire): PTN + KEYBOARD turns stock's sus"
+    "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire): PTN + KEYBOARD turns stock's sus",
+    "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks "
    ],
    "log_written": "06:43"
   }
