@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T23:51:13+00:00",
+ "updated": "2026-12-03T23:53:18+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
    "label": "v0.76-t5b \u00b7 full gate (laptop)",
-   "done": 64,
+   "done": 65,
    "total": 75,
-   "frac": 0.853,
-   "status": "running: waverider_menu",
+   "frac": 0.867,
+   "status": "running: erase",
    "state": "run",
    "last": [
-    "STRT/LEN/LOOP fine records swapped in and out (ColdFire): 27/27 passed: STRT/LEN/LOOP carry FREQ's fine",
     "STRT's knob against stock's fine FREQ (ColdFire): 1/1 cases; every knob step whose inputs a stock FREQ ",
     "sample link (ColdFire): save, fast (a lost packet resent); every byte loaded and saved; the frame's rou",
-    "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire): banks B..D: B005 "
+    "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire): banks B..D: B005 ",
+    "per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each p"
    ],
-   "log_written": "18:49"
+   "log_written": "18:53"
   }
  ]
 }
