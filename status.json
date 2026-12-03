@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-03T16:47:22+00:00",
+ "updated": "2026-12-03T16:49:39+00:00",
  "note": "Gating on the owner's laptop runner (v0.85, source 4e56b73).",
  "gates": [
   {
    "label": "v0.85 \u00b7 full gate (laptop)",
-   "done": 17,
+   "done": 18,
    "total": 75,
-   "frac": 0.227,
+   "frac": 0.24,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "ColdFire: MAIN OS: 331 hit(s), all in appended data that never executes",
     "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec",
     "unit tests: 897 passed, 28 skipped in 426.01s (0:07:06)",
-    "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is "
+    "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
    ],
-   "log_written": "11:47"
+   "log_written": "11:49"
   }
  ]
 }
