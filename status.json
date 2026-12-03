@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T18:38:04+00:00",
+ "updated": "2026-12-03T18:40:22+00:00",
  "note": "Gating on the owner's laptop runner (v0.76-t5b, source c73fe46).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
     "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t"
    ],
-   "log_written": "13:36"
+   "log_written": "13:39"
   }
  ]
 }
