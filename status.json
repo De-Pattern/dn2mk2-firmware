@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-04T05:40:35+00:00",
+ "updated": "2026-12-04T05:42:41+00:00",
  "note": "Gating on the owner's laptop runner (v0.84, source f857324).",
  "gates": [
   {
    "label": "v0.84 \u00b7 full gate (laptop)",
-   "done": 62,
+   "done": 63,
    "total": 75,
-   "frac": 0.827,
+   "frac": 0.84,
    "status": "running: coupled_flexlag",
    "state": "run",
    "last": [
-    "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire): the slice ed",
     "THRES on both processors (coupled): 2/2 checks: on the ColdFire and the DSP together, a -34 dB tone on ",
     "FLEX: a recorder trig's take played by a note, on both processors (coupled): on the ColdFire and the DS",
-    "FLEX buffers played by a ONESHOT track, on both processors (coupled): on the ColdFire and the DSP toget"
+    "FLEX buffers played by a ONESHOT track, on both processors (coupled): on the ColdFire and the DSP toget",
+    "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled): on the Co"
    ],
-   "log_written": "23:56"
+   "log_written": "00:42"
   }
  ]
 }
