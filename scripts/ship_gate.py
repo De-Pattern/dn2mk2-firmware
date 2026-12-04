@@ -2824,7 +2824,9 @@ def main() -> int:
             return True, (f"{last[6:]}: recorder trigs and a slide through SAVE/LOAD byte for byte; the buffers on "
                           f"with a directory, a manual recording kept clear of a buffer's plan; over two passes "
                           f"the trig fires each pass and the one-shot once (then spent), each a take sent to the "
-                          f"DSP, the voice on buffer 1; ARM OFF fires nothing; the LED site ours; record 244 BUF "
+                          f"DSP, the voice on buffer 1; ARM OFF fires nothing; v0.86 the Octatrack's one-shots (one take "
+                          f"spends every one-shot of the track, in every pattern; YES YES and a project change "
+                          f"re-arm) and a trig restarting its buffer's running take; the LED site ours; record 244 BUF "
                           f"on FLEX only; FUNC + VOICE opens FLEX REC, its LEDs the trigs; SAMP never glides; "
                           f"CHAN, FILE NAME; the Monomachine's TUNE")
         later("flexcore", "FLEX on the ColdFire: recorder trigs, ARM, the panel, an older BOUNCE track's trigs (ColdFire)",
