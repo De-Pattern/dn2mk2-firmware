@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-04T09:05:24+00:00",
+ "updated": "2026-12-04T09:07:33+00:00",
  "note": "Gating on the owner's laptop runner (kittito-v0.648-t2, source 26df412).",
  "gates": [
   {
    "label": "kittito-v0.648-t2 \u00b7 full gate (laptop)",
-   "done": 14,
+   "done": 21,
    "total": 75,
-   "frac": 0.187,
-   "status": "running: unit tests",
+   "frac": 0.28,
+   "status": "running: emulib",
    "state": "run",
    "last": [
-    "ColdFire: code 0x46af3400..0x46af4eac: no scale-8 addressing",
-    "ColdFire: code 0x46708000..0x467087a8: no scale-8 addressing",
-    "ColdFire: MAIN OS: 460 hit(s), all in appended data that never executes",
-    "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec"
+    "routed FX chains: the guard and the effects' deadline, no overrun (SHARC): C0: peak 0.681, overruns 0, ",
+    "the Digitakt's sample machines into MnM Reverb, routed and in their own slot (SHARC): S1: peak 0.745, o",
+    "routed FX chains in a fuller project: no frame overrun (SHARC): C4: peak 0.855, overruns 0, voices out ",
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
    ],
-   "log_written": "03:48"
+   "log_written": "04:06"
   }
  ]
 }
