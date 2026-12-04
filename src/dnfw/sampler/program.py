@@ -2827,21 +2827,13 @@ def tdm_tx(p: Prog, L: Layout) -> None:
         p.ld(6, G.BLOWN_COUNT)
         p.iop(6, 6, "AND", 12)
         p.st(SM.LINK_BUF + 4 * 22, 6)
-        p.iconst(0, 23)
-        p.st(K["u"], 0)
+        p.iconst(1, SM.LINK_BUF + 4 * 23)      # units 23..62: zeros
+        p.seti(1, 1)
+        p.iconst(6, 0)
 
         def zero():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.iconst(6, 0)
-            p.sti(0, 1, 6)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS - 1 - 23, zero)
+            p.stpost(1, 6)
+        p.loop_r(9, SM.TX_UNITS - 1 - 23, zero, one=12)
         _tx_out(p, K)
 
     def busy():
@@ -2916,58 +2908,43 @@ def tdm_tx(p: Prog, L: Layout) -> None:
 
 def _tx_out(p: Prog, K) -> None:
     """LINK_BUF's 64 units: unit 63 the check of the first 63, then each out tagged, unit i
-    at frame i >> 1, slot 14 + (i & 1), in this block's page (K['pg'])."""
-    if True:
-        p.iconst(5, SM.LINK_SEED)             # the check
-        p.iconst(0, 0)
-        p.st(K["u"], 0)
+    at frame i >> 1, slot 14 + (i & 1), in this block's page (K['pg']).
+    v0.87 (the idle overhead, docs/dsp-cost.md): register counts and post-modified pointers in
+    place of the scratch-word loops (the same units, the same order, the same check): 3,300 -> ~900
+    instructions a block, every block, sounding or not."""
+    p.iconst(5, SM.LINK_SEED)                 # the check
+    p.iconst(1, SM.LINK_BUF)
+    p.seti(1, 1)
 
-        def sumup():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.ldi(2, 0, 1)
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 2)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS - 1, sumup)
-        p.iconst(12, 0xFFFF)
-        p.iop(5, 5, "AND", 12)
-        p.st(SM.LINK_BUF + 4 * 63, 5)
-        # out: unit i at frame i >> 1, slot 14 + (i & 1), tagged
-        p.iconst(0, 0)
-        p.st(K["u"], 0)
+    def sumup():
+        p.ldpost(2, 1)
+        p.ipass(12, 5)
+        p.iop(5, 12, "+", 2)
+    p.loop_r(9, SM.TX_UNITS - 1, sumup, one=12)
+    p.iconst(12, 0xFFFF)
+    p.iop(5, 5, "AND", 12)
+    p.st(SM.LINK_BUF + 4 * 63, 5)
+    # out: a frame at a time, its two units (slots 14 and 15), tagged
+    p.iconst(1, SM.LINK_BUF)
+    p.seti(1, 1)
+    p.ld(4, K["pg"])
+    p.iconst(7, SM.TDM_TAG << 24)
 
-        def out():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.ldi(2, 0, 1)
-            p.lsh(2, 2, 8)
-            p.iconst(12, SM.TDM_TAG << 24)
-            p.iop(2, 12, "+", 2)
-            p.lsh(3, 0, -1)
-            p.lsh(3, 3, 6)
-            p.iconst(12, 1)
-            p.iop(4, 0, "AND", 12)
-            p.lsh(4, 4, 2)
-            p.ld(5, K["pg"])
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 3)
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 4)
-            p.seti(1, 5)
-            p.sti(0, 1, 2)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS, out)
+    def frame():
+        p.seti(3, 4)
+        p.ldpost(2, 1)
+        p.lsh(2, 2, 8)
+        p.ipass(12, 7)
+        p.iop(2, 12, "+", 2)
+        p.sti(0, 3, 2)
+        p.ldpost(2, 1)
+        p.lsh(2, 2, 8)
+        p.ipass(12, 7)
+        p.iop(2, 12, "+", 2)
+        p.sti(1, 3, 2)
+        p.iconst(12, 64)
+        p.iop(4, 12, "+", 4)
+    p.loop_r(9, SM.TX_UNITS // 2, frame, one=12)
 
 
 def verify_step(p: Prog, L: Layout) -> None:
