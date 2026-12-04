@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.76-t5 (TEST) | 2026-12-03 | TEST build: **voices 9-16 stereo on the unit** (fixes t4: from voice 9 a stereo sample played on the left only; the stereo code read the right-hand gain from the wrong place, as did the emulator's runner). v0.76 otherwise unchanged | `builds/test/v0.76-t5-STEREO/` | yes |
 | v0.76-t4 (TEST) | 2026-12-01 | TEST build: **stereo on voices 9-16, for real** (fixes t3: the stereo code read the wrong voice's track and fade, so stereo could still go mono or come out on another track as voices were stolen and reused). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.78 is out on the release line) | `builds/test/v0.76-t4-STEREO/` | yes |
 | v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
@@ -119,13 +120,45 @@ Every flash, every version:
 
 ---
 
+## v0.76-t5 — STEREO (TEST build: voices 9-16 stereo on the unit)
+
+`DN2mod_v0.76-t5_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t5-STEREO/`)
+sha256 `fe2eb25b35a370646a6b4975d6cf0aba8109fa774852284c74715760dcca3af2`
+Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step, on the corrected SHARC runner: the stereo step's per-voice pan check on frame records 0, 4, 8 and 12; the FLEX level facts pinned to the corrected runner's figures, with GAIN 0 and GAIN -6 checked 6 dB apart). Source: commit `c73fe46` (branch `stereo-g3`).
+
+**A test build.** v0.76-t4 with two fixes. Replaces v0.76-t4.
+
+**Fixed since v0.76-t4** (NiKo): on the unit, voices 9-16 still played a stereo sample on the left
+only. The stereo code found each voice's right-hand gain in the wrong place: voice v read voice
+2v+1's, and from voice 9 on it read past the table, which is zero. The emulator's runner had the
+same table laid out wrongly, so the gate agreed with the mistake; the runner is now corrected
+and the stereo code reads the table the way the DSP does.
+Also: a voice taken over from another one no longer keeps a trace of the previous voice's right
+side for a moment.
+
+**Tests**
+1. NiKo's case: raise VOICES on a stereo sample track and play enough notes that voices 9-16 are
+   used (or use UNISON): left left and right right on every voice, nothing on one side only.
+2. Play a stereo sample, then a different one on the same track quickly, many times: no click or
+   trace of the first one's right side.
+3. The v0.76-t4, t3, t2 and t1 tests (below).
+
+**Known issues**
+- Comb- and Comb+ play a stereo sample's left side on both sides.
+- The recorder and FLEX record mono; the waveform shows the left side.
+- The gate checks the per-voice pan on four of the sixteen voices' frame records; the other twelve
+  are covered on the unit only.
+- v0.76 underneath: it doesn't have v0.77's LIGHTER or later releases. Stereo moves onto the
+  release line once t5 holds on hardware.
+- Everything listed for v0.76.
+
 ## v0.76-t4 — STEREO (TEST build: stereo on voices 9-16, for real)
 
 `DN2mod_v0.76-t4_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t4-STEREO/`)
 sha256 `8b56717f3689453ef74a018bb066888aa32b84e6eaaf1a742225695d2f6ea229`
 Gate: CLEARED TO FLASH, 2026-12-01 (every step, incl. the new check that the stereo code reads each voice's track and fade exactly where the DSP's own mixing loop reads them, on voices 0, 5, 9 and 15 with every voice on a different track; t3 fails that check, t4 passes; passes reused only where every input was byte-identical, run step by step under the two-hour job limit). Source: commit `5324ef6` (branch `stereo-merge`).
 
-**A test build.** v0.76-t3 with one fix. Replaces v0.76-t3.
+**A test build.** v0.76-t3 with one fix. Replaces v0.76-t3. Replaced by v0.76-t5.
 
 **Fixed since v0.76-t3** (NiKo, Senpai): on voices 9-16 a stereo sample could still go mono, or
 play on the wrong track's output, as voices were stolen and reused (UNISON makes that happen fast). The
