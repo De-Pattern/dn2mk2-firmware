@@ -2019,6 +2019,7 @@ def main() -> int:
     uc = machine.uc
     calls: dict[str, dict] = {}
     writes, frames, shots, mems, calls_made = [], {}, {}, {}, []
+    untils = []                       # v0.85: until: steps, each {va, want, took, ok}
     built, counted = {"n": 0}, {"n": 0}
 
     def arg(off):
@@ -2558,6 +2559,18 @@ def main() -> int:
                 node = machine.long(node)
             key = "walk" if "walk" not in mems else f"walk@{len(mems)}"
             mems[key] = ",".join(classes)
+        elif step.startswith("until:"):
+            # v0.85 (QA, 2026-12-04): run until the UI has taken a key, not for a count. This
+            # harness's clock is digikit's fast stepper (block entries x 3.87), so a fixed wait
+            # moves with the build's layout; this waits for what the key does, in 250 K steps,
+            # up to MAXM million, and records how long it took (a key never taken fails loudly)
+            _, va, n, want, maxm = step.split(":")
+            n_, want_, limit = int(n, 0), bytes.fromhex(want), int(float(maxm) * 1_000_000)
+            took, ok = 0, machine.read(A(int(va, 0)), n_) == want_
+            while not ok and took < limit:
+                took += panel.settle(250_000) or 250_000
+                ok = machine.read(A(int(va, 0)), n_) == want_
+            untils.append({"va": va, "want": want, "took": took, "ok": ok})
         elif step.startswith("mem:"):
             _, va, n = step.split(":")
             # a second read of the same address keeps the first: key it by its order
@@ -2609,7 +2622,7 @@ def main() -> int:
               "setter_writes": writes,
               "mirror_type_writes": mirror_writes, "type_writes": type_writes,
               "direct_calls": calls_made,
-              "frames": frames, "memory": mems, "labels": labels, "pixel_callers": pixels, "access": access, "counts": counts,
+              "frames": frames, "memory": mems, "untils": untils, "labels": labels, "pixel_callers": pixels, "access": access, "counts": counts,
               "screen_frames": panel.frames() - frames_at_reset[0],
               "panel_writers": panel_writers, "items": items,
               "alive": alive, "fault_reports": reported, "stack_frees": stack_frees[:10],
