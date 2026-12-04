@@ -5,1280 +5,1280 @@
 
 .GLOBAL wr_st_t0.;
 wr_st_t0.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb8251b;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd491e;                   // -> wr_st_n0_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc21e;                   // -> wr_st_n0_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250020;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4966;                   // -> wr_st_s0_0.
+      IF EQ JUMP 0xbcc266;                   // -> wr_st_s0_0.
 .GLOBAL wr_st_n0_0.;
 wr_st_n0_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4935;                   // -> wr_st_n0_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc235;                   // -> wr_st_n0_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250020;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd496b;                   // -> wr_st_s0_1.
+      IF EQ JUMP 0xbcc26b;                   // -> wr_st_s0_1.
 .GLOBAL wr_st_n0_1.;
 wr_st_n0_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd494c;                   // -> wr_st_n0_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc24c;                   // -> wr_st_n0_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250020;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4970;                   // -> wr_st_s0_2.
+      IF EQ JUMP 0xbcc270;                   // -> wr_st_s0_2.
 .GLOBAL wr_st_n0_2.;
 wr_st_n0_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4963;                   // -> wr_st_n0_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc263;                   // -> wr_st_n0_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250020;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4975;                   // -> wr_st_s0_3.
+      IF EQ JUMP 0xbcc275;                   // -> wr_st_s0_3.
 .GLOBAL wr_st_n0_3.;
 wr_st_n0_3.:
       JUMP 0xb8251b;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s0_0.;
 wr_st_s0_0.:
       R1 = 0;
-      JUMP 0xbd497a;                         // -> wr_st_c0.
+      JUMP 0xbcc27a;                         // -> wr_st_c0.
 .GLOBAL wr_st_s0_1.;
 wr_st_s0_1.:
       R1 = 1;
-      JUMP 0xbd497a;                         // -> wr_st_c0.
+      JUMP 0xbcc27a;                         // -> wr_st_c0.
 .GLOBAL wr_st_s0_2.;
 wr_st_s0_2.:
       R1 = 2;
-      JUMP 0xbd497a;                         // -> wr_st_c0.
+      JUMP 0xbcc27a;                         // -> wr_st_c0.
 .GLOBAL wr_st_s0_3.;
 wr_st_s0_3.:
       R1 = 3;
-      JUMP 0xbd497a;                         // -> wr_st_c0.
+      JUMP 0xbcc27a;                         // -> wr_st_c0.
 .GLOBAL wr_st_c0.;
 wr_st_c0.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x0;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x5;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x0;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x1;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd49de;                         // return address - 1: wr_st_cl0. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd49e8;                         // return address - 1: wr_st_cr0. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc2de;                         // return address - 1: wr_st_cl0. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc2e8;                         // return address - 1: wr_st_cr0. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl0.;
 wr_st_cl0.:
       CJUMP 0xb8251b (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd49e5;                 // return address - 1: wr_st_cl0_b. - 1
+      DM(I7, M7) = 0xbcc2e5;                 // return address - 1: wr_st_cl0_b. - 1
 .GLOBAL wr_st_cl0_b.;
 wr_st_cl0_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr0.;
 wr_st_cr0.:
       CJUMP 0xb8251b (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd49ef;                 // return address - 1: wr_st_cr0_b. - 1
+      DM(I7, M7) = 0xbcc2ef;                 // return address - 1: wr_st_cr0_b. - 1
 .GLOBAL wr_st_cr0_b.;
 wr_st_cr0_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t1.;
 wr_st_t1.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0x1cdb56;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4a11;                   // -> wr_st_n1_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc311;                   // -> wr_st_n1_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x60;
       R0 = R0 * R1 (SSI);
       R1 = 0x24fa20;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4a59;                   // -> wr_st_s1_0.
+      IF EQ JUMP 0xbcc359;                   // -> wr_st_s1_0.
 .GLOBAL wr_st_n1_0.;
 wr_st_n1_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4a28;                   // -> wr_st_n1_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc328;                   // -> wr_st_n1_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x60;
       R0 = R0 * R1 (SSI);
       R1 = 0x24fa20;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4a5e;                   // -> wr_st_s1_1.
+      IF EQ JUMP 0xbcc35e;                   // -> wr_st_s1_1.
 .GLOBAL wr_st_n1_1.;
 wr_st_n1_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4a3f;                   // -> wr_st_n1_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc33f;                   // -> wr_st_n1_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x60;
       R0 = R0 * R1 (SSI);
       R1 = 0x24fa20;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4a63;                   // -> wr_st_s1_2.
+      IF EQ JUMP 0xbcc363;                   // -> wr_st_s1_2.
 .GLOBAL wr_st_n1_2.;
 wr_st_n1_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4a56;                   // -> wr_st_n1_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc356;                   // -> wr_st_n1_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x60;
       R0 = R0 * R1 (SSI);
       R1 = 0x24fa20;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4a68;                   // -> wr_st_s1_3.
+      IF EQ JUMP 0xbcc368;                   // -> wr_st_s1_3.
 .GLOBAL wr_st_n1_3.;
 wr_st_n1_3.:
       JUMP 0x1cdb56;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s1_0.;
 wr_st_s1_0.:
       R1 = 0;
-      JUMP 0xbd4a6d;                         // -> wr_st_c1.
+      JUMP 0xbcc36d;                         // -> wr_st_c1.
 .GLOBAL wr_st_s1_1.;
 wr_st_s1_1.:
       R1 = 1;
-      JUMP 0xbd4a6d;                         // -> wr_st_c1.
+      JUMP 0xbcc36d;                         // -> wr_st_c1.
 .GLOBAL wr_st_s1_2.;
 wr_st_s1_2.:
       R1 = 2;
-      JUMP 0xbd4a6d;                         // -> wr_st_c1.
+      JUMP 0xbcc36d;                         // -> wr_st_c1.
 .GLOBAL wr_st_s1_3.;
 wr_st_s1_3.:
       R1 = 3;
-      JUMP 0xbd4a6d;                         // -> wr_st_c1.
+      JUMP 0xbcc36d;                         // -> wr_st_c1.
 .GLOBAL wr_st_c1.;
 wr_st_c1.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x1;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x18;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x14;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4ad1;                         // return address - 1: wr_st_cl1. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4adb;                         // return address - 1: wr_st_cr1. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc3d1;                         // return address - 1: wr_st_cl1. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc3db;                         // return address - 1: wr_st_cr1. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl1.;
 wr_st_cl1.:
       CJUMP 0x1cdb56 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4ad8;                 // return address - 1: wr_st_cl1_b. - 1
+      DM(I7, M7) = 0xbcc3d8;                 // return address - 1: wr_st_cl1_b. - 1
 .GLOBAL wr_st_cl1_b.;
 wr_st_cl1_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr1.;
 wr_st_cr1.:
       CJUMP 0x1cdb56 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4ae2;                 // return address - 1: wr_st_cr1_b. - 1
+      DM(I7, M7) = 0xbcc3e2;                 // return address - 1: wr_st_cr1_b. - 1
 .GLOBAL wr_st_cr1_b.;
 wr_st_cr1_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t2.;
 wr_st_t2.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80c39;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4b04;                   // -> wr_st_n2_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc404;                   // -> wr_st_n2_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x70;
       R0 = R0 * R1 (SSI);
       R1 = 0x24f320;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4b4c;                   // -> wr_st_s2_0.
+      IF EQ JUMP 0xbcc44c;                   // -> wr_st_s2_0.
 .GLOBAL wr_st_n2_0.;
 wr_st_n2_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4b1b;                   // -> wr_st_n2_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc41b;                   // -> wr_st_n2_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x70;
       R0 = R0 * R1 (SSI);
       R1 = 0x24f320;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4b51;                   // -> wr_st_s2_1.
+      IF EQ JUMP 0xbcc451;                   // -> wr_st_s2_1.
 .GLOBAL wr_st_n2_1.;
 wr_st_n2_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4b32;                   // -> wr_st_n2_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc432;                   // -> wr_st_n2_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x70;
       R0 = R0 * R1 (SSI);
       R1 = 0x24f320;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4b56;                   // -> wr_st_s2_2.
+      IF EQ JUMP 0xbcc456;                   // -> wr_st_s2_2.
 .GLOBAL wr_st_n2_2.;
 wr_st_n2_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4b49;                   // -> wr_st_n2_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc449;                   // -> wr_st_n2_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x70;
       R0 = R0 * R1 (SSI);
       R1 = 0x24f320;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4b5b;                   // -> wr_st_s2_3.
+      IF EQ JUMP 0xbcc45b;                   // -> wr_st_s2_3.
 .GLOBAL wr_st_n2_3.;
 wr_st_n2_3.:
       JUMP 0xb80c39;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s2_0.;
 wr_st_s2_0.:
       R1 = 0;
-      JUMP 0xbd4b60;                         // -> wr_st_c2.
+      JUMP 0xbcc460;                         // -> wr_st_c2.
 .GLOBAL wr_st_s2_1.;
 wr_st_s2_1.:
       R1 = 1;
-      JUMP 0xbd4b60;                         // -> wr_st_c2.
+      JUMP 0xbcc460;                         // -> wr_st_c2.
 .GLOBAL wr_st_s2_2.;
 wr_st_s2_2.:
       R1 = 2;
-      JUMP 0xbd4b60;                         // -> wr_st_c2.
+      JUMP 0xbcc460;                         // -> wr_st_c2.
 .GLOBAL wr_st_s2_3.;
 wr_st_s2_3.:
       R1 = 3;
-      JUMP 0xbd4b60;                         // -> wr_st_c2.
+      JUMP 0xbcc460;                         // -> wr_st_c2.
 .GLOBAL wr_st_c2.;
 wr_st_c2.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x2;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x1c;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x74;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4bc4;                         // return address - 1: wr_st_cl2. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4bce;                         // return address - 1: wr_st_cr2. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc4c4;                         // return address - 1: wr_st_cl2. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc4ce;                         // return address - 1: wr_st_cr2. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl2.;
 wr_st_cl2.:
       CJUMP 0xb80c39 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4bcb;                 // return address - 1: wr_st_cl2_b. - 1
+      DM(I7, M7) = 0xbcc4cb;                 // return address - 1: wr_st_cl2_b. - 1
 .GLOBAL wr_st_cl2_b.;
 wr_st_cl2_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr2.;
 wr_st_cr2.:
       CJUMP 0xb80c39 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4bd5;                 // return address - 1: wr_st_cr2_b. - 1
+      DM(I7, M7) = 0xbcc4d5;                 // return address - 1: wr_st_cr2_b. - 1
 .GLOBAL wr_st_cr2_b.;
 wr_st_cr2_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t3.;
 wr_st_t3.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb8265b;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4bf7;                   // -> wr_st_n3_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc4f7;                   // -> wr_st_n3_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250160;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4c3f;                   // -> wr_st_s3_0.
+      IF EQ JUMP 0xbcc53f;                   // -> wr_st_s3_0.
 .GLOBAL wr_st_n3_0.;
 wr_st_n3_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4c0e;                   // -> wr_st_n3_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc50e;                   // -> wr_st_n3_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250160;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4c44;                   // -> wr_st_s3_1.
+      IF EQ JUMP 0xbcc544;                   // -> wr_st_s3_1.
 .GLOBAL wr_st_n3_1.;
 wr_st_n3_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4c25;                   // -> wr_st_n3_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc525;                   // -> wr_st_n3_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250160;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4c49;                   // -> wr_st_s3_2.
+      IF EQ JUMP 0xbcc549;                   // -> wr_st_s3_2.
 .GLOBAL wr_st_n3_2.;
 wr_st_n3_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4c3c;                   // -> wr_st_n3_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc53c;                   // -> wr_st_n3_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x14;
       R0 = R0 * R1 (SSI);
       R1 = 0x250160;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4c4e;                   // -> wr_st_s3_3.
+      IF EQ JUMP 0xbcc54e;                   // -> wr_st_s3_3.
 .GLOBAL wr_st_n3_3.;
 wr_st_n3_3.:
       JUMP 0xb8265b;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s3_0.;
 wr_st_s3_0.:
       R1 = 0;
-      JUMP 0xbd4c53;                         // -> wr_st_c3.
+      JUMP 0xbcc553;                         // -> wr_st_c3.
 .GLOBAL wr_st_s3_1.;
 wr_st_s3_1.:
       R1 = 1;
-      JUMP 0xbd4c53;                         // -> wr_st_c3.
+      JUMP 0xbcc553;                         // -> wr_st_c3.
 .GLOBAL wr_st_s3_2.;
 wr_st_s3_2.:
       R1 = 2;
-      JUMP 0xbd4c53;                         // -> wr_st_c3.
+      JUMP 0xbcc553;                         // -> wr_st_c3.
 .GLOBAL wr_st_s3_3.;
 wr_st_s3_3.:
       R1 = 3;
-      JUMP 0xbd4c53;                         // -> wr_st_c3.
+      JUMP 0xbcc553;                         // -> wr_st_c3.
 .GLOBAL wr_st_c3.;
 wr_st_c3.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x3;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x5;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0xe4;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4cb7;                         // return address - 1: wr_st_cl3. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4cc1;                         // return address - 1: wr_st_cr3. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc5b7;                         // return address - 1: wr_st_cl3. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc5c1;                         // return address - 1: wr_st_cr3. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl3.;
 wr_st_cl3.:
       CJUMP 0xb8265b (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4cbe;                 // return address - 1: wr_st_cl3_b. - 1
+      DM(I7, M7) = 0xbcc5be;                 // return address - 1: wr_st_cl3_b. - 1
 .GLOBAL wr_st_cl3_b.;
 wr_st_cl3_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr3.;
 wr_st_cr3.:
       CJUMP 0xb8265b (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4cc8;                 // return address - 1: wr_st_cr3_b. - 1
+      DM(I7, M7) = 0xbcc5c8;                 // return address - 1: wr_st_cr3_b. - 1
 .GLOBAL wr_st_cr3_b.;
 wr_st_cr3_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t4.;
 wr_st_t4.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb81368;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4cea;                   // -> wr_st_n4_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc5ea;                   // -> wr_st_n4_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x20;
       R0 = R0 * R1 (SSI);
       R1 = 0x2533e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4d32;                   // -> wr_st_s4_0.
+      IF EQ JUMP 0xbcc632;                   // -> wr_st_s4_0.
 .GLOBAL wr_st_n4_0.;
 wr_st_n4_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4d01;                   // -> wr_st_n4_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc601;                   // -> wr_st_n4_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x20;
       R0 = R0 * R1 (SSI);
       R1 = 0x2533e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4d37;                   // -> wr_st_s4_1.
+      IF EQ JUMP 0xbcc637;                   // -> wr_st_s4_1.
 .GLOBAL wr_st_n4_1.;
 wr_st_n4_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4d18;                   // -> wr_st_n4_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc618;                   // -> wr_st_n4_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x20;
       R0 = R0 * R1 (SSI);
       R1 = 0x2533e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4d3c;                   // -> wr_st_s4_2.
+      IF EQ JUMP 0xbcc63c;                   // -> wr_st_s4_2.
 .GLOBAL wr_st_n4_2.;
 wr_st_n4_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4d2f;                   // -> wr_st_n4_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc62f;                   // -> wr_st_n4_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x20;
       R0 = R0 * R1 (SSI);
       R1 = 0x2533e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4d41;                   // -> wr_st_s4_3.
+      IF EQ JUMP 0xbcc641;                   // -> wr_st_s4_3.
 .GLOBAL wr_st_n4_3.;
 wr_st_n4_3.:
       JUMP 0xb81368;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s4_0.;
 wr_st_s4_0.:
       R1 = 0;
-      JUMP 0xbd4d46;                         // -> wr_st_c4.
+      JUMP 0xbcc646;                         // -> wr_st_c4.
 .GLOBAL wr_st_s4_1.;
 wr_st_s4_1.:
       R1 = 1;
-      JUMP 0xbd4d46;                         // -> wr_st_c4.
+      JUMP 0xbcc646;                         // -> wr_st_c4.
 .GLOBAL wr_st_s4_2.;
 wr_st_s4_2.:
       R1 = 2;
-      JUMP 0xbd4d46;                         // -> wr_st_c4.
+      JUMP 0xbcc646;                         // -> wr_st_c4.
 .GLOBAL wr_st_s4_3.;
 wr_st_s4_3.:
       R1 = 3;
-      JUMP 0xbd4d46;                         // -> wr_st_c4.
+      JUMP 0xbcc646;                         // -> wr_st_c4.
 .GLOBAL wr_st_c4.;
 wr_st_c4.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x4;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x8;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0xf8;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4daa;                         // return address - 1: wr_st_cl4. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4db4;                         // return address - 1: wr_st_cr4. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc6aa;                         // return address - 1: wr_st_cl4. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc6b4;                         // return address - 1: wr_st_cr4. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl4.;
 wr_st_cl4.:
       CJUMP 0xb81368 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4db1;                 // return address - 1: wr_st_cl4_b. - 1
+      DM(I7, M7) = 0xbcc6b1;                 // return address - 1: wr_st_cl4_b. - 1
 .GLOBAL wr_st_cl4_b.;
 wr_st_cl4_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr4.;
 wr_st_cr4.:
       CJUMP 0xb81368 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4dbb;                 // return address - 1: wr_st_cr4_b. - 1
+      DM(I7, M7) = 0xbcc6bb;                 // return address - 1: wr_st_cr4_b. - 1
 .GLOBAL wr_st_cr4_b.;
 wr_st_cr4_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t5.;
 wr_st_t5.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb82342;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4ddd;                   // -> wr_st_n5_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc6dd;                   // -> wr_st_n5_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0xcc;
       R0 = R0 * R1 (SSI);
       R1 = 0x2505a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4e25;                   // -> wr_st_s5_0.
+      IF EQ JUMP 0xbcc725;                   // -> wr_st_s5_0.
 .GLOBAL wr_st_n5_0.;
 wr_st_n5_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4df4;                   // -> wr_st_n5_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc6f4;                   // -> wr_st_n5_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0xcc;
       R0 = R0 * R1 (SSI);
       R1 = 0x2505a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4e2a;                   // -> wr_st_s5_1.
+      IF EQ JUMP 0xbcc72a;                   // -> wr_st_s5_1.
 .GLOBAL wr_st_n5_1.;
 wr_st_n5_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4e0b;                   // -> wr_st_n5_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc70b;                   // -> wr_st_n5_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0xcc;
       R0 = R0 * R1 (SSI);
       R1 = 0x2505a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4e2f;                   // -> wr_st_s5_2.
+      IF EQ JUMP 0xbcc72f;                   // -> wr_st_s5_2.
 .GLOBAL wr_st_n5_2.;
 wr_st_n5_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4e22;                   // -> wr_st_n5_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc722;                   // -> wr_st_n5_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0xcc;
       R0 = R0 * R1 (SSI);
       R1 = 0x2505a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4e34;                   // -> wr_st_s5_3.
+      IF EQ JUMP 0xbcc734;                   // -> wr_st_s5_3.
 .GLOBAL wr_st_n5_3.;
 wr_st_n5_3.:
       JUMP 0xb82342;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s5_0.;
 wr_st_s5_0.:
       R1 = 0;
-      JUMP 0xbd4e39;                         // -> wr_st_c5.
+      JUMP 0xbcc739;                         // -> wr_st_c5.
 .GLOBAL wr_st_s5_1.;
 wr_st_s5_1.:
       R1 = 1;
-      JUMP 0xbd4e39;                         // -> wr_st_c5.
+      JUMP 0xbcc739;                         // -> wr_st_c5.
 .GLOBAL wr_st_s5_2.;
 wr_st_s5_2.:
       R1 = 2;
-      JUMP 0xbd4e39;                         // -> wr_st_c5.
+      JUMP 0xbcc739;                         // -> wr_st_c5.
 .GLOBAL wr_st_s5_3.;
 wr_st_s5_3.:
       R1 = 3;
-      JUMP 0xbd4e39;                         // -> wr_st_c5.
+      JUMP 0xbcc739;                         // -> wr_st_c5.
 .GLOBAL wr_st_c5.;
 wr_st_c5.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x5;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x33;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x118;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4e9d;                         // return address - 1: wr_st_cl5. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4ea7;                         // return address - 1: wr_st_cr5. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc79d;                         // return address - 1: wr_st_cl5. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc7a7;                         // return address - 1: wr_st_cr5. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl5.;
 wr_st_cl5.:
       CJUMP 0xb82342 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4ea4;                 // return address - 1: wr_st_cl5_b. - 1
+      DM(I7, M7) = 0xbcc7a4;                 // return address - 1: wr_st_cl5_b. - 1
 .GLOBAL wr_st_cl5_b.;
 wr_st_cl5_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr5.;
 wr_st_cr5.:
       CJUMP 0xb82342 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4eae;                 // return address - 1: wr_st_cr5_b. - 1
+      DM(I7, M7) = 0xbcc7ae;                 // return address - 1: wr_st_cr5_b. - 1
 .GLOBAL wr_st_cr5_b.;
 wr_st_cr5_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t6.;
 wr_st_t6.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb81a16;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4ed0;                   // -> wr_st_n6_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc7d0;                   // -> wr_st_n6_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x12c;
       R0 = R0 * R1 (SSI);
       R1 = 0x251260;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4f18;                   // -> wr_st_s6_0.
+      IF EQ JUMP 0xbcc818;                   // -> wr_st_s6_0.
 .GLOBAL wr_st_n6_0.;
 wr_st_n6_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4ee7;                   // -> wr_st_n6_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc7e7;                   // -> wr_st_n6_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x12c;
       R0 = R0 * R1 (SSI);
       R1 = 0x251260;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4f1d;                   // -> wr_st_s6_1.
+      IF EQ JUMP 0xbcc81d;                   // -> wr_st_s6_1.
 .GLOBAL wr_st_n6_1.;
 wr_st_n6_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4efe;                   // -> wr_st_n6_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc7fe;                   // -> wr_st_n6_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x12c;
       R0 = R0 * R1 (SSI);
       R1 = 0x251260;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4f22;                   // -> wr_st_s6_2.
+      IF EQ JUMP 0xbcc822;                   // -> wr_st_s6_2.
 .GLOBAL wr_st_n6_2.;
 wr_st_n6_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4f15;                   // -> wr_st_n6_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc815;                   // -> wr_st_n6_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x12c;
       R0 = R0 * R1 (SSI);
       R1 = 0x251260;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd4f27;                   // -> wr_st_s6_3.
+      IF EQ JUMP 0xbcc827;                   // -> wr_st_s6_3.
 .GLOBAL wr_st_n6_3.;
 wr_st_n6_3.:
       JUMP 0xb81a16;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s6_0.;
 wr_st_s6_0.:
       R1 = 0;
-      JUMP 0xbd4f2c;                         // -> wr_st_c6.
+      JUMP 0xbcc82c;                         // -> wr_st_c6.
 .GLOBAL wr_st_s6_1.;
 wr_st_s6_1.:
       R1 = 1;
-      JUMP 0xbd4f2c;                         // -> wr_st_c6.
+      JUMP 0xbcc82c;                         // -> wr_st_c6.
 .GLOBAL wr_st_s6_2.;
 wr_st_s6_2.:
       R1 = 2;
-      JUMP 0xbd4f2c;                         // -> wr_st_c6.
+      JUMP 0xbcc82c;                         // -> wr_st_c6.
 .GLOBAL wr_st_s6_3.;
 wr_st_s6_3.:
       R1 = 3;
-      JUMP 0xbd4f2c;                         // -> wr_st_c6.
+      JUMP 0xbcc82c;                         // -> wr_st_c6.
 .GLOBAL wr_st_c6.;
 wr_st_c6.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x6;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x80;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x1e4;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd4f90;                         // return address - 1: wr_st_cl6. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd4f9a;                         // return address - 1: wr_st_cr6. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc890;                         // return address - 1: wr_st_cl6. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc89a;                         // return address - 1: wr_st_cr6. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl6.;
 wr_st_cl6.:
       CJUMP 0xb81a16 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4f97;                 // return address - 1: wr_st_cl6_b. - 1
+      DM(I7, M7) = 0xbcc897;                 // return address - 1: wr_st_cl6_b. - 1
 .GLOBAL wr_st_cl6_b.;
 wr_st_cl6_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr6.;
 wr_st_cr6.:
       CJUMP 0xb81a16 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd4fa1;                 // return address - 1: wr_st_cr6_b. - 1
+      DM(I7, M7) = 0xbcc8a1;                 // return address - 1: wr_st_cr6_b. - 1
 .GLOBAL wr_st_cr6_b.;
 wr_st_cr6_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t7.;
 wr_st_t7.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80f2e;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4fc3;                   // -> wr_st_n7_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc8c3;                   // -> wr_st_n7_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0xec;
       R0 = R0 * R1 (SSI);
       R1 = 0x252520;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd500b;                   // -> wr_st_s7_0.
+      IF EQ JUMP 0xbcc90b;                   // -> wr_st_s7_0.
 .GLOBAL wr_st_n7_0.;
 wr_st_n7_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4fda;                   // -> wr_st_n7_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc8da;                   // -> wr_st_n7_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0xec;
       R0 = R0 * R1 (SSI);
       R1 = 0x252520;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd5010;                   // -> wr_st_s7_1.
+      IF EQ JUMP 0xbcc910;                   // -> wr_st_s7_1.
 .GLOBAL wr_st_n7_1.;
 wr_st_n7_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd4ff1;                   // -> wr_st_n7_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc8f1;                   // -> wr_st_n7_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0xec;
       R0 = R0 * R1 (SSI);
       R1 = 0x252520;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd5015;                   // -> wr_st_s7_2.
+      IF EQ JUMP 0xbcc915;                   // -> wr_st_s7_2.
 .GLOBAL wr_st_n7_2.;
 wr_st_n7_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5008;                   // -> wr_st_n7_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc908;                   // -> wr_st_n7_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0xec;
       R0 = R0 * R1 (SSI);
       R1 = 0x252520;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd501a;                   // -> wr_st_s7_3.
+      IF EQ JUMP 0xbcc91a;                   // -> wr_st_s7_3.
 .GLOBAL wr_st_n7_3.;
 wr_st_n7_3.:
       JUMP 0xb80f2e;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s7_0.;
 wr_st_s7_0.:
       R1 = 0;
-      JUMP 0xbd501f;                         // -> wr_st_c7.
+      JUMP 0xbcc91f;                         // -> wr_st_c7.
 .GLOBAL wr_st_s7_1.;
 wr_st_s7_1.:
       R1 = 1;
-      JUMP 0xbd501f;                         // -> wr_st_c7.
+      JUMP 0xbcc91f;                         // -> wr_st_c7.
 .GLOBAL wr_st_s7_2.;
 wr_st_s7_2.:
       R1 = 2;
-      JUMP 0xbd501f;                         // -> wr_st_c7.
+      JUMP 0xbcc91f;                         // -> wr_st_c7.
 .GLOBAL wr_st_s7_3.;
 wr_st_s7_3.:
       R1 = 3;
-      JUMP 0xbd501f;                         // -> wr_st_c7.
+      JUMP 0xbcc91f;                         // -> wr_st_c7.
 .GLOBAL wr_st_c7.;
 wr_st_c7.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x7;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x50;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x3e4;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd5083;                         // return address - 1: wr_st_cl7. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd508d;                         // return address - 1: wr_st_cr7. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcc983;                         // return address - 1: wr_st_cl7. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcc98d;                         // return address - 1: wr_st_cr7. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl7.;
 wr_st_cl7.:
       CJUMP 0xb80f2e (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd508a;                 // return address - 1: wr_st_cl7_b. - 1
+      DM(I7, M7) = 0xbcc98a;                 // return address - 1: wr_st_cl7_b. - 1
 .GLOBAL wr_st_cl7_b.;
 wr_st_cl7_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr7.;
 wr_st_cr7.:
       CJUMP 0xb80f2e (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd5094;                 // return address - 1: wr_st_cr7_b. - 1
+      DM(I7, M7) = 0xbcc994;                 // return address - 1: wr_st_cr7_b. - 1
 .GLOBAL wr_st_cr7_b.;
 wr_st_cr7_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t8.;
 wr_st_t8.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb806f5;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd50b6;                   // -> wr_st_n8_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbcc9b6;                   // -> wr_st_n8_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x48;
       R0 = R0 * R1 (SSI);
       R1 = 0x2535e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd50fe;                   // -> wr_st_s8_0.
+      IF EQ JUMP 0xbcc9fe;                   // -> wr_st_s8_0.
 .GLOBAL wr_st_n8_0.;
 wr_st_n8_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd50cd;                   // -> wr_st_n8_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbcc9cd;                   // -> wr_st_n8_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x48;
       R0 = R0 * R1 (SSI);
       R1 = 0x2535e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd5103;                   // -> wr_st_s8_1.
+      IF EQ JUMP 0xbcca03;                   // -> wr_st_s8_1.
 .GLOBAL wr_st_n8_1.;
 wr_st_n8_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd50e4;                   // -> wr_st_n8_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbcc9e4;                   // -> wr_st_n8_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x48;
       R0 = R0 * R1 (SSI);
       R1 = 0x2535e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd5108;                   // -> wr_st_s8_2.
+      IF EQ JUMP 0xbcca08;                   // -> wr_st_s8_2.
 .GLOBAL wr_st_n8_2.;
 wr_st_n8_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd50fb;                   // -> wr_st_n8_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbcc9fb;                   // -> wr_st_n8_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x48;
       R0 = R0 * R1 (SSI);
       R1 = 0x2535e0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd510d;                   // -> wr_st_s8_3.
+      IF EQ JUMP 0xbcca0d;                   // -> wr_st_s8_3.
 .GLOBAL wr_st_n8_3.;
 wr_st_n8_3.:
       JUMP 0xb806f5;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s8_0.;
 wr_st_s8_0.:
       R1 = 0;
-      JUMP 0xbd5112;                         // -> wr_st_c8.
+      JUMP 0xbcca12;                         // -> wr_st_c8.
 .GLOBAL wr_st_s8_1.;
 wr_st_s8_1.:
       R1 = 1;
-      JUMP 0xbd5112;                         // -> wr_st_c8.
+      JUMP 0xbcca12;                         // -> wr_st_c8.
 .GLOBAL wr_st_s8_2.;
 wr_st_s8_2.:
       R1 = 2;
-      JUMP 0xbd5112;                         // -> wr_st_c8.
+      JUMP 0xbcca12;                         // -> wr_st_c8.
 .GLOBAL wr_st_s8_3.;
 wr_st_s8_3.:
       R1 = 3;
-      JUMP 0xbd5112;                         // -> wr_st_c8.
+      JUMP 0xbcca12;                         // -> wr_st_c8.
 .GLOBAL wr_st_c8.;
 wr_st_c8.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x8;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0x12;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x524;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x0;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd5176;                         // return address - 1: wr_st_cl8. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd5180;                         // return address - 1: wr_st_cr8. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbcca76;                         // return address - 1: wr_st_cl8. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcca80;                         // return address - 1: wr_st_cr8. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl8.;
 wr_st_cl8.:
       CJUMP 0xb806f5 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd517d;                 // return address - 1: wr_st_cl8_b. - 1
+      DM(I7, M7) = 0xbcca7d;                 // return address - 1: wr_st_cl8_b. - 1
 .GLOBAL wr_st_cl8_b.;
 wr_st_cl8_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr8.;
 wr_st_cr8.:
       CJUMP 0xb806f5 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd5187;                 // return address - 1: wr_st_cr8_b. - 1
+      DM(I7, M7) = 0xbcca87;                 // return address - 1: wr_st_cr8_b. - 1
 .GLOBAL wr_st_cr8_b.;
 wr_st_cr8_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_t9.;
 wr_st_t9.:
-      R0 = DM(0x200abe00);              // stereo slots in use
+      R0 = DM(0x2009bc00);              // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80345;              // none: the stage, as stock
-      R0 = DM(0x200abf00);              // slot 0 in use?
+      R0 = DM(0x2009bd00);              // slot 0 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd51a9;                   // -> wr_st_n9_0.
-      R0 = DM(0x200abe50);              // slot 0's voice
+      IF EQ JUMP 0xbccaa9;                   // -> wr_st_n9_0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
       R1 = 0x2c;
       R0 = R0 * R1 (SSI);
       R1 = 0x2547a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd51f1;                   // -> wr_st_s9_0.
+      IF EQ JUMP 0xbccaf1;                   // -> wr_st_s9_0.
 .GLOBAL wr_st_n9_0.;
 wr_st_n9_0.:
-      R0 = DM(0x200abf28);              // slot 1 in use?
+      R0 = DM(0x2009bd28);              // slot 1 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd51c0;                   // -> wr_st_n9_1.
-      R0 = DM(0x200abe54);              // slot 1's voice
+      IF EQ JUMP 0xbccac0;                   // -> wr_st_n9_1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
       R1 = 0x2c;
       R0 = R0 * R1 (SSI);
       R1 = 0x2547a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd51f6;                   // -> wr_st_s9_1.
+      IF EQ JUMP 0xbccaf6;                   // -> wr_st_s9_1.
 .GLOBAL wr_st_n9_1.;
 wr_st_n9_1.:
-      R0 = DM(0x200abf50);              // slot 2 in use?
+      R0 = DM(0x2009bd50);              // slot 2 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd51d7;                   // -> wr_st_n9_2.
-      R0 = DM(0x200abe58);              // slot 2's voice
+      IF EQ JUMP 0xbccad7;                   // -> wr_st_n9_2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
       R1 = 0x2c;
       R0 = R0 * R1 (SSI);
       R1 = 0x2547a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd51fb;                   // -> wr_st_s9_2.
+      IF EQ JUMP 0xbccafb;                   // -> wr_st_s9_2.
 .GLOBAL wr_st_n9_2.;
 wr_st_n9_2.:
-      R0 = DM(0x200abf78);              // slot 3 in use?
+      R0 = DM(0x2009bd78);              // slot 3 in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbd51ee;                   // -> wr_st_n9_3.
-      R0 = DM(0x200abe5c);              // slot 3's voice
+      IF EQ JUMP 0xbccaee;                   // -> wr_st_n9_3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
       R1 = 0x2c;
       R0 = R0 * R1 (SSI);
       R1 = 0x2547a0;
       R1 = R4 - R1;
       COMP(R1, R0);
-      IF EQ JUMP 0xbd5200;                   // -> wr_st_s9_3.
+      IF EQ JUMP 0xbccb00;                   // -> wr_st_s9_3.
 .GLOBAL wr_st_n9_3.;
 wr_st_n9_3.:
       JUMP 0xb80345;                    // a mono voice: the stage, as stock
 .GLOBAL wr_st_s9_0.;
 wr_st_s9_0.:
       R1 = 0;
-      JUMP 0xbd5205;                         // -> wr_st_c9.
+      JUMP 0xbccb05;                         // -> wr_st_c9.
 .GLOBAL wr_st_s9_1.;
 wr_st_s9_1.:
       R1 = 1;
-      JUMP 0xbd5205;                         // -> wr_st_c9.
+      JUMP 0xbccb05;                         // -> wr_st_c9.
 .GLOBAL wr_st_s9_2.;
 wr_st_s9_2.:
       R1 = 2;
-      JUMP 0xbd5205;                         // -> wr_st_c9.
+      JUMP 0xbccb05;                         // -> wr_st_c9.
 .GLOBAL wr_st_s9_3.;
 wr_st_s9_3.:
       R1 = 3;
-      JUMP 0xbd5205;                         // -> wr_st_c9.
+      JUMP 0xbccb05;                         // -> wr_st_c9.
 .GLOBAL wr_st_c9.;
 wr_st_c9.:
-      DM(0x200abe04) = R1;
-      DM(0x200ac000) = R0;
-      DM(0x200ac004) = R1;
-      DM(0x200ac008) = R2;
-      DM(0x200ac00c) = R3;
-      DM(0x200ac010) = R4;
-      DM(0x200ac014) = R5;
-      DM(0x200ac018) = R6;
-      DM(0x200ac01c) = R7;
-      DM(0x200ac020) = R8;
-      DM(0x200ac024) = R9;
-      DM(0x200ac028) = R10;
-      DM(0x200ac02c) = R11;
-      DM(0x200ac030) = R12;
-      DM(0x200ac034) = R13;
-      DM(0x200ac038) = R14;
-      DM(0x200ac03c) = R15;
-      DM(0x200ac040) = I0;
-      DM(0x200ac044) = I1;
-      DM(0x200ac048) = I3;
-      DM(0x200ac04c) = I4;
-      DM(0x200ac050) = ASTAT;
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
       R0 = 0x9;
-      DM(0x200abe10) = R0;
+      DM(0x2009bc10) = R0;
       R0 = 0xb;
-      DM(0x200abe14) = R0;
+      DM(0x2009bc14) = R0;
       R0 = 0x56c;
-      DM(0x200abe18) = R0;
+      DM(0x2009bc18) = R0;
       R0 = 0x2;
-      DM(0x200abe1c) = R0;
-      R0 = 0xbd5269;                         // return address - 1: wr_st_cl9. - 1
-      DM(0x200abe20) = R0;
-      R0 = 0xbd5273;                         // return address - 1: wr_st_cr9. - 1
-      DM(0x200abe24) = R0;
-      JUMP 0xbd527e;                         // -> wr_st_gen.
+      DM(0x2009bc1c) = R0;
+      R0 = 0xbccb69;                         // return address - 1: wr_st_cl9. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbccb73;                         // return address - 1: wr_st_cr9. - 1
+      DM(0x2009bc24) = R0;
+      JUMP 0xbccb7e;                         // -> wr_st_gen.
 .GLOBAL wr_st_cl9.;
 wr_st_cl9.:
       CJUMP 0xb80345 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd5270;                 // return address - 1: wr_st_cl9_b. - 1
+      DM(I7, M7) = 0xbccb70;                 // return address - 1: wr_st_cl9_b. - 1
 .GLOBAL wr_st_cl9_b.;
 wr_st_cl9_b.:
-      JUMP 0xbd5449;                         // -> wr_st_gl.
+      JUMP 0xbccd49;                         // -> wr_st_gl.
 .GLOBAL wr_st_cr9.;
 wr_st_cr9.:
       CJUMP 0xb80345 (DB);
       DM(I7, M7) = R2;
-      DM(I7, M7) = 0xbd527a;                 // return address - 1: wr_st_cr9_b. - 1
+      DM(I7, M7) = 0xbccb7a;                 // return address - 1: wr_st_cr9_b. - 1
 .GLOBAL wr_st_cr9_b.;
 wr_st_cr9_b.:
-      JUMP 0xbd55bf;                         // -> wr_st_gr.
+      JUMP 0xbccebf;                         // -> wr_st_gr.
 
 .GLOBAL wr_st_gen.;
 wr_st_gen.:
       I1 = R4;                          // PRE = L's state
-      R0 = 0x200ac280;
+      R0 = 0x2009c080;
       I3 = R0;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_pre.;
 wr_st_pre.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5288;                   // -> wr_st_pre.
-      R0 = DM(0x200abe1c);
+      IF NE JUMP 0xbccb88;                   // -> wr_st_pre.
+      R0 = DM(0x2009bc1c);
       R1 = 1;
       R0 = R0 AND R1;
-      IF EQ JUMP 0xbd52d5;                   // -> wr_st_notfirst.
-      R12 = DM(0x200abe04);
+      IF EQ JUMP 0xbccbd5;                   // -> wr_st_notfirst.
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 2;
-      R13 = 0x200abe70;
+      R13 = 0x2009bc70;
       R13 = R13 + R12;
       I1 = R13;
       R0 = 0;
       DM(0, I1) = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 2;
-      R13 = 0x200abe60;
+      R13 = 0x2009bc60;
       R13 = R13 + R12;
       I1 = R13;
       R0 = DM(0, I1);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd53f0;                   // -> wr_st_lcall.
-      R0 = DM(0x200ac030);
+      IF EQ JUMP 0xbcccf0;                   // -> wr_st_lcall.
+      R0 = DM(0x2009be30);
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac480;
+      R13 = 0x2009c280;
       R13 = R13 + R12;
       I3 = R13;
       R15 = 32;
@@ -1287,23 +1287,23 @@ wr_st_l2r1283.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd52cc;                   // -> wr_st_l2r1283.
-      JUMP 0xbd53f0;                         // -> wr_st_lcall.
+      IF NE JUMP 0xbccbcc;                   // -> wr_st_l2r1283.
+      JUMP 0xbcccf0;                         // -> wr_st_lcall.
 .GLOBAL wr_st_notfirst.;
 wr_st_notfirst.:
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 2;
-      R13 = 0x200abe70;
+      R13 = 0x2009bc70;
       R13 = R13 + R12;
       I1 = R13;
       R0 = DM(0, I1);
       R0 = PASS R0;
-      IF NE JUMP 0xbd53f0;                   // -> wr_st_lcall.
-      R0 = DM(0x200ac030);              // L's block (R12 as called)
+      IF NE JUMP 0xbcccf0;                   // -> wr_st_lcall.
+      R0 = DM(0x2009be30);              // L's block (R12 as called)
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac880;
+      R13 = 0x2009c680;
       R13 = R13 + R12;
       I3 = R13;
       R3 = 1;                           // unchanged, until a word differs
@@ -1313,21 +1313,21 @@ wr_st_dsame.:
       R0 = DM(I1, M6);
       R1 = DM(I3, M6);
       COMP(R0, R1);
-      IF NE JUMP 0xbd5309;                   // -> wr_st_dsn.
+      IF NE JUMP 0xbccc09;                   // -> wr_st_dsn.
       R15 = R15 - 1;
-      IF NE JUMP 0xbd52fc;                   // -> wr_st_dsame.
-      JUMP 0xbd530b;                         // -> wr_st_dc.
+      IF NE JUMP 0xbccbfc;                   // -> wr_st_dsame.
+      JUMP 0xbccc0b;                         // -> wr_st_dc.
 .GLOBAL wr_st_dsn.;
 wr_st_dsn.:
       R3 = 0;
 .GLOBAL wr_st_dc.;
 wr_st_dc.:
       R5 = 0;                           // the scale found (0: none)
-      R0 = DM(0x200ac030);              // L's block (R12 as called)
+      R0 = DM(0x2009be30);              // L's block (R12 as called)
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac880;
+      R13 = 0x2009c680;
       R13 = R13 + R12;
       I3 = R13;
       R2 = 0x3fcade01;
@@ -1338,18 +1338,18 @@ wr_st_dk1.:
       R1 = DM(I3, M6);
       F1 = F1 * F2;
       COMP(R0, R1);
-      IF NE JUMP 0xbd5333;                   // -> wr_st_dx1.
+      IF NE JUMP 0xbccc33;                   // -> wr_st_dx1.
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5323;                   // -> wr_st_dk1.
+      IF NE JUMP 0xbccc23;                   // -> wr_st_dk1.
       R5 = 1;
-      JUMP 0xbd537f;                         // -> wr_st_dd.
+      JUMP 0xbccc7f;                         // -> wr_st_dd.
 .GLOBAL wr_st_dx1.;
 wr_st_dx1.:
-      R0 = DM(0x200ac030);              // L's block (R12 as called)
+      R0 = DM(0x2009be30);              // L's block (R12 as called)
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac880;
+      R13 = 0x2009c680;
       R13 = R13 + R12;
       I3 = R13;
       R2 = 0x41800000;
@@ -1360,18 +1360,18 @@ wr_st_dk2.:
       R1 = DM(I3, M6);
       F1 = F1 * F2;
       COMP(R0, R1);
-      IF NE JUMP 0xbd5359;                   // -> wr_st_dx2.
+      IF NE JUMP 0xbccc59;                   // -> wr_st_dx2.
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5349;                   // -> wr_st_dk2.
+      IF NE JUMP 0xbccc49;                   // -> wr_st_dk2.
       R5 = 2;
-      JUMP 0xbd537f;                         // -> wr_st_dd.
+      JUMP 0xbccc7f;                         // -> wr_st_dd.
 .GLOBAL wr_st_dx2.;
 wr_st_dx2.:
-      R0 = DM(0x200ac030);              // L's block (R12 as called)
+      R0 = DM(0x2009be30);              // L's block (R12 as called)
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac880;
+      R13 = 0x2009c680;
       R13 = R13 + R12;
       I3 = R13;
       R2 = 0x3d800000;
@@ -1382,66 +1382,66 @@ wr_st_dk3.:
       R1 = DM(I3, M6);
       F1 = F1 * F2;
       COMP(R0, R1);
-      IF NE JUMP 0xbd537f;                   // -> wr_st_dx3.
+      IF NE JUMP 0xbccc7f;                   // -> wr_st_dx3.
       R15 = R15 - 1;
-      IF NE JUMP 0xbd536f;                   // -> wr_st_dk3.
+      IF NE JUMP 0xbccc6f;                   // -> wr_st_dk3.
       R5 = 3;
-      JUMP 0xbd537f;                         // -> wr_st_dd.
+      JUMP 0xbccc7f;                         // -> wr_st_dd.
 .GLOBAL wr_st_dx3.;
 wr_st_dx3.:
 .GLOBAL wr_st_dd.;
 wr_st_dd.:
-      R12 = DM(0x200abe04);             // DMEM[slot][stage]
+      R12 = DM(0x2009bc04);             // DMEM[slot][stage]
       R12 = LSHIFT R12 BY 6;
-      R13 = DM(0x200abe10);
+      R13 = DM(0x2009bc10);
       R13 = LSHIFT R13 BY 2;
       R12 = R12 + R13;
-      R13 = 0x200ac180;
+      R13 = 0x2009bf80;
       R13 = R13 + R12;
       I0 = R13;
       R3 = PASS R3;
-      IF EQ JUMP 0xbd539f;                   // -> wr_st_dnot.
+      IF EQ JUMP 0xbccc9f;                   // -> wr_st_dnot.
       R5 = PASS R5;
-      IF EQ JUMP 0xbd53bf;                   // -> wr_st_dstore.
+      IF EQ JUMP 0xbcccbf;                   // -> wr_st_dstore.
       R5 = DM(0, I0);                   // both: the last answer
-      JUMP 0xbd53c1;                         // -> wr_st_dapply.
+      JUMP 0xbcccc1;                         // -> wr_st_dapply.
 .GLOBAL wr_st_dnot.;
 wr_st_dnot.:
       R5 = PASS R5;
-      IF NE JUMP 0xbd53bf;                   // -> wr_st_dstore.
-      R0 = DM(0x200abe0c);              // neither: counted, and R is L from here on
+      IF NE JUMP 0xbcccbf;                   // -> wr_st_dstore.
+      R0 = DM(0x2009bc0c);              // neither: counted, and R is L from here on
       R1 = -1;
       R0 = R0 - R1;                     // + 1 (G5: no add with a low first register)
-      DM(0x200abe0c) = R0;
-      R12 = DM(0x200abe04);
+      DM(0x2009bc0c) = R0;
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 2;
-      R13 = 0x200abe70;
+      R13 = 0x2009bc70;
       R13 = R13 + R12;
       I1 = R13;
       R0 = 1;
       DM(0, I1) = R0;
-      JUMP 0xbd53f0;                         // -> wr_st_dend.
+      JUMP 0xbcccf0;                         // -> wr_st_dend.
 .GLOBAL wr_st_dstore.;
 wr_st_dstore.:
       DM(0, I0) = R5;
 .GLOBAL wr_st_dapply.;
 wr_st_dapply.:
       R5 = PASS R5;
-      IF EQ JUMP 0xbd53f0;                   // -> wr_st_dend.
+      IF EQ JUMP 0xbcccf0;                   // -> wr_st_dend.
       R2 = 0x3fcade01;
       R0 = 1;
       COMP(R5, R0);
-      IF EQ JUMP 0xbd53da;                   // -> wr_st_dm.
+      IF EQ JUMP 0xbcccda;                   // -> wr_st_dm.
       R2 = 0x41800000;
       R0 = 2;
       COMP(R5, R0);
-      IF EQ JUMP 0xbd53da;                   // -> wr_st_dm.
+      IF EQ JUMP 0xbcccda;                   // -> wr_st_dm.
       R2 = 0x3d800000;
 .GLOBAL wr_st_dm.;
 wr_st_dm.:
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac480;
+      R13 = 0x2009c280;
       R13 = R13 + R12;
       I3 = R13;
       R15 = 32;
@@ -1451,33 +1451,33 @@ wr_st_dmul.:
       F0 = F0 * F2;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd53e8;                   // -> wr_st_dmul.
+      IF NE JUMP 0xbccce8;                   // -> wr_st_dmul.
 .GLOBAL wr_st_dend.;
 wr_st_dend.:
 .GLOBAL wr_st_lcall.;
 wr_st_lcall.:
-      R0 = DM(0x200ac000);
-      R1 = DM(0x200ac004);
-      R2 = DM(0x200ac008);
-      R3 = DM(0x200ac00c);
-      R4 = DM(0x200ac010);
-      R5 = DM(0x200ac014);
-      R6 = DM(0x200ac018);
-      R7 = DM(0x200ac01c);
-      R8 = DM(0x200ac020);
-      R9 = DM(0x200ac024);
-      R10 = DM(0x200ac028);
-      R11 = DM(0x200ac02c);
-      R12 = DM(0x200ac030);
-      R13 = DM(0x200ac034);
-      R14 = DM(0x200ac038);
-      R15 = DM(0x200ac03c);
-      I0 = DM(0x200ac040);
-      I1 = DM(0x200ac044);
-      I3 = DM(0x200ac048);
-      I4 = DM(0x200ac04c);
-      ASTAT = DM(0x200ac050);
-      DM(0x200abe08) = I7;
+      R0 = DM(0x2009be00);
+      R1 = DM(0x2009be04);
+      R2 = DM(0x2009be08);
+      R3 = DM(0x2009be0c);
+      R4 = DM(0x2009be10);
+      R5 = DM(0x2009be14);
+      R6 = DM(0x2009be18);
+      R7 = DM(0x2009be1c);
+      R8 = DM(0x2009be20);
+      R9 = DM(0x2009be24);
+      R10 = DM(0x2009be28);
+      R11 = DM(0x2009be2c);
+      R12 = DM(0x2009be30);
+      R13 = DM(0x2009be34);
+      R14 = DM(0x2009be38);
+      R15 = DM(0x2009be3c);
+      I0 = DM(0x2009be40);
+      I1 = DM(0x2009be44);
+      I3 = DM(0x2009be48);
+      I4 = DM(0x2009be4c);
+      ASTAT = DM(0x2009be50);
+      DM(0x2009bc08) = I7;
       R2 = DM(6, I6);
       DM(I7, M7) = R2;
       R2 = DM(5, I6);
@@ -1490,37 +1490,37 @@ wr_st_lcall.:
       DM(I7, M7) = R2;
       R2 = DM(1, I6);
       DM(I7, M7) = R2;
-      I12 = DM(0x200abe20);
+      I12 = DM(0x2009bc20);
       JUMP (M14, I12);                  // not delayed: not the return idiom (JUMP (M14, I12) (DB))
 .GLOBAL wr_st_gl.;
 wr_st_gl.:
-      I7 = DM(0x200abe08);              // the copies off
-      DM(0x200ac080) = R0;
-      DM(0x200ac084) = R1;
-      DM(0x200ac088) = R2;
-      DM(0x200ac08c) = R3;
-      DM(0x200ac090) = R4;
-      DM(0x200ac094) = R5;
-      DM(0x200ac098) = R6;
-      DM(0x200ac09c) = R7;
-      DM(0x200ac0a0) = R8;
-      DM(0x200ac0a4) = R9;
-      DM(0x200ac0a8) = R10;
-      DM(0x200ac0ac) = R11;
-      DM(0x200ac0b0) = R12;
-      DM(0x200ac0b4) = R13;
-      DM(0x200ac0b8) = R14;
-      DM(0x200ac0bc) = R15;
-      DM(0x200ac0c0) = I0;
-      DM(0x200ac0c4) = I1;
-      DM(0x200ac0c8) = I3;
-      DM(0x200ac0cc) = I4;
-      DM(0x200ac0d0) = ASTAT;
-      R0 = DM(0x200ac030);
+      I7 = DM(0x2009bc08);              // the copies off
+      DM(0x2009be80) = R0;
+      DM(0x2009be84) = R1;
+      DM(0x2009be88) = R2;
+      DM(0x2009be8c) = R3;
+      DM(0x2009be90) = R4;
+      DM(0x2009be94) = R5;
+      DM(0x2009be98) = R6;
+      DM(0x2009be9c) = R7;
+      DM(0x2009bea0) = R8;
+      DM(0x2009bea4) = R9;
+      DM(0x2009bea8) = R10;
+      DM(0x2009beac) = R11;
+      DM(0x2009beb0) = R12;
+      DM(0x2009beb4) = R13;
+      DM(0x2009beb8) = R14;
+      DM(0x2009bebc) = R15;
+      DM(0x2009bec0) = I0;
+      DM(0x2009bec4) = I1;
+      DM(0x2009bec8) = I3;
+      DM(0x2009becc) = I4;
+      DM(0x2009bed0) = ASTAT;
+      R0 = DM(0x2009be30);
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac880;
+      R13 = 0x2009c680;
       R13 = R13 + R12;
       I3 = R13;
       R15 = 32;
@@ -1529,20 +1529,20 @@ wr_st_llast.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd549e;                   // -> wr_st_llast.
-      R12 = DM(0x200abe04);
+      IF NE JUMP 0xbccd9e;                   // -> wr_st_llast.
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 2;
-      R13 = 0x200abe70;
+      R13 = 0x2009bc70;
       R13 = R13 + R12;
       I1 = R13;
       R0 = DM(0, I1);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd54d2;                   // -> wr_st_stereo.
-      R0 = DM(0x200ac030);
+      IF EQ JUMP 0xbccdd2;                   // -> wr_st_stereo.
+      R0 = DM(0x2009be30);
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac480;
+      R13 = 0x2009c280;
       R13 = R13 + R12;
       I3 = R13;
       R15 = 32;
@@ -1551,112 +1551,112 @@ wr_st_l2r1547.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd54c9;                   // -> wr_st_l2r1547.
-      JUMP 0xbd5606;                         // -> wr_st_after.
+      IF NE JUMP 0xbccdc9;                   // -> wr_st_l2r1547.
+      JUMP 0xbccf06;                         // -> wr_st_after.
 .GLOBAL wr_st_stereo.;
 wr_st_stereo.:
-      R13 = DM(0x200abe04);
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200acf80;
+      R13 = 0x2009cd80;
       R13 = R13 + R12;
       I1 = R13;
-      R13 = DM(0x200abe04);
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200ae780;
+      R13 = 0x2009e580;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = 0x200ac280;
+      R0 = 0x2009c080;
       I4 = R0;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_sync.;
 wr_st_sync.:
       R0 = DM(I4, M6);                  // PRE
       R1 = DM(I3, M6);                  // LPOST
       COMP(R0, R1);
-      IF EQ JUMP 0xbd550c;                   // -> wr_st_keep.
+      IF EQ JUMP 0xbcce0c;                   // -> wr_st_keep.
       DM(I1, M6) = R0;                  // changed by another: follow L
-      JUMP 0xbd550d;                         // -> wr_st_next.
+      JUMP 0xbcce0d;                         // -> wr_st_next.
 .GLOBAL wr_st_keep.;
 wr_st_keep.:
       R2 = DM(I1, M6);                  // R's own: kept (the read moves I1 on)
 .GLOBAL wr_st_next.;
 wr_st_next.:
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5502;                   // -> wr_st_sync.
-      R13 = DM(0x200abe04);
+      IF NE JUMP 0xbcce02;                   // -> wr_st_sync.
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200ae780;
+      R13 = 0x2009e580;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = DM(0x200ac010);              // L's state (R4 as called)
+      R0 = DM(0x2009be10);              // L's state (R4 as called)
       I1 = R0;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_post.;
 wr_st_post.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd552d;                   // -> wr_st_post.
-      R13 = DM(0x200abe04);
+      IF NE JUMP 0xbcce2d;                   // -> wr_st_post.
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200acf80;
+      R13 = 0x2009cd80;
       R13 = R13 + R12;
       I1 = R13;
-      R0 = DM(0x200ac010);
+      R0 = DM(0x2009be10);
       I3 = R0;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_rin.;
 wr_st_rin.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd554f;                   // -> wr_st_rin.
-      R0 = DM(0x200ac000);
-      R1 = DM(0x200ac004);
-      R2 = DM(0x200ac008);
-      R3 = DM(0x200ac00c);
-      R4 = DM(0x200ac010);
-      R5 = DM(0x200ac014);
-      R6 = DM(0x200ac018);
-      R7 = DM(0x200ac01c);
-      R8 = DM(0x200ac020);
-      R9 = DM(0x200ac024);
-      R10 = DM(0x200ac028);
-      R11 = DM(0x200ac02c);
-      R12 = DM(0x200ac030);
-      R13 = DM(0x200ac034);
-      R14 = DM(0x200ac038);
-      R15 = DM(0x200ac03c);
-      I0 = DM(0x200ac040);
-      I1 = DM(0x200ac044);
-      I3 = DM(0x200ac048);
-      I4 = DM(0x200ac04c);
-      ASTAT = DM(0x200ac050);
-      R12 = DM(0x200abe04);
+      IF NE JUMP 0xbcce4f;                   // -> wr_st_rin.
+      R0 = DM(0x2009be00);
+      R1 = DM(0x2009be04);
+      R2 = DM(0x2009be08);
+      R3 = DM(0x2009be0c);
+      R4 = DM(0x2009be10);
+      R5 = DM(0x2009be14);
+      R6 = DM(0x2009be18);
+      R7 = DM(0x2009be1c);
+      R8 = DM(0x2009be20);
+      R9 = DM(0x2009be24);
+      R10 = DM(0x2009be28);
+      R11 = DM(0x2009be2c);
+      R12 = DM(0x2009be30);
+      R13 = DM(0x2009be34);
+      R14 = DM(0x2009be38);
+      R15 = DM(0x2009be3c);
+      I0 = DM(0x2009be40);
+      I1 = DM(0x2009be44);
+      I3 = DM(0x2009be48);
+      I4 = DM(0x2009be4c);
+      ASTAT = DM(0x2009be50);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac480;
+      R13 = 0x2009c280;
       R13 = R13 + R12;
       I3 = R13;
       R12 = PASS R13;                   // R's block
       R8 = PASS R13;
-      I3 = DM(0x200ac048);
-      DM(0x200abe08) = I7;
+      I3 = DM(0x2009be48);
+      DM(0x2009bc08) = I7;
       R2 = DM(6, I6);
       DM(I7, M7) = R2;
       R2 = DM(5, I6);
@@ -1669,58 +1669,58 @@ wr_st_rin.:
       DM(I7, M7) = R2;
       R2 = DM(1, I6);
       DM(I7, M7) = R2;
-      I12 = DM(0x200abe24);
+      I12 = DM(0x2009bc24);
       JUMP (M14, I12);                  // not delayed: not the return idiom (JUMP (M14, I12) (DB))
 .GLOBAL wr_st_gr.;
 wr_st_gr.:
-      I7 = DM(0x200abe08);              // the copies off
-      R0 = DM(0x200ac010);
+      I7 = DM(0x2009bc08);              // the copies off
+      R0 = DM(0x2009be10);
       I1 = R0;
-      R13 = DM(0x200abe04);
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200acf80;
+      R13 = 0x2009cd80;
       R13 = R13 + R12;
       I3 = R13;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_rout.;
 wr_st_rout.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd55de;                   // -> wr_st_rout.
-      R13 = DM(0x200abe04);
+      IF NE JUMP 0xbccede;                   // -> wr_st_rout.
+      R13 = DM(0x2009bc04);
       R12 = LSHIFT R13 BY 10;           // slot x 0x600
       R13 = LSHIFT R13 BY 9;
       R12 = R12 + R13;
-      R13 = DM(0x200abe18);
+      R13 = DM(0x2009bc18);
       R12 = R12 + R13;
-      R13 = 0x200ae780;
+      R13 = 0x2009e580;
       R13 = R13 + R12;
       I1 = R13;
-      R0 = DM(0x200ac010);
+      R0 = DM(0x2009be10);
       I3 = R0;
-      R15 = DM(0x200abe14);
+      R15 = DM(0x2009bc14);
 .GLOBAL wr_st_lback.;
 wr_st_lback.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5600;                   // -> wr_st_lback.
+      IF NE JUMP 0xbccf00;                   // -> wr_st_lback.
 .GLOBAL wr_st_after.;
 wr_st_after.:
-      R0 = DM(0x200abe1c);
+      R0 = DM(0x2009bc1c);
       R1 = 2;
       R0 = R0 AND R1;
-      IF EQ JUMP 0xbd5637;                   // -> wr_st_out.
-      R0 = DM(0x200ac030);              // L's block (R12 as called)
+      IF EQ JUMP 0xbccf37;                   // -> wr_st_out.
+      R0 = DM(0x2009be30);              // L's block (R12 as called)
       I1 = R0;
-      R12 = DM(0x200abe04);
+      R12 = DM(0x2009bc04);
       R12 = LSHIFT R12 BY 7;
-      R13 = 0x200ac680;
+      R13 = 0x2009c480;
       R13 = R13 + R12;
       I3 = R13;
       R15 = 32;
@@ -1729,8 +1729,8 @@ wr_st_lamp.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5622;                   // -> wr_st_lamp.
-      R0 = DM(0x200ac030);
+      IF NE JUMP 0xbccf22;                   // -> wr_st_lamp.
+      R0 = DM(0x2009be30);
       I1 = R0;
       R0 = 0x3f800000;
       R15 = 32;
@@ -1738,72 +1738,712 @@ wr_st_lamp.:
 wr_st_ones.:
       DM(I1, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5632;                   // -> wr_st_ones.
+      IF NE JUMP 0xbccf32;                   // -> wr_st_ones.
 .GLOBAL wr_st_out.;
 wr_st_out.:
-      R0 = DM(0x200ac080);
-      R1 = DM(0x200ac084);
-      R2 = DM(0x200ac088);
-      R3 = DM(0x200ac08c);
-      R4 = DM(0x200ac090);
-      R5 = DM(0x200ac094);
-      R6 = DM(0x200ac098);
-      R7 = DM(0x200ac09c);
-      R8 = DM(0x200ac0a0);
-      R9 = DM(0x200ac0a4);
-      R10 = DM(0x200ac0a8);
-      R11 = DM(0x200ac0ac);
-      R12 = DM(0x200ac0b0);
-      R13 = DM(0x200ac0b4);
-      R14 = DM(0x200ac0b8);
-      R15 = DM(0x200ac0bc);
-      I0 = DM(0x200ac0c0);
-      I1 = DM(0x200ac0c4);
-      I3 = DM(0x200ac0c8);
-      I4 = DM(0x200ac0cc);
-      ASTAT = DM(0x200ac0d0);
+      R0 = DM(0x2009be80);
+      R1 = DM(0x2009be84);
+      R2 = DM(0x2009be88);
+      R3 = DM(0x2009be8c);
+      R4 = DM(0x2009be90);
+      R5 = DM(0x2009be94);
+      R6 = DM(0x2009be98);
+      R7 = DM(0x2009be9c);
+      R8 = DM(0x2009bea0);
+      R9 = DM(0x2009bea4);
+      R10 = DM(0x2009bea8);
+      R11 = DM(0x2009beac);
+      R12 = DM(0x2009beb0);
+      R13 = DM(0x2009beb4);
+      R14 = DM(0x2009beb8);
+      R15 = DM(0x2009bebc);
+      I0 = DM(0x2009bec0);
+      I1 = DM(0x2009bec4);
+      I3 = DM(0x2009bec8);
+      I4 = DM(0x2009becc);
+      ASTAT = DM(0x2009bed0);
       I12 = DM(-1, I6);                 // back to the body: the stage's own return
       JUMP (M14, I12) (DB);
       I7 = I6;
       I6 = DM(0, I6);
 
+.GLOBAL wr_st_comb.;
+wr_st_comb.:
+      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = PASS R0;
+      IF EQ JUMP 0xb81526;              // none: the comb, as stock
+      R0 = DM(0x2009bd00);              // slot 0 in use?
+      R0 = PASS R0;
+      IF EQ JUMP 0xbccf9c;                   // -> wr_st_cn0.
+      R0 = DM(0x2009bc50);              // slot 0's voice
+      R1 = 0xd4;
+      R0 = R0 * R1 (SSI);
+      R1 = 0x253a60;
+      R1 = R4 - R1;
+      COMP(R1, R0);
+      IF EQ JUMP 0xbccfe4;                   // -> wr_st_cs0.
+.GLOBAL wr_st_cn0.;
+wr_st_cn0.:
+      R0 = DM(0x2009bd28);              // slot 1 in use?
+      R0 = PASS R0;
+      IF EQ JUMP 0xbccfb3;                   // -> wr_st_cn1.
+      R0 = DM(0x2009bc54);              // slot 1's voice
+      R1 = 0xd4;
+      R0 = R0 * R1 (SSI);
+      R1 = 0x253a60;
+      R1 = R4 - R1;
+      COMP(R1, R0);
+      IF EQ JUMP 0xbccfe9;                   // -> wr_st_cs1.
+.GLOBAL wr_st_cn1.;
+wr_st_cn1.:
+      R0 = DM(0x2009bd50);              // slot 2 in use?
+      R0 = PASS R0;
+      IF EQ JUMP 0xbccfca;                   // -> wr_st_cn2.
+      R0 = DM(0x2009bc58);              // slot 2's voice
+      R1 = 0xd4;
+      R0 = R0 * R1 (SSI);
+      R1 = 0x253a60;
+      R1 = R4 - R1;
+      COMP(R1, R0);
+      IF EQ JUMP 0xbccfee;                   // -> wr_st_cs2.
+.GLOBAL wr_st_cn2.;
+wr_st_cn2.:
+      R0 = DM(0x2009bd78);              // slot 3 in use?
+      R0 = PASS R0;
+      IF EQ JUMP 0xbccfe1;                   // -> wr_st_cn3.
+      R0 = DM(0x2009bc5c);              // slot 3's voice
+      R1 = 0xd4;
+      R0 = R0 * R1 (SSI);
+      R1 = 0x253a60;
+      R1 = R4 - R1;
+      COMP(R1, R0);
+      IF EQ JUMP 0xbccff3;                   // -> wr_st_cs3.
+.GLOBAL wr_st_cn3.;
+wr_st_cn3.:
+      JUMP 0xb81526;                    // a mono voice: the comb, as stock
+.GLOBAL wr_st_cs0.;
+wr_st_cs0.:
+      R1 = 0;
+      JUMP 0xbccff8;                         // -> wr_st_cc.
+.GLOBAL wr_st_cs1.;
+wr_st_cs1.:
+      R1 = 1;
+      JUMP 0xbccff8;                         // -> wr_st_cc.
+.GLOBAL wr_st_cs2.;
+wr_st_cs2.:
+      R1 = 2;
+      JUMP 0xbccff8;                         // -> wr_st_cc.
+.GLOBAL wr_st_cs3.;
+wr_st_cs3.:
+      R1 = 3;
+      JUMP 0xbccff8;                         // -> wr_st_cc.
+.GLOBAL wr_st_cc.;
+wr_st_cc.:
+      DM(0x2009bc04) = R1;
+      DM(0x2009be00) = R0;
+      DM(0x2009be04) = R1;
+      DM(0x2009be08) = R2;
+      DM(0x2009be0c) = R3;
+      DM(0x2009be10) = R4;
+      DM(0x2009be14) = R5;
+      DM(0x2009be18) = R6;
+      DM(0x2009be1c) = R7;
+      DM(0x2009be20) = R8;
+      DM(0x2009be24) = R9;
+      DM(0x2009be28) = R10;
+      DM(0x2009be2c) = R11;
+      DM(0x2009be30) = R12;
+      DM(0x2009be34) = R13;
+      DM(0x2009be38) = R14;
+      DM(0x2009be3c) = R15;
+      DM(0x2009be40) = I0;
+      DM(0x2009be44) = I1;
+      DM(0x2009be48) = I3;
+      DM(0x2009be4c) = I4;
+      DM(0x2009be50) = ASTAT;
+      R0 = 0xa;
+      DM(0x2009bc10) = R0;
+      R0 = 0xbcd470;                         // return address - 1: wr_st_ccl. - 1
+      DM(0x2009bc20) = R0;
+      R0 = 0xbcd47a;                         // return address - 1: wr_st_ccr. - 1
+      DM(0x2009bc24) = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 2;
+      R13 = 0x2009bc70;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = DM(0, I1);
+      R0 = PASS R0;
+      IF NE JUMP 0xbcd42f;                   // -> wr_st_cpass.
+      R13 = DM(0x2009be10);             // R4 as called
+      R12 = 0x24;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = 0x2009cd40;
+      I3 = R0;
+      R15 = 2;
+.GLOBAL wr_st_cpre.;
+wr_st_cpre.:
+      R0 = DM(I1, M6);
+      DM(I3, M6) = R0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd06c;                   // -> wr_st_cpre.
+      R0 = DM(0x2009be20);              // L's block (R8 as called)
+      I1 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c680;
+      R13 = R13 + R12;
+      I3 = R13;
+      R3 = 1;                           // unchanged, until a word differs
+      R15 = 32;
+.GLOBAL wr_st_dsamec.;
+wr_st_dsamec.:
+      R0 = DM(I1, M6);
+      R1 = DM(I3, M6);
+      COMP(R0, R1);
+      IF NE JUMP 0xbcd094;                   // -> wr_st_dsnc.
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd087;                   // -> wr_st_dsamec.
+      JUMP 0xbcd096;                         // -> wr_st_dcc.
+.GLOBAL wr_st_dsnc.;
+wr_st_dsnc.:
+      R3 = 0;
+.GLOBAL wr_st_dcc.;
+wr_st_dcc.:
+      R5 = 0;                           // the scale found (0: none)
+      R0 = DM(0x2009be20);              // L's block (R8 as called)
+      I1 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c680;
+      R13 = R13 + R12;
+      I3 = R13;
+      R2 = 0x3fcade01;
+      R15 = 32;
+.GLOBAL wr_st_dk1c.;
+wr_st_dk1c.:
+      R0 = DM(I1, M6);
+      R1 = DM(I3, M6);
+      F1 = F1 * F2;
+      COMP(R0, R1);
+      IF NE JUMP 0xbcd0be;                   // -> wr_st_dx1c.
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd0ae;                   // -> wr_st_dk1c.
+      R5 = 1;
+      JUMP 0xbcd10a;                         // -> wr_st_ddc.
+.GLOBAL wr_st_dx1c.;
+wr_st_dx1c.:
+      R0 = DM(0x2009be20);              // L's block (R8 as called)
+      I1 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c680;
+      R13 = R13 + R12;
+      I3 = R13;
+      R2 = 0x41800000;
+      R15 = 32;
+.GLOBAL wr_st_dk2c.;
+wr_st_dk2c.:
+      R0 = DM(I1, M6);
+      R1 = DM(I3, M6);
+      F1 = F1 * F2;
+      COMP(R0, R1);
+      IF NE JUMP 0xbcd0e4;                   // -> wr_st_dx2c.
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd0d4;                   // -> wr_st_dk2c.
+      R5 = 2;
+      JUMP 0xbcd10a;                         // -> wr_st_ddc.
+.GLOBAL wr_st_dx2c.;
+wr_st_dx2c.:
+      R0 = DM(0x2009be20);              // L's block (R8 as called)
+      I1 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c680;
+      R13 = R13 + R12;
+      I3 = R13;
+      R2 = 0x3d800000;
+      R15 = 32;
+.GLOBAL wr_st_dk3c.;
+wr_st_dk3c.:
+      R0 = DM(I1, M6);
+      R1 = DM(I3, M6);
+      F1 = F1 * F2;
+      COMP(R0, R1);
+      IF NE JUMP 0xbcd10a;                   // -> wr_st_dx3c.
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd0fa;                   // -> wr_st_dk3c.
+      R5 = 3;
+      JUMP 0xbcd10a;                         // -> wr_st_ddc.
+.GLOBAL wr_st_dx3c.;
+wr_st_dx3c.:
+.GLOBAL wr_st_ddc.;
+wr_st_ddc.:
+      R12 = DM(0x2009bc04);             // DMEM[slot][stage]
+      R12 = LSHIFT R12 BY 6;
+      R13 = DM(0x2009bc10);
+      R13 = LSHIFT R13 BY 2;
+      R12 = R12 + R13;
+      R13 = 0x2009bf80;
+      R13 = R13 + R12;
+      I0 = R13;
+      R3 = PASS R3;
+      IF EQ JUMP 0xbcd12a;                   // -> wr_st_dnotc.
+      R5 = PASS R5;
+      IF EQ JUMP 0xbcd14a;                   // -> wr_st_dstorec.
+      R5 = DM(0, I0);                   // both: the last answer
+      JUMP 0xbcd14c;                         // -> wr_st_dapplyc.
+.GLOBAL wr_st_dnotc.;
+wr_st_dnotc.:
+      R5 = PASS R5;
+      IF NE JUMP 0xbcd14a;                   // -> wr_st_dstorec.
+      R0 = DM(0x2009bc0c);              // neither: counted, and R is L from here on
+      R1 = -1;
+      R0 = R0 - R1;                     // + 1 (G5: no add with a low first register)
+      DM(0x2009bc0c) = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 2;
+      R13 = 0x2009bc70;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = 1;
+      DM(0, I1) = R0;
+      JUMP 0xbcd17b;                         // -> wr_st_dendc.
+.GLOBAL wr_st_dstorec.;
+wr_st_dstorec.:
+      DM(0, I0) = R5;
+.GLOBAL wr_st_dapplyc.;
+wr_st_dapplyc.:
+      R5 = PASS R5;
+      IF EQ JUMP 0xbcd17b;                   // -> wr_st_dendc.
+      R2 = 0x3fcade01;
+      R0 = 1;
+      COMP(R5, R0);
+      IF EQ JUMP 0xbcd165;                   // -> wr_st_dmc.
+      R2 = 0x41800000;
+      R0 = 2;
+      COMP(R5, R0);
+      IF EQ JUMP 0xbcd165;                   // -> wr_st_dmc.
+      R2 = 0x3d800000;
+.GLOBAL wr_st_dmc.;
+wr_st_dmc.:
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c280;
+      R13 = R13 + R12;
+      I3 = R13;
+      R15 = 32;
+.GLOBAL wr_st_dmulc.;
+wr_st_dmulc.:
+      F0 = DM(0, I3);
+      F0 = F0 * F2;
+      DM(I3, M6) = F0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd173;                   // -> wr_st_dmulc.
+.GLOBAL wr_st_dendc.;
+wr_st_dendc.:
+      R0 = DM(0x2009be00);
+      R1 = DM(0x2009be04);
+      R2 = DM(0x2009be08);
+      R3 = DM(0x2009be0c);
+      R4 = DM(0x2009be10);
+      R5 = DM(0x2009be14);
+      R6 = DM(0x2009be18);
+      R7 = DM(0x2009be1c);
+      R8 = DM(0x2009be20);
+      R9 = DM(0x2009be24);
+      R10 = DM(0x2009be28);
+      R11 = DM(0x2009be2c);
+      R12 = DM(0x2009be30);
+      R13 = DM(0x2009be34);
+      R14 = DM(0x2009be38);
+      R15 = DM(0x2009be3c);
+      I0 = DM(0x2009be40);
+      I1 = DM(0x2009be44);
+      I3 = DM(0x2009be48);
+      I4 = DM(0x2009be4c);
+      ASTAT = DM(0x2009be50);
+      DM(0x2009bc08) = I7;
+      R2 = DM(6, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(5, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(4, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(3, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(2, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(1, I6);
+      DM(I7, M7) = R2;
+      I12 = DM(0x2009bc20);
+      JUMP (M14, I12);                  // not delayed: not the return idiom (JUMP (M14, I12) (DB))
+.GLOBAL wr_st_cgl.;
+wr_st_cgl.:
+      I7 = DM(0x2009bc08);              // the copies off
+      DM(0x2009be80) = R0;
+      DM(0x2009be84) = R1;
+      DM(0x2009be88) = R2;
+      DM(0x2009be8c) = R3;
+      DM(0x2009be90) = R4;
+      DM(0x2009be94) = R5;
+      DM(0x2009be98) = R6;
+      DM(0x2009be9c) = R7;
+      DM(0x2009bea0) = R8;
+      DM(0x2009bea4) = R9;
+      DM(0x2009bea8) = R10;
+      DM(0x2009beac) = R11;
+      DM(0x2009beb0) = R12;
+      DM(0x2009beb4) = R13;
+      DM(0x2009beb8) = R14;
+      DM(0x2009bebc) = R15;
+      DM(0x2009bec0) = I0;
+      DM(0x2009bec4) = I1;
+      DM(0x2009bec8) = I3;
+      DM(0x2009becc) = I4;
+      DM(0x2009bed0) = ASTAT;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 2;
+      R13 = 0x2009bc70;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = DM(0, I1);
+      R0 = PASS R0;
+      IF NE JUMP 0xbcd3e8;                   // -> wr_st_cout.
+      R0 = 0x5a8;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I3 = R13;
+      R0 = 0x5a0;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I4 = R13;
+      R0 = 0x2009cd40;
+      I1 = R0;
+      R15 = 2;
+.GLOBAL wr_st_csync.;
+wr_st_csync.:
+      R0 = DM(I1, M6);                  // CPRE
+      R1 = DM(I3, M6);                  // CLP
+      COMP(R0, R1);
+      IF EQ JUMP 0xbcd26b;                   // -> wr_st_ckeep.
+      DM(I4, M6) = R0;                  // changed by another: follow L
+      JUMP 0xbcd26c;                         // -> wr_st_cnext.
+.GLOBAL wr_st_ckeep.;
+wr_st_ckeep.:
+      R2 = DM(I4, M6);                  // R's own: kept (the read moves I4 on)
+.GLOBAL wr_st_cnext.;
+wr_st_cnext.:
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd261;                   // -> wr_st_csync.
+      R13 = DM(0x2009be10);             // R4 as called
+      R12 = 0x24;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = 0x5a8;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I3 = R13;
+      R15 = 2;
+.GLOBAL wr_st_clp.;
+wr_st_clp.:
+      R0 = DM(I1, M6);
+      DM(I3, M6) = R0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd293;                   // -> wr_st_clp.
+      R0 = 0x5a0;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I1 = R13;
+      R13 = DM(0x2009be10);             // R4 as called
+      R12 = 0x24;
+      R13 = R13 + R12;
+      I3 = R13;
+      R15 = 2;
+.GLOBAL wr_st_crin.;
+wr_st_crin.:
+      R0 = DM(I1, M6);
+      DM(I3, M6) = R0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd2bc;                   // -> wr_st_crin.
+      R0 = DM(0x2009be00);
+      R1 = DM(0x2009be04);
+      R2 = DM(0x2009be08);
+      R3 = DM(0x2009be0c);
+      R4 = DM(0x2009be10);
+      R5 = DM(0x2009be14);
+      R6 = DM(0x2009be18);
+      R7 = DM(0x2009be1c);
+      R8 = DM(0x2009be20);
+      R9 = DM(0x2009be24);
+      R10 = DM(0x2009be28);
+      R11 = DM(0x2009be2c);
+      R12 = DM(0x2009be30);
+      R13 = DM(0x2009be34);
+      R14 = DM(0x2009be38);
+      R15 = DM(0x2009be3c);
+      I0 = DM(0x2009be40);
+      I1 = DM(0x2009be44);
+      I3 = DM(0x2009be48);
+      I4 = DM(0x2009be4c);
+      ASTAT = DM(0x2009be50);
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c280;
+      R13 = R13 + R12;
+      I3 = R13;
+      R8 = PASS R13;                    // R's block
+      R12 = 0x2009c080;                 // R's comb buffer
+      I3 = DM(0x2009be48);
+      DM(0x2009bc08) = I7;
+      R2 = DM(6, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(5, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(4, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(3, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(2, I6);
+      DM(I7, M7) = R2;
+      R2 = DM(1, I6);
+      DM(I7, M7) = R2;
+      I12 = DM(0x2009bc24);
+      JUMP (M14, I12);                  // not delayed: not the return idiom (JUMP (M14, I12) (DB))
+.GLOBAL wr_st_cgr.;
+wr_st_cgr.:
+      I7 = DM(0x2009bc08);              // the copies off
+      R13 = DM(0x2009be10);             // R4 as called
+      R12 = 0x24;
+      R13 = R13 + R12;
+      I1 = R13;
+      R0 = 0x5a0;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I3 = R13;
+      R15 = 2;
+.GLOBAL wr_st_crout.;
+wr_st_crout.:
+      R0 = DM(I1, M6);
+      DM(I3, M6) = R0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd354;                   // -> wr_st_crout.
+      R0 = 0x5a8;
+      DM(0x2009bc18) = R0;
+      R13 = DM(0x2009bc04);
+      R12 = LSHIFT R13 BY 10;           // slot x 0x600
+      R13 = LSHIFT R13 BY 9;
+      R12 = R12 + R13;
+      R13 = DM(0x2009bc18);
+      R12 = R12 + R13;
+      R13 = 0x2009cd80;
+      R13 = R13 + R12;
+      I1 = R13;
+      R13 = DM(0x2009be10);             // R4 as called
+      R12 = 0x24;
+      R13 = R13 + R12;
+      I3 = R13;
+      R15 = 2;
+.GLOBAL wr_st_clback.;
+wr_st_clback.:
+      R0 = DM(I1, M6);
+      DM(I3, M6) = R0;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd37d;                   // -> wr_st_clback.
+      R0 = 0x2009c080;
+      I1 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c280;
+      R13 = R13 + R12;
+      I3 = R13;
+      I4 = I3;
+      I0 = DM(0x2009be40);              // I0 as called
+      R0 = DM(9, I0);                   // dry step
+      R1 = DM(7, I0);                   // dry gain
+      R2 = DM(0, I0);                   // wet gain
+      R12 = DM(2, I0);                  // wet step
+      R15 = 32;
+.GLOBAL wr_st_cmixr.;
+wr_st_cmixr.:
+      R4 = DM(I1, M6);                  // comb
+      F4 = F2 * F4;
+      R3 = DM(I3, M6);                  // block
+      F3 = F1 * F3;
+      F5 = F4 + F3;
+      DM(I4, M6) = R5;
+      F2 = F12 + F2;
+      F1 = F0 + F1;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd3a3;                   // -> wr_st_cmixr.
+      R0 = DM(0x2009be30);              // L's mix, as the body is about to do it, into LLAST
+      I1 = R0;
+      R0 = DM(0x2009be20);
+      I3 = R0;
+      R12 = DM(0x2009bc04);
+      R12 = LSHIFT R12 BY 7;
+      R13 = 0x2009c680;
+      R13 = R13 + R12;
+      I4 = R13;
+      I0 = DM(0x2009be40);              // I0 as called
+      R0 = DM(9, I0);                   // dry step
+      R1 = DM(7, I0);                   // dry gain
+      R2 = DM(0, I0);                   // wet gain
+      R12 = DM(2, I0);                  // wet step
+      R15 = 32;
+.GLOBAL wr_st_cmixl.;
+wr_st_cmixl.:
+      R4 = DM(I1, M6);                  // comb
+      F4 = F2 * F4;
+      R3 = DM(I3, M6);                  // block
+      F3 = F1 * F3;
+      F5 = F4 + F3;
+      DM(I4, M6) = R5;
+      F2 = F12 + F2;
+      F1 = F0 + F1;
+      R15 = R15 - 1;
+      IF NE JUMP 0xbcd3d7;                   // -> wr_st_cmixl.
+.GLOBAL wr_st_cout.;
+wr_st_cout.:
+      R0 = DM(0x2009be80);
+      R1 = DM(0x2009be84);
+      R2 = DM(0x2009be88);
+      R3 = DM(0x2009be8c);
+      R4 = DM(0x2009be90);
+      R5 = DM(0x2009be94);
+      R6 = DM(0x2009be98);
+      R7 = DM(0x2009be9c);
+      R8 = DM(0x2009bea0);
+      R9 = DM(0x2009bea4);
+      R10 = DM(0x2009bea8);
+      R11 = DM(0x2009beac);
+      R12 = DM(0x2009beb0);
+      R13 = DM(0x2009beb4);
+      R14 = DM(0x2009beb8);
+      R15 = DM(0x2009bebc);
+      I0 = DM(0x2009bec0);
+      I1 = DM(0x2009bec4);
+      I3 = DM(0x2009bec8);
+      I4 = DM(0x2009becc);
+      ASTAT = DM(0x2009bed0);
+      I12 = DM(-1, I6);                 // back to the body: the comb's own return
+      JUMP (M14, I12) (DB);
+      I7 = I6;
+      I6 = DM(0, I6);
+.GLOBAL wr_st_cpass.;
+wr_st_cpass.:
+      R0 = DM(0x2009be00);
+      R1 = DM(0x2009be04);
+      R2 = DM(0x2009be08);
+      R3 = DM(0x2009be0c);
+      R4 = DM(0x2009be10);
+      R5 = DM(0x2009be14);
+      R6 = DM(0x2009be18);
+      R7 = DM(0x2009be1c);
+      R8 = DM(0x2009be20);
+      R9 = DM(0x2009be24);
+      R10 = DM(0x2009be28);
+      R11 = DM(0x2009be2c);
+      R12 = DM(0x2009be30);
+      R13 = DM(0x2009be34);
+      R14 = DM(0x2009be38);
+      R15 = DM(0x2009be3c);
+      I0 = DM(0x2009be40);
+      I1 = DM(0x2009be44);
+      I3 = DM(0x2009be48);
+      I4 = DM(0x2009be4c);
+      ASTAT = DM(0x2009be50);
+      JUMP 0xb81526;                    // R is L this block: the comb, as stock
+.GLOBAL wr_st_ccl.;
+wr_st_ccl.:
+      CJUMP 0xb81526 (DB);
+      DM(I7, M7) = R2;
+      DM(I7, M7) = 0xbcd477;                 // return address - 1: wr_st_ccl_b. - 1
+.GLOBAL wr_st_ccl_b.;
+wr_st_ccl_b.:
+      JUMP 0xbcd1d4;                         // -> wr_st_cgl.
+.GLOBAL wr_st_ccr.;
+wr_st_ccr.:
+      CJUMP 0xb81526 (DB);
+      DM(I7, M7) = R2;
+      DM(I7, M7) = 0xbcd481;                 // return address - 1: wr_st_ccr_b. - 1
+.GLOBAL wr_st_ccr_b.;
+wr_st_ccr_b.:
+      JUMP 0xbcd32e;                         // -> wr_st_cgr.
+
 .GLOBAL wr_st_smid.;
 wr_st_smid.:
-      DM(0x200ac100) = R0;
-      DM(0x200ac104) = R1;
-      DM(0x200ac108) = R2;
-      DM(0x200ac10c) = R3;
-      DM(0x200ac110) = R4;
-      DM(0x200ac114) = R5;
-      DM(0x200ac118) = R6;
-      DM(0x200ac11c) = R7;
-      DM(0x200ac120) = R8;
-      DM(0x200ac124) = R9;
-      DM(0x200ac128) = R10;
-      DM(0x200ac12c) = R11;
-      DM(0x200ac130) = R12;
-      DM(0x200ac134) = R13;
-      DM(0x200ac138) = R14;
-      DM(0x200ac13c) = R15;
-      DM(0x200ac140) = I0;
-      DM(0x200ac144) = I1;
-      DM(0x200ac148) = I3;
-      DM(0x200ac14c) = I4;
-      DM(0x200ac150) = ASTAT;
-      R0 = DM(0x200abe00);
+      DM(0x2009bf00) = R0;
+      DM(0x2009bf04) = R1;
+      DM(0x2009bf08) = R2;
+      DM(0x2009bf0c) = R3;
+      DM(0x2009bf10) = R4;
+      DM(0x2009bf14) = R5;
+      DM(0x2009bf18) = R6;
+      DM(0x2009bf1c) = R7;
+      DM(0x2009bf20) = R8;
+      DM(0x2009bf24) = R9;
+      DM(0x2009bf28) = R10;
+      DM(0x2009bf2c) = R11;
+      DM(0x2009bf30) = R12;
+      DM(0x2009bf34) = R13;
+      DM(0x2009bf38) = R14;
+      DM(0x2009bf3c) = R15;
+      DM(0x2009bf40) = I0;
+      DM(0x2009bf44) = I1;
+      DM(0x2009bf48) = I3;
+      DM(0x2009bf4c) = I4;
+      DM(0x2009bf50) = ASTAT;
+      R0 = DM(0x2009bc00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5768;                   // -> wr_st_smid_out.
-      R0 = DM(0x200abf00);
+      IF EQ JUMP 0xbcd56f;                   // -> wr_st_smid_out.
+      R0 = DM(0x2009bd00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd56ed;                   // -> wr_st_md_next0.
-      R14 = DM(0x200abe50);             // the voice
+      IF EQ JUMP 0xbcd4f4;                   // -> wr_st_md_next0.
+      R14 = DM(0x2009bc50);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block
-      R0 = 0x200aca80;
+      R0 = 0x2009c880;
       I3 = R0;
       R1 = 0x3f800000;
       R15 = 32;
@@ -1813,20 +2453,20 @@ wr_st_md_s0.:
       DM(I3, M6) = R0;
       DM(I4, M6) = R1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd56e5;                   // -> wr_st_md_s0.
+      IF NE JUMP 0xbcd4ec;                   // -> wr_st_md_s0.
 .GLOBAL wr_st_md_next0.;
 wr_st_md_next0.:
-      R0 = DM(0x200abf28);
+      R0 = DM(0x2009bd28);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5716;                   // -> wr_st_md_next1.
-      R14 = DM(0x200abe54);             // the voice
+      IF EQ JUMP 0xbcd51d;                   // -> wr_st_md_next1.
+      R14 = DM(0x2009bc54);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block
-      R0 = 0x200acb00;
+      R0 = 0x2009c900;
       I3 = R0;
       R1 = 0x3f800000;
       R15 = 32;
@@ -1836,20 +2476,20 @@ wr_st_md_s1.:
       DM(I3, M6) = R0;
       DM(I4, M6) = R1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd570e;                   // -> wr_st_md_s1.
+      IF NE JUMP 0xbcd515;                   // -> wr_st_md_s1.
 .GLOBAL wr_st_md_next1.;
 wr_st_md_next1.:
-      R0 = DM(0x200abf50);
+      R0 = DM(0x2009bd50);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd573f;                   // -> wr_st_md_next2.
-      R14 = DM(0x200abe58);             // the voice
+      IF EQ JUMP 0xbcd546;                   // -> wr_st_md_next2.
+      R14 = DM(0x2009bc58);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block
-      R0 = 0x200acb80;
+      R0 = 0x2009c980;
       I3 = R0;
       R1 = 0x3f800000;
       R15 = 32;
@@ -1859,20 +2499,20 @@ wr_st_md_s2.:
       DM(I3, M6) = R0;
       DM(I4, M6) = R1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5737;                   // -> wr_st_md_s2.
+      IF NE JUMP 0xbcd53e;                   // -> wr_st_md_s2.
 .GLOBAL wr_st_md_next2.;
 wr_st_md_next2.:
-      R0 = DM(0x200abf78);
+      R0 = DM(0x2009bd78);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5768;                   // -> wr_st_md_next3.
-      R14 = DM(0x200abe5c);             // the voice
+      IF EQ JUMP 0xbcd56f;                   // -> wr_st_md_next3.
+      R14 = DM(0x2009bc5c);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block
-      R0 = 0x200acc00;
+      R0 = 0x2009ca00;
       I3 = R0;
       R1 = 0x3f800000;
       R15 = 32;
@@ -1882,32 +2522,32 @@ wr_st_md_s3.:
       DM(I3, M6) = R0;
       DM(I4, M6) = R1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5760;                   // -> wr_st_md_s3.
+      IF NE JUMP 0xbcd567;                   // -> wr_st_md_s3.
 .GLOBAL wr_st_md_next3.;
 wr_st_md_next3.:
 .GLOBAL wr_st_smid_out.;
 wr_st_smid_out.:
-      R0 = DM(0x200ac100);
-      R1 = DM(0x200ac104);
-      R2 = DM(0x200ac108);
-      R3 = DM(0x200ac10c);
-      R4 = DM(0x200ac110);
-      R5 = DM(0x200ac114);
-      R6 = DM(0x200ac118);
-      R7 = DM(0x200ac11c);
-      R8 = DM(0x200ac120);
-      R9 = DM(0x200ac124);
-      R10 = DM(0x200ac128);
-      R11 = DM(0x200ac12c);
-      R12 = DM(0x200ac130);
-      R13 = DM(0x200ac134);
-      R14 = DM(0x200ac138);
-      R15 = DM(0x200ac13c);
-      I0 = DM(0x200ac140);
-      I1 = DM(0x200ac144);
-      I3 = DM(0x200ac148);
-      I4 = DM(0x200ac14c);
-      ASTAT = DM(0x200ac150);
+      R0 = DM(0x2009bf00);
+      R1 = DM(0x2009bf04);
+      R2 = DM(0x2009bf08);
+      R3 = DM(0x2009bf0c);
+      R4 = DM(0x2009bf10);
+      R5 = DM(0x2009bf14);
+      R6 = DM(0x2009bf18);
+      R7 = DM(0x2009bf1c);
+      R8 = DM(0x2009bf20);
+      R9 = DM(0x2009bf24);
+      R10 = DM(0x2009bf28);
+      R11 = DM(0x2009bf2c);
+      R12 = DM(0x2009bf30);
+      R13 = DM(0x2009bf34);
+      R14 = DM(0x2009bf38);
+      R15 = DM(0x2009bf3c);
+      I0 = DM(0x2009bf40);
+      I1 = DM(0x2009bf44);
+      I3 = DM(0x2009bf48);
+      I4 = DM(0x2009bf4c);
+      ASTAT = DM(0x2009bf50);
       R1 = 0x4f800000;                  // the displaced instruction
       JUMP 0x1c9a3d;                    // on, as stock
 
@@ -1915,45 +2555,45 @@ wr_st_smid_out.:
 wr_st_span.:
       BIT CLR MODE1 0x200000;           // the displaced instruction
       NOP;
-      DM(0x200ac100) = R0;
-      DM(0x200ac104) = R1;
-      DM(0x200ac108) = R2;
-      DM(0x200ac10c) = R3;
-      DM(0x200ac110) = R4;
-      DM(0x200ac114) = R5;
-      DM(0x200ac118) = R6;
-      DM(0x200ac11c) = R7;
-      DM(0x200ac120) = R8;
-      DM(0x200ac124) = R9;
-      DM(0x200ac128) = R10;
-      DM(0x200ac12c) = R11;
-      DM(0x200ac130) = R12;
-      DM(0x200ac134) = R13;
-      DM(0x200ac138) = R14;
-      DM(0x200ac13c) = R15;
-      DM(0x200ac140) = I0;
-      DM(0x200ac144) = I1;
-      DM(0x200ac148) = I3;
-      DM(0x200ac14c) = I4;
-      DM(0x200ac150) = ASTAT;
-      R0 = DM(0x200abe00);
+      DM(0x2009bf00) = R0;
+      DM(0x2009bf04) = R1;
+      DM(0x2009bf08) = R2;
+      DM(0x2009bf0c) = R3;
+      DM(0x2009bf10) = R4;
+      DM(0x2009bf14) = R5;
+      DM(0x2009bf18) = R6;
+      DM(0x2009bf1c) = R7;
+      DM(0x2009bf20) = R8;
+      DM(0x2009bf24) = R9;
+      DM(0x2009bf28) = R10;
+      DM(0x2009bf2c) = R11;
+      DM(0x2009bf30) = R12;
+      DM(0x2009bf34) = R13;
+      DM(0x2009bf38) = R14;
+      DM(0x2009bf3c) = R15;
+      DM(0x2009bf40) = I0;
+      DM(0x2009bf44) = I1;
+      DM(0x2009bf48) = I3;
+      DM(0x2009bf4c) = I4;
+      DM(0x2009bf50) = ASTAT;
+      R0 = DM(0x2009bc00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5a03;                   // -> wr_st_span_out.
-      R0 = DM(0x200abf00);
+      IF EQ JUMP 0xbcd80a;                   // -> wr_st_span_out.
+      R0 = DM(0x2009bd00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd587a;                   // -> wr_st_pn_next0.
-      R14 = DM(0x200abe50);             // the voice
+      IF EQ JUMP 0xbcd681;                   // -> wr_st_pn_next0.
+      R14 = DM(0x2009bc50);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block: the second ramp
-      R0 = 0x200ac680;
+      R0 = 0x2009c480;
       I1 = R0;                          // L as the amp left it
-      R0 = 0x200ac480;
+      R0 = 0x2009c280;
       I3 = R0;                          // R
-      R0 = 0x200aca80;
+      R0 = 0x2009c880;
       I0 = R0;                          // the first ramp
       R15 = 32;
 .GLOBAL wr_st_pn_s0.;
@@ -1969,7 +2609,7 @@ wr_st_pn_s0.:
       F0 = F2 * F0;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd581f;                   // -> wr_st_pn_s0.
+      IF NE JUMP 0xbcd626;                   // -> wr_st_pn_s0.
       R12 = LSHIFT R14 BY 5;
       R13 = LSHIFT R14 BY 2;
       R12 = R12 - R13;
@@ -1981,7 +2621,7 @@ wr_st_pn_s0.:
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
-      R0 = 0x200ac480;
+      R0 = 0x2009c280;
       I1 = R0;                          // R, as it goes on
       R12 = LSHIFT R14 BY 8;
       R13 = 0x257f68;
@@ -1998,32 +2638,32 @@ wr_st_pn_g0.:
       F0 = F5 * F0;
       DM(I4, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd585e;                   // -> wr_st_pn_g0.
+      IF NE JUMP 0xbcd665;                   // -> wr_st_pn_g0.
       R12 = LSHIFT R14 BY 3;
       R13 = 0x258eec;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = 0x200abe80;
+      R0 = 0x2009bc80;
       DM(0, I3) = R0;
       R0 = 1;
-      DM(0x200abe4c) = R0;
+      DM(0x2009bc4c) = R0;
 .GLOBAL wr_st_pn_next0.;
 wr_st_pn_next0.:
-      R0 = DM(0x200abf28);
+      R0 = DM(0x2009bd28);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd58fd;                   // -> wr_st_pn_next1.
-      R14 = DM(0x200abe54);             // the voice
+      IF EQ JUMP 0xbcd704;                   // -> wr_st_pn_next1.
+      R14 = DM(0x2009bc54);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block: the second ramp
-      R0 = 0x200ac700;
+      R0 = 0x2009c500;
       I1 = R0;                          // L as the amp left it
-      R0 = 0x200ac500;
+      R0 = 0x2009c300;
       I3 = R0;                          // R
-      R0 = 0x200acb00;
+      R0 = 0x2009c900;
       I0 = R0;                          // the first ramp
       R15 = 32;
 .GLOBAL wr_st_pn_s1.;
@@ -2039,7 +2679,7 @@ wr_st_pn_s1.:
       F0 = F2 * F0;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd58a2;                   // -> wr_st_pn_s1.
+      IF NE JUMP 0xbcd6a9;                   // -> wr_st_pn_s1.
       R12 = LSHIFT R14 BY 5;
       R13 = LSHIFT R14 BY 2;
       R12 = R12 - R13;
@@ -2051,7 +2691,7 @@ wr_st_pn_s1.:
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
-      R0 = 0x200ac500;
+      R0 = 0x2009c300;
       I1 = R0;                          // R, as it goes on
       R12 = LSHIFT R14 BY 8;
       R13 = 0x257f68;
@@ -2068,32 +2708,32 @@ wr_st_pn_g1.:
       F0 = F5 * F0;
       DM(I4, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd58e1;                   // -> wr_st_pn_g1.
+      IF NE JUMP 0xbcd6e8;                   // -> wr_st_pn_g1.
       R12 = LSHIFT R14 BY 3;
       R13 = 0x258eec;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = 0x200abe80;
+      R0 = 0x2009bc80;
       DM(0, I3) = R0;
       R0 = 1;
-      DM(0x200abe4c) = R0;
+      DM(0x2009bc4c) = R0;
 .GLOBAL wr_st_pn_next1.;
 wr_st_pn_next1.:
-      R0 = DM(0x200abf50);
+      R0 = DM(0x2009bd50);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5980;                   // -> wr_st_pn_next2.
-      R14 = DM(0x200abe58);             // the voice
+      IF EQ JUMP 0xbcd787;                   // -> wr_st_pn_next2.
+      R14 = DM(0x2009bc58);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block: the second ramp
-      R0 = 0x200ac780;
+      R0 = 0x2009c580;
       I1 = R0;                          // L as the amp left it
-      R0 = 0x200ac580;
+      R0 = 0x2009c380;
       I3 = R0;                          // R
-      R0 = 0x200acb80;
+      R0 = 0x2009c980;
       I0 = R0;                          // the first ramp
       R15 = 32;
 .GLOBAL wr_st_pn_s2.;
@@ -2109,7 +2749,7 @@ wr_st_pn_s2.:
       F0 = F2 * F0;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5925;                   // -> wr_st_pn_s2.
+      IF NE JUMP 0xbcd72c;                   // -> wr_st_pn_s2.
       R12 = LSHIFT R14 BY 5;
       R13 = LSHIFT R14 BY 2;
       R12 = R12 - R13;
@@ -2121,7 +2761,7 @@ wr_st_pn_s2.:
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
-      R0 = 0x200ac580;
+      R0 = 0x2009c380;
       I1 = R0;                          // R, as it goes on
       R12 = LSHIFT R14 BY 8;
       R13 = 0x257f68;
@@ -2138,32 +2778,32 @@ wr_st_pn_g2.:
       F0 = F5 * F0;
       DM(I4, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5964;                   // -> wr_st_pn_g2.
+      IF NE JUMP 0xbcd76b;                   // -> wr_st_pn_g2.
       R12 = LSHIFT R14 BY 3;
       R13 = 0x258eec;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = 0x200abe80;
+      R0 = 0x2009bc80;
       DM(0, I3) = R0;
       R0 = 1;
-      DM(0x200abe4c) = R0;
+      DM(0x2009bc4c) = R0;
 .GLOBAL wr_st_pn_next2.;
 wr_st_pn_next2.:
-      R0 = DM(0x200abf78);
+      R0 = DM(0x2009bd78);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5a03;                   // -> wr_st_pn_next3.
-      R14 = DM(0x200abe5c);             // the voice
+      IF EQ JUMP 0xbcd80a;                   // -> wr_st_pn_next3.
+      R14 = DM(0x2009bc5c);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // the voice's block: the second ramp
-      R0 = 0x200ac800;
+      R0 = 0x2009c600;
       I1 = R0;                          // L as the amp left it
-      R0 = 0x200ac600;
+      R0 = 0x2009c400;
       I3 = R0;                          // R
-      R0 = 0x200acc00;
+      R0 = 0x2009ca00;
       I0 = R0;                          // the first ramp
       R15 = 32;
 .GLOBAL wr_st_pn_s3.;
@@ -2179,7 +2819,7 @@ wr_st_pn_s3.:
       F0 = F2 * F0;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd59a8;                   // -> wr_st_pn_s3.
+      IF NE JUMP 0xbcd7af;                   // -> wr_st_pn_s3.
       R12 = LSHIFT R14 BY 5;
       R13 = LSHIFT R14 BY 2;
       R12 = R12 - R13;
@@ -2191,7 +2831,7 @@ wr_st_pn_s3.:
       R13 = R13 + R12;
       I3 = R13;
       R6 = DM(0, I3);                   // F6: its step a sample
-      R0 = 0x200ac600;
+      R0 = 0x2009c400;
       I1 = R0;                          // R, as it goes on
       R12 = LSHIFT R14 BY 8;
       R13 = 0x257f68;
@@ -2208,60 +2848,60 @@ wr_st_pn_g3.:
       F0 = F5 * F0;
       DM(I4, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd59e7;                   // -> wr_st_pn_g3.
+      IF NE JUMP 0xbcd7ee;                   // -> wr_st_pn_g3.
       R12 = LSHIFT R14 BY 3;
       R13 = 0x258eec;
       R13 = R13 + R12;
       I3 = R13;
-      R0 = 0x200abe80;
+      R0 = 0x2009bc80;
       DM(0, I3) = R0;
       R0 = 1;
-      DM(0x200abe4c) = R0;
+      DM(0x2009bc4c) = R0;
 .GLOBAL wr_st_pn_next3.;
 wr_st_pn_next3.:
 .GLOBAL wr_st_span_out.;
 wr_st_span_out.:
-      R0 = DM(0x200ac100);
-      R1 = DM(0x200ac104);
-      R2 = DM(0x200ac108);
-      R3 = DM(0x200ac10c);
-      R4 = DM(0x200ac110);
-      R5 = DM(0x200ac114);
-      R6 = DM(0x200ac118);
-      R7 = DM(0x200ac11c);
-      R8 = DM(0x200ac120);
-      R9 = DM(0x200ac124);
-      R10 = DM(0x200ac128);
-      R11 = DM(0x200ac12c);
-      R12 = DM(0x200ac130);
-      R13 = DM(0x200ac134);
-      R14 = DM(0x200ac138);
-      R15 = DM(0x200ac13c);
-      I0 = DM(0x200ac140);
-      I1 = DM(0x200ac144);
-      I3 = DM(0x200ac148);
-      I4 = DM(0x200ac14c);
-      ASTAT = DM(0x200ac150);
+      R0 = DM(0x2009bf00);
+      R1 = DM(0x2009bf04);
+      R2 = DM(0x2009bf08);
+      R3 = DM(0x2009bf0c);
+      R4 = DM(0x2009bf10);
+      R5 = DM(0x2009bf14);
+      R6 = DM(0x2009bf18);
+      R7 = DM(0x2009bf1c);
+      R8 = DM(0x2009bf20);
+      R9 = DM(0x2009bf24);
+      R10 = DM(0x2009bf28);
+      R11 = DM(0x2009bf2c);
+      R12 = DM(0x2009bf30);
+      R13 = DM(0x2009bf34);
+      R14 = DM(0x2009bf38);
+      R15 = DM(0x2009bf3c);
+      I0 = DM(0x2009bf40);
+      I1 = DM(0x2009bf44);
+      I3 = DM(0x2009bf48);
+      I4 = DM(0x2009bf4c);
+      ASTAT = DM(0x2009bf50);
       JUMP 0x1c9ad5;                    // on (stock's NOP, then the pan stage)
 
 .GLOBAL wr_st_spre.;
 wr_st_spre.:
-      DM(0x200ac100) = R0;
-      DM(0x200ac104) = R1;
-      DM(0x200ac108) = R2;
-      DM(0x200ac10c) = R3;
-      DM(0x200ac110) = R4;
-      DM(0x200ac114) = R12;
-      DM(0x200ac118) = R13;
-      DM(0x200ac11c) = R15;
-      DM(0x200ac120) = I1;
-      DM(0x200ac124) = ASTAT;
+      DM(0x2009bf00) = R0;
+      DM(0x2009bf04) = R1;
+      DM(0x2009bf08) = R2;
+      DM(0x2009bf0c) = R3;
+      DM(0x2009bf10) = R4;
+      DM(0x2009bf14) = R12;
+      DM(0x2009bf18) = R13;
+      DM(0x2009bf1c) = R15;
+      DM(0x2009bf20) = I1;
+      DM(0x2009bf24) = ASTAT;
       R0 = 0x8beff0f8;
       I1 = R0;
       R0 = DM(0, I1);
       R1 = 0x44494147;                  // 'DIAG'
       COMP(R0, R1);
-      IF EQ JUMP 0xbd5a87;                   // -> wr_dg_zeroed.
+      IF EQ JUMP 0xbcd88e;                   // -> wr_dg_zeroed.
       DM(0, I1) = R1;
       R0 = 0x8beff0e8;
       I1 = R0;
@@ -2271,13 +2911,13 @@ wr_st_spre.:
 wr_dg_zero.:
       DM(I1, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5a7c;                   // -> wr_dg_zero.
+      IF NE JUMP 0xbcd883;                   // -> wr_dg_zero.
       R0 = 0x44494147;
       DM(0x8beff0f8) = R0;              // (the loop above passed over w62)
 .GLOBAL wr_dg_zeroed.;
 wr_dg_zeroed.:
       R4 = 4;
-      R1 = 0x200ac480;
+      R1 = 0x2009c280;
       R2 = 0x8beff0e8;
 .GLOBAL wr_dg_rb.;
 wr_dg_rb.:
@@ -2290,7 +2930,7 @@ wr_dg_rb_s.:
       F0 = F0 * F0;
       F3 = MAX(F3, F0);
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5a95;                   // -> wr_dg_rb_s.
+      IF NE JUMP 0xbcd89c;                   // -> wr_dg_rb_s.
       I1 = R2;
       F0 = DM(0, I1);                   // the held peak
       R12 = 0x3f7fdf3b;
@@ -2309,7 +2949,7 @@ wr_dg_rb_s.:
       R12 = 4;
       R2 = R2 + R12;
       R4 = R4 - 1;
-      IF NE JUMP 0xbd5a8f;                   // -> wr_dg_rb.
+      IF NE JUMP 0xbcd896;                   // -> wr_dg_rb.
       R4 = 32;
       R1 = 0x257ee8;
       R2 = 0x8beff118;
@@ -2324,7 +2964,7 @@ wr_dg_sb_s.:
       F0 = F0 * F0;
       F3 = MAX(F3, F0);
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5acf;                   // -> wr_dg_sb_s.
+      IF NE JUMP 0xbcd8d6;                   // -> wr_dg_sb_s.
       I1 = R2;
       F0 = DM(0, I1);                   // the held peak
       R12 = 0x3f7fdf3b;
@@ -2343,21 +2983,21 @@ wr_dg_sb_s.:
       R12 = 4;
       R2 = R2 + R12;
       R4 = R4 - 1;
-      IF NE JUMP 0xbd5ac9;                   // -> wr_dg_sb.
-      R0 = DM(0x200ac100);
-      R1 = DM(0x200ac104);
-      R2 = DM(0x200ac108);
-      R3 = DM(0x200ac10c);
-      R4 = DM(0x200ac110);
-      R12 = DM(0x200ac114);
-      R13 = DM(0x200ac118);
-      R15 = DM(0x200ac11c);
-      I1 = DM(0x200ac120);
-      ASTAT = DM(0x200ac124);
-      DM(0x200ac100) = R0;
-      R0 = DM(0x200abe4c);
+      IF NE JUMP 0xbcd8d0;                   // -> wr_dg_sb.
+      R0 = DM(0x2009bf00);
+      R1 = DM(0x2009bf04);
+      R2 = DM(0x2009bf08);
+      R3 = DM(0x2009bf0c);
+      R4 = DM(0x2009bf10);
+      R12 = DM(0x2009bf14);
+      R13 = DM(0x2009bf18);
+      R15 = DM(0x2009bf1c);
+      I1 = DM(0x2009bf20);
+      ASTAT = DM(0x2009bf24);
+      DM(0x2009bf00) = R0;
+      R0 = DM(0x2009bc4c);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5b88;                   // -> wr_st_spre_out.
+      IF EQ JUMP 0xbcd98f;                   // -> wr_st_spre_out.
       R0 = 0x257f68;
       DM(0x258eec) = R0;
       R0 = 0x258068;
@@ -2391,36 +3031,36 @@ wr_dg_sb_s.:
       R0 = 0x258e68;
       DM(0x258f64) = R0;
       R0 = 0;
-      DM(0x200abe4c) = R0;
+      DM(0x2009bc4c) = R0;
 .GLOBAL wr_st_spre_out.;
 wr_st_spre_out.:
-      R0 = DM(0x200ac100);
+      R0 = DM(0x2009bf00);
       R4 = 0x413a068e;                  // the displaced instruction
       JUMP 0x1c2515;                    // on to the sum, as stock
 
 .GLOBAL wr_st_spost.;
 wr_st_spost.:
-      DM(0x200ac100) = R0;
-      DM(0x200ac104) = R1;
-      DM(0x200ac108) = R2;
-      DM(0x200ac10c) = R3;
-      DM(0x200ac110) = R4;
-      DM(0x200ac114) = R5;
-      DM(0x200ac118) = R6;
-      DM(0x200ac11c) = R7;
-      DM(0x200ac120) = R8;
-      DM(0x200ac124) = R9;
-      DM(0x200ac128) = R10;
-      DM(0x200ac12c) = R11;
-      DM(0x200ac130) = R12;
-      DM(0x200ac134) = R13;
-      DM(0x200ac138) = R14;
-      DM(0x200ac13c) = R15;
-      DM(0x200ac140) = I0;
-      DM(0x200ac144) = I1;
-      DM(0x200ac148) = I3;
-      DM(0x200ac14c) = I4;
-      DM(0x200ac150) = ASTAT;
+      DM(0x2009bf00) = R0;
+      DM(0x2009bf04) = R1;
+      DM(0x2009bf08) = R2;
+      DM(0x2009bf0c) = R3;
+      DM(0x2009bf10) = R4;
+      DM(0x2009bf14) = R5;
+      DM(0x2009bf18) = R6;
+      DM(0x2009bf1c) = R7;
+      DM(0x2009bf20) = R8;
+      DM(0x2009bf24) = R9;
+      DM(0x2009bf28) = R10;
+      DM(0x2009bf2c) = R11;
+      DM(0x2009bf30) = R12;
+      DM(0x2009bf34) = R13;
+      DM(0x2009bf38) = R14;
+      DM(0x2009bf3c) = R15;
+      DM(0x2009bf40) = I0;
+      DM(0x2009bf44) = I1;
+      DM(0x2009bf48) = I3;
+      DM(0x2009bf4c) = I4;
+      DM(0x2009bf50) = ASTAT;
       R0 = 0x8beff000;
       I3 = R0;
       R0 = DM(0, I3);
@@ -2434,7 +3074,7 @@ wr_dg_trk.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5be0;                   // -> wr_dg_trk.
+      IF NE JUMP 0xbcd9e7;                   // -> wr_dg_trk.
       R0 = 0x2578b8;
       I1 = R0;
       R15 = 4;
@@ -2443,7 +3083,7 @@ wr_dg_fade.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5bed;                   // -> wr_dg_fade.
+      IF NE JUMP 0xbcd9f4;                   // -> wr_dg_fade.
       R0 = 0x257ea8;
       I1 = R0;
       R15 = 16;
@@ -2452,7 +3092,7 @@ wr_dg_sumblk.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5bfa;                   // -> wr_dg_sumblk.
+      IF NE JUMP 0xbcda01;                   // -> wr_dg_sumblk.
       R0 = 0x254a60;
       I1 = R0;
       R15 = 16;
@@ -2461,56 +3101,56 @@ wr_dg_vblk.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5c07;                   // -> wr_dg_vblk.
-      R0 = 0x200abe00;
+      IF NE JUMP 0xbcda0e;                   // -> wr_dg_vblk.
+      R0 = 0x2009bc00;
       I1 = R0;
       R15 = 1;
-.GLOBAL wr_dg_w200abe00.;
-wr_dg_w200abe00.:
+.GLOBAL wr_dg_w2009bc00.;
+wr_dg_w2009bc00.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5c14;                   // -> wr_dg_w200abe00.
-      R0 = 0x200abe50;
+      IF NE JUMP 0xbcda1b;                   // -> wr_dg_w2009bc00.
+      R0 = 0x2009bc50;
       I1 = R0;
       R15 = 4;
-.GLOBAL wr_dg_w200abe50.;
-wr_dg_w200abe50.:
+.GLOBAL wr_dg_w2009bc50.;
+wr_dg_w2009bc50.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5c21;                   // -> wr_dg_w200abe50.
-      R0 = DM(0x200abf00);
+      IF NE JUMP 0xbcda28;                   // -> wr_dg_w2009bc50.
+      R0 = DM(0x2009bd00);
       DM(I3, M6) = R0;
-      R0 = DM(0x200abf28);
+      R0 = DM(0x2009bd28);
       DM(I3, M6) = R0;
-      R0 = DM(0x200abf50);
+      R0 = DM(0x2009bd50);
       DM(I3, M6) = R0;
-      R0 = DM(0x200abf78);
+      R0 = DM(0x2009bd78);
       DM(I3, M6) = R0;
-      R0 = 0x200abe70;
+      R0 = 0x2009bc70;
       I1 = R0;
       R15 = 4;
-.GLOBAL wr_dg_w200abe70.;
-wr_dg_w200abe70.:
+.GLOBAL wr_dg_w2009bc70.;
+wr_dg_w2009bc70.:
       R0 = DM(I1, M6);
       DM(I3, M6) = R0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5c3e;                   // -> wr_dg_w200abe70.
-      R0 = DM(0x200abe00);
+      IF NE JUMP 0xbcda45;                   // -> wr_dg_w2009bc70.
+      R0 = DM(0x2009bc00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5e73;                   // -> wr_st_spost_out.
-      R0 = DM(0x200abf00);
+      IF EQ JUMP 0xbcdc7a;                   // -> wr_st_spost_out.
+      R0 = DM(0x2009bd00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5cd5;                   // -> wr_st_sp_next0.
-      R14 = DM(0x200abe50);             // the voice
+      IF EQ JUMP 0xbcdadc;                   // -> wr_st_sp_next0.
+      R14 = DM(0x2009bc50);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // L: the voice's block
-      R0 = 0x200ac480;
+      R0 = 0x2009c280;
       I1 = R0;                          // R: the slot's block
       R11 = LSHIFT R14 BY -1;
       R11 = LSHIFT R11 BY 2;
@@ -2520,7 +3160,7 @@ wr_dg_w200abe70.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbd5c7f;                   // -> wr_st_sp_even0.
+      IF EQ JUMP 0xbcda86;                   // -> wr_st_sp_even0.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even0.;
 wr_st_sp_even0.:
@@ -2529,7 +3169,7 @@ wr_st_sp_even0.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5c92;                   // -> wr_st_sp_pos0.
+      IF EQ JUMP 0xbcda99;                   // -> wr_st_sp_pos0.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos0.;
@@ -2553,7 +3193,7 @@ wr_st_sp_pos0.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5cc0;                   // -> wr_st_sp_flat0.
+      IF EQ JUMP 0xbcdac7;                   // -> wr_st_sp_flat0.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat0.;
 wr_st_sp_flat0.:
@@ -2571,20 +3211,20 @@ wr_st_sp_s0.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5cc5;                   // -> wr_st_sp_s0.
+      IF NE JUMP 0xbcdacc;                   // -> wr_st_sp_s0.
 .GLOBAL wr_st_sp_next0.;
 wr_st_sp_next0.:
-      R0 = DM(0x200abf28);
+      R0 = DM(0x2009bd28);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d5f;                   // -> wr_st_sp_next1.
-      R14 = DM(0x200abe54);             // the voice
+      IF EQ JUMP 0xbcdb66;                   // -> wr_st_sp_next1.
+      R14 = DM(0x2009bc54);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // L: the voice's block
-      R0 = 0x200ac500;
+      R0 = 0x2009c300;
       I1 = R0;                          // R: the slot's block
       R11 = LSHIFT R14 BY -1;
       R11 = LSHIFT R11 BY 2;
@@ -2594,7 +3234,7 @@ wr_st_sp_next0.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbd5d09;                   // -> wr_st_sp_even1.
+      IF EQ JUMP 0xbcdb10;                   // -> wr_st_sp_even1.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even1.;
 wr_st_sp_even1.:
@@ -2603,7 +3243,7 @@ wr_st_sp_even1.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5d1c;                   // -> wr_st_sp_pos1.
+      IF EQ JUMP 0xbcdb23;                   // -> wr_st_sp_pos1.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos1.;
@@ -2627,7 +3267,7 @@ wr_st_sp_pos1.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5d4a;                   // -> wr_st_sp_flat1.
+      IF EQ JUMP 0xbcdb51;                   // -> wr_st_sp_flat1.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat1.;
 wr_st_sp_flat1.:
@@ -2645,20 +3285,20 @@ wr_st_sp_s1.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5d4f;                   // -> wr_st_sp_s1.
+      IF NE JUMP 0xbcdb56;                   // -> wr_st_sp_s1.
 .GLOBAL wr_st_sp_next1.;
 wr_st_sp_next1.:
-      R0 = DM(0x200abf50);
+      R0 = DM(0x2009bd50);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5de9;                   // -> wr_st_sp_next2.
-      R14 = DM(0x200abe58);             // the voice
+      IF EQ JUMP 0xbcdbf0;                   // -> wr_st_sp_next2.
+      R14 = DM(0x2009bc58);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // L: the voice's block
-      R0 = 0x200ac580;
+      R0 = 0x2009c380;
       I1 = R0;                          // R: the slot's block
       R11 = LSHIFT R14 BY -1;
       R11 = LSHIFT R11 BY 2;
@@ -2668,7 +3308,7 @@ wr_st_sp_next1.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbd5d93;                   // -> wr_st_sp_even2.
+      IF EQ JUMP 0xbcdb9a;                   // -> wr_st_sp_even2.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even2.;
 wr_st_sp_even2.:
@@ -2677,7 +3317,7 @@ wr_st_sp_even2.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5da6;                   // -> wr_st_sp_pos2.
+      IF EQ JUMP 0xbcdbad;                   // -> wr_st_sp_pos2.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos2.;
@@ -2701,7 +3341,7 @@ wr_st_sp_pos2.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5dd4;                   // -> wr_st_sp_flat2.
+      IF EQ JUMP 0xbcdbdb;                   // -> wr_st_sp_flat2.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat2.;
 wr_st_sp_flat2.:
@@ -2719,20 +3359,20 @@ wr_st_sp_s2.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5dd9;                   // -> wr_st_sp_s2.
+      IF NE JUMP 0xbcdbe0;                   // -> wr_st_sp_s2.
 .GLOBAL wr_st_sp_next2.;
 wr_st_sp_next2.:
-      R0 = DM(0x200abf78);
+      R0 = DM(0x2009bd78);
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5e73;                   // -> wr_st_sp_next3.
-      R14 = DM(0x200abe5c);             // the voice
+      IF EQ JUMP 0xbcdc7a;                   // -> wr_st_sp_next3.
+      R14 = DM(0x2009bc5c);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
       R13 = R13 + R12;
       I4 = R13;
       R0 = DM(0, I4);
       I4 = R0;                          // L: the voice's block
-      R0 = 0x200ac600;
+      R0 = 0x2009c400;
       I1 = R0;                          // R: the slot's block
       R11 = LSHIFT R14 BY -1;
       R11 = LSHIFT R11 BY 2;
@@ -2742,7 +3382,7 @@ wr_st_sp_next2.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbd5e1d;                   // -> wr_st_sp_even3.
+      IF EQ JUMP 0xbcdc24;                   // -> wr_st_sp_even3.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even3.;
 wr_st_sp_even3.:
@@ -2751,7 +3391,7 @@ wr_st_sp_even3.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbd5e30;                   // -> wr_st_sp_pos3.
+      IF EQ JUMP 0xbcdc37;                   // -> wr_st_sp_pos3.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos3.;
@@ -2775,7 +3415,7 @@ wr_st_sp_pos3.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbd5e5e;                   // -> wr_st_sp_flat3.
+      IF EQ JUMP 0xbcdc65;                   // -> wr_st_sp_flat3.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat3.;
 wr_st_sp_flat3.:
@@ -2793,32 +3433,32 @@ wr_st_sp_s3.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbd5e63;                   // -> wr_st_sp_s3.
+      IF NE JUMP 0xbcdc6a;                   // -> wr_st_sp_s3.
 .GLOBAL wr_st_sp_next3.;
 wr_st_sp_next3.:
 .GLOBAL wr_st_spost_out.;
 wr_st_spost_out.:
-      R0 = DM(0x200ac100);
-      R1 = DM(0x200ac104);
-      R2 = DM(0x200ac108);
-      R3 = DM(0x200ac10c);
-      R4 = DM(0x200ac110);
-      R5 = DM(0x200ac114);
-      R6 = DM(0x200ac118);
-      R7 = DM(0x200ac11c);
-      R8 = DM(0x200ac120);
-      R9 = DM(0x200ac124);
-      R10 = DM(0x200ac128);
-      R11 = DM(0x200ac12c);
-      R12 = DM(0x200ac130);
-      R13 = DM(0x200ac134);
-      R14 = DM(0x200ac138);
-      R15 = DM(0x200ac13c);
-      I0 = DM(0x200ac140);
-      I1 = DM(0x200ac144);
-      I3 = DM(0x200ac148);
-      I4 = DM(0x200ac14c);
-      ASTAT = DM(0x200ac150);
+      R0 = DM(0x2009bf00);
+      R1 = DM(0x2009bf04);
+      R2 = DM(0x2009bf08);
+      R3 = DM(0x2009bf0c);
+      R4 = DM(0x2009bf10);
+      R5 = DM(0x2009bf14);
+      R6 = DM(0x2009bf18);
+      R7 = DM(0x2009bf1c);
+      R8 = DM(0x2009bf20);
+      R9 = DM(0x2009bf24);
+      R10 = DM(0x2009bf28);
+      R11 = DM(0x2009bf2c);
+      R12 = DM(0x2009bf30);
+      R13 = DM(0x2009bf34);
+      R14 = DM(0x2009bf38);
+      R15 = DM(0x2009bf3c);
+      I0 = DM(0x2009bf40);
+      I1 = DM(0x2009bf44);
+      I3 = DM(0x2009bf48);
+      I4 = DM(0x2009bf4c);
+      ASTAT = DM(0x2009bf50);
       I2 = 0x25b768;                    // the displaced instruction
       JUMP 0x1c255a;                    // on, as stock
 

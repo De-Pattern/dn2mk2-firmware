@@ -612,3 +612,35 @@ corrects both in our fixups (digikit untouched); engine-init snapshots are keyed
   but voice 1's block (0x254a60 + 4) is empty at the pan loop's start, though the sampler renders the
   note (0.89). So the render's output does not reach voice 1's block: a second mis-scaled step
   between the render and the chain, or our sampler's own output address for voice v.
+
+## Stereo combs: the wrapper (v0.84-t7, 2026-12-04)
+
+**The mix, measured** (`$SP/comb_trace.py`: every instruction of sw 0x1c9880..0x1c9c60 hooked over
+`step_stereo`, registers at each, writes outside the stack). The call at 0x1c9c08: R4 the voice's comb
+state (voice 0: 0x253a60), R8 = I5 the voice's block, R12 the comb's own buffer (read from a pointer
+the mix reads again at 0x1c9c12 into I1). After it, for a 32-sample block, one path: dry gain from
+DM(7, I0) stepping by DM(9, I0), wet gain from DM(0, I0) stepping by DM(2, I0) (I0 the voice's words,
+0x255134 for voice 0, only read), out[n] = wet_n x comb[n] + dry_n x block[n] into the block in
+place, each gain stepped after its sample; then JUMP back to 0x1c98b9, the per-voice loop. Nothing
+else is written. Two other branches (0x1c9c1a, 0x1c9c26) are taken only for other block lengths.
+
+**The comb state's stride:** the state tables lie end to end (0x2533e0 + 16 x 0x20 = 0x2535e0, +
+16 x 0x48 = 0x253a60), and 0x253a60 + 16 x 0xd4 = 0x2547a0, the amp's table: 0xd4 a voice.
+
+**The wrapper** (`wr_st_comb`, `dnfw.sampler.stereo._comb`, on the call at 0x1c9c08): for a stereo
+voice, L's call as stock's; then R's call with R's two comb words in the voice's place (CRST, per slot,
+following L's where something else changed them, as the generic wrapper's sync), R's block in R8 and a
+buffer of its own (RCOMB) in R12; then stock's mix on R's block, and L's mix (as the body is about to
+do it) into LLAST, so the next wrapper finds L's block unchanged. A different path through stock's
+mix leaves L's block unlike LLAST: the next wrapper counts it (ODD) and the voice is mono for the
+block, as before (narrower, never wrong). The MONO fallback is no longer how combs play.
+
+**Placement.** stereo.asm grew to 13.4 KB; its old room (0x200a9200..0x200abe00) had 150 bytes left,
+and v0.86's sample tables (0x200a9400..0x200ab000) sit in that room. Code and data moved to
+0x20098400..0x2009fd80: inside the range proven on units (0x20088400..0x200b0000), 64 KB clear of the
+stock image (dsp._check_l2), used by nothing else. So stereo and LEAN can be merged.
+
+**Runner checks** (`--steps stereo`, added): no ODD on any filter type; for each comb type, on voice 0
+and voice 9: R = -L/2 gives every track's L half the mono L run's and R half the mono R run's, bit
+for bit, every block; R silent leaves the L halves exact and track 0's R half unlike mono's.
+`gate_hwrules.py` now also covers stereo.asm and a window round each of its patched call sites.

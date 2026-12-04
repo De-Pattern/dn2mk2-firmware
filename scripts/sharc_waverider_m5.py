@@ -2279,11 +2279,24 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             pans[v] = pw
             pv[(v, pn)] = (run(mono(rpcm), SM.FMT_I16, busy=v, pans=pans),
                            run(st(kpcm, rpcm), SM.FMT_I16S, busy=v, pans=pans))
-    # every filter type (FR.FILTER_NAMES), R = L against mono: the stereo pass, or for the comb
-    # filters (0xb81526, not wrapped) the fallback to mono, leaves every track buffer as mono's
+    # every filter type (FR.FILTER_NAMES), R = L against mono: the stereo pass (v0.84-t7: the comb
+    # filters through their own wrapper, wr_st_comb, no longer the fallback to mono) leaves every
+    # track buffer as mono's
     for cf in range(1, len(FR.FILTER_NAMES)):
         runs[f"mono_f{cf}"] = run(mono(kpcm), SM.FMT_I16, cf)
         runs[f"same_f{cf}"] = run(st(kpcm, kpcm), SM.FMT_I16S, cf)
+    # v0.84-t7: the comb filters in stereo. R = -L/2 through each comb: every track's L half the mono
+    # L run's and R half the mono R run's (same comb, same moving sound), bit for bit, every block; R
+    # silent: L halves exact, track 0's R half differs from mono's (R's comb is live); on voice 0 and
+    # on a high voice (the comb state's stride per voice)
+    comb_types = [cf for cf, nm in enumerate(FR.FILTER_NAMES) if nm.startswith("Comb")]
+    comb_voices = [0, 9]
+    for cf in comb_types:
+        for cv in comb_voices:
+            runs[f"cmono_f{cf}_v{cv}"] = run(mono(kpcm), SM.FMT_I16, cf, busy=cv)
+            runs[f"cmonor_f{cf}_v{cv}"] = run(mono(rpcm), SM.FMT_I16, cf, busy=cv)
+            runs[f"chalf_f{cf}_v{cv}"] = run(st(kpcm, rpcm), SM.FMT_I16S, cf, busy=cv)
+            runs[f"clonly_f{cf}_v{cv}"] = run(st(kpcm, [0] * len(kpcm)), SM.FMT_I16S, cf, busy=cv)
     ok = all(r["ok"] for r in runs.values())
     exact = {k: smp_exact(r) for k, r in runs.items() if r["ok"]}
     m, sm, lo, hf = runs["mono"], runs["same"], runs["lonly"], runs["half"]
@@ -2327,6 +2340,16 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_m[t * 64:t * 64 + 64]) for t in range(16)])
                 and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
+    def comb_ok(cf, cv):
+        cm, cr, ch, cl = (runs[f"{k}_f{cf}_v{cv}"] for k in ("cmono", "cmonor", "chalf", "clonly"))
+        if not all(r["ok"] for r in (cm, cr, ch, cl)) or not (len(cm["tb"]) == len(cr["tb"]) == len(ch["tb"]) == len(cl["tb"]) == blocks):
+            return False
+        halves = lambda tb, lo_: [w[t * 64 + lo_ + i] for w in tb for t in range(16) for i in range(32)]   # noqa: E731
+        return (halves(ch["tb"], 0) == halves(cm["tb"], 0) and halves(ch["tb"], 32) == halves(cr["tb"], 32)
+                and halves(cr["tb"], 32) != halves(cm["tb"], 32) and not ch["odd"] and not cl["odd"]
+                and halves(cl["tb"], 0) == halves(cm["tb"], 0)
+                and [w[32 + i] for w in cl["tb"] for i in range(32)] != [w[32 + i] for w in cm["tb"] for i in range(32)])
+    n["comb"] = {f"f{cf}_v{cv}": comb_ok(cf, cv) for cf in comb_types for cv in comb_voices}
     pv_where = {}
 
     def pv_ok(v, pn):
@@ -2427,13 +2450,17 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
         "main mix bit for bit the mono run's, every block, with the parameters moving":
             ok and len(sm["tb"]) == len(m["tb"]) == blocks and n["same_tb_words_differing"] == 0
             and sm["buffer_bits"] == m["buffer_bits"],
-        "stereo: R = L, every filter type (the comb filters by the fallback to mono), random sounds moving: "
+        "stereo: R = L, every filter type (the comb filters through their own wrapper), random sounds moving: "
         "every track buffer after the sum and the main mix bit for bit mono's (track 0 sounding, > 0.0005), every block; "
-        "an unrecognised change of L's block (ODD) only on the comb filters":
+        "no unrecognised change of L's block (ODD) on any filter type":
             ok and all(n["track0_peak_after_sum"][a] > 0.0005 for a, _b in pairs)
             and all(len(runs[b]["tb"]) == blocks and runs[b]["tb"] == runs[a]["tb"]
                        and runs[b]["buffer_bits"] == runs[a]["buffer_bits"] for a, b in pairs)
-            and all(not runs[b]["odd"] for a, b in pairs if "Comb" not in FR.FILTER_NAMES[int(b[-1]) if b[-1].isdigit() else 0]),
+            and all(not runs[b]["odd"] for a, b in pairs),
+        "stereo (v0.84-t7): each comb filter in stereo, on voice 0 and voice 9: R = -L/2 gives every track's L "
+        "half the mono L run's and R half the mono R run's, bit for bit, every block, no ODD; R silent leaves "
+        "every L half exact and track 0's R half differs from mono's (R's comb is live)":
+            ok and bool(comb_types) and all(comb_ok(cf, cv) for cf in comb_types for cv in comb_voices),
         "stereo: R silent leaves every track's L half the mono run's; track 0's R half differs (R's path is live)":
             ok and lh(lo["tb"]) == lh(m["tb"]) and n["lonly_r_half_words_differing"] > 0,
         "stereo (v0.76-t2): a stereo note holds a slot while it plays and gives it back when its sample "

@@ -56,9 +56,19 @@ SIZES = [max(st[3], sz) for st, sz in zip(STAGES, (0, 0, 0, 0, 0, 0, 0x200, 0x14
 EXTRA_SITES = [(0x1C9935, 1),       # 0x1cdb56 between the body's x16 and x1/16 (sw 0x1c98eb..0x1c997e)
                (0x1C9B7A, 4), (0x1C9B8F, 3), (0x1C9C4F, 8)]
 SITES = [(site, k) for k, (site, *_r) in enumerate(STAGES)] + EXTRA_SITES
-# Not wrapped: 0xb81526 (sw 0x1c9c08, the comb filters): it writes a buffer of its own that the
-# body then mixes into the block (sw 0x1c9c12..0x1c9c44). L's block changes there in a way no
-# check below recognises, so the voice falls back to mono for the rest of the block (MONO).
+# The comb filters (0xb81526, called at sw 0x1c9c08 with R4 its state, R8 the voice's block, R12 a
+# buffer of its own) have a wrapper of their own (wr_st_comb, v0.84-t7): the body then mixes that
+# buffer into the block (sw 0x1c9c12..0x1c9c44: out = wet x comb + dry x block, two gain ramps read
+# from the voice's words at I0, nothing written but the block). The comb keeps two words of its
+# state from block to block (R4 + 0x24, + 0x28; measured 2026-12-01, docs/stereo-assessment.md),
+# so R's run needs those two words of its own, a buffer for R's comb (RCOMB) and the same mix on
+# R's block; the wrapper also computes L's mix into LLAST, so the next wrapper finds L's block
+# unchanged. If stock takes another path through the mix, L's block differs from that, the next
+# wrapper counts it (ODD) and the voice falls back to mono for the block (MONO), as before.
+COMB_SITE, COMB_TARGET = 0x1C9C08, 0xB81526
+COMB_BASE, COMB_STRIDE = 0x253A60, 0xD4   # voice 0's comb state; 16 x 0xd4 reach 0x2547a0, the next table
+COMB_WORDS = 0x24                         # the two words it keeps: + 0x24, + 0x28
+COMB_K = 10                               # its index in DMEM (after the ten stages)
 # Between stages the body may scale L's block by a constant (its +4 dB step after the first
 # stage, x16 and x1/16 around 0x1cdb56's second site): each wrapper after the first compares L's
 # block on entry with what the last wrapper left (LLAST) and scales R the same.
@@ -67,10 +77,13 @@ GAIN = CONSTS[0]
 SLOTS = 4                        # stereo voices at most (the cap: docs/stereo-assessment.md)
 BLOCK = 32                       # samples a block
 
-# placement (L2: inside 0x200A9200..0x200B0000, the room proven on units; loaded with zeros)
-CODE_L2 = 0x200A9200            # stereo-diag: from the proven room's start (was 0x200A9400)
+# placement (L2, loaded with zeros). v0.84-t7 (the comb filters' R pass): from 0x200A9200..0x200B0000 to
+# 0x20098400..0x200A0000, the part of the room proven on units (0x20088400..0x200B0000, complex-ping's
+# mods) that is 64 KB clear of the stock image (dsp._check_l2) and that nothing else uses. The old place
+# had 150 bytes left for code, and v0.86's sample tables (SMP_TABLES_L2 0x200A9400..0x200AB000) sit in it
+CODE_L2 = 0x20098400
 CODE_SW = 0xB80000 + (CODE_L2 - 0x20000000) // 2
-DATA_L2 = 0x200ABE00             # (0x200ac000 and 0x3000 bytes until the generic wrapper, 2026-11-14)
+DATA_L2 = 0x2009BC00             # code room 0x3800 (13.4 KB of code with the comb wrapper)
 DATA_BYTES = 0x4180
 
 ANY = DATA_L2 + 0x00             # stereo slots in use (0: every wrapper jumps straight on)
@@ -173,7 +186,14 @@ SUM_GAIN, SUM_STEP = 0x413A068E, 0x3EC006C4
 assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + DATA_BYTES
 assert max(SIZES) <= RBLK - PRE and LADDR + 4 * SLOTS * len(STAGES) <= SAVE_IN
 assert DMEM + 4 * SLOTS * 16 <= PRE and len(STAGES) <= 16 and SNAP_POST + 4 * 48 <= RST
-assert DATA_L2 + DATA_BYTES <= 0x200B0000
+assert DATA_L2 + DATA_BYTES <= 0x200A0000 and CODE_L2 >= 0x2008823C + 0x10000
+# the comb wrapper's words: L's two before its call (CPRE, in the gap after SNAP_POST); per slot R's own
+# two (CRST) and L's as its last call left them (CLP), in the tail of each slot's R state copy; R's comb
+# buffer (RCOMB) in PRE, which only the generic wrapper uses, within a stage
+CPRE = SNAP_POST + 4 * 48
+CRST_OFF, CLP_OFF = 0x5A0, 0x5A8
+RCOMB = PRE
+assert CPRE + 8 <= RST and STATE_BYTES <= CRST_OFF and CLP_OFF + 8 <= SLOT_STRIDE and COMB_K == len(STAGES)
 
 # -- STEREO DIAGNOSTIC (branch stereo-diag; the owner's unit only, never released) -------------
 # NiKo on t4: a stereo sample on voices 9-16 plays L only, on the main out and the track outputs;
@@ -319,13 +339,13 @@ def _mono(a: _Asm, skip: str) -> None:
     a.jump("NE", skip)
 
 
-def _detect(a: _Asm) -> None:
-    """L's block on entry against LLAST: unchanged, or LLAST x one of CONSTS bit for bit (the
-    body's own order: sample x constant), R's block is scaled the same; both (an all-zero L):
-    the last answer for this slot and stage (DMEM); neither: ODD counted, MONO set. Clobbers
-    R0..R5, R12, R13, R15, I0, I1, I3."""
+def _detect(a: _Asm, breg: int = 12, tag: str = "") -> None:
+    """L's block on entry (the register BREG as called) against LLAST: unchanged, or LLAST x one of
+    CONSTS bit for bit (the body's own order: sample x constant), R's block is scaled the same; both
+    (an all-zero L): the last answer for this slot and stage (DMEM); neither: ODD counted, MONO set.
+    TAG keeps a second copy's labels apart. Clobbers R0..R5, R12, R13, R15, I0, I1, I3."""
     def l_and_last():
-        a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "L's block (R12 as called)")
+        a.e(f"R0 = DM({SAVE_IN + 4 * breg:#x});", f"L's block (R{breg} as called)")
         a.e("I1 = R0;")
         _slot_base(a, LLAST, 3, 7)
     l_and_last()
@@ -335,12 +355,12 @@ def _detect(a: _Asm) -> None:
         a.e("R0 = DM(I1, M6);")
         a.e("R1 = DM(I3, M6);")
         a.e("COMP(R0, R1);")
-        a.jump("NE", "wr_st_dsn")
-    _loop(a, "wr_st_dsame", BLOCK, same)
-    a.jump("", "wr_st_dc")
-    a.label("wr_st_dsn")
+        a.jump("NE", "wr_st_dsn" + tag)
+    _loop(a, "wr_st_dsame" + tag, BLOCK, same)
+    a.jump("", "wr_st_dc" + tag)
+    a.label("wr_st_dsn" + tag)
     a.e("R3 = 0;")
-    a.label("wr_st_dc")
+    a.label("wr_st_dc" + tag)
     a.e("R5 = 0;", "the scale found (0: none)")
     for j, c in enumerate(CONSTS, 1):
         l_and_last()
@@ -351,12 +371,12 @@ def _detect(a: _Asm) -> None:
             a.e("R1 = DM(I3, M6);")
             a.e("F1 = F1 * F2;")
             a.e("COMP(R0, R1);")
-            a.jump("NE", f"wr_st_dx{j}")
-        _loop(a, f"wr_st_dk{j}", BLOCK, scaled)
+            a.jump("NE", f"wr_st_dx{j}{tag}")
+        _loop(a, f"wr_st_dk{j}{tag}", BLOCK, scaled)
         a.e(f"R5 = {j};")
-        a.jump("", "wr_st_dd")
-        a.label(f"wr_st_dx{j}")
-    a.label("wr_st_dd")
+        a.jump("", "wr_st_dd" + tag)
+        a.label(f"wr_st_dx{j}{tag}")
+    a.label("wr_st_dd" + tag)
     a.e(f"R12 = DM({SLOT:#x});", "DMEM[slot][stage]")
     a.e("R12 = LSHIFT R12 BY 6;")
     a.e(f"R13 = DM({CURK:#x});")
@@ -366,14 +386,14 @@ def _detect(a: _Asm) -> None:
     a.e("R13 = R13 + R12;")
     a.e("I0 = R13;")
     a.e("R3 = PASS R3;")
-    a.jump("EQ", "wr_st_dnot")
+    a.jump("EQ", "wr_st_dnot" + tag)
     a.e("R5 = PASS R5;")
-    a.jump("EQ", "wr_st_dstore")
+    a.jump("EQ", "wr_st_dstore" + tag)
     a.e("R5 = DM(0, I0);", "both: the last answer")
-    a.jump("", "wr_st_dapply")
-    a.label("wr_st_dnot")
+    a.jump("", "wr_st_dapply" + tag)
+    a.label("wr_st_dnot" + tag)
     a.e("R5 = PASS R5;")
-    a.jump("NE", "wr_st_dstore")
+    a.jump("NE", "wr_st_dstore" + tag)
     a.e(f"R0 = DM({ODD:#x});", "neither: counted, and R is L from here on")
     a.e("R1 = -1;")
     a.e("R0 = R0 - R1;", "+ 1 (G5: no add with a low first register)")
@@ -381,27 +401,27 @@ def _detect(a: _Asm) -> None:
     _slot_base(a, MONO, 1, 2)
     a.e("R0 = 1;")
     a.e("DM(0, I1) = R0;")
-    a.jump("", "wr_st_dend")
-    a.label("wr_st_dstore")
+    a.jump("", "wr_st_dend" + tag)
+    a.label("wr_st_dstore" + tag)
     a.e("DM(0, I0) = R5;")
-    a.label("wr_st_dapply")
+    a.label("wr_st_dapply" + tag)
     a.e("R5 = PASS R5;")
-    a.jump("EQ", "wr_st_dend")
+    a.jump("EQ", "wr_st_dend" + tag)
     a.e(f"R2 = {CONSTS[0]:#x};")
     for j, c in enumerate(CONSTS[1:], 2):
         a.e(f"R0 = {j - 1};")
         a.e("COMP(R5, R0);")
-        a.jump("EQ", "wr_st_dm")
+        a.jump("EQ", "wr_st_dm" + tag)
         a.e(f"R2 = {c:#x};")
-    a.label("wr_st_dm")
+    a.label("wr_st_dm" + tag)
     _rblk_to_i3(a)
 
     def mul():
         a.e("F0 = DM(0, I3);")
         a.e("F0 = F0 * F2;")
         a.e("DM(I3, M6) = F0;")
-    _loop(a, "wr_st_dmul", BLOCK, mul)
-    a.label("wr_st_dend")
+    _loop(a, "wr_st_dmul" + tag, BLOCK, mul)
+    a.label("wr_st_dend" + tag)
 
 
 def _l_to_r(a: _Asm) -> None:
@@ -564,12 +584,164 @@ def program() -> str:
     a.e("I7 = I6;")
     a.e("I6 = DM(0, I6);")
     a.lines.append("")
+    _comb(a)
     _mid_hook(a)
     _pan_hook(a)
     _pre_hook(a)
     _sum_hooks(a)
     a.lines += [".wr_stereo..end:"]
     return "\n".join(a.lines) + "\n"
+
+
+def _comb_words(a: _Asm, i: int) -> None:
+    """I<i> = the voice's own comb words (R4 as called + COMB_WORDS). Clobbers R12, R13."""
+    a.e(f"R13 = DM({SAVE_IN + 4 * 4:#x});", "R4 as called")
+    a.e(f"R12 = {COMB_WORDS:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e(f"I{i} = R13;")
+
+
+def _comb_slot(a: _Asm, off: int, i: int) -> None:
+    """I<i> = RST + OFF + SLOT x SLOT_STRIDE (CRST_OFF: R's two comb words; CLP_OFF: L's as its last
+    call left them). Clobbers R12, R13."""
+    a.e(f"R0 = {off:#x};")
+    a.e(f"DM({CUROFF:#x}) = R0;")
+    _state_copy(a, RST, i)
+
+
+def _comb_mix(a: _Asm, tag: str) -> None:
+    """stock's mix after the comb (sw 0x1c9c12..0x1c9c44, its path for a 32-sample block) on I1 (the
+    comb's buffer) and I3 (the block) into I4: out = wet x comb + dry x block, each gain a ramp read
+    from the voice's words at I0 (as the body called the comb): wet from DM(0, I0) by DM(2, I0), dry
+    from DM(7, I0) by DM(9, I0), each step added after the sample, in stock's operand order. Clobbers
+    R0..R5, R12, R15, I0."""
+    a.e(f"I0 = DM({SAVE_IN + 4 * 16:#x});", "I0 as called")
+    a.e("R0 = DM(9, I0);", "dry step")
+    a.e("R1 = DM(7, I0);", "dry gain")
+    a.e("R2 = DM(0, I0);", "wet gain")
+    a.e("R12 = DM(2, I0);", "wet step")
+
+    def one():
+        a.e("R4 = DM(I1, M6);", "comb")
+        a.e("F4 = F2 * F4;")
+        a.e("R3 = DM(I3, M6);", "block")
+        a.e("F3 = F1 * F3;")
+        a.e("F5 = F4 + F3;")
+        a.e("DM(I4, M6) = R5;")
+        a.e("F2 = F12 + F2;")
+        a.e("F1 = F0 + F1;")
+    _loop(a, f"wr_st_cmix{tag}", BLOCK, one)
+
+
+def _comb(a: _Asm) -> None:
+    """the comb filters' wrapper (wr_st_comb, at COMB_SITE): L's call as stock's; for a stereo
+    voice, R's call on R's two comb words, R's block and RCOMB, then the body's mix on R's block,
+    and L's mix (as the body is about to do it) into LLAST for the next wrapper's check"""
+    T = f"{COMB_TARGET:#x}"
+    a.label("wr_st_comb")
+    a.e(f"R0 = DM({ANY:#x});", "stereo slots in use")
+    a.e("R0 = PASS R0;")
+    a.jump_abs("EQ", COMB_TARGET, "none: the comb, as stock")
+    for s in range(SLOTS):
+        a.e(f"R0 = DM({laddr(s, 0):#x});", f"slot {s} in use?")
+        a.e("R0 = PASS R0;")
+        a.jump("EQ", f"wr_st_cn{s}")
+        a.e(f"R0 = DM({VOICE + 4 * s:#x});", f"slot {s}'s voice")
+        a.e(f"R1 = {COMB_STRIDE:#x};")
+        a.e("R0 = R0 * R1 (SSI);")
+        a.e(f"R1 = {COMB_BASE:#x};")
+        a.e("R1 = R4 - R1;")
+        a.e("COMP(R1, R0);")
+        a.jump("EQ", f"wr_st_cs{s}")
+        a.label(f"wr_st_cn{s}")
+    a.jump_abs("", COMB_TARGET, "a mono voice: the comb, as stock")
+    for s in range(SLOTS):
+        a.label(f"wr_st_cs{s}")
+        a.e(f"R1 = {s};")
+        a.jump("", "wr_st_cc")
+    a.label("wr_st_cc")
+    a.e(f"DM({SLOT:#x}) = R1;")
+    a.save(SAVE_IN)
+    a.e(f"R0 = {COMB_K:#x};")
+    a.e(f"DM({CURK:#x}) = R0;")
+    for at, lab in ((CURTL, "wr_st_ccl"), (CURTR, "wr_st_ccr")):
+        a.lines.append("      R0 = 0x0;".ljust(40) + f"// return address - 1: {lab}. - 1")
+        a.e(f"DM({at:#x}) = R0;")
+    _mono(a, "wr_st_cpass")                        # R is L already this block: stock's call only
+    # CPRE = L's two words before its call
+    _comb_words(a, 1)
+    _set(a, 3, CPRE)
+    _copy(a, "wr_st_cpre", 2)
+    _detect(a, 8, "c")                              # L's block (R8) since the last wrapper
+    a.restore(SAVE_IN)
+    _push_and_go(a, CURTL)
+    a.label("wr_st_cgl")
+    a.e(f"I7 = DM({SAVE_I7:#x});", "the copies off")
+    a.save(SAVE_OUT)
+    _mono(a, "wr_st_cout")                         # an unrecognised change before the comb: R is L
+    # R's two words follow L's where something else than the comb changed them (a new note)
+    _comb_slot(a, CLP_OFF, 3)
+    _comb_slot(a, CRST_OFF, 4)
+    _set(a, 1, CPRE)
+
+    def sync():
+        a.e("R0 = DM(I1, M6);", "CPRE")
+        a.e("R1 = DM(I3, M6);", "CLP")
+        a.e("COMP(R0, R1);")
+        a.jump("EQ", "wr_st_ckeep")
+        a.e("DM(I4, M6) = R0;", "changed by another: follow L")
+        a.jump("", "wr_st_cnext")
+        a.label("wr_st_ckeep")
+        a.e("R2 = DM(I4, M6);", "R's own: kept (the read moves I4 on)")
+        a.label("wr_st_cnext")
+    _loop(a, "wr_st_csync", 2, sync)
+    _comb_words(a, 1)                              # CLP = L's two words as its call left them
+    _comb_slot(a, CLP_OFF, 3)
+    _copy(a, "wr_st_clp", 2)
+    _comb_slot(a, CRST_OFF, 1)                     # R's two words into the voice's place
+    _comb_words(a, 3)
+    _copy(a, "wr_st_crin", 2)
+    a.restore(SAVE_IN)                             # R's call: R's block in, RCOMB out
+    _rblk_to_i3(a)
+    a.e("R8 = PASS R13;", "R's block")
+    a.e(f"R12 = {RCOMB:#x};", "R's comb buffer")
+    a.e(f"I3 = DM({SAVE_IN + 4 * 18:#x});")
+    _push_and_go(a, CURTR)
+    a.label("wr_st_cgr")
+    a.e(f"I7 = DM({SAVE_I7:#x});", "the copies off")
+    _comb_words(a, 1)                              # R's two words back to CRST, L's back in place
+    _comb_slot(a, CRST_OFF, 3)
+    _copy(a, "wr_st_crout", 2)
+    _comb_slot(a, CLP_OFF, 1)
+    _comb_words(a, 3)
+    _copy(a, "wr_st_clback", 2)
+    _set(a, 1, RCOMB)                              # R's mix, in place on R's block
+    _rblk_to_i3(a)
+    a.e("I4 = I3;")
+    _comb_mix(a, "r")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "L's mix, as the body is about to do it, into LLAST")
+    a.e("I1 = R0;")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 8:#x});")
+    a.e("I3 = R0;")
+    _slot_base(a, LLAST, 4, 7)
+    _comb_mix(a, "l")
+    a.label("wr_st_cout")
+    a.restore(SAVE_OUT)
+    a.e("I12 = DM(-1, I6);", "back to the body: the comb's own return")
+    a.e("JUMP (M14, I12) (DB);")
+    a.e("I7 = I6;")
+    a.e("I6 = DM(0, I6);")
+    a.label("wr_st_cpass")
+    a.restore(SAVE_IN)
+    a.jump_abs("", COMB_TARGET, "R is L this block: the comb, as stock")
+    for lab, back in (("wr_st_ccl", "wr_st_cgl"), ("wr_st_ccr", "wr_st_cgr")):
+        a.label(lab)
+        a.e(f"CJUMP {T} (DB);")
+        a.e("DM(I7, M7) = R2;")
+        a.lines.append("      DM(I7, M7) = 0x0;".ljust(40) + f"// return address - 1: {lab}_b. - 1")
+        a.label(f"{lab}_b")
+        a.jump("", back)
+    a.lines.append("")
 
 
 def _slot_base(a: _Asm, base: int, i: int, shift: int = 10) -> None:

@@ -428,8 +428,8 @@ def stereo_jumps() -> list[tuple[int, bytes, bytes]]:
     spec = _code()
     out = []
     jumps = spec["stereo_jumps"]
-    if len(jumps) != len(ST.SITES) + 4:
-        raise DspError("the stereo jumps are not the stage calls and the three hooks")
+    if len(jumps) != len(ST.SITES) + 5:
+        raise DspError("the stereo jumps are not the stage calls, the four hooks and the comb's call")
     for (site, k), j in zip(ST.SITES, jumps, strict=False):
         target = ST.STAGES[k][1]
         stock = sharc_object.load_bytes(bytes.fromhex(f"180400{target:06x}"))
@@ -440,11 +440,18 @@ def stereo_jumps() -> list[tuple[int, bytes, bytes]]:
     # stage 4: the sum hook displaces one 48-bit load (the hook performs it)
     for (site, stock_hex), j in zip(((ST.MID_SITE, "010f804f0000"), (ST.SUM_PRE_SITE, "040f3a418e06"),
                                      (ST.SUM_POST_SITE, "120f250068b7"), (ST.PAN_SITE, "221420000000")),
-                                    jumps[len(ST.SITES):], strict=True):
+                                    jumps[len(ST.SITES):len(ST.SITES) + 4], strict=True):
         ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
         if int(j["at_sw"], 16) != site or len(ours) != 6:
             raise DspError(f"the stereo sum hook for sw {site:#x} is not one JUMP there")
         out.append((site, bytes.fromhex(stock_hex), ours))
+    # v0.84-t7: the comb filters' call (sw 0x1c9c08) to their own wrapper
+    j = jumps[len(ST.SITES) + 4]
+    stock = sharc_object.load_bytes(bytes.fromhex(f"180400{ST.COMB_TARGET:06x}"))
+    ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
+    if int(j["at_sw"], 16) != ST.COMB_SITE or len(ours) != len(stock):
+        raise DspError(f"the stereo jump for sw {ST.COMB_SITE:#x} is not one CJUMP there")
+    out.append((ST.COMB_SITE, stock, ours))
     return out
 
 
