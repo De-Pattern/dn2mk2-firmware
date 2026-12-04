@@ -1940,6 +1940,7 @@ def main() -> int:
     uc = machine.uc
     calls: dict[str, dict] = {}
     writes, frames, shots, mems, calls_made = [], {}, {}, {}, []
+    marks = {}                        # v0.85: mark: steps' values, by address
     untils = []                       # v0.85: until: steps, each {va, want, took, ok}
     built, counted = {"n": 0}, {"n": 0}
 
@@ -2491,7 +2492,32 @@ def main() -> int:
             while not ok and took < limit:
                 took += panel.settle(250_000) or 250_000
                 ok = machine.read(A(int(va, 0)), n_) == want_
-            untils.append({"va": va, "want": want, "took": took, "ok": ok})
+            # QA (2026-12-04): and it stays there for 2 M more (a key taken twice moves it on)
+            held = ok and (panel.settle(2_000_000) is not None) and machine.read(A(int(va, 0)), n_) == want_
+            untils.append({"va": va, "want": want, "took": took, "ok": ok and held, "held": held})
+        elif step.startswith("mark:"):
+            # v0.85: the value at VA before a key, for change: (a key's own step already runs the
+            # emulator, so a value read after it may already be the key's result)
+            _, va, n = step.split(":")
+            marks[va] = machine.read(A(int(va, 0)), int(n, 0))
+        elif step.startswith("change:"):
+            # v0.85: run until the value at VA is not what its mark: step read before the key (a key whose
+            # result is not known in advance: an arrow at the list's edge), up to MAXM million; then
+            # it must stay at its new value for 2 M more
+            _, va, n, maxm = step.split(":")
+            n_, limit = int(n, 0), int(float(maxm) * 1_000_000)
+            was = marks.pop(va, None)
+            if was is None:
+                untils.append({"va": va, "want": "!mark", "took": 0, "ok": False, "held": False})
+                continue
+            took, now = 0, was
+            while now == was and took < limit:
+                took += panel.settle(250_000) or 250_000
+                now = machine.read(A(int(va, 0)), n_)
+            ok = now != was
+            held = ok and (panel.settle(2_000_000) is not None) and machine.read(A(int(va, 0)), n_) == now
+            untils.append({"va": va, "want": "!" + was.hex(), "got": now.hex(), "took": took,
+                           "ok": ok and held, "held": held})
         elif step.startswith("mem:"):
             _, va, n = step.split(":")
             # a second read of the same address keeps the first: key it by its order
