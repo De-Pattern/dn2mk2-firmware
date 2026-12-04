@@ -2136,6 +2136,27 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 print(f"        track {t}: half L == mono L {tbv(pr['half'], t, 0) == tbv(pr['mono'], t, 0)}, half R == mono_r R "
                       f"{tbv(pr['half'], t, 32) == tbv(pr['mono_r'], t, 32)}, half R == mono R {tbv(pr['half'], t, 32) == tbv(pr['mono'], t, 32)}", flush=True)
         return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
+    if os.environ.get("ST_COMB"):           # a development probe (v0.84-t7): one comb type's runs alone
+        cf, cv = (int(x) for x in os.environ["ST_COMB"].split(","))
+        flt_ = lambda w: struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]   # noqa: E731
+        pr = {"cmono": run(mono(kpcm), SM.FMT_I16, cf, busy=cv), "cmonor": run(mono(rpcm), SM.FMT_I16, cf, busy=cv),
+              "chalf": run(st(kpcm, rpcm), SM.FMT_I16S, cf, busy=cv), "clonly": run(st(kpcm, [0] * len(kpcm)), SM.FMT_I16S, cf, busy=cv)}
+        for k, r in pr.items():
+            print(f"      comb {k}: ok={r['ok']} odd={r.get('odd')} blocks={len(r.get('tb', []))}", flush=True)
+        for bi in range(len(pr["chalf"].get("tb", []))):
+            h, m_, mr, lo = (pr[k]["tb"][bi] for k in ("chalf", "cmono", "cmonor", "clonly"))
+            dl = [i for i in range(32) if h[i] != m_[i]]
+            dr = [i for i in range(32) if h[32 + i] != mr[32 + i]]
+            sh, sr = pr["chalf"]["sbuf"][bi], pr["cmonor"]["sbuf"][bi]
+            print(f"        block {bi}: voice {cv} stereo buffer R != mono_r R at {[i for i in range(32) if sh[cv * 64 + 32 + i] != sr[cv * 64 + 32 + i]][:6]}, "
+                  f"L != mono_r L (mono_r's own L) {sum(1 for i in range(32) if sh[cv * 64 + i] != pr['cmono']['sbuf'][bi][cv * 64 + i])}", flush=True)
+            print(f"        block {bi}: half L != mono L at {dl[:6]} ({len(dl)}), half R != mono_r R at {dr[:6]} ({len(dr)}); "
+                  f"lonly L == mono L {lo[:32] == m_[:32]}, lonly R == mono R {lo[32:64] == m_[32:64]}", flush=True)
+            if dr:
+                i = dr[0]
+                print(f"          R[{i}]: half {flt_(h[32 + i]):.7g} mono_r {flt_(mr[32 + i]):.7g} mono {flt_(m_[32 + i]):.7g}; "
+                      f"L[{i}] half {flt_(h[i]):.7g} mono {flt_(m_[i]):.7g}", flush=True)
+        return {"ok": False, "checks": {"probe": False}, "numbers": {}, "runs": {}}
     if os.environ.get("ST_PROBE"):          # a development probe: the busy runs alone, their voices
         busy = int(os.environ["ST_PROBE"])
         pr = {"mono": run(mono(kpcm), SM.FMT_I16, busy=busy), "half": run(st(kpcm, rpcm), SM.FMT_I16S, busy=busy),
@@ -2290,7 +2311,7 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
     # silent: L halves exact, track 0's R half differs from mono's (R's comb is live); on voice 0 and
     # on a high voice (the comb state's stride per voice)
     comb_types = [cf for cf, nm in enumerate(FR.FILTER_NAMES) if nm.startswith("Comb")]
-    comb_voices = [0, 9]
+    comb_voices = [0, 8]                 # (the records this runner carries to the pan stage: 0, 4, 8, 12)
     for cf in comb_types:
         for cv in comb_voices:
             runs[f"cmono_f{cf}_v{cv}"] = run(mono(kpcm), SM.FMT_I16, cf, busy=cv)
@@ -2341,14 +2362,21 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
     def comb_ok(cf, cv):
+        """voice CV's stereo buffer after the pan stage (the main bus's and the sends' source): R = -L/2
+        gives its L side the mono L run's and its R side the mono R run's, bit for bit, every block; the
+        track buffers' L halves exact. (The track buffers' R halves are g R - g L + g L, exact only to
+        rounding: the sum hook's design, so they are not compared to the R run.) R silent: L sides and
+        L halves exact, track 0's R half unlike mono's. No ODD."""
         cm, cr, ch, cl = (runs[f"{k}_f{cf}_v{cv}"] for k in ("cmono", "cmonor", "chalf", "clonly"))
-        if not all(r["ok"] for r in (cm, cr, ch, cl)) or not (len(cm["tb"]) == len(cr["tb"]) == len(ch["tb"]) == len(cl["tb"]) == blocks):
+        if not all(r["ok"] for r in (cm, cr, ch, cl)) or not all(len(r["tb"]) == len(r["sbuf"]) == blocks for r in (cm, cr, ch, cl)):
             return False
+        side = lambda r, lo_: [w[cv * 64 + lo_ + i] for w in r["sbuf"] for i in range(32)]                  # noqa: E731
         halves = lambda tb, lo_: [w[t * 64 + lo_ + i] for w in tb for t in range(16) for i in range(32)]   # noqa: E731
-        return (halves(ch["tb"], 0) == halves(cm["tb"], 0) and halves(ch["tb"], 32) == halves(cr["tb"], 32)
-                and halves(cr["tb"], 32) != halves(cm["tb"], 32) and not ch["odd"] and not cl["odd"]
-                and halves(cl["tb"], 0) == halves(cm["tb"], 0)
-                and [w[32 + i] for w in cl["tb"] for i in range(32)] != [w[32 + i] for w in cm["tb"] for i in range(32)])
+        return (side(ch, 0) == side(cm, 0) and side(ch, 32) == side(cr, 32) and side(cr, 32) != side(cm, 32)
+                and any(side(ch, 32)) and halves(ch["tb"], 0) == halves(cm["tb"], 0)
+                and side(cl, 0) == side(cm, 0) and halves(cl["tb"], 0) == halves(cm["tb"], 0)
+                and [w[32 + i] for w in cl["tb"] for i in range(32)] != [w[32 + i] for w in cm["tb"] for i in range(32)]
+                and not ch["odd"] and not cl["odd"])
     n["comb"] = {f"f{cf}_v{cv}": comb_ok(cf, cv) for cf in comb_types for cv in comb_voices}
     pv_where = {}
 
@@ -2457,9 +2485,10 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             and all(len(runs[b]["tb"]) == blocks and runs[b]["tb"] == runs[a]["tb"]
                        and runs[b]["buffer_bits"] == runs[a]["buffer_bits"] for a, b in pairs)
             and all(not runs[b]["odd"] for a, b in pairs),
-        "stereo (v0.84-t7): each comb filter in stereo, on voice 0 and voice 9: R = -L/2 gives every track's L "
-        "half the mono L run's and R half the mono R run's, bit for bit, every block, no ODD; R silent leaves "
-        "every L half exact and track 0's R half differs from mono's (R's comb is live)":
+        "stereo (v0.84-t7): each comb filter in stereo, on voices 0 and 8 (the comb state's stride): R = -L/2 "
+        "gives the voice's stereo buffer (after the pan stage) its L side the mono L run's and its R side the mono R "
+        "run's, bit for bit, every block, and every track's L half exact; R silent leaves the L side and L halves "
+        "exact and track 0's R half unlike mono's (R's comb is live); no ODD":
             ok and bool(comb_types) and all(comb_ok(cf, cv) for cf in comb_types for cv in comb_voices),
         "stereo: R silent leaves every track's L half the mono run's; track 0's R half differs (R's path is live)":
             ok and lh(lo["tb"]) == lh(m["tb"]) and n["lonly_r_half_words_differing"] > 0,

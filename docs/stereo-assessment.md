@@ -640,7 +640,12 @@ and v0.86's sample tables (0x200a9400..0x200ab000) sit in that room. Code and da
 0x20098400..0x2009fd80: inside the range proven on units (0x20088400..0x200b0000), 64 KB clear of the
 stock image (dsp._check_l2), used by nothing else. So stereo and LEAN can be merged.
 
-**Runner checks** (`--steps stereo`, added): no ODD on any filter type; for each comb type, on voice 0
-and voice 9: R = -L/2 gives every track's L half the mono L run's and R half the mono R run's, bit
-for bit, every block; R silent leaves the L halves exact and track 0's R half unlike mono's.
+**Runner checks** (`--steps stereo`, added): no ODD on any filter type; for each comb type, on voices 0
+and 8 (the records this runner carries to the pan stage; 8 checks the stride): R = -L/2 gives the
+voice's stereo buffer after the pan stage (the main bus's and the sends' source) its L side the mono L
+run's and its R side the mono R run's, bit for bit, every block, and every track's L half exact; R
+silent leaves the L side and the L halves exact and track 0's R half unlike mono's. (The track
+buffers' R halves are not compared with the R run: the sum hook adds g R - g L to stock's g L, exact
+only to rounding, by design; a first version of the check that compared them failed on that alone,
+by one bit in some samples, while the stereo buffer was exact.)
 `gate_hwrules.py` now also covers stereo.asm and a window round each of its patched call sites.
