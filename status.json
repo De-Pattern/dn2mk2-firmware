@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-04T01:17:41+00:00",
+ "updated": "2026-12-04T01:19:49+00:00",
  "note": "Gating on the owner's laptop runner (v0.84, source f857324).",
  "gates": [
   {
    "label": "v0.84 \u00b7 full gate (laptop)",
-   "done": 29,
+   "done": 31,
    "total": 75,
-   "frac": 0.387,
+   "frac": 0.413,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "PLAY two detents a choice (ColdFire): PLAY: one detent keeps FWD, the second moves on (two a choice); M",
-    "stock questions and held keys (ColdFire): a stock question's YES is the question's; TRIG + YES is stock",
     "nothing of ours over a stock dialog (ColdFire): with the RECORDER open, a stock question is drawn exact",
-    "stock's pop-up over our pages (ColdFire): KEYBOARD's pop-up over the RECORDER is drawn exactly as over "
+    "stock's pop-up over our pages (ColdFire): KEYBOARD's pop-up over the RECORDER is drawn exactly as over ",
+    "SLCE / LEN read-outs (ColdFire): SLCE and LEN each show their read-out in the title bar once a turn, ot",
+    "Monomachine start values (ColdFire): MACHINE SEL to SID: its eight controls at its own start (PULS, PW "
    ],
-   "log_written": "20:14"
+   "log_written": "20:19"
   }
  ]
 }
