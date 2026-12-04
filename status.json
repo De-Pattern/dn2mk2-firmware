@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-04T03:36:16+00:00",
+ "updated": "2026-12-04T03:38:22+00:00",
  "note": "Gating on the owner's laptop runner (v0.84, source f857324).",
  "gates": [
   {
    "label": "v0.84 \u00b7 full gate (laptop)",
-   "done": 55,
+   "done": 56,
    "total": 75,
-   "frac": 0.733,
+   "frac": 0.747,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks ",
     "the arp's offsets and the track's transpose in key: arpscale, degreetranspose (ColdFire): arp offsets m",
     "microtuning: KB SETUP's TUNE, the TUNING page, the frame's retune (ColdFire): tn_retune tunes only tune",
-    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds "
+    "microtuning: each project's tuning record (ColdFire): each project's tuning: written after two seconds ",
+    "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire): [MOD] + [FX] opens PERFORM a"
    ],
-   "log_written": "22:35"
+   "log_written": "22:38"
   }
  ]
 }
