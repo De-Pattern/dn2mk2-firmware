@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-04T02:32:27+00:00",
+ "updated": "2026-12-04T02:34:40+00:00",
  "note": "Gating on the owner's laptop runner (v0.84, source f857324).",
  "gates": [
   {
    "label": "v0.84 \u00b7 full gate (laptop)",
-   "done": 43,
+   "done": 44,
    "total": 75,
-   "frac": 0.573,
-   "status": "running: waverider_menu",
+   "frac": 0.587,
+   "status": "running: jump",
    "state": "run",
    "last": [
-    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
     "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
     "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued",
-    "+DRIVE AUTO-PREVIEW (ColdFire): AUTO-PREVIEW: ticked in the action menu, each sample the cursor lands o"
+    "+DRIVE AUTO-PREVIEW (ColdFire): AUTO-PREVIEW: ticked in the action menu, each sample the cursor lands o",
+    "+DRIVE keys and long names (ColdFire): held arrows repeat in the list and the action menu, FUNC + DOWN "
    ],
-   "log_written": "21:27"
+   "log_written": "21:34"
   }
  ]
 }
