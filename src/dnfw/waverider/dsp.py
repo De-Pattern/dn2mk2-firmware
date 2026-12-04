@@ -119,7 +119,11 @@ SMP_LINK_DM = SMP_STAGE_DM + 0x80            # the fast link's scratch, then its
 SMP_POOL_DDR = 0x84000000                    # the pool's directory, then its frames
 # v0.18: the DT2 reader's coefficients (dnfw.sampler.program.tables_bytes, from the owner's
 # DT2 image) in DDR; each voice's decimator (12 words) in L1, where Waverider's loop was
-SMP_TABLES_DDR = 0x81218000
+# v0.86 (LEAN): the DT2 reader's coefficients (256 x 6 + 4 + 1 floats, 6,164 B) in L2, not DDR: every
+# 96 kHz tick of every sample voice reads a row of six (and the decimator its four), 384+ DDR accesses
+# a voice a block (docs/dsp-cost.md); in the L2 room proven on units, after the main tap
+SMP_TABLES_L2 = 0x200A9400
+SMP_TABLES_BYTES = 0x1C00
 SMP_DEC_DM = SMP_LINK_DM + 0x500                        # 16 x 48 bytes, to 0x2e0080 (W2_RND_DM is 0x2e0100)
 # W2's random table (dnfw.waverider.live.rnd_table): Waverider is gone (v0.11), but
 # RESONATOR, CZ and GRAN read it here
@@ -341,8 +345,6 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
         # is loaded by a span.
         ("PERC's amp-modulation sine (SHFT's table, kept for AMD)", SHFT_TABLES_DDR, _perc_sine()),
         ("PERC tables", PERC_TABLES_DDR, _perc_tables()),
-        ("the DT2 sample reader's coefficients (from the owner's DT2 image; v0.18)", SMP_TABLES_DDR,
-         _smp_tables()),
         ("Machinedrum sine and tables (zeros: the DSP decodes them; v0.24)", MD_TABLES_DDR,
          bytes(_md_core().TABLE_LAYOUT[_md_core().SHIPPED][0])),
         # v0.26: what ships (the host's pitch table and zpack) comes over the fast link from
@@ -402,6 +404,11 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
                 bytes(MNM_DT_BYTES)))
     out.append(("the main mix's tap for the recorder's MAIN, in L2 (zeros; v0.37)", MAIN_TAP_L2,
                 bytes(MAIN_TAP_BYTES)))
+    tb = _smp_tables()
+    if len(tb) > SMP_TABLES_BYTES or SMP_TABLES_L2 < MAIN_TAP_L2 + MAIN_TAP_BYTES:
+        raise DspError(f"the DT2 reader's coefficients ({len(tb)} B) do not fit their L2 room")
+    out.append(("the DT2 sample reader's coefficients, in L2 (from the owner's DT2 image; v0.18; L2 since v0.86)",
+                SMP_TABLES_L2, tb))
     return out
 
 
