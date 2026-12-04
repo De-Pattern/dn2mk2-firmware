@@ -1673,13 +1673,14 @@ def main() -> int:
                         "wait:10", "press:17", "wait:2", "yes", "wait:2", "release:17", "wait:8",
                         "up", "wait:4", "yes", "wait:6", "yes", "wait:6"] + look_ + [              # 0: in INCOMING, off
                         "right", "wait:4"] + downs(6) + ["png:m1"] + tick(1) + ["wait:4", "png:m2"] + look_ + [  # 1: ticked
-                        mem(lay["smp_fb_menu"]), "no", "wait:6"] + look_ + [                         # 2: menu shut: row 0 plays
-                        "down", "wait:6"] + look_ + [                                               # 3: row 1
+                        mem(lay["smp_fb_menu"]), "no", f"until:{lay['smp_fb_menu']:#x}:4:00000000:30", "wait:4"] + look_ + [  # 2: menu shut: row 0 plays
+                        "down", f"until:{lay['smp_fb_cur']:#x}:4:00000001:30", "wait:4"] + look_ + [   # 3: row 1
                         "yes", "wait:6"] + look_                                                    # 4: YES (a tick) let go: plays on
                     aps += clk(100) + ["press:14", "wait:16"] + look_ + clk(700) + clk(850) + clk(1000) + look_   # 5, 6: held
                     aps += ["release:14", "wait:16"] + look_                                         # 7: let go: where it stopped
-                    aps += ["right", "wait:4"] + downs(6) + tick(0) + ["wait:4", "no", "wait:6"] + look_   # 8: unticked
-                    aps += ["up", "wait:6"] + look_                                                  # 9: a move: nothing
+                    aps += ["right", "wait:4"] + downs(6) + tick(0) + ["wait:4", "no",
+                            f"until:{lay['smp_fb_menu']:#x}:4:00000000:30", "wait:4"] + look_       # 8: unticked
+                    aps += [f"mark:{lay['smp_fb_cur']:#x}:4", "up", f"change:{lay['smp_fb_cur']:#x}:4:30", "wait:4"] + look_          # 9: a move: nothing
                     # (the emulator has no +Drive: the sector's write is asked, jmp_dirty; emu_jump's persist
                     # scenario reads and writes AUTO-PREVIEW's bit through a disk)
                     aps += ["wait:20"] + ([mem(lay["jmp_dirty"])] if "jmp_dirty" in lay else [])
@@ -1707,8 +1708,9 @@ def main() -> int:
                         on = [x >> 24 for x in on]          # (a byte: the word's first)
                         sh = r["screens"]
                         un = r.get("untils", [])
-                        facts = {"every DOWN in the menu moved it one row, and YES set and cleared the tick "
-                                 "(14 keys, each taken within 30 M)": len(un) == 14 and all(u["ok"] for u in un),
+                        facts = {"every key with a known result taken once, within 30 M, and held there (the 12 "
+                                 "DOWNs in the menu, YES's tick set and cleared, NO twice, DOWN and UP in the list)":
+                                 len(un) == 18 and all(u["ok"] for u in un),
                                  "off: nothing plays in the list": on[0] == 0 and st[0] == 0,
                                  "the menu's seventh row, YES: ticked, the menu still up": on[1] == 1 and st[1] == 0
                                  and int(m[hex(lay["smp_fb_menu"])], 16) == 1,
@@ -1725,8 +1727,10 @@ def main() -> int:
                         if "jmp_dirty" in lay:
                             facts["the setting asked to be written to the settings sector"] = col(lay["jmp_dirty"])[0] >> 24 == 1
                         good = all(facts.values())
+                        took_ = max((u["took"] for u in un), default=0)
                         return good, ("AUTO-PREVIEW: ticked in the action menu, each sample the cursor lands on plays "
-                                      "at once; a held arrow plays only where it stops; unticked, nothing"
+                                      f"at once; a held arrow plays only where it stops; unticked, nothing (18 keys, the "
+                                      f"slowest taken in {took_ / 1e6:.2f} M)"
                                       if good else f"{facts} on={on} starts={st} pv={pv} cur={cu} untils={[(u['want'], u['took'], u['ok']) for u in un]}")
                     later("autopv", "+DRIVE AUTO-PREVIEW (ColdFire)", "+DRIVE AUTO-PREVIEW (ColdFire)",
                           [ap_cmd, sorted(EMU_ENV.items())], ap_body)
