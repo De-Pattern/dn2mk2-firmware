@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
 | v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
 | v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
 | v0.80 | 2026-12-02 | **Preview** (AUTO-PREVIEW in the +DRIVE browser's action menu, as the DT2's; SLCE / LEN read-outs "Slice Select=7" / "Slice Length=1" in the title bar; the KB Octave and every stock pop-up now shown over the mod's pages) | `builds/v0.80-PREVIEW/` | yes |
@@ -125,6 +126,36 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
+
+`DN2mod_v0.84_LOADALL_OS1.11.syx`
+sha256 `78ec89f470b78df4b393fcd1f6d407ecac15bc39bf463b2ee352c52bf533ae8c`
+Gate: CLEARED TO FLASH, 2026-12-04 on the laptop runner (every step; the sample link's library run now asks for 20 samples at once and checks all 20 land in the pool, then that a full pool says POOL FULL once with how many were let go). Source: commit `f857324` (branch `v084`).
+
+v0.83 EXPORT, plus:
+
+**LOAD TO PROJECT takes every ticked sample.** Ticking more than 16 samples in the +DRIVE browser
+and choosing LOAD TO PROJECT loaded only the first 16 and quietly dropped the rest (a tester's
+report). It now loads all of them, one after another.
+
+**POOL FULL.** When the project's sample pool has no free slot or no room left, the title bar says
+**POOL FULL: n NOT LOADED** instead of nothing happening.
+
+**Tests**
+1. The regression check (top of this file).
+2. +DRIVE: tick 20 or more samples, RIGHT, LOAD TO PROJ: all of them appear in PROJECT RAM.
+3. A folder's row: LOAD TO PROJ: everything in it loads.
+4. With the pool nearly full, load more than fits: the title bar says POOL FULL and how many weren't
+   loaded; the rest are in the pool.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- VOICE SETUP still doesn't show a one-voice lock on a track whose machine was loaded before v0.78
+  (being looked into).
+- A FLEX take at GAIN 0 plays back quieter than its source (being fixed).
+- The +DRIVE and slice editor previews play a sample that isn't 48 kHz a little sharp (being fixed).
+- Everything listed for v0.83.
 
 ## v0.83 — EXPORT (save a project's samples to your computer and put them back)
 
