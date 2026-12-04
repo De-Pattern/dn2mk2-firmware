@@ -2389,11 +2389,21 @@ int smp_lib_slot_of(int k)
     const char *ln = smp_lib_name(k);
     stem7(ln, st);
     u32 fr = smp_lib_frames(k), rate = smp_lib_rate(k), fmt = (u32)smp_lib_fmt(k), sum = smp_lib_sum(k);
+    /* v0.85: which banks are live, once a call (smp_bank_live walks the reserved extents; it was
+     * asked twice for every slot of every bank, for every row the +DRIVE browser drew: a third of
+     * the browser's time). Nothing in this loop changes it */
+    u32 live = 0;
+    for (int b = 1; b < BANK_N; b++)
+        if (smp_bank_live(b))
+            live |= 1u << b;
     for (int s = 0; s < SMP_ALL; s++) {         /* v0.65: every bank's (A's below the recorder's) */
-        if (s < POOL_SLOTS ? s >= REC_FIRST : !g_ok(s))
+        if (s < POOL_SLOTS ? s >= REC_FIRST : (G_SLOT(s) >= 127u || !(live >> G_BANK(s) & 1u)))
             continue;
         const u8 *e = ENTRY(s);
-        if (smp_slot_empty(s) || le32(e + 4) != fr || le32(e + 8) != rate || le32(e + 12) != fmt)
+        /* the entry's frames, rate and format first; then smp_slot_empty's own test (dir_ok and g_ok
+         * hold here: dir_ok above, g_ok by the bank's bit) */
+        if (le32(e + 4) != fr || le32(e + 8) != rate || le32(e + 12) != fmt
+            || le32(e) < SMP_POOL_DDR + DATA_OFFSET || le32(e + 4) == 0)
             continue;
         /* v0.39: only the slot LOAD TO PROJECT filled from this very sample. v0.38 went by the
          * frames and the names alone, and a pack's samples of one length (one tempo's loops,
