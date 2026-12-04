@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04T02:34:40+00:00",
+ "updated": "2026-12-04T02:36:46+00:00",
  "note": "Gating on the owner's laptop runner (v0.84, source f857324).",
  "gates": [
   {
@@ -15,7 +15,7 @@
     "+DRIVE AUTO-PREVIEW (ColdFire): AUTO-PREVIEW: ticked in the action menu, each sample the cursor lands o",
     "+DRIVE keys and long names (ColdFire): held arrows repeat in the list and the action menu, FUNC + DOWN "
    ],
-   "log_written": "21:34"
+   "log_written": "21:36"
   }
  ]
 }
