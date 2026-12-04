@@ -26,6 +26,7 @@ The timers are claimed through digikit's `restore_timers`, never constructed:
 
 from __future__ import annotations
 
+import os
 import pathlib
 
 TAP = 2_000_000                     # well inside the hold threshold
@@ -87,7 +88,10 @@ class Panel:
         while done < instructions:
             budget = min(CHUNK, instructions - done)
             self.m.pc, ran, _stop = longrun.spin(self.m.m, self.m.pc, budget,
-                                                 pits=self.timers, fast=True, async_events=self.events)
+                                                 # EMU_EXACT=1: a diagnostic (QA, 2026-12-04): every
+                                                 # instruction counted, ~7.6x slower; the gate never sets it
+                                                 pits=self.timers, fast=os.environ.get("EMU_EXACT") != "1",
+                                                 async_events=self.events)
             done += ran
             if ran == 0:
                 break
