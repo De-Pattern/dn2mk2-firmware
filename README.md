@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
 | v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
 | v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
 | v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
@@ -126,6 +127,43 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.86 — LEAN (lighter sample voices; FLEX recorder trigs as on the Octatrack)
+
+`DN2mod_v0.86_LEAN_OS1.11.syx`
+sha256 `280b03a9ce09aacc4a0dd6ba77398ab366a7d865ac498e070a179c6b864f60e8`
+Gate: CLEARED TO FLASH, 2026-12-05 on the laptop runner (every step; new: the SHARC runner's smpcost part holds the sample voices' cost; flexcore's Octatrack one-shot and restart checks). Source: commit `032c0b34` (branch `v086`).
+
+v0.85 TRUEPITCH, plus:
+
+**Lighter sample voices.** ONESHOT, WERP, REPITCH, GRID and SLICE read their interpolation table from the
+DSP's fast memory instead of its slow memory: each sounding voice costs the DSP about 40 % less (measured in
+the DSP emulator, one voice: ~16,600 cycles a block down to ~9,900). More sample voices before the
+frame-time guard steps in, and more room beside heavy machines. The sound is bit for bit the same.
+
+**FLEX recorder trigs work as on the Octatrack.**
+- One-shot recorder trigs belong to the track: when one fires, every one-shot of that track is spent, in
+  every pattern, until YES YES on FLEX REC, a project change or a power cycle arms them again. (Before, only
+  the step that fired was spent, saved into the pattern, so it stayed spent after a power cycle and a second
+  one-shot on the track fired too.)
+- A recorder trig while its own buffer is recording starts the recording again from its step (before: BUSY).
+  A trig for another buffer while one records still shows BUSY (one recorder).
+
+**Tests**
+1. The regression check (top of this file).
+2. Many ONESHOT/GRID/SLICE voices (VOICES up, chords, several tracks) beside a heavy machine: fewer dropped
+   voices than v0.85 before the guard steps in; no clicks, no change in sound.
+3. FLEX: two one-shot recorder trigs on one track (steps 1 and 9), R.LEN 8: one take only; YES YES on FLEX
+   REC: they record once more.
+4. FLEX: a one-shot fired, then power cycle (or another project and back): armed again.
+5. FLEX: R.LEN 32, a recorder trig on steps 1 and 17: the take starts again at step 17 (no BUSY).
+6. FLEX: two FLEX tracks on different buffers, trigs on the same step: the lower track records, the other
+   shows BUSY.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- A FLEX take at GAIN 0 plays back quieter than its source (as v0.85).
+- Everything listed for v0.85.
 
 ## v0.85 — TRUEPITCH (previews at the sample's own pitch)
 
