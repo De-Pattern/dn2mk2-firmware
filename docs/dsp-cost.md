@@ -236,3 +236,8 @@ order with the same check: **12,287 a block** (-2,247, -15 %), every block, soun
 link, tdm and rec pass (SEND decodes through slots 14..15 as before). Left: the recorder input's meter (32
 frames a block, ~1,100), the sample machines' per-slot dispatch (~900), the Machinedrum slots' standing
 work (~2,000, machine-dependent).
+
+Then the recorder's source loop (32 frames a block, sounding or not): CHAN, SRC and GAIN were reloaded and
+branched on at every frame; now the two read places and three factors (each the old step's constant, or 1.0
+where it was skipped: x 1.0 is exact) are settled once a block, with post-modified pointers. **11,413 a block**
+(-874; -3,121 or -21 % from 14,534 in all). Runner steps rec, mainrec, flexlevel, recwhole, tdm and link pass.
