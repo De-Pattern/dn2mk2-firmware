@@ -241,3 +241,7 @@ and smoothly the way it does on the octatrack". Checked against the Octatrack's 
   step 1, nothing refused).
 - Not done (next): playing while recording (a note on the trig's step hears the take as it arrives,
   the Octatrack with SRC3 "-"); the Octatrack's STOP STOP re-arm.
+
+**Decided (owner, 2026-12-05): no double buffering.** FLEX keeps one buffer per slot. A note on the step of a
+recorder trig plays what the buffer holds as the take starts over it (with the rt_late delay, the old take's
+data at the head), as close to the Octatrack's internal-source case as one buffer allows.
