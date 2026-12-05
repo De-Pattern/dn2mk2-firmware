@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-05T12:57:32+00:00",
- "note": "Gating on the owner's laptop runner (v0.84-t7, source 2bda816).",
+ "updated": "2026-12-05T14:28:31+00:00",
+ "note": "Gating on the owner's laptop runner (v0.84-t7, source 5505cad).",
  "gates": [
   {
    "label": "v0.84-t7 \u00b7 full gate (laptop)",
-   "done": 41,
+   "done": 0,
    "total": 75,
-   "frac": 0.547,
-   "status": "running: machine_sweep",
+   "frac": 0.0,
+   "status": "running: setting up",
    "state": "run",
-   "last": [
-    "stock NAME screen: NO, and its fallback (ColdFire): the stock NAME screen opens on TRIM's YES and its N",
-    "SLICE menus and SLICES keys (ColdFire): menu, grid dialog and editor drawn; RIGHT picks slice 2, E move",
-    "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
-    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t"
-   ],
-   "log_written": "07:53"
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
