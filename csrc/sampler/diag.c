@@ -54,8 +54,17 @@ static u32 b8(int k) { return (w(9 + k / 4) >> (8 * (k & 3))) & 0xFFu; }        
 
 int dg_visible(void) { return dg_up; }
 
+/* 0.84-t7: off in builds for testers. A tester on t5 met it: FUNC held 0.6 s blacked out the
+ * screen with "DIAG 3/6 WAITING ASK 0 GOT 0", and its fetches take the link back while it shows.
+ * Build with -DDG_ENABLE=1 for the owner's unit only. */
+#ifndef DG_ENABLE
+#define DG_ENABLE 0
+#endif
+
 void dg_poll(void)
 {
+    if (!DG_ENABLE)
+        return;
     if (!smp_func_held) {
         if (dg_held) {
             dg_held = 0;
