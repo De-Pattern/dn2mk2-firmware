@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-05T21:54:39+00:00",
- "note": "Gating on the owner's laptop runner (v0.84-t8, source ba9598a).",
+ "updated": "2026-12-05T21:55:44+00:00",
+ "note": "Gating on the owner's laptop runner (v0.87, source 8fc3a16).",
  "gates": [
   {
-   "label": "v0.84-t8 \u00b7 full gate (laptop)",
-   "done": 43,
+   "label": "v0.87 \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 0.573,
-   "status": "running: waverider_menu",
+   "frac": 0.0,
+   "status": "running: setting up",
    "state": "run",
-   "last": [
-    "sample list, browser, playhead (ColdFire): the playhead drawn where the DSP says; v0.40: the newest not",
-    "MACHINE SEL columns, SYN held (ColdFire): MACHINE SEL: RIGHT from GRID shows the FLTR column from its t",
-    "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire): a power-on",
-    "+DRIVE browser (ColdFire): the two stores, +DRIVE's folders and samples, a tick, LOAD TO PROJECT queued"
-   ],
-   "log_written": "16:53"
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
