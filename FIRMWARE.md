@@ -34,6 +34,9 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
+| v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
+| v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
 | v0.80 | 2026-12-02 | **Preview** (AUTO-PREVIEW in the +DRIVE browser's action menu, as the DT2's; SLCE / LEN read-outs "Slice Select=7" / "Slice Length=1" in the title bar; the KB Octave and every stock pop-up now shown over the mod's pages) | `builds/v0.80-PREVIEW/` | yes |
 | v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
@@ -122,6 +125,119 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
+
+`DN2mod_v0.84_LOADALL_OS1.11.syx`
+sha256 `78ec89f470b78df4b393fcd1f6d407ecac15bc39bf463b2ee352c52bf533ae8c`
+Gate: CLEARED TO FLASH, 2026-12-04 on the laptop runner (every step; the sample link's library run now asks for 20 samples at once and checks all 20 land in the pool, then that a full pool says POOL FULL once with how many were let go). Source: commit `f857324` (branch `v084`).
+
+v0.83 EXPORT, plus:
+
+**LOAD TO PROJECT takes every ticked sample.** Ticking more than 16 samples in the +DRIVE browser
+and choosing LOAD TO PROJECT loaded only the first 16 and quietly dropped the rest (a tester's
+report). It now loads all of them, one after another.
+
+**POOL FULL.** When the project's sample pool has no free slot or no room left, the title bar says
+**POOL FULL: n NOT LOADED** instead of nothing happening.
+
+**Tests**
+1. The regression check (top of this file).
+2. +DRIVE: tick 20 or more samples, RIGHT, LOAD TO PROJ: all of them appear in PROJECT RAM.
+3. A folder's row: LOAD TO PROJ: everything in it loads.
+4. With the pool nearly full, load more than fits: the title bar says POOL FULL and how many weren't
+   loaded; the rest are in the pool.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- VOICE SETUP still doesn't show a one-voice lock on a track whose machine was loaded before v0.78
+  (being looked into).
+- A FLEX take at GAIN 0 plays back quieter than its source (being fixed).
+- The +DRIVE and slice editor previews play a sample that isn't 48 kHz a little sharp (being fixed).
+- Everything listed for v0.83.
+
+## v0.83 — EXPORT (save a project's samples to your computer and put them back)
+
+`DN2mod_v0.83_EXPORT_OS1.11.syx`
+sha256 `f965a78f72f6822611c3bc1232f0ea768affe5d5569132ca5106fd5b46cf325b`
+Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step; the sample link's save run now also reads the +Drive's pool image back at five places, across a sector's end and at the image's end, compares every byte with what the +Drive holds, refuses past the end, and writes nothing). Source: commit `ac6a4d0` (branch `v083`).
+
+v0.81 BOOTCHECK, plus (v0.82 NAMES was folded into this build rather than released on its own):
+
+**Whole names on the Sample Import page.** The page used to get only the first 24 letters of each
++Drive sample's and folder's name, so sample packs whose names share a long start ("CYMATICS - TRAP
+& 808S KICK 01", "... KICK 02") all looked the same there. With this build the page asks for the rest
+and shows each name whole (35 letters for a sample, 30 or 31 for a folder). The page works as before with older builds.
+
+**Save a project's samples.** Asked on Discord (as the Digitakt does). An Elektron Transfer project
+backup carries no samples, because the mod keeps a project's samples in its own part of the +Drive.
+Now, on the Sample Import page, open the **Project slots** tab and press **Save project's samples…**:
+the page reads the active project's samples back from the unit and saves one .zip: a WAV for each
+slot (mono or stereo, at its rate), and manifest.json with each slot's number, short and long name,
+folder and slice table. To put them back, drop that .zip on the left: every sample goes to the slot it
+came from, with its names, folder and slices; then **Send** (Replace all · choose each slot).
+Sample link 10.
+
+**Tests**
+1. The regression check (top of this file).
+2. A project with a few samples (one sliced, one with a long name, one in a folder): Save project's
+   samples…: a .zip with one WAV per slot and manifest.json. The WAVs play on the computer.
+3. A new project, drop that .zip on Sample Import, Send: the same samples in the same slots, the
+   long names, folders and slices as before.
+4. With an older build on the unit the button stays greyed out.
+5. Send a sample whose name is longer than 24 letters (and a folder of 25-30 letters) from Sample
+   Import, reconnect: the right-hand pane shows the whole names. The +DRIVE browser: names as before.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- Bank A's slots (SAMP 1-122) only; banks B-D aren't saved yet.
+- Reading back is about as fast as sending: a large project takes a few minutes.
+- Everything listed for v0.81.
+
+## v0.81 — BOOTCHECK (a read-out of what power-on restored, and the working project's save checked in the gate)
+
+`DN2mod_v0.81_BOOTCHECK_OS1.11.syx`
+sha256 `6daf3069d7ee671974bff706e5d3adb00ce1aeabd2678120cfa9c597942b152f`
+Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step, incl. the new mirror: every machine type through the Digitone's own save and restore of the working project, and a MACHINE SEL change reaching it, each with a control that must pass and one that must fail; and DIRECT JUMP's new boot run: the power-on record read and shown by PTN + FUNC + NO). Source: commit `5dd1450` (branch `v081`).
+
+v0.80 PREVIEW, plus:
+
+**The power-on record.** A tester's project came back from a power cycle with every machine on FM
+TONE while its patterns were fine. The Digitone doesn't restore your working project from the
++Drive at power-on: it keeps a copy in memory and writes it to internal flash when the power goes,
+and reads that back when you switch on. Nothing of the mod's is on that path (docs/poweron-restore.md),
+but the next time it happens we want to know which way it went. Straight after power-on, hold
+**PTN**, then press **FUNC + NO**: the title bar shows
+
+    BOOT B0 F4 R0 H0 K12
+
+- **B**: which of the two flash copies it read (0 or 1; -1 none),
+- **F**: the Digitone's own boot flags,
+- **R**: 1 if the copy was refused and an empty project made instead,
+- **H**: 1 if a copy's header was rejected,
+- **K**: how many kits hold any machine other than FM TONE.
+
+It only reads; it changes nothing. If your machines ever come back as FM TONE, a photo of this
+straight after power-on is what to send.
+
+**Tests**
+1. The regression check (top of this file).
+2. Power on, hold PTN, press FUNC + NO: BOOT ... shows in the title bar. Release: the PTN menu as before.
+3. FUNC + NO without PTN: as before (nothing new).
+4. PTN + YES / PTN + NO still set DIRECT JUMP on and off.
+5. Make a project with a few machines of the mod's on several tracks, change one track's machine,
+   wait a few seconds, power off and on: the machines are as you left them, and K counts those kits.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- If a power cut happens while the Digitone writes its working copy, stock firmware can come back
+  with old kits under new patterns; this build doesn't change that, it shows it (BOOT ... R0 with K
+  lower than the kits you used). SAVE PROJECT keeps a copy on the +Drive that this doesn't touch.
+- A FLEX take at GAIN 0 plays back quieter than its source (a tester, 2026-12-02; the gate's
+  older emulator read it as level). Being fixed.
+- The +DRIVE and slice editor previews play a sample that isn't 48 kHz at 48 kHz (a 44.1 kHz
+  sample about a semitone and a half high); on a track it plays at its own pitch. Being fixed.
+- Everything listed for v0.80.
 
 ## v0.80 — PREVIEW (AUTO-PREVIEW in +DRIVE; SLCE / LEN read-outs; stock pop-ups over the mod's pages)
 
