@@ -251,6 +251,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("thres", "THRES on both processors (coupled)"),
        ("flex", "FLEX: a recorder trig's take played by a note, on both processors (coupled)"),
        ("flexplay", "FLEX buffers played by a ONESHOT track, on both processors (coupled)"),
+       ("flexrestart", "FLEX: a recorder trig restarts the running take, on both processors (coupled)"),
        ("flexlag", "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
@@ -3482,6 +3483,29 @@ def main() -> int:
             later("flexplay", "FLEX buffers played by a ONESHOT track, on both processors (coupled)",
                   "FLEX buffers played by a ONESHOT track, on both processors (coupled)",
                   [fp_cmd, sorted(EMU_ENV.items())], fp_body)
+
+        # v0.87 (QA E, 2026-12-05; the Octatrack's way, flex-ot): trigs on steps 1 and 2, R.LEN 2: the
+        # second starts the running take again; the DSP records on through it and the take is the
+        # input from the restart, whole (emu_coupled_flex.py --restart, R1..R4). Its first run found
+        # the status bug (rec_rt_take lost to another command's echo: the restart refused as a manual
+        # take's turn, R1); rt_buf_live fixed it
+        if "rt_trig" in lay:                                     # every build with FLEX
+            fr_js = work / "flexrestart.json"
+            fr_cmd = [a.coupled_py, "-u", "scripts/emu_coupled_flex.py", "--build", a.build, "--stock", a.stock,
+                      "--snapshot", snap, "--restart", "--json", fr_js]
+
+            def fr_body(tdir):
+                rc, out = run("flexrestart coupled", fr_cmd, logs, env=EMU_ENV, trace=tdir)
+                last = out.strip().splitlines()[-1] if out.strip() else ""
+                if rc != 0 or not last.startswith("PASS"):
+                    return False, out[-900:]
+                return True, ("on the ColdFire and the DSP together: a recorder trig into the running take "
+                              "starts it again (none refused), the DSP records on through it and stops once, "
+                              "the entry holds the restarted take's R.LEN, and the take is the input from the "
+                              "restart, its start and end at one lag")
+            later("flexrestart", "FLEX: a recorder trig restarts the running take, on both processors (coupled)",
+                  "FLEX: a recorder trig restarts the running take, on both processors (coupled)",
+                  [fr_cmd, sorted(EMU_ENV.items())], fr_body)
 
         # v0.76 (Dubmaster: FLEX takes a tick late on playback): SRC IN fed a known noise, a fresh
         # note on track 1's step 2 and a recorder trig on the same step, the pattern playing (a step

@@ -399,6 +399,16 @@ int rt_clear(u32 b)
     return 1;
 }
 
+/* v0.87 (the coupled restart check, 2026-12-05): whether a buffer take this side started is still
+ * running (rec.c). The DSP's status echoes the last command it took, of any kind: once the link
+ * sends another (sample, preview, table) while a buffer take records, the echo loses the buffer
+ * bit (rec_rt_take), and the take read as a manual one -- refusing every trig as "a manual take's
+ * turn" and, at its end, saved over the last manual recording's slot */
+int rt_buf_live(void)
+{
+    return rt_cur >= 0 && (int)(FRAMES - rt_cur_end) < 0;
+}
+
 /* a manual take starts (rec.c, or a QREC take at its boundary): the recorder is its, so a
  * buffer take still running ends here; one waiting for QPLAY, cut short, is dropped (the
  * buffer plays what it played); one heard live (QPLAY OFF) keeps what it got */

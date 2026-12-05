@@ -698,7 +698,8 @@ void rec_poll(void)
         /* v0.41: the command the DSP last took was a REC trig's (bit 15 of the echo): its take
          * is a buffer's, not saved nor shown as this screen's (and our last command, sent
          * before it, was taken: the link is fine) */
-        rec_rt_take = (st[1] & 0x8000u) != 0;
+        extern int rt_buf_live(void);
+        rec_rt_take = (st[1] & 0x8000u) != 0 || ((rec_state == 1 || rec_state == 2) && rt_buf_live());
         if (rec_rt_take && sent_seq && rec_link == 0)
             rec_link = 1;
         rt_manual = (!rec_rt_take && (rec_state == 1 || rec_state == 2)) || rt_q_waiting();
@@ -716,10 +717,11 @@ void rec_poll(void)
             if (rec_taken >= 0) {
                 smp_save_recording(rec_taken, rec_off, rec_frames);
                 rec_saved_slot = rec_taken;
+                rec_taken = -1;                     /* v0.87: saved once; never again by another take's end */
                 if (rec_overlay) {                  /* NORMALIZING, then TRIM, as the DT2 */
                     rec_phase = PH_WORK;
                     work_at = FRAMES | 1u;
-                    trim_slot = rec_taken;
+                    trim_slot = rec_saved_slot;
                     trim_n = rec_frames;
                     trim_s = 0;
                     trim_e = rec_frames;

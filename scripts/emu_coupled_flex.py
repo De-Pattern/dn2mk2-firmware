@@ -532,8 +532,10 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     sequence number while the DSP records). R1 both fired, none refused; R2 the DSP recorded on through
     the restart and finished once, after it; R3 the entry holds two steps (the restarted take's
     length); R4 the take is the input from the restart (not from step 1), whole: its start and its end
-    match the input at one lag. Negative control: a build that refuses a trig into a running take (as
-    v0.49..v0.86 did, outside its last 6 frames) fails at R1."""
+    match the input at one lag. Negative controls, measured 2026-12-05: flex-ot at e6fe5579 (the DSP's
+    status echo decided whether a take was a buffer's; another command's echo mid-take made it a manual
+    one) fails at R1, the second trig refused "a manual take's turn" (why 2); v0.49..v0.86 refuse a trig
+    into a running take outright and fail at R1 too."""
     T = 1
     c.call(lay["sl_lock_set"], table, T, 0, 2, 1)
     c.call(lay["sl_lock_set"], table, T, 1, 2, 1)
@@ -543,7 +545,7 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     c.periods(40)                                                # rt_poll plans R.LEN 2
     fired0, ref0 = c.long(lay["rt_fired"]), c.long(lay["rt_refused"])
     tap(20)                                                      # PLAY
-    fires, rec = [], []
+    fires, rec, trace = [], [], []
     ended = None
     for n in range(900):
         if not c.period():
@@ -554,13 +556,16 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
         st = c.last_status[0]
         recording = st & 0xFF00 == 0x5A00 and st & 3 == 2
         rec.append(recording)
+        if n < 600 and (n % 8 == 0 or f > len(fires) - 1):
+            trace.append((c.blocks, f"{st:#06x}", f"{c.last_status[1]:#06x}", c.long(lay["rt_manual"]),
+                          c.long(lay["rt_refused"]) - ref0))
         if len(fires) >= 2 and not recording and any(rec):
             ended = c.blocks
             break
     tap(21)                                                      # STOP
     c.periods(4)
     refused = c.long(lay["rt_refused"]) - ref0
-    rep["numbers"]["restart"] = {"fires": fires, "ended": ended, "refused": refused, "why": c.long(lay["rt_why"])}
+    rep["numbers"]["restart"] = {"fires": fires, "ended": ended, "refused": refused, "why": c.long(lay["rt_why"]), "trace": trace}
     if not link("R1. both trigs fired, none refused (the second into the running take)", len(fires) >= 2 and refused == 0,
                 f"fired at blocks {fires}, refused {refused} (why {c.long(lay['rt_why'])})"):
         return finish()
