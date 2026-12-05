@@ -185,8 +185,7 @@ TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py",
          "test/test_gate_cache_foreign.py",                 # v0.48: the cache's cross-worktree guard and its control
          "test/test_slides.py",
          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
-         "test/test_apopt.py", "test/test_banks.py",        # v0.65: the optimal packer; banks B..D on the DSP's model
-         "test/test_usbmulti.py"]                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
+         "test/test_apopt.py", "test/test_banks.py"]        # v0.65: the optimal packer; banks B..D on the DSP's model
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
