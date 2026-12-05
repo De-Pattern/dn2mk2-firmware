@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-05T17:05:41+00:00",
+ "updated": "2026-12-05T17:07:59+00:00",
  "note": "Gating on the owner's laptop runner (v0.84-t7, source 5505cad).",
  "gates": [
   {
    "label": "v0.84-t7 \u00b7 full gate (laptop)",
-   "done": 50,
+   "done": 51,
    "total": 75,
-   "frac": 0.667,
+   "frac": 0.68,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "the working project's mirror: every machine type through SAVE and LOAD (ColdFire): 22 types (-1..20) on",
     "parameter slides (ColdFire): SLIDE on: FREQ and FDBK ramp over 278 frames (1 step at 81 BPM), exact, la",
     "FLEX on the ColdFire: recorder trigs, ARM, the panel, an older BOUNCE track's trigs (ColdFire): 26/26 c",
-    "RECORDER text inside its places, every state and R.LEN value (ColdFire): 6/6 checks: every centre-box m"
+    "RECORDER text inside its places, every state and R.LEN value (ColdFire): 6/6 checks: every centre-box m",
+    "KEYBOARD kept through grid recording (ColdFire): KEYBOARD on; RECORD (grid recording): off as stock; RE"
    ],
-   "log_written": "12:05"
+   "log_written": "12:07"
   }
  ]
 }
