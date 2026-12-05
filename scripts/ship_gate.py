@@ -350,8 +350,8 @@ def run(name, cmd, log_dir, env=None, cwd=ROOT, trace=None):
     out, _ = proc.communicate()
     LIVE.remove(proc)
     (log_dir / f"{name}.log").write_text(out)
-    trap = [ln for ln in out.splitlines() if ln.startswith("LOWTRAP FAIL")]
-    if trap:                                    # v0.46: a wild read fails the step it ran in
+    trap = [ln for ln in out.splitlines() if ln.startswith(("LOWTRAP FAIL", "HEAPTRAP FAIL"))]
+    if trap:                                    # v0.46: a wild read (2026-12-05: or a bad free) fails the step it ran in
         LOWTRAP.setdefault(threading.get_ident(), []).append(f"{name}: {trap[0][:600]}")
     print(f"    rc {proc.returncode}, {round(time.time() - t)} s, log {log_dir / (name + '.log')}",
           flush=True)
@@ -458,7 +458,8 @@ def main() -> int:
         ok, detail = body(tdir)
         wild = LOWTRAP.pop(threading.get_ident(), None)
         if wild:                                # v0.46: whatever the step found, a wild read fails it
-            ok, detail = False, "a read below 0x40000000 by our code (the v0.44 freeze's kind): " + "; ".join(wild)
+            ok, detail = False, ("a read below 0x40000000 by our code (the v0.44 freeze's kind), or a bad free "
+                                 "(the USB MULTI crash's kind): " + "; ".join(wild))
         if ok:
             # v0.38: this script's own inputs are the same in a full run and an --only run: the
             # whole setup runs in both, and nothing after it may import a module of ours
@@ -598,8 +599,23 @@ def main() -> int:
                               ("slc_live_sends", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)")):
                 if re.search(rf"\b{sym}\b", csrc_text) and sym not in lay:
                     gate(what, False, f"{sym} is in the C but not in the layout: the check cannot run")
-            results["symbols"] = "PASS: every C-keyed check has its symbol in the layout"
-            print("[PASS] symbols: every C-keyed check has its symbol in the layout\n", flush=True)
+            # 2026-12-05 (the USB MULTI power-on crash, QA): stock returns in d0, but m68k gcc
+            # reads a returned pointer from a0, so a stock routine cast to a function returning a
+            # pointer hands back whatever a0 held (operator new: the heap's own state). None may be
+            # declared so in csrc: return u32 and cast the value.
+            ptr_ret = re.compile(r"\(\s*(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\)"
+                                 r"\s*\([^()]*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Z][A-Z0-9_]*)")
+            bad = [f"{f.relative_to(ROOT)}:{n}: {m.group(0)}"
+                   for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
+                   for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1)
+                   for m in ptr_ret.finditer(line)]
+            if bad:
+                gate("symbols: no stock routine declared as returning a pointer (it returns in d0)", False,
+                     "; ".join(bad[:6]))
+            results["symbols"] = ("PASS: every C-keyed check has its symbol in the layout; "
+                                  "no stock routine declared as returning a pointer")
+            print("[PASS] symbols: every C-keyed check has its symbol in the layout; "
+                  "no stock routine declared as returning a pointer (it returns in d0)\n", flush=True)
 
         # 4. ColdFire instruction set
         # (va, offset of its image in sec3, length) for every CODE chunk, from the
@@ -767,7 +783,8 @@ def main() -> int:
         snap = ROOT.parent / f"digikit/out/snapshots/dn2-{OS_V}/ui800M-v014.snap"
         EMU_ENV = {"DT2_MAIN_IMG": str(pathlib.Path(os.environ["DT2_SECTIONS"]) / "section_3_MAIN_OS.bin"),
                    "DNFW_EMU_FLAGS": '{"weakptr": false}',
-                   "DNFW_LOWTRAP": "1"}   # v0.46: every emulator step traps wild reads (emulib/lowtrap.py)
+                   "DNFW_LOWTRAP": "1",   # v0.46: every emulator step traps wild reads (emulib/lowtrap.py)
+                   "DNFW_HEAPTRAP": "1"}  # 2026-12-05: and bad frees (emulib/heaptrap.py)
         if "smp_tdm_sent" in lay:
             syms = work / "link16_syms.json"
             syms.write_text(json.dumps({k: v for k, v in lay.items() if k.startswith("smp_")}))

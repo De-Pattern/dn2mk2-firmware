@@ -368,14 +368,16 @@ typedef unsigned char u8;
 #define DN2_MEMSET     0x401344D8
 
 #ifndef __ASSEMBLER__
-static inline void *dn2_memset(void *dst, int c, u32 n)
+/* void: stock returns in d0, and gcc reads a returned pointer from a0 (the USB MULTI crash,
+ * 2026-12-05); nobody may use a result read from the wrong register */
+static inline void dn2_memset(void *dst, int c, u32 n)
 {
-    return ((void *(*)(void *, int, u32))DN2_MEMSET)(dst, c, n);
+    ((void (*)(void *, int, u32))DN2_MEMSET)(dst, c, n);
 }
 
-static inline void *dn2_memcpy(void *dst, const void *src, u32 n)
+static inline void dn2_memcpy(void *dst, const void *src, u32 n)
 {
-    return ((void *(*)(void *, const void *, u32))DN2_MEMCPY)(dst, src, n);
+    ((void (*)(void *, const void *, u32))DN2_MEMCPY)(dst, src, n);
 }
 #endif /* __ASSEMBLER__ */
 

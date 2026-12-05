@@ -113,7 +113,7 @@ typedef unsigned char u8;
 #define MODE_SET ((void (*)(u32))0x40006c16)                 /* a new mode: stop, the mode and its table, start */
 #define USB_STOP  ((void (*)(void))0x40006bac)
 #define USB_START ((void (*)(void))0x40006bc6)               /* the start, after the stop's 30 ticks */
-#define NEW     ((void *(*)(u32))0x40120264)                 /* operator new */
+#define NEW     ((u32 (*)(u32))0x40120264)   /* operator new: the block in d0 (a0 is the heap's own state, 0x4029EBA0) */
 #define ITEM    ((void (*)(void *, void *, void *, void *, void *, int, int))0x401170d8)  /* a menu item's constructor */
 #define FN_DEL  ((void (*)(void *))0x40188086)               /* std::function's destructor */
 #define MGR_NAME 0x40104842u       /* USB AUDIO/MIDI's four std::function managers: a lambda without state, and three */
@@ -390,7 +390,7 @@ void um_inv_name(void), um_inv_yes(void), um_inv_box(void), um_inv_turn(void);  
 
 static void um_fn_make(um_fn *f, u32 size, void *menu, u32 mgr, void (*inv)(void))
 {
-    void **p = (void **)NEW(size);
+    void **p = (void **)(unsigned long)NEW(size);
     if (size == 4)
         *p = menu;
     f->p = p;
@@ -407,7 +407,7 @@ void um_menu_add(void *menu)
     um_fn_make(&f[1], 4, menu, MGR_YES, um_inv_yes);
     um_fn_make(&f[2], 4, menu, MGR_BOX, um_inv_box);
     um_fn_make(&f[3], 4, menu, MGR_TURN, um_inv_turn);
-    item = NEW(0x54);
+    item = (void *)(unsigned long)NEW(0x54);
     ITEM(item, &f[0], &f[1], &f[2], &f[3], -1, 8);
     ((void (*)(void *, void *))(*(u32 **)menu)[2])(menu, item);
     FN_DEL(&f[3]);

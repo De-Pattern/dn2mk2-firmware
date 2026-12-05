@@ -165,7 +165,7 @@ def main() -> int:
 
     snap = ROOT.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"
     env = {"DT2_MAIN_IMG": str(pathlib.Path(os.environ["DT2_SECTIONS"]) / "section_3_MAIN_OS.bin"),
-           "DNFW_EMU_FLAGS": '{"weakptr": false}', "DNFW_LOWTRAP": "1"}     # the gate's EMU_ENV
+           "DNFW_EMU_FLAGS": '{"weakptr": false}', "DNFW_LOWTRAP": "1", "DNFW_HEAPTRAP": "1"}     # the gate's EMU_ENV
     for name, script in (("thres", "emu_coupled_thres.py"), ("flex", "emu_coupled_flex.py")):
         if name not in want or earlier(name):
             continue
