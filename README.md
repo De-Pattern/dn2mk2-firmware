@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
 | v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
 | v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
 | v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
@@ -41,7 +42,6 @@ Every flash, every version:
 | v0.79 | 2026-12-01 | **Moves** (move samples and folders, sub-folders too, on the +Drive from Sample Import; no mod screen over a stock question, progress or message; lighter idle frames, oksami) | `builds/v0.79-MOVES/` | yes |
 | v0.78 | 2026-11-30 | **One voice** (PERC, SLICE and Monomachine tracks start on one voice; raise VOICES by hand) | `builds/v0.78-ONEVOICE/` | yes |
 | v0.77 | 2026-11-29 | **Lighter** (less work every audio frame on the ColdFire when slides, MUTE SRC or sample voices aren't in use; one scan of the sample voices a frame) | `builds/v0.77-LIGHTER/` | yes |
-| v0.76-t5 (TEST) | 2026-12-03 | TEST build: **voices 9-16 stereo on the unit** (fixes t4: from voice 9 a stereo sample played on the left only; the stereo code read the right-hand gain from the wrong place, as did the emulator's runner). v0.76 otherwise unchanged | `builds/test/v0.76-t5-STEREO/` | yes |
 | v0.76-t4 (TEST) | 2026-12-01 | TEST build: **stereo on voices 9-16** -- NOT fixed on the unit: voices 9-16 still play L only (a tester, 2026-12-01; being measured). (t4 changed t3's sum hook: the stereo code read the wrong voice's track and fade, so stereo could still go mono or come out on another track as voices were stolen and reused). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.78 is out on the release line) | `builds/test/v0.76-t4-STEREO/` | yes |
 | v0.76-t3 (TEST) | 2026-11-30 | TEST build: **stereo on every voice** (fixes t2: on voices 9-16 a stereo sample went mono, and another track's sound could be lost until a power cycle). v0.76 otherwise unchanged; v0.76 stays the latest release here (v0.77 is out on the release line) | `builds/test/v0.76-t3-STEREO/` | yes |
 | v0.76-t2 (TEST) | 2026-11-29 | TEST build: **stereo samples stay stereo** (fixes t1: after a while stereo samples played in mono; a stereo note's slot was never freed). v0.76 otherwise unchanged; v0.76 stays the latest release | `builds/test/v0.76-t2-STEREO/` | yes |
@@ -126,6 +126,39 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.85 — TRUEPITCH (previews at the sample's own pitch)
+
+`DN2mod_v0.85_TRUEPITCH_OS1.11.syx`
+sha256 `2a6626fc4c5aedfd7cd10ce84ac1ccefc55b9314dc99c8d370122a5816136b64`
+Gate: CLEARED TO FLASH, 2026-12-04 on the laptop runner (every step; the SHARC runner's preview step now plays 44.1, 96 and 22.05 kHz samples, one to its end and one looping, each equal to the model and to the source read at its rate, with a negative control; the recorder step checks the preview's rate from a slot's entry and from the +Drive's command). Source: commit `dc2584b0` (branch `v085`).
+
+v0.84 LOADALL, plus:
+
+**Previews at the right pitch.** A sample that isn't 48 kHz played a little sharp in the +DRIVE
+browser's preview and the slice editor's (a 44.1 kHz sample about a semitone and a half high), while on
+a track it played at its own pitch (a tester's report). Previews now read the sample at its own rate,
+as a ONESHOT track does. 48 kHz samples preview exactly as before.
+
+**A quicker +DRIVE browser.** Finding a library sample's slot in the pool asked which banks are in use
+twice for every slot of every bank, for every row drawn; it now asks once. About a third less work per
+redraw in the emulator; the same rows and the same matches.
+
+**Tests**
+1. The regression check (top of this file).
+2. A 44.1 kHz WAV on the +Drive: preview it (FUNC + YES, or AUTO-PREVIEW), then play it on a ONESHOT
+   track at C5: the same pitch.
+3. The same sample in the slice editor's preview: the same pitch.
+4. A 48 kHz sample: previews as before.
+5. A looping preview in the slice editor (D): loops as before.
+6. The +DRIVE browser on a folder of many samples: scrolling keeps up; samples already in the pool show
+   their slot as before.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- A FLEX take at GAIN 0 plays back quieter than its source. Its fix waits for a check of the DSP
+  emulator against the unit itself (a probe build for the owner's unit first).
+- Everything listed for v0.84.
 
 ## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
 
@@ -389,38 +422,6 @@ the DSP code is the same as v0.76's.
 - Stereo samples are only in the TEST builds (v0.76-t2), not here.
 - Everything listed for v0.76.
 
-## v0.76-t5 — STEREO (TEST build: voices 9-16 stereo on the unit)
-
-`DN2mod_v0.76-t5_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t5-STEREO/`)
-sha256 `fe2eb25b35a370646a6b4975d6cf0aba8109fa774852284c74715760dcca3af2`
-Gate: CLEARED TO FLASH, 2026-12-03 on the laptop runner (every step, on the corrected SHARC runner: the stereo step's per-voice pan check on frame records 0, 4, 8 and 12; the FLEX level facts pinned to the corrected runner's figures, with GAIN 0 and GAIN -6 checked 6 dB apart). Source: commit `c73fe46` (branch `stereo-g3`).
-
-**A test build.** v0.76-t4 with two fixes. Replaces v0.76-t4.
-
-**Fixed since v0.76-t4** (NiKo): on the unit, voices 9-16 still played a stereo sample on the left
-only. The stereo code found each voice's right-hand gain in the wrong place: voice v read voice
-2v+1's, and from voice 9 on it read past the table, which is zero. The emulator's runner had the
-same table laid out wrongly, so the gate agreed with the mistake; the runner is now corrected
-and the stereo code reads the table the way the DSP does.
-Also: a voice taken over from another one no longer keeps a trace of the previous voice's right
-side for a moment.
-
-**Tests**
-1. NiKo's case: raise VOICES on a stereo sample track and play enough notes that voices 9-16 are
-   used (or use UNISON): left left and right right on every voice, nothing on one side only.
-2. Play a stereo sample, then a different one on the same track quickly, many times: no click or
-   trace of the first one's right side.
-3. The v0.76-t4, t3, t2 and t1 tests (below).
-
-**Known issues**
-- Comb- and Comb+ play a stereo sample's left side on both sides.
-- The recorder and FLEX record mono; the waveform shows the left side.
-- The gate checks the per-voice pan on four of the sixteen voices' frame records; the other twelve
-  are covered on the unit only.
-- v0.76 underneath: it doesn't have v0.77's LIGHTER or later releases. Stereo moves onto the
-  release line once t5 holds on hardware.
-- Everything listed for v0.76.
-
 ## v0.76-t4 — STEREO (TEST build: stereo on voices 9-16, for real)
 
 `DN2mod_v0.76-t4_STEREO_OS1.11.syx` (on `builds` under `test/v0.76-t4-STEREO/`)
@@ -433,7 +434,7 @@ high voice it plays the mono mix. The emulator checks below could not show it (i
 voice above 8 never reaches the track mix). No new stereo test build until the cause is measured on
 a unit and reproduced in the emulator.
 
-**A test build.** v0.76-t3 with one fix. Replaces v0.76-t3. Replaced by v0.76-t5.
+**A test build.** v0.76-t3 with one fix. Replaces v0.76-t3.
 
 **Fixed since v0.76-t3** (NiKo, Senpai): on voices 9-16 a stereo sample could still go mono, or
 play on the wrong track's output, as voices were stolen and reused (UNISON makes that happen fast). The
