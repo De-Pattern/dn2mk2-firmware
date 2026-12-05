@@ -2297,61 +2297,58 @@ def recorder(p: Prog, L: Layout) -> None:
         p.iconst(12, SM.TRK_BUF)
         p.iop(9, 12, "+", 10)
     p.if_(8, "GE", 12, track, kind="i")
-    p.st(C["a"], 9)
-    p.iconst(6, 0)
-    p.st(C["x"], 6)
+    # v0.87 (the idle overhead, docs/dsp-cost.md): what the frames share is settled once a block,
+    # not each frame: the two reads' places (CHAN: L and R, L twice or R twice), and three factors,
+    # each the old step's constant or 1.0 where the old step was skipped (x 1.0 is exact): a track's
+    # 1/TRK_GAIN, GAIN's word, a track's unity. The same sums and products in the same order.
+    p.ld(8, C["rchan"])
+    p.ipass(10, 9)                            # the first read: L, or R for CHAN 2
+    p.iconst(12, 0x80)
+    p.iop(11, 12, "+", 9)                     # the second: R, or L for CHAN 1
+    p.iconst(12, 2)
+    p.if_(8, "EQ", 12, lambda: p.ipass(10, 11), kind="i")
+    p.iconst(12, 1)
+    p.if_(8, "EQ", 12, lambda: p.ipass(11, 9), kind="i")
+    p.seti(1, 10)
+    p.seti(2, 11)
+    p.fconst(13, 1.0)
+    p.fconst(14, 1.0)
+    p.fconst(7, 1.0)
+    p.ld(8, C["rsrc"])
+    p.iconst(12, 2)
+    p.if_(8, "GE", 12, lambda: p.fconst(13, 1.0 / SM.TRK_GAIN), kind="i")   # a track's slot carries it x TRK_GAIN
+
+    def gained():                             # v0.50: a FLEX take's GAIN (settings()), and a track's
+        p.ld(14, SM.REC_GAIN + 4)             # unity: x TRK_UNITY, the sample voice's -21.9 dB
+        p.ld(8, C["rsrc"])                    # at its defaults made up; v0.63: + TRK_HW_DB (the unit's)
+        p.iconst(12, 2)
+        p.if_(8, "GE", 12, lambda: p.fconst(7, SM.TRK_UNITY * 10.0 ** (SM.TRK_HW_DB / 20.0)), kind="i")
+    p.ld(8, SM.REC_GAIN)
+    p.ifz(8, "NE", gained)
+    p.iconst(12, SM.REC_STAGE)
+    p.seti(3, 12)
+    p.fconst(5, 0.0)                          # the block's peak
 
     def frame():
-        p.ld(6, C["x"])
-        p.lsh(7, 6, 2)
-        p.ld(9, C["a"])
-        p.ipass(12, 9)
-        p.iop(9, 12, "+", 7)
-        p.seti(1, 9)
-        p.ldi(3, 0, 1)                        # L
-        p.ldi(4, 32, 1)                       # R
-        p.ld(8, C["rchan"])
-        p.iconst(12, 1)
-        p.if_(8, "EQ", 12, lambda: p.fpass(4, 3), kind="i")
-        p.iconst(12, 2)
-        p.if_(8, "EQ", 12, lambda: p.fpass(3, 4), kind="i")
+        p.ldpost(3, 1)
+        p.ldpost(4, 2)
         p.fop(3, 3, "+", 4)
         p.fconst(12, 0.5)
         p.fop(3, 3, "*", 12)                  # mono
-        p.ld(8, C["rsrc"])
-        p.iconst(12, 2)
-        p.if_(8, "GE", 12, lambda: (p.fconst(12, 1.0 / SM.TRK_GAIN), p.fop(3, 3, "*", 12)),
-              kind="i")                       # a track's slot carries it x TRK_GAIN
-
-        def gained():                         # v0.50: a FLEX take's GAIN (settings()), and a track's
-            p.ld(12, SM.REC_GAIN + 4)         # unity: x TRK_UNITY, the sample voice's -21.9 dB
-            p.fop(3, 3, "*", 12)              # at its defaults made up
-            p.ld(8, C["rsrc"])
-            p.iconst(12, 2)
-            p.if_(8, "GE", 12, lambda: (p.fconst(12, SM.TRK_UNITY * 10.0 ** (SM.TRK_HW_DB / 20.0)),
-                                        p.fop(3, 3, "*", 12)), kind="i")   # v0.63: + TRK_HW_DB (the unit's)
-        p.ld(8, SM.REC_GAIN)
-        p.ifz(8, "NE", gained)
+        p.fop(3, 3, "*", 13)
+        p.fop(3, 3, "*", 14)
+        p.fop(3, 3, "*", 7)
         p.fconst(12, 0.999969)
         p.fop(3, 3, "MIN", 12)
         p.fconst(12, -1.0)
         p.fop(3, 3, "MAX", 12)
-        p.ld(5, C["rpk"])                     # the block's peak
         p.fconst(12, 0.0)
         p.fop(6, 12, "-", 3)
         p.fop(6, 6, "MAX", 3)
         p.fop(5, 5, "MAX", 6)
-        p.st(C["rpk"], 5)
-        p.ld(6, C["x"])
-        p.lsh(7, 6, 2)
-        p.iconst(12, SM.REC_STAGE)
-        p.iop(7, 12, "+", 7)
-        p.seti(1, 7)
-        p.sti(0, 1, 3)                        # staged as floats
-        p.iconst(12, 1)
-        p.iop(6, 12, "+", 6)
-        p.st(C["x"], 6)
-    p.loop(C["n"], 32, frame)
+        p.stpost(3, 3)                        # staged as floats
+    p.loop_r(2, 32, frame, one=12)
+    p.st(C["rpk"], 5)
 
     p.ld(1, C["rst"])
     p.iconst(12, 1)
