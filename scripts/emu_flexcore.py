@@ -205,6 +205,51 @@ def main() -> int:
           "place keeps clear of it", rt_on == 1 and nxn > 0 and (p_m + 2 * 0 >= nxp + nxn or p_m + r_m <= nxp)
           and r_m > 0, f"rt_on {rt_on}, plan {nxp:#x}+{nxn:#x}, recording {p_m:#x}+{r_m:#x}")
 
+    # ---- QA D (2026-12-05): while rt_poll plans a buffer again (its walk of the directory,
+    # smp_rec_place), the buffer's old plan stands, so a trig in that stretch is not refused NO ROOM.
+    # v0.49..v0.86 zeroed rt_nx_need first: the walk saw (and an interrupt there read) need 0 ----
+    from unicorn import UC_HOOK_CODE                   # noqa: PLC0415
+    seen_need = []
+    hk = uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, _: seen_need.append(machine.long(lay["rt_nx_need"])),
+                     begin=lay["smp_rec_place"], end=lay["smp_rec_place"])
+    put32(FRAMES, machine.long(FRAMES) + 200)
+    call(lay["rt_poll"])
+    uc.hook_del(hk)
+    check("rt_poll plans buffer 1 again with its old plan standing (an interrupt's trig there is not "
+          "refused NO ROOM)", bool(seen_need) and seen_need[0] == nxn and machine.long(lay["rt_nx_need"]) == nxn,
+          f"need during the walk {[hex(x) for x in seen_need[:2]]}, plan {nxn:#x}")
+
+    # ---- QA C: a trig waiting its tick (rt_late) fires into the buffer its track named on its step,
+    # not the one named when it fires (a pattern change between: the new kit's BUF) ----
+    late = call(lay["rt_late"])[0]
+    machine.write(lay["rt_last_step"], b"\xff" * 16)
+    put32(SEQ_PLAYING, 1)
+    machine.write(TRACK_CUR + T, bytes([3]))
+    frame()                                            # step 3: no trig (PLAY's first step seen)
+    f_c = L("rt_fired")
+    machine.write(TRACK_CUR + T, bytes([4]))
+    put32(FRAMES, machine.long(FRAMES) + 1)
+    frame()                                            # step 4's trig: waits its tick
+    waited = L("rt_fired") == f_c
+    ctl_put(T, SLOT_BUF, 127)                          # the track now names the last buffer
+    named = call(lay["rt_buf_of"], T)[0]
+    fr = []
+    for _ in range(8):                                 # past its tick, as the passes below step time
+        put32(FRAMES, machine.long(FRAMES) + late + 2)
+        fr.append(machine.long(FRAMES))
+        frame()
+        if L("rt_fired") != f_c:
+            break
+    cur_c = struct.unpack(">i", machine.read(lay["rt_cur"], 4))[0]
+    ctl_put(T, SLOT_BUF, 0)
+    put32(SEQ_PLAYING, 0)
+    put32(FRAMES, machine.long(FRAMES) + 400)          # past the take's end
+    call(lay["rt_poll"])
+    check("a trig waiting its tick records into the buffer named on its step (buffer 1), not the one "
+          "named when it fires", late > 0 and waited and named != 0 and L("rt_fired") == f_c + 1 and cur_c == 0,
+          f"tick {late} frames, frames {fr[:3]}, named then {named + 1}, waited {waited}, fired +{L('rt_fired') - f_c}, into buffer {cur_c + 1} "
+          f"(refused {L('rt_refused')}, why {L('rt_why')})")
+
     # ---- the sequencer plays over the recorder trigs: the trig every pass, the one-shot once -----
     SAMP_SLOT, VOICE_SOUND, MIRROR = 43, 0x800052A8, 0x800068E4
     snd0 = kit + 52 + SOUND_STRIDE * T

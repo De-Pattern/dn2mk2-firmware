@@ -83,8 +83,10 @@ typedef unsigned char u8;
  * re-armed by YES in REC SETUP, a project change or a power cycle). One bit a track, in RAM:
  * set when a one-shot of the track starts its take; the store keeps RT_ONESHOT on the step
  * (v0.44..v0.85 wrote RT_SPENT into the pattern, so a saved pattern stayed spent after a power
- * cycle, and another pattern's one-shots of the same track still fired) */
-u16 rt_os_spent D = 0;
+ * cycle, and another pattern's one-shots of the same track still fired). One byte a track
+ * (QA, 2026-12-05): the audio interrupt sets a track's, the UI clears one; with one bit a
+ * track the UI's read-modify-write could put back a bit the interrupt had just set */
+u8 rt_os_spent[16] D = {0};
 
 extern int rec_state;
 extern int smp_dir_ok;
@@ -323,11 +325,10 @@ int rt_trig(u32 track, u32 step, u32 b)         /* -> 1: the take started */
         refuse(track, 4);
         return 0;
     }
-    if (running && room == 0 && rt_rbytes[ix]) {   /* not planned again yet (rt_poll, 150 ms): its own place */
-        place = rt_rplace[ix];
-        room = rt_rbytes[ix];
-        if (rt_nx_need[b] < room)
-            rt_nx_need[b] = room;
+    u32 need = rt_nx_need[b];
+    if (running && room == 0 && rt_rbytes[ix]) {   /* not planned again yet: its own place, its own size */
+        place = rt_rplace[ix];                  /* (QA, 2026-12-05: the plan is left alone; raising */
+        need = room = rt_rbytes[ix];            /* rt_nx_need kept a size clear at another address) */
     }
     u32 steps = rlen_of(track);
     u32 frames = steps * frames_a_step();
@@ -336,7 +337,7 @@ int rt_trig(u32 track, u32 step, u32 b)         /* -> 1: the take started */
     /* never longer than the room planned for it (rt_poll: rt_nx_need, kept clear of every
      * other take and plan): a tempo slowed, or R.LEN raised, since the last plan (it is made
      * again every 150 ms) gives a take a little short, never one over the next */
-    u32 cap = rt_nx_need[b] < room ? rt_nx_need[b] : room;
+    u32 cap = need < room ? need : room;
     if (frames > cap / 2u)
         frames = (cap / 2u) & ~31u;
     if (frames < 4800u || clash(ix, place, frames * 2u)) {   /* under a tenth of a second, or no room */
@@ -447,7 +448,7 @@ static u8 *pat_table(void)
  * measurements leave over: in frames (1,500 a second, 32 samples each) */
 #define LATE_LESS 3u
 static u32 rt_dl_at[16] D;                      /* when each track's waiting trig starts its take */
-static u8 rt_dl_step[16] D, rt_dl_v[16] D;
+static u8 rt_dl_step[16] D, rt_dl_v[16] D, rt_dl_buf[16] D;   /* the buffer latched with the step (QA C) */
 static u16 rt_dl_on D = 0;                      /* bit t: track t's trig waits for its tick */
 u32 rt_late(void)
 {
@@ -488,11 +489,12 @@ void rt_frame(void)
         u32 v = sl_lock_get(table, t, cur, 2);
         if (v == RT_SPENT)
             v = RT_ONESHOT;                     /* v0.86: the track's state, not the step's */
-        if (v == RT_ONESHOT && (rt_os_spent >> t & 1u))
+        if (v == RT_ONESHOT && rt_os_spent[t])
             continue;                           /* the track's one-shots have fired: until re-armed */
         if (v == RT_TRIG || v == RT_ONESHOT) {  /* v0.76: started one tick on (rt_late) */
             rt_dl_step[t] = cur;
             rt_dl_v[t] = (u8)v;
+            rt_dl_buf[t] = (u8)rt_buf_of(t);
             /* ...except PLAY's own first step: its notes go out at once, not a tick after the
              * change (measured in emu_coupled_flexlag, 2026-11-26: delayed there, the take began
              * 0.9 tick after the notes and played that much early) */
@@ -505,12 +507,12 @@ void rt_frame(void)
             continue;
         rt_dl_on &= (u16)~(1u << t);
         u32 st = rt_dl_step[t];
-        if (rt_dl_v[t] == RT_ONESHOT && (rt_os_spent >> t & 1u))
+        if (rt_dl_v[t] == RT_ONESHOT && rt_os_spent[t])
             continue;                           /* another of the track's one-shots took it first */
-        int took = rt_trig(t, st, rt_buf_of(t));
+        int took = rt_trig(t, st, rt_dl_buf[t]);
         if (rt_dl_v[t] == RT_ONESHOT && took)  /* v0.86: every one-shot of the track spent, every
                                                  * pattern, until YES YES (a refusal keeps them armed) */
-            rt_os_spent |= (u16)(1u << t);
+            rt_os_spent[t] = 1;
     }
     int p = master_pos();
     if (p < 0 || p == rt_pos)
@@ -602,7 +604,8 @@ void rt_poll(void)
         for (int b = 0; b < BUF_N; b++)
             rt_play[b] = rt_pend[b] = 0;
         rt_cur = -1;
-        rt_os_spent = 0;                        /* v0.86: a project change re-arms (the Octatrack's) */
+        for (int t = 0; t < 16; t++)
+            rt_os_spent[t] = 0;                 /* v0.86: a project change re-arms (the Octatrack's) */
         rt_dirty = 1;
     }
     /* v0.49: the buffers are usable once the directory is read, or once start-up is over with
@@ -615,6 +618,11 @@ void rt_poll(void)
     int on = smp_dir_ok != 0 || (smp_booted == 2 && smp_hi == 0);
     if (on != rt_on) {
         rt_on = on;
+        rt_dirty = 1;
+    }
+    static u32 pat_seen D = 0;                  /* QA B: a pattern change plans again at once */
+    if (SEQ_PATTERN != pat_seen) {
+        pat_seen = SEQ_PATTERN;
         rt_dirty = 1;
     }
     if (rt_cur >= 0 && (int)(FRAMES - rt_cur_end) >= 0)
@@ -639,18 +647,24 @@ void rt_poll(void)
             need[b] = n;
     }
     for (int b = 0; b < BUF_N; b++) {
-        rt_nx_need[b] = 0;                      /* (its own reservation does not count) */
         if (!rt_used[b]) {
+            rt_nx_need[b] = 0;
             rt_nx_room[b] = 0;
             continue;
         }
         u32 n = need[b] > REC_FRAMES_MAX ? REC_FRAMES_MAX : need[b];
         n = (n * 2u + 511u) & ~511u;
+        /* QA D (2026-12-05): planned into locals with the old plan standing (rt_regions skips
+         * the buffer's own reservation), then stored need = 0, place, room, need: an audio
+         * interrupt between can see the plan only whole or with no size (a refusal, never a take
+         * at a new place with an old size); before, a trig during the directory walk read need 0
+         * and was refused NO ROOM */
         u32 room;
         u32 place = smp_rec_place(HALF_SLOT(b, 0), &room);   /* v0.49: where it plays (one buffer) */
-        rt_nx_place[b] = place;
-        rt_nx_room[b] = room;
-        rt_nx_need[b] = room < n ? room : n;    /* kept clear for it */
+        ((volatile u32 *)rt_nx_need)[b] = 0;
+        ((volatile u32 *)rt_nx_place)[b] = place;
+        ((volatile u32 *)rt_nx_room)[b] = room;
+        ((volatile u32 *)rt_nx_need)[b] = room < n ? room : n;   /* kept clear for it */
     }
 }
 
@@ -897,7 +911,7 @@ u32 rt_trig_get(const u8 *table, u32 t, u32 step)
 {
     u32 v = sl_lock_get(table, t, step, 2);
     if (v == RT_ONESHOT || v == RT_SPENT)       /* v0.86: armed or spent is the track's */
-        return t < 16 && (rt_os_spent >> t & 1u) ? RT_SPENT : RT_ONESHOT;
+        return t < 16 && rt_os_spent[t] ? RT_SPENT : RT_ONESHOT;
     return v == RT_TRIG ? v : RT_NONE;
 }
 
@@ -919,7 +933,7 @@ u32 rt_rearm(u8 *table, u32 t)
 {
     u32 n = 0;
     if (t < 16)
-        rt_os_spent &= (u16)~(1u << t);
+        rt_os_spent[t] = 0;
     for (u32 s = 0; s < 128; s++) {
         u32 v = sl_lock_get(table, t, s, 2);
         if (v == RT_SPENT)
