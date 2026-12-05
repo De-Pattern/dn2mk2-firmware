@@ -2714,7 +2714,7 @@ wr_sm_else_196.:
       DM(0x2df718) = R0;
 .GLOBAL wr_sm_else_189.;
 wr_sm_else_189.:
-      R12 = -0x7ede67f0;
+      R12 = 0x200aac10;
       I0 = R12;
       R1 = DM(0, I0);
       R0 = DM(0x2df738);
@@ -3496,7 +3496,7 @@ wr_sm_else_282.:
       DM(0x2df718) = R0;
 .GLOBAL wr_sm_else_275.;
 wr_sm_else_275.:
-      R12 = -0x7ede67f0;
+      R12 = 0x200aac10;
       I0 = R12;
       R1 = DM(0, I0);
       R0 = DM(0x2df738);
@@ -5336,7 +5336,7 @@ wr_sm_sub_tick.:
       R3 = LSHIFT R3 BY 3;
       R12 = PASS R5;
       R3 = R12 + R3;
-      R12 = -0x7ede8000;
+      R12 = 0x200a9400;
       R3 = R12 + R3;
       I3 = R3;
       R7 = 0x0;                         // 0.0
@@ -5998,7 +5998,7 @@ wr_sm_else_485.:
       JUMP (M14, I12);
 .GLOBAL wr_sm_sub_decim_x_y.;
 wr_sm_sub_decim_x_y.:
-      R12 = -0x7ede6800;
+      R12 = 0x200aac00;
       I0 = R12;
       R0 = DM(0x2df73c);
       R1 = DM(3, I0);

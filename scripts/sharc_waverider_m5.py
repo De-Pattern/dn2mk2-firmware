@@ -511,7 +511,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -595,6 +595,11 @@ def main(argv=None):
             print("\nstep 3c: each machine's cost, one voice (v0.33)")
             results["3c_cost"] = step_cost(warm(), sound, machines)
             show(results["3c_cost"])
+            gc.collect()
+        if "smpcost" in steps:
+            print("\nstep 3s: the sample machines' cost held (v0.86 LEAN)")
+            results["3s_smpcost"] = step_smpcost(warm(), sound, machines)
+            show(results["3s_smpcost"])
             gc.collect()
         if "garbage" in steps:
             print("\nstep 3g: voice state and scratch full of garbage (v0.33)")
@@ -1674,7 +1679,7 @@ def _count_memory():
     return counts, undo
 
 
-def step_cost(init, sound, machines) -> dict:
+def step_cost(init, sound, machines, only=None) -> dict:
     """v0.33: what each machine costs the DSP, one voice sounding: instructions of our code a
     block, and its memory accesses by region (on the unit an L2 access costs several times an
     instruction, a DDR one about ten: complex-ping's measurements). Six blocks after the note,
@@ -1721,10 +1726,11 @@ def step_cost(init, sound, machines) -> dict:
             counts[k] = 0
         measure("(nothing)", lambda b: base_frame(sound, machines, trigger=False).to_bytes())
         # v0.43: DNFW_COST_ONLY=mnm measures the Monomachine machines alone (the whole run is 2 h)
-        only = os.environ.get("DNFW_COST_ONLY", "")
-        for k, name in enumerate(PM.NAMES if only != "mnm" else ()):
+        # v0.86: only="smp", the sample machines alone (step smpcost, the gate's)
+        only = only or os.environ.get("DNFW_COST_ONLY", "")
+        for k, name in enumerate(PM.NAMES if only not in ("mnm", "smp") else ()):
             measure(name, (lambda k: lambda b: base_frame(sound, machines, overrides=perc_words(k), trigger=b == 1).to_bytes())(k))
-        for k, name in enumerate(MMx.NAMES):
+        for k, name in enumerate(MMx.NAMES if only != "smp" else ()):
             def fb(b, k=k):
                 f = base_frame(sound, machines, t0=MMx.TYPES[k], trigger=b == 1)
                 for slot, w in mnm_words(k).items():
@@ -1748,6 +1754,28 @@ def step_cost(init, sound, machines) -> dict:
     return {"ok": ok, "checks": {"every machine measured (every block returned)": ok},
             "numbers": {"per_voice_block": table, "nothing": base, "whole_block": whole,
                         "unit_silent_cycles": 416_000, "memory_weight_scale": scale}}
+
+
+# v0.86 LEAN: the sample voices' cost per voice and block, held (the polyphase tables in L2: DDR
+# 1,253 -> 131 accesses, the estimate 16.6k -> 9.9k). The bounds leave room for small changes and
+# fail a return of the tables (or anything like them) to DDR
+SMPCOST_DDR_MAX = 300
+SMPCOST_EST_MAX = 12_000
+
+
+def step_smpcost(init, sound, machines) -> dict:
+    """v0.86: the sample machines' cost, one voice (step_cost's measure, those machines alone),
+    each under SMPCOST_DDR_MAX DDR accesses and SMPCOST_EST_MAX estimated cycles a block"""
+    r = step_cost(init, sound, machines, only="smp")
+    t = r["numbers"]["per_voice_block"]
+    names = ("ONESHOT", "WERP", "REPITCH", "GRID", "SLICE")
+    checks = dict(r["checks"])
+    checks[f"each sample machine under {SMPCOST_DDR_MAX} DDR accesses a block (v0.85: 1,253)"] = all(
+        n in t and t[n]["DDR"] <= SMPCOST_DDR_MAX for n in names)
+    checks[f"each sample machine under {SMPCOST_EST_MAX} estimated cycles a block (v0.85: ~16,600)"] = all(
+        n in t and t[n]["estimate"] <= SMPCOST_EST_MAX for n in names)
+    return {"ok": all(checks.values()), "checks": checks,
+            "numbers": {n: t.get(n) for n in names}}
 
 
 def step_garbage(init, sound, machines) -> dict:
