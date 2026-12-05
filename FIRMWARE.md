@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
 | v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
 | v0.83 | 2026-12-03 | **Export** (Sample Import saves the active project's samples to a .zip of WAVs with their names, folders and slices, and puts them back from it; whole long sample and folder names on the page) | `builds/v0.83-EXPORT/` | yes |
 | v0.81 | 2026-12-03 | **Bootcheck** (a read-only record of what power-on restored, shown with PTN held + FUNC + NO; the gate now checks every machine type through the Digitone's own save and restore of the working project) | `builds/v0.81-BOOTCHECK/` | yes |
@@ -125,6 +126,39 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.85 — TRUEPITCH (previews at the sample's own pitch)
+
+`DN2mod_v0.85_TRUEPITCH_OS1.11.syx`
+sha256 `2a6626fc4c5aedfd7cd10ce84ac1ccefc55b9314dc99c8d370122a5816136b64`
+Gate: CLEARED TO FLASH, 2026-12-04 on the laptop runner (every step; the SHARC runner's preview step now plays 44.1, 96 and 22.05 kHz samples, one to its end and one looping, each equal to the model and to the source read at its rate, with a negative control; the recorder step checks the preview's rate from a slot's entry and from the +Drive's command). Source: commit `dc2584b0` (branch `v085`).
+
+v0.84 LOADALL, plus:
+
+**Previews at the right pitch.** A sample that isn't 48 kHz played a little sharp in the +DRIVE
+browser's preview and the slice editor's (a 44.1 kHz sample about a semitone and a half high), while on
+a track it played at its own pitch (a tester's report). Previews now read the sample at its own rate,
+as a ONESHOT track does. 48 kHz samples preview exactly as before.
+
+**A quicker +DRIVE browser.** Finding a library sample's slot in the pool asked which banks are in use
+twice for every slot of every bank, for every row drawn; it now asks once. About a third less work per
+redraw in the emulator; the same rows and the same matches.
+
+**Tests**
+1. The regression check (top of this file).
+2. A 44.1 kHz WAV on the +Drive: preview it (FUNC + YES, or AUTO-PREVIEW), then play it on a ONESHOT
+   track at C5: the same pitch.
+3. The same sample in the slice editor's preview: the same pitch.
+4. A 48 kHz sample: previews as before.
+5. A looping preview in the slice editor (D): loops as before.
+6. The +DRIVE browser on a folder of many samples: scrolling keeps up; samples already in the pool show
+   their slot as before.
+
+**Known issues**
+- A 1.11 build. Use 1.11 builds.
+- A FLEX take at GAIN 0 plays back quieter than its source. Its fix waits for a check of the DSP
+  emulator against the unit itself (a probe build for the owner's unit first).
+- Everything listed for v0.84.
 
 ## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
 
