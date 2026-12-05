@@ -116,6 +116,9 @@ def main() -> int:
     p.add_argument("--break", dest="brk", default=None, choices=("notrig", "nosamp", "wrongbuf", "noclear", "poolsamp", "nohold"))
     p.add_argument("--pool", action="store_true",
                    help="v0.55: after the take (links 0..4), a ONESHOT track on SAMP B1 plays it (links P1..P3)")
+    p.add_argument("--restart", action="store_true",
+                   help="v0.87 (QA E): ordinary trigs on steps 1 and 2, R.LEN 2: the second starts the running "
+                        "take again; the DSP's take is the input from the restart, whole (links R1..R4)")
     p.add_argument("--json", default=None)
     p.add_argument("--raw-smoother", action="store_true",
                    help="leave the stock smoother to the emulated EMAC (its fractional products halved): "
@@ -207,6 +210,8 @@ def main() -> int:
     link("1b. [TRIG 1] put a one-shot recorder trig on step 1 (the lock store: 2)", tv == 2, f"rt_trig_get {tv}")
     bufv = c.call(lay["rt_buf_of"], T)[0]
     link("1c. a fresh FLEX track is on BUF 01", bufv == 0, f"rt_buf_of {bufv}")
+    if a.restart:
+        return restart(c, lay, rep, link, finish, tap, table, SM, D)
 
     # v0.50 (impbox: "BUF can't be set"): knob C turns BUF, four detents a buffer, through the knob's
     # own path (the sound's slot 35 at sound + 20 + 2 x 35, where rt_buf_of reads it); back to 01
@@ -517,6 +522,83 @@ def main() -> int:
     # (v0.51: TUNE's knob, a detent 0.01 and FUNC + turn 12.00, is stock's own on record 238 and unchanged;
     # this harness's encoder pulses do not reach a stock page's knob here, 8 pulses after SRC left the word as
     # it was, so TUNE's new display is checked in emu_rectext.py, its knob in the gate's functurn step)
+    return finish()
+
+
+def restart(c, lay, rep, link, finish, tap, table, SM, D):
+    """v0.87 (QA E, 2026-12-05): flex-ot's restart on the side that writes. Ordinary recorder trigs on
+    steps 1 and 2 (the one-shot on step 1 made ordinary), R.LEN 2 steps, the pattern 4: step 1 starts a
+    take, step 2's trig starts it again in the same place (rt_trig's restart, CMD_NOW with a new
+    sequence number while the DSP records). R1 both fired, none refused; R2 the DSP recorded on through
+    the restart and finished once, after it; R3 the entry holds two steps (the restarted take's
+    length); R4 the take is the input from the restart (not from step 1), whole: its start and its end
+    match the input at one lag. Negative control: a build that refuses a trig into a running take (as
+    v0.49..v0.86 did, outside its last 6 frames) fails at R1."""
+    T = 1
+    c.call(lay["sl_lock_set"], table, T, 0, 2, 1)
+    c.call(lay["sl_lock_set"], table, T, 1, 2, 1)
+    c.call(lay["fx_set"], T, 2, 2)
+    rep["setup"].append(("recorder trigs on steps 1 and 2, R.LEN 2", "direct: sl_lock_set, fx_set"))
+    tap(12)                                                      # NO: the panel closed
+    c.periods(40)                                                # rt_poll plans R.LEN 2
+    fired0, ref0 = c.long(lay["rt_fired"]), c.long(lay["rt_refused"])
+    tap(20)                                                      # PLAY
+    fires, rec = [], []
+    ended = None
+    for n in range(900):
+        if not c.period():
+            break
+        f = c.long(lay["rt_fired"]) - fired0
+        if f > len(fires):
+            fires.append(c.blocks)
+        st = c.last_status[0]
+        recording = st & 0xFF00 == 0x5A00 and st & 3 == 2
+        rec.append(recording)
+        if len(fires) >= 2 and not recording and any(rec):
+            ended = c.blocks
+            break
+    tap(21)                                                      # STOP
+    c.periods(4)
+    refused = c.long(lay["rt_refused"]) - ref0
+    rep["numbers"]["restart"] = {"fires": fires, "ended": ended, "refused": refused, "why": c.long(lay["rt_why"])}
+    if not link("R1. both trigs fired, none refused (the second into the running take)", len(fires) >= 2 and refused == 0,
+                f"fired at blocks {fires}, refused {refused} (why {c.long(lay['rt_why'])})"):
+        return finish()
+    first = rec.index(True) if True in rec else None
+    gaps = sum(1 for i in range(1, len(rec)) if rec[i - 1] and not rec[i]) if first is not None else -1
+    bpm120 = struct.unpack(">H", c.read(0x80005E60 + 2 * 108, 2))[0] or 14400
+    one = 86400000 // bpm120
+    if not link("R2. the DSP recorded on through the restart and finished once, after it",
+                first is not None and gaps == 1 and ended is not None and 32 * (ended - fires[1]) >= 2 * one - 2048,
+                f"recording from period {first}, stops {gaps}, ended block {ended}, restart block {fires[1]}"):
+        return finish()
+    e0 = [c.dsp_word(D.SMP_POOL_DDR + SM.BUF_DIR + 4 * j) for j in range(3)]
+    addr, frames = e0[0], e0[1]
+    if not link("R3. buffer 1's entry holds the restarted take: two steps", addr and abs(frames - 2 * one) <= 64,
+                f"entry {e0}, two steps {2 * one}"):
+        return finish()
+
+    def frames_at(off, n):
+        out = []
+        for i in range(off, off + n, 2):
+            w = c.dsp_word(addr + 2 * i)
+            for h in (w & 0xFFFF, w >> 16):
+                out.append(((h ^ 0x8000) - 0x8000) / 32768.0)
+        return out[:n]
+    take = frames_at(0, frames)
+    src = []
+    for b in range(ended + 8):
+        src += chirp(b)[0]
+    lo = max(0, 32 * fires[0] - 4096)
+    l1, c1 = best_match(take[256:2304], src, range(lo, 32 * ended))
+    l2, c2 = best_match(take[frames - 2304:frames - 256], src, range(lo, 32 * ended))
+    start, end = l1 - 256, l2 - (frames - 2304)
+    rep["numbers"]["restart"].update({"start": start, "end": end, "corr": [c1, c2]})
+    link("R4. the take is the input from the restart, whole (its start and its end at one lag)",
+         c1 > 0.99 and c2 > 0.99 and abs(start - end) <= 2 and abs(start - 32 * fires[1]) < one // 2
+         and start - 32 * fires[0] > one // 2,
+         f"start at input sample {start} (corr {c1:.4f}), end's lag {end} (corr {c2:.4f}); fires at samples "
+         f"{[32 * f for f in fires]}, a step {one}")
     return finish()
 
 
