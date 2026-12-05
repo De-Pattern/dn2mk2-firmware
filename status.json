@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-05T20:10:36+00:00",
- "note": "Gating on the owner's laptop runner (v0.84-t7, source 5505cad).",
+ "updated": "2026-12-05T20:12:41+00:00",
+ "note": "Gating on the owner's laptop runner (v0.84-t8, source ba9598a).",
  "gates": [
   {
-   "label": "v0.84-t7 \u00b7 full gate (laptop)",
-   "done": 64,
+   "label": "v0.84-t8 \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 0.853,
-   "status": "FAILED: FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled",
-   "state": "bad",
-   "last": [
-    "THRES on both processors (coupled): 2/2 checks: on the ColdFire and the DSP together, a -34 dB tone on ",
-    "FLEX: a recorder trig's take played by a note, on both processors (coupled): on the ColdFire and the DS",
-    "FLEX buffers played by a ONESHOT track, on both processors (coupled): on the ColdFire and the DSP toget",
-    "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled): on the Co"
-   ],
-   "log_written": "15:10"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
