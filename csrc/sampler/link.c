@@ -1563,8 +1563,13 @@ u32 smp_rec_place(int dest, u32 *room)
 {
     u32 best = 0, best_len = 0;
     /* v0.38: and every other project's recordings (pools.c): their ends are candidates too,
-     * and nothing starts inside one or runs into one */
-    int nres = smp_pl_res_count();
+     * and nothing starts inside one or runs into one. v0.88 (from RIFT; the owner: "the 32 MB
+     * record space MUST clear with a new project"): no more. Every list but the open one kept its
+     * takes' room for good (a deleted project's too), until an empty project said NO ROOM. The
+     * area is the open project's: another project's take recorded over is held silent when that
+     * project loads (pools.c area_entry), never played as these frames */
+    const int skip_pl = 1;
+    int nres = skip_pl ? 0 : smp_pl_res_count();
     extern u32 rt_rplace[BUF_HALVES], rt_rbytes[BUF_HALVES], rt_nx_place[BUF_N], rt_nx_need[BUF_N];   /* v0.44: 16 halves, 8 next places */
     for (int c = -1; c < POOL_SLOTS + nres + BUF_HALVES + BUF_N; c++) {    /* each candidate start: 0, or a recording's end */
         u32 s = 0;
@@ -1600,12 +1605,12 @@ u32 smp_rec_place(int dest, u32 *room)
             if (a >= s && a < next)
                 next = a & ~511u;
         }
-        if (smp_pl_clash(REC_OFFSET + s, REC_OFFSET + s + 1u))
+        if (!skip_pl && smp_pl_clash(REC_OFFSET + s, REC_OFFSET + s + 1u))
             inside = 1;
         extern int rt_regions(int dest, u32 s, u32 *next);   /* v0.41: the buffers' takes, and their next places */
         if (rt_regions(dest, s, &next))
             inside = 1;
-        u32 nx = smp_pl_next(REC_OFFSET + s);
+        u32 nx = skip_pl ? 0xFFFFFFFFu : smp_pl_next(REC_OFFSET + s);
         if (nx != 0xFFFFFFFFu && nx - REC_OFFSET < next)
             next = (nx - REC_OFFSET) & ~511u;
         if (!inside && next > s && next - s > best_len) {
@@ -1615,6 +1620,29 @@ u32 smp_rec_place(int dest, u32 *room)
     }
     *room = best_len;
     return best;
+}
+
+/* v0.88: what holds the recordings' area when there is no room for a take: 1 the FLEX / REC-trig
+ * buffers' takes or next places (rectrig.c), 0 this project's own recordings (UNLOAD ONE) */
+int smp_rec_held(void)
+{
+    extern u32 rt_rbytes[BUF_HALVES], rt_nx_need[BUF_N];
+    for (int i = 0; i < BUF_HALVES; i++)
+        if (rt_rbytes[i])
+            return 1;
+    for (int i = 0; i < BUF_N; i++)
+        if (rt_nx_need[i])
+            return 1;
+    return 0;
+}
+
+/* v0.88: any slot of bank A's 0..122 empty now (NO FREE SLOT only when none is) */
+int rec_any_empty(void)
+{
+    for (int k = 0; k < 123; k++)
+        if (smp_slot_empty(k))
+            return 1;
+    return 0;
 }
 
 /* from rec.c when a recording is done: into slot SLOT, its frames at OFF bytes into the

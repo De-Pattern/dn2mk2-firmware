@@ -192,6 +192,17 @@ static u32 res_n D_ = 0;
 static int res_owner D_ = -2;
 
 static u32 le32(const u8 *p) { return p[0] | p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
+/* v0.88 (from RIFT, the owner: "the 32 MB record space MUST clear with a new project"): an entry
+ * whose frames lie in the recordings' area. That area is the open project's alone now
+ * (link.c smp_rec_place), so another project may have recorded over a take this list names: one
+ * with a known sum is checked by the loader as ever (wrong -> silent, NOT LOADED); one without
+ * is held silent (a sum nothing meets), never played as someone else's frames, and kept */
+static int area_entry(const u8 *e)
+{
+    u32 a = le32(e), f = le32(e + 4);
+    return f && a >= SMP_POOL_DDR + REC_OFFSET && a < SMP_POOL_DDR + REC_END;
+}
+#define AREA_UNKNOWN 0xFFFFFFFFu
 static void put_le32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
 
 static u32 csum(const u8 *p, u32 n)            /* link.c's checksum (the image header's) */
@@ -610,6 +621,8 @@ static void bl_restore(int ok)
             int g = G_OF(b, s);
             EXPECT_B[g - POOL_SLOTS] = ok ? sums[s] : 0u;
             copy(EXPECT_BE(g), pg + 8u + 16u * s, 16);
+            if (!EXPECT_B[g - POOL_SLOTS] && area_entry(pg + 8u + 16u * s))
+                EXPECT_B[g - POOL_SLOTS] = AREA_UNKNOWN;   /* v0.88: held silent */
         }
     }
     if (!ok)
@@ -838,6 +851,8 @@ static int apply(int kind, int slot)
     for (int k = 0; k < POOL_SLOTS; k++) {
         EXPECT[k] = W_SUMS[k];
         copy(EXPECT_E(k), dir + 8 + 16 * (u32)k, 16);
+        if (!EXPECT[k] && area_entry(dir + 8 + 16 * (u32)k))
+            EXPECT[k] = AREA_UNKNOWN;           /* v0.88: held silent */
     }
     if ((fl & F_META) && meta_place_ok(dir)) {
         copy(smp_pl_metap(), W_META, META_ROOM);
