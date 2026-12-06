@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
 | v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
 | v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
 | v0.84 | 2026-12-04 | **Load all** (LOAD TO PROJECT loads every ticked sample, not just 16; POOL FULL said when the pool can't take more) | `builds/v0.84-LOADALL/` | yes |
@@ -127,6 +128,49 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.87 — FLEXFIX (FLEX recorder trigs: restarts that work, takes that are never refused for nothing)
+
+`DN2mod_v0.87_FLEXFIX_OS1.11.syx` (on `builds` under `v0.87-FLEXFIX/`)
+sha256 `122c428148063790711a777b501fa3f549b28ca1bc1bd9b7cfa4b54e59f91cd4`
+Gate: CLEARED TO FLASH, 2026-12-06 on the laptop runner (every step, incl. the new flexrestart: a recorder trig restarting the running take on both processors, the take the input from the restart, sample for sample). Source: commit `8fc3a165` (branch `flex-ot`).
+
+**Fixes** (v0.86 underneath; everything else as v0.86):
+- **A recorder trig into its own running take now starts it again** (the Octatrack's way, new in v0.86).
+  On v0.86 it was refused: while a take recorded, any other command the mod sent the DSP made the take
+  look like a manual recording, and every trig was turned away as "a manual take's turn".
+- **A manual recording is saved once.** With that same mix-up, a trig take that ended after a manual
+  recording in the same session was saved again into the manual recording's slot (since v0.41). Your
+  recordings are now never written by a buffer take.
+- **A rec trig that sometimes did not record**: a trig landing while the mod re-planned its buffer's
+  room was refused NO ROOM (since v0.49).
+- **One-shots**: re-arming one track's one-shots (YES YES) could, in a rare moment, re-arm another
+  track's one-shot that had just fired.
+- **A trig on a pattern's last step** that fired a tick into the next pattern recorded into the next
+  pattern's buffer; it records into its own.
+- A pattern change plans the buffers' room at once.
+
+**Tests**
+1. FLEX track, ordinary recorder trigs on steps 1 and 5, R.LEN 8: each trig on step 5 starts the take
+   again; play it back: it begins at step 5's audio.
+2. Make a manual recording (RECORDER, YES), then let FLEX recorder trigs record a few takes: the manual
+   recording plays and saves exactly as it was.
+3. A FLEX track recording every pass for a few minutes, other tracks playing, the +Drive browser opened
+   now and then: no trig refused (no NO ROOM, no "manual take" on the status line).
+4. One-shots on two FLEX tracks; YES YES on one while the other's fires: the other stays spent.
+5. Everything you use from v0.86 works as before.
+
+**Not proven by the gate**
+- That a FLEX take recorded on PLAY's first step is *heard* on its second pass: that check (flexlag0) read
+  the wrong buffers on every build (found on 2026-12-05); its timing and the DSP's playback of the take are
+  checked, and the other FLEX playback checks hear it. The check is being rebuilt.
+- Everything on hardware: the restart and the one-shot fixes are proven in the emulator only.
+
+**Known issues**
+- A trig on a new pattern's very first step can still record at the previous pattern's R.LEN (the next
+  plan comes a moment later); the following passes are right.
+- A restart by a track with a longer R.LEN than the running take's is held to the running take's length.
+- Everything listed for v0.86.
 
 ## v0.86 — LEAN (lighter sample voices; FLEX recorder trigs as on the Octatrack)
 
