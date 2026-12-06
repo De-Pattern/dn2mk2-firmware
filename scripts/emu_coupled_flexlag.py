@@ -278,11 +278,16 @@ def main() -> int:
     loud = {b: round(v, 5) for b, v in pks.items() if v > 1e-3}
     pk_byvoice = max((abs(v) for v in xt), default=0.0)
     oth = sorted({v for blk_on in others_on[p2 // 32:(p2 + 2 * step) // 32] for v in blk_on})
-    if not link("2. track 1 has sound in pass 2 (a buffer with audio, no other track's sampler voice)", pk_t > 1e-3 and not oth,
-                f"track {T} peak {pk_t:.5f} (the track buffers holding audio; loud {loud}; not audio {junk}; "
-                f"by voice index {pk_byvoice:.5f}); "
-                f"other tracks' sampler voices playing {oth}"):
-        return finish()
+    # 2026-12-06 (owner: change the step now, fix the emulator beside it): the emulator does not sound a
+    # FLEX take. A control run with the take zeroed in the DSP once recorded left every track and engine
+    # buffer bit-identical to the run with it (t7, 2026-12-06), so no level here can say the take is
+    # heard; v0.86/v0.87 passed the old level check on an earlier note's tail. This step decides on what
+    # the emulator does show: the take is the input (3) and a track-1 voice plays it from its start, on
+    # time (3, 4). The levels are printed, never decide. NOT VERIFIED until the emulator sounds the take:
+    # that the take is audible (every release says so).
+    rep["numbers"]["levels"] = {"peak": pk_t, "loud": loud, "not_audio": junk, "by_voice": pk_byvoice, "others": oth}
+    print(f"  info  2. levels in pass 2 (not a verdict: the emulator does not sound a FLEX take) -- track {T} peak "
+          f"{pk_t:.5f}; loud {loud}; not audio {junk}; other tracks' sampler voices {oth}", flush=True)
     P = 2 * step
     # the playback's start, from the DSP's own state: the first block a voice of track 1 plays the
     # take (on, its base) after pass 1; its position then is the samples it has played
@@ -361,8 +366,8 @@ def main() -> int:
         before = diff(0, ip) if ip else None
         after = diff(ip, min(n_b, ip + 2 * step // 32)) if ip else None
         rep["numbers"]["heard"] = {"before": before, "after": after, "first_block": ip}
-        if not link("3b. the take is heard: against a run with the take silenced, nothing differs before the "
-                    "playback's first block and the track buffers differ from it on (> 1e-3)",
+        if not link("3b (diagnostic, not a gate step yet). the take is heard: against a run with the take "
+                    "silenced, nothing differs before the playback's first block and the buffers differ from it on (> 1e-3)",
                     same_blocks and ip is not None and before == 0.0 and after is not None and after > 1e-3,
                     f"before the playback {before}, from it {after} (block {ip}); same block timing {same_blocks}"):
             return finish()
