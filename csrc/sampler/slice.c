@@ -809,6 +809,7 @@ static void edit_knob(int idx, int d)
         return;
     case 4:                                                       /* D: the preview's mode (v0.30) */
         pv_loop = d > 0;
+        note(pv_loop ? "PREVIEW LOOPS" : "PREVIEW ONCE");   /* v0.88 (Q-D-8): it is the preview's, not the trig's */
         (void)l;
         return;
     case 5:                                                       /* E START */
