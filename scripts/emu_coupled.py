@@ -307,6 +307,10 @@ class Coupled:
                     M.m2.poke(r.state, SM.IN_BUF + 0x80 + 4 * k, _bits(right[k]))
 
         def after_smp(r):
+            # 2026-12-06: the engine buffers as the sampler leaves them (its voices have rendered into
+            # them by now); at the block's end they have been used and moved on (FINDING-flex-take-...)
+            if "bufs" in tap:
+                tap["smp"] = [M.m2.floats(r.state, tap["bufs"][t], 32) for t in range(16)]
             tx = SM.TDM_TX + (tap.get("pg", 0) << 11)
             tap["tx"] = [(M.m2.word(r.state, tx + 64 * frm + 56 + 4 * k) or 0) & 0xFFFFFFFF
                          for frm in range(32) for k in range(2)]
@@ -324,6 +328,7 @@ class Coupled:
         self.dsp_instructions += res[2]
         self.dsp_state = r
         self.last_bufs = [M.m2.floats(r.state, tap["bufs"][t], 32) for t in range(16)]
+        self.last_bufs_smp = tap.get("smp")
         if packet is not None:
             self.delivered += 1
         # the DSP's status -> the ColdFire's reply tail (both of the DSP's pages hold the same)

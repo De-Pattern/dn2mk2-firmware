@@ -183,7 +183,8 @@ def main() -> int:
     a_t, blk, log, sounds, flex = [], [], [], [], []
     a_buf, others_on = [[] for _ in range(16)], []
     tbuf = [[] for _ in range(16)]
-    saved_take = []                # 2026-12-05: each track buffer; other tracks' voices
+    saved_take, silence_check = [], []
+    smp_buf = [[] for _ in range(16)]                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -215,6 +216,8 @@ def main() -> int:
             for _k in range((_fr + 1) // 2):
                 saved_take.append((_addr + 4 * _k, c.dsp_word(_addr + 4 * _k)))
                 c.dsp_poke(_addr + 4 * _k, 0)
+        if saved_take and len(silence_check) < 4:            # the poke kept? read back on later periods
+            silence_check.append((c.blocks, [c.dsp_word(saved_take[k][0]) for k in (0, 1, len(saved_take) // 2)]))
         rec_done |= rec_seen and not rec
         vt = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
         bt = [0.0] * 32
@@ -225,6 +228,7 @@ def main() -> int:
         a_t += bt
         for v in range(16):
             a_buf[v] += list(c.last_bufs[v] or [0.0] * 32)
+            smp_buf[v] += list((c.last_bufs_smp or [None] * 16)[v] or [0.0] * 32)
         for t in range(16):                                      # stock's own track buffers (L half)
             ws = [c.dsp_word(STOCK_TRACK_BUF + 256 * t + 4 * k) or 0 for k in range(32)]
             tbuf[t] += [struct.unpack(">f", struct.pack(">I", w & 0xFFFFFFFF))[0] for w in ws]
@@ -244,10 +248,13 @@ def main() -> int:
                     "rec": rec})
         if n % 200 == 0:
             print(f"  [play] period {n}/{n_periods}, {time.perf_counter() - t0:.0f} s", flush=True)
+    if saved_take:
+        print(f"  control: the take zeroed at {saved_take[0][0]:#x}; read back {silence_check}", flush=True)
+        rep["numbers"]["silence_check"] = silence_check
     for _a, _w in saved_take:                                    # the control: the take back for check 3's read
         c.dsp_poke(_a, _w)
     if a.silence_take:
-        pathlib.Path(a.silence_take).write_text(json.dumps({"blk": blk, "tbuf": tbuf, "a_buf": a_buf}))
+        pathlib.Path(a.silence_take).write_text(json.dumps({"blk": blk, "tbuf": tbuf, "a_buf": a_buf, "smp_buf": smp_buf}))
     rep["numbers"]["trigs"] = sounds[:60]
     for e in sounds[:60]:
         print("  trig", e, flush=True)
@@ -283,8 +290,7 @@ def main() -> int:
     # buffer bit-identical to the run with it (t7, 2026-12-06), so no level here can say the take is
     # heard; v0.86/v0.87 passed the old level check on an earlier note's tail. This step decides on what
     # the emulator does show: the take is the input (3) and a track-1 voice plays it from its start, on
-    # time (3, 4). The levels are printed, never decide. NOT VERIFIED until the emulator sounds the take:
-    # that the take is audible (every release says so).
+    # time (3, 4). The levels are printed, never decide; 3b (below) is the "heard" check.
     rep["numbers"]["levels"] = {"peak": pk_t, "loud": loud, "not_audio": junk, "by_voice": pk_byvoice, "others": oth}
     print(f"  info  2. levels in pass 2 (not a verdict: the emulator does not sound a FLEX take) -- track {T} peak "
           f"{pk_t:.5f}; loud {loud}; not audio {junk}; other tracks' sampler voices {oth}", flush=True)
@@ -342,35 +348,38 @@ def main() -> int:
                              "rec_block": rec_block, "input_path": rec_start - 32 * rec_block,
                              "by_content": play_start - rec_start - P, "starts": [st[0] for st in starts][:12],
                              "peak": round(pk_t, 5)}
-    # 2026-12-06: what is heard is the take. Level alone cannot say it (a control with the take silenced
-    # kept 0.013 in pass 2: that is not the take), and its content cannot be matched to the input (the
-    # machine's filter and envelope stand between). So a control run (--silence-take: the take zeroed in
-    # the DSP once recorded) and this one, from the same snapshot: the emulator is deterministic, so
-    # before the playback's first block the two are identical, and from it on any difference is the
-    # take being played. Every track buffer and engine buffer is compared.
-    if a.against:
-        ctl = json.loads(pathlib.Path(a.against).read_text())
-        n_b = min(len(blk), len(ctl["blk"]))
-        same_blocks = ctl["blk"][:n_b] == blk[:n_b]
-        ip = next((i for i in range(n_b) if 32 * blk[i] >= play_start), None) if play_start is not None else None
-        def diff(lo, hi):
-            m = 0.0
-            for name in ("tbuf", "a_buf"):
-                mine = tbuf if name == "tbuf" else a_buf
-                for b in range(16):
-                    x, y = mine[b][32 * lo:32 * hi], ctl[name][b][32 * lo:32 * hi]
-                    for u, w in zip(x, y):
-                        if u == u and w == w and abs(u) <= 8 and abs(w) <= 8:
-                            m = max(m, abs(u - w))
-            return m
-        before = diff(0, ip) if ip else None
-        after = diff(ip, min(n_b, ip + 2 * step // 32)) if ip else None
-        rep["numbers"]["heard"] = {"before": before, "after": after, "first_block": ip}
-        if not link("3b (diagnostic, not a gate step yet). the take is heard: against a run with the take "
-                    "silenced, nothing differs before the playback's first block and the buffers differ from it on (> 1e-3)",
-                    same_blocks and ip is not None and before == 0.0 and after is not None and after > 1e-3,
-                    f"before the playback {before}, from it {after} (block {ip}); same block timing {same_blocks}"):
-            return finish()
+    # 2026-12-06: the take is heard. The buffers at the block's end have been used and moved on (a
+    # control with the take zeroed left them bit-identical); as the sampler leaves them
+    # (emu_coupled last_bufs_smp, after our machines' shared tail) the playing voice's own buffer
+    # carries the take: on t7 the control differed from the normal run in voice 3's buffer for the
+    # take's 17,760 samples, and that buffer from the playback's first sample matched the input from
+    # the take's start at 0.69 (the machine's interpolation and filter between; the control, zeroed:
+    # nothing). So: some sampler-time buffer, from the playback's first sample, against the input
+    # from the take's start, best lag +-64, correlation > 0.4
+    N = 4096
+    hear = (-1.0, None, None)
+    ip = next((i for i in range(0, len(blk) * 32, 32) if 32 * blk[i // 32] >= play_start), None) \
+        if play_start is not None else None
+    if ip is not None and rec_start is not None:
+        ref = [noise(rec_start - 64 + k) for k in range(N + 128)]   # ref[64 + d + j]: the input at rec_start + d + j
+        for b in range(16):
+            seg = smp_buf[b][ip + (play_start - 32 * blk[ip // 32]):][:N]
+            if len(seg) < N or any(not (x == x) or abs(x) > 8 for x in seg):
+                continue
+            es = math.sqrt(sum(x * x for x in seg))
+            if es < 1e-6:
+                continue
+            for d in range(-64, 65):
+                rr = ref[64 + d:64 + d + N]
+                er = math.sqrt(sum(x * x for x in rr)) or 1e-30
+                r = sum(u * w for u, w in zip(seg, rr)) / (es * er)
+                if r > hear[0]:
+                    hear = (r, b, d)
+    rep["numbers"]["heard"] = {"corr": round(hear[0], 4), "buffer": hear[1], "lag": hear[2]}
+    if not link("3b. the take is heard: a voice's own buffer, as the sampler leaves it, from the playback's first "
+                "sample is the input from the take's start (correlation > 0.4)", hear[0] > 0.4,
+                f"corr {hear[0]:.4f} in voice buffer {hear[1]} at {hear[2]} samples"):
+        return finish()
     link(f"4. the take plays on time: play's first sample less the take's, less the pattern, within {ON_TIME} samples (3 ms)",
          abs(lag) <= ON_TIME, f"lag {lag} samples ({lag / 48:.1f} ms, {lag / tick:.2f} ticks): play from {play_start}, "
          f"take from block {rec_block} (sample {32 * rec_block}), pattern {P}; by the take's content "
