@@ -126,6 +126,49 @@ Every flash, every version:
 
 ---
 
+## v0.84-t7 — STEREO (TEST build: the comb filters in stereo)
+
+`DN2mod_v0.84-t7_STEREO_OS1.11.syx` (on `builds` under `test/v0.84-t7-STEREO/`)
+sha256 `5dd0b6c90cd67df3c4431f076a6adb68dea4db64bc7b0afa07bb2c97e4ff482b`
+Gate: CLEARED TO FLASH, 2026-12-06 on the laptop runner (run 47656584070) (every step, incl. the SHARC runner's comb checks: a stereo sample hard-panned through Comb− and Comb+ on voices 1 and 9, each side compared with its own mono run, bit for bit on the stereo outputs). Source: commit `4b514438` (branch `stereo-comb`; the firmware is 5505cad's, the later commits are gate checks only).
+
+**A test build.** Stereo samples on today's release line: v0.84 LOADALL with v0.85's +DRIVE preview,
+plus the stereo route from v0.76-t5, plus one new thing: **the comb filters (Comb− and Comb+) now
+filter each side of a stereo sample on its own.** Until now a stereo sample through a comb played its
+left side on both sides. Replaces v0.76-t5.
+
+**Changed since v0.76-t5**
+- The comb filters are stereo.
+- The black DIAG screen (holding FUNC) is gone: it was a diagnostic page for the owner's unit only
+  and should never have been in a tester build (a tester's report).
+- Long samples: on v0.84 and later a sample that does not fit says **POOL FULL** instead of failing
+  silently (a tester's report of long samples not loading on t4/t5 was the sample pool filling up).
+
+**Tests**
+1. Everything you use from v0.84 still works the same (projects load, samples, FLEX, the recorder).
+2. A stereo loop with something different on each side (a hard-panned drum loop is ideal), on a sample
+   track with Comb− and then Comb+: each side keeps its own sound through the comb; no side goes
+   missing or swaps.
+3. While it plays, move the comb's FREQ and feedback: both sides move together, no clicks beyond what
+   the mono comb makes.
+4. Raise VOICES and play high notes so the sampler uses voices 9-16: still stereo through the comb.
+5. A mono sample through Comb− and Comb+: it sounds exactly as on v0.84.
+6. The v0.76-t5 stereo tests (stereo on every voice, each side on its own track output).
+
+**Not proven by its gate record**
+- That a FLEX take on PLAY's first step is *heard*: its gate checked the take and its playback's position and
+  timing. A later check (flexlag 3b, on this exact file, outside its record) found the take in the playing
+  voice's output (correlation 0.69; 0.03 with the take silenced).
+- Everything on hardware: the right channel at the outputs above all.
+
+**Known issues**
+- Built on OS 1.11 (as every build).
+- The FX sends take the left side only.
+- The recorder and FLEX record mono; the waveform shows the left side.
+- The right channel at the outputs is the hardware test: the emulator cannot show a voice above 8
+  reaching the track outputs.
+- No USB MULTI/MIDI in this build: it is in a separate test build, after its power-on crash was fixed.
+
 ## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
 
 `DN2mod_v0.84_LOADALL_OS1.11.syx`
