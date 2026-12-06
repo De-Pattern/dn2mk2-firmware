@@ -1126,6 +1126,7 @@ int slc_pop(u8 *it)
  * by 16 slices an octave, as the DT2's octave moves its notes on. The octave is read from
  * the note stock gives [TRIG 9] (the octave's lowest; KB_C0 at the middle octave). */
 #define GRID_TYPE 12                            /* dnfw.sampler.machines.TYPE_OF["GRID"] */
+#define SLC_NOTE_BASE 24                         /* dnfw.sampler.machines.SLICE_NOTE_BASE (C1) */
 #define KB_C0 60u
 u32 slc_kb_c __attribute__((section(".data"))) = 0;
 u32 slc_keynotes(u32 kbd, u32 *vec, u32 k)
@@ -1137,5 +1138,33 @@ u32 slc_keynotes(u32 kbd, u32 *vec, u32 k)
      * keyboard's C one slice off a C trig's, and on the last slice). The DSP turns the note
      * into its slice. Kept as the site's target (coldfire.py KEYNOTES_SITE): stock's call */
     slc_kb_c = k;
-    return KEYNOTES(kbd, vec, k);
+    u32 got = KEYNOTES(kbd, vec, k);
+    /* v0.88 (a tester, Q-D-7; owner: "a SLICES trig mode, if it can be added safely"): SLCE's
+     * second detent, TRIG (the coarse value 1, which the DSP and every other reader still take as
+     * NOTE), is the DT2's SLICES trig mode: key K plays slice K + 1 whatever the slice count,
+     * and each octave of KEYBOARD's (UP/DOWN) moves the keys on by 16 slices. Stock's notes for
+     * the key stay as stock made them: only the one note's value is changed in place (no
+     * allocation, no second vector of ours, v0.38's lesson), so the DSP's (note - C1) mod n
+     * gives slice K + 16 x octave. NOTE (the first detent) is v0.48's, unchanged. */
+    u32 t = ACTIVE_TRACK;
+    if (!got || !KIT || t > 15 || k >= 16 || !vec || !vec[0] || vec[1] != vec[0] + 4u)
+        return got;                             /* not one note: stock's as given */
+    volatile u8 *s = (volatile u8 *)SOUND(t);
+    int ty = (signed char)s[0xDE];
+    if ((ty != SLICE_TYPE && ty != GRID_TYPE) || SOUND_VALUE(SOUND(t), SMP_SLICE_ID) != 1)
+        return got;
+    u32 tv[3] = {0, 0, 0};                      /* the octave: the note stock gives TRIG 9 */
+    u32 g9 = KEYNOTES(kbd, tv, 8u);
+    int n9 = g9 && tv[0] && tv[1] > tv[0] ? (int)*(u32 *)tv[0] : (int)KB_C0;
+    VEC_FREE(tv[0]);
+    int oct = (n9 - (int)KB_C0) / 12;
+    if (n9 < (int)KB_C0 && (n9 - (int)KB_C0) % 12)
+        oct--;                                  /* floor */
+    int note = SLC_NOTE_BASE + (int)k + 16 * oct;
+    while (note < 0)
+        note += 16;                             /* below C-1: on by whole octaves of slices */
+    while (note > 127)
+        note -= 16;
+    *(u32 *)vec[0] = (u32)note;
+    return got;
 }

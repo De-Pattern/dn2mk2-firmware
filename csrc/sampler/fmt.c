@@ -480,8 +480,11 @@ static void f_samp(int v, char *buf)
 
 static void f_slce(int v, char *buf)            /* GRID's SLCE: NOTE, then 1..63 (v0.18, the DT2's) */
 {
-    int s = coarse(v, SMP_SLICE_ID) >> 1;
-    if (s <= 0)
+    int c = coarse(v, SMP_SLICE_ID);
+    int s = c >> 1;
+    if (c == 1)
+        put(buf, "TRIG", 4);                     /* v0.88: SLICES trig mode (slice.c slc_keynotes) */
+    else if (s <= 0)
         put(buf, "NOTE", 4);
     else
         put_num(buf, s);
