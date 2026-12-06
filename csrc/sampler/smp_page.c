@@ -2763,8 +2763,10 @@ void rec_screen_draw(void *c)
         LABEL(c, cx, by0 + 16, "%s", !heard ? "NO DSP" : "NO LINK");
         LABEL(c, cx, by0 + 8, "%s", !heard ? "STATUS" : "TO DSP");
     } else if (rec_room < 0x10000u) {
-        LABEL(c, cx, by0 + 16, "%s", smp_slot_empty(rec_dest < 0 ? 0 : rec_dest) ? "NO ROOM" : "NO FREE SLOT");
-        LABEL(c, cx, by0 + 8, "%s", "UNLOAD ONE");
+        extern int smp_rec_held(void), rec_any_empty(void);
+        int full = !rec_any_empty();            /* v0.88: no empty slot now, not the page's first choice */
+        LABEL(c, cx, by0 + 16, "%s", full ? "NO FREE SLOT" : "NO ROOM");
+        LABEL(c, cx, by0 + 8, "%s", !full && smp_rec_held() ? "FLEX BUFS" : "UNLOAD ONE");
     } else {
         fill(c, bx0 + 4, by0 + 14, bx0 + 18, by0 + 22);   /* YES, cut out of a filled badge */
         glyph(c, bx0 + 6, by0 + 16, 'Y', 0);
