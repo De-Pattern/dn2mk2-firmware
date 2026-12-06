@@ -86,6 +86,13 @@ def main() -> int:
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
     p.add_argument("--json", default=None)
+    p.add_argument("--silence-take", default=None,
+                   help="2026-12-06: the control run. Zero the take once recorded (the DSP's own copy), restore it "
+                        "before the take is read, and save the track buffers of every block to this file")
+    p.add_argument("--against", default=None,
+                   help="the control run's file: check 2 is then the difference this run's track buffers make "
+                        "against it from the playback's first sample (the emulator is deterministic: before the "
+                        "playback the two runs must be identical)")
     p.add_argument("--step", type=int, default=1, choices=(0, 1),
                    help="the recorder trig's and the note's step: 1 (step 2, a step change while it plays: "
                         "Dubmaster's case) or 0 (step 1, PLAY's own first step)")
@@ -175,7 +182,8 @@ def main() -> int:
     fired0 = c.long(lay["rt_fired"])
     a_t, blk, log, sounds, flex = [], [], [], [], []
     a_buf, others_on = [[] for _ in range(16)], []
-    tbuf = [[] for _ in range(16)]                # 2026-12-05: each track buffer; other tracks' voices
+    tbuf = [[] for _ in range(16)]
+    saved_take = []                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -199,6 +207,14 @@ def main() -> int:
         if rec and not rec_seen:
             rec_block = c.blocks                                 # the DSP's first block recording
         rec_seen |= rec
+        if a.silence_take and rec_seen and not rec and not rec_done:
+            from dnfw.sampler import machines as _SM               # noqa: PLC0415
+            from dnfw.waverider import dsp as _D                   # noqa: PLC0415
+            _addr = c.dsp_word(_D.SMP_POOL_DDR + _SM.BUF_DIR)
+            _fr = c.dsp_word(_D.SMP_POOL_DDR + _SM.BUF_DIR + 4)
+            for _k in range((_fr + 1) // 2):
+                saved_take.append((_addr + 4 * _k, c.dsp_word(_addr + 4 * _k)))
+                c.dsp_poke(_addr + 4 * _k, 0)
         rec_done |= rec_seen and not rec
         vt = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
         bt = [0.0] * 32
@@ -228,6 +244,10 @@ def main() -> int:
                     "rec": rec})
         if n % 200 == 0:
             print(f"  [play] period {n}/{n_periods}, {time.perf_counter() - t0:.0f} s", flush=True)
+    for _a, _w in saved_take:                                    # the control: the take back for check 3's read
+        c.dsp_poke(_a, _w)
+    if a.silence_take:
+        pathlib.Path(a.silence_take).write_text(json.dumps({"blk": blk, "tbuf": tbuf, "a_buf": a_buf}))
     rep["numbers"]["trigs"] = sounds[:60]
     for e in sounds[:60]:
         print("  trig", e, flush=True)
@@ -317,34 +337,35 @@ def main() -> int:
                              "rec_block": rec_block, "input_path": rec_start - 32 * rec_block,
                              "by_content": play_start - rec_start - P, "starts": [st[0] for st in starts][:12],
                              "peak": round(pk_t, 5)}
-    # 2026-12-05: what is heard is the take. The sound in pass 2 (check 2) may be the input's own path
-    # (a control with the take zeroed after recording kept 0.013 there): the playback is proven by
-    # its content. From the playback's first sample, each audio buffer against the input from the
-    # take's start, at the best lag within +-64 samples. Measured: v0.87 / t7 ~@, control ~@
-    N = 2048
-    seg_of = {}
-    ip = next((i for i in range(0, len(blk) * 32, 32) if 32 * blk[i // 32] >= play_start), None)
-    hear = (-1.0, None, None)
-    if ip is not None and rec_start is not None:
-        ref = [noise(rec_start + k) for k in range(N + 128)]
-        er = math.sqrt(sum(v * v for v in ref[64:64 + N])) or 1e-30
-        cands = [(f"track{t}", tbuf[t]) for t in range(16)] + [(f"ptr{b}", a_buf[b]) for b in audio]
-        for b, arr in cands:
-            seg = arr[ip + (play_start - 32 * blk[ip // 32]):][:N]
-            if any(not (x == x) or abs(x) > 8 for x in seg):
-                continue
-            if len(seg) < N:
-                continue
-            es = math.sqrt(sum(v * v for v in seg)) or 1e-30
-            for d in range(-64, 65):
-                r = sum(seg[k] * ref[64 + k + d] for k in range(N)) / (es * er)
-                if r > hear[0]:
-                    hear = (r, b, d)
-    rep["numbers"]["heard"] = {"corr": round(hear[0], 4), "buffer": hear[1], "lag": hear[2]}
-    if not link("3b. what track 1 plays from the playback's first sample is the take (correlation > 0.5 with the "
-                "input from the take's start)", hear[0] > 0.5,
-                f"corr {hear[0]:.4f} in buffer {hear[1]} at {hear[2]} samples"):
-        return finish()
+    # 2026-12-06: what is heard is the take. Level alone cannot say it (a control with the take silenced
+    # kept 0.013 in pass 2: that is not the take), and its content cannot be matched to the input (the
+    # machine's filter and envelope stand between). So a control run (--silence-take: the take zeroed in
+    # the DSP once recorded) and this one, from the same snapshot: the emulator is deterministic, so
+    # before the playback's first block the two are identical, and from it on any difference is the
+    # take being played. Every track buffer and engine buffer is compared.
+    if a.against:
+        ctl = json.loads(pathlib.Path(a.against).read_text())
+        n_b = min(len(blk), len(ctl["blk"]))
+        same_blocks = ctl["blk"][:n_b] == blk[:n_b]
+        ip = next((i for i in range(n_b) if 32 * blk[i] >= play_start), None) if play_start is not None else None
+        def diff(lo, hi):
+            m = 0.0
+            for name in ("tbuf", "a_buf"):
+                mine = tbuf if name == "tbuf" else a_buf
+                for b in range(16):
+                    x, y = mine[b][32 * lo:32 * hi], ctl[name][b][32 * lo:32 * hi]
+                    for u, w in zip(x, y):
+                        if u == u and w == w and abs(u) <= 8 and abs(w) <= 8:
+                            m = max(m, abs(u - w))
+            return m
+        before = diff(0, ip) if ip else None
+        after = diff(ip, min(n_b, ip + 2 * step // 32)) if ip else None
+        rep["numbers"]["heard"] = {"before": before, "after": after, "first_block": ip}
+        if not link("3b. the take is heard: against a run with the take silenced, nothing differs before the "
+                    "playback's first block and the track buffers differ from it on (> 1e-3)",
+                    same_blocks and ip is not None and before == 0.0 and after is not None and after > 1e-3,
+                    f"before the playback {before}, from it {after} (block {ip}); same block timing {same_blocks}"):
+            return finish()
     link(f"4. the take plays on time: play's first sample less the take's, less the pattern, within {ON_TIME} samples (3 ms)",
          abs(lag) <= ON_TIME, f"lag {lag} samples ({lag / 48:.1f} ms, {lag / tick:.2f} ticks): play from {play_start}, "
          f"take from block {rec_block} (sample {32 * rec_block}), pattern {P}; by the take's content "
