@@ -183,7 +183,7 @@ def main() -> int:
     a_t, blk, log, sounds, flex = [], [], [], [], []
     a_buf, others_on = [[] for _ in range(16)], []
     tbuf = [[] for _ in range(16)]
-    saved_take = []                # 2026-12-05: each track buffer; other tracks' voices
+    saved_take, silence_check = [], []                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -215,6 +215,8 @@ def main() -> int:
             for _k in range((_fr + 1) // 2):
                 saved_take.append((_addr + 4 * _k, c.dsp_word(_addr + 4 * _k)))
                 c.dsp_poke(_addr + 4 * _k, 0)
+        if saved_take and len(silence_check) < 4:            # the poke kept? read back on later periods
+            silence_check.append((c.blocks, [c.dsp_word(saved_take[k][0]) for k in (0, 1, len(saved_take) // 2)]))
         rec_done |= rec_seen and not rec
         vt = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
         bt = [0.0] * 32
@@ -244,6 +246,9 @@ def main() -> int:
                     "rec": rec})
         if n % 200 == 0:
             print(f"  [play] period {n}/{n_periods}, {time.perf_counter() - t0:.0f} s", flush=True)
+    if saved_take:
+        print(f"  control: the take zeroed at {saved_take[0][0]:#x}; read back {silence_check}", flush=True)
+        rep["numbers"]["silence_check"] = silence_check
     for _a, _w in saved_take:                                    # the control: the take back for check 3's read
         c.dsp_poke(_a, _w)
     if a.silence_take:
