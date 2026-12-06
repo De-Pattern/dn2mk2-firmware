@@ -183,7 +183,8 @@ def main() -> int:
     a_t, blk, log, sounds, flex = [], [], [], [], []
     a_buf, others_on = [[] for _ in range(16)], []
     tbuf = [[] for _ in range(16)]
-    saved_take, silence_check = [], []                # 2026-12-05: each track buffer; other tracks' voices
+    saved_take, silence_check = [], []
+    smp_buf = [[] for _ in range(16)]                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -227,6 +228,7 @@ def main() -> int:
         a_t += bt
         for v in range(16):
             a_buf[v] += list(c.last_bufs[v] or [0.0] * 32)
+            smp_buf[v] += list((c.last_bufs_smp or [None] * 16)[v] or [0.0] * 32)
         for t in range(16):                                      # stock's own track buffers (L half)
             ws = [c.dsp_word(STOCK_TRACK_BUF + 256 * t + 4 * k) or 0 for k in range(32)]
             tbuf[t] += [struct.unpack(">f", struct.pack(">I", w & 0xFFFFFFFF))[0] for w in ws]
@@ -252,7 +254,7 @@ def main() -> int:
     for _a, _w in saved_take:                                    # the control: the take back for check 3's read
         c.dsp_poke(_a, _w)
     if a.silence_take:
-        pathlib.Path(a.silence_take).write_text(json.dumps({"blk": blk, "tbuf": tbuf, "a_buf": a_buf}))
+        pathlib.Path(a.silence_take).write_text(json.dumps({"blk": blk, "tbuf": tbuf, "a_buf": a_buf, "smp_buf": smp_buf}))
     rep["numbers"]["trigs"] = sounds[:60]
     for e in sounds[:60]:
         print("  trig", e, flush=True)
