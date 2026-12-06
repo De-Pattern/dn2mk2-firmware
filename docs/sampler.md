@@ -599,8 +599,8 @@ the keyboard.
 **v0.90: the slice keys in order, KEYBOARD folded in C chromatic** (the owner, 2026-12-06).
 With KEYBOARD's setup at MODE FOLDED, SCALE CHROMATIC and ROOT C, on a SLICE track with
 slices or a GRID track whose SLCE is NOTE, [TRIG] k plays slice k. Each KEYBOARD octave above the
-middle one is the next 16 slices (+1: 17-32, +2: 33-48, +3: 49-64); the middle one and those
-below it are 1-16. Keys past the last slice are silent. Stock lays folded chromatic out as the
+middle one is the next 16 slices (+1: 17-32, +2: 33-48, +3: 49-64). Keys past the last slice,
+and every key below the middle octave, are silent. Stock lays folded chromatic out as the
 plain keyboard (a chromatic scale has nothing to fold), so the state was free. MODE, SCALE and
 ROOT are read through stock's own getters (`0x4003bc16`, `0x4003bdb2`, `0x4003bce2` on the
 active track's part of the pattern, `0x4003efa8(0x4018a97a())`), each the track's or the

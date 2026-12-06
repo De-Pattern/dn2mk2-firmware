@@ -12,7 +12,7 @@ emulator, on the snapshot's project with the settings poked, against a vector of
    the last slice.
 2. SLICE with 5, 7 and 40 slices (the slot's directory entry poked), the same; with 40, the
    octave above (page 2) key 1 is slice 17 and two above (page 3) key 8 is slice 40, key 9 none.
-3. GRID 64 across octaves: each octave above the middle is 16 slices on; below it, the first 16.
+3. GRID 64 across octaves: each octave above the middle is 16 slices on; below it, silent.
 4. The controls, each against stock's own KEYNOTES (0x40034460) called with the same arguments,
    all 16 keys, return value and notes byte for byte, and the rule's counter unmoved: MODE
    NORMAL; FOLDED with another scale; FOLDED CHROMATIC with ROOT D; GRID with SLCE at a slice;
@@ -161,8 +161,8 @@ def main() -> int:
         lab = g["label"]
         if lab[0] in ("grid", "slice"):
             n, o = lab[1], lab[2]
-            idx = g["k"] + 16 * max(0, o - 5)
-            want = [24 + idx] if idx < n else []
+            idx = g["k"] + 16 * (o - 5)
+            want = [24 + idx] if o >= 5 and idx < n else []
             if g["notes"] != want:
                 bad.append(f"{lab} key {g['k'] + 1}: {g['notes']} (want {want})")
     facts["the rule: key k is slice k + 16 an octave, none past the last"] = not bad

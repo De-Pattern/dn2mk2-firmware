@@ -1137,7 +1137,7 @@ u32 slc_kb_c __attribute__((section(".data"))) = 0;
  * CHROMATIC and ROOT C (stock lays that out as the plain, unfolded keyboard: a chromatic scale
  * has nothing to fold), on a SLICE track with slices or a GRID track, SLCE at NOTE: [TRIG] k plays
  * slice k, in order, and each KEYBOARD octave up from the middle one is the next 16 slices
- * (OCT +1: 17-32 ..). Keys past the last slice are silent. Every other state: stock's notes, as
+ * (OCT +1: 17-32 ..). Keys past the last slice, and every key below the middle octave, are silent. Every other state: stock's notes, as
  * v0.48. Read through stock's own getters, as KEYNOTES (0x40034460) reads them itself: the
  * pattern (0x4018a97a), the active track's part of it (0x4003efa8), MODE (0x4003bc16: 1
  * FOLDED), SCALE (0x4003bdb2: -1 CHROMATIC), ROOT (0x4003bce2: 0 C), each the track's or the
@@ -1172,9 +1172,9 @@ static int fold_slot(u32 k)                     /* key K's slice under the rule;
     if (n <= 0)
         return -1;
     int o = (signed char)KB_OCT(KB_OSRC(pat)) - KB_MID_OCT;
-    int idx = (int)k + (o > 0 ? 16 * o : 0);
+    int idx = (int)k + 16 * o;
     slc_fold_n++;
-    return idx < n ? idx : 64;                  /* 64: past the last slice, silent */
+    return o >= 0 && idx < n ? idx : 64;        /* 64: past the last slice, or below the middle octave: silent */
 }
 
 u32 slc_keynotes(u32 kbd, u32 *vec, u32 k)
