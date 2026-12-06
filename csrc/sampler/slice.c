@@ -57,6 +57,7 @@ extern const u8 *smp_hires(void);
 extern int smp_onsets(u32 *out, int most);
 extern int smp_slices_get(int k, u32 *t);
 extern int smp_slices_set(int k, const u32 *t, int n);
+extern const u8 *smp_slices(int k, int *n);   /* v0.90: a slot's slice count, no read (link.c) */
 extern int smp_area_ok(void);
 extern const u8 *smp_frames_read(int k, u32 f0, u32 n);   /* v0.62: the sample's own frames (link.c) */
 #define FINE_MAX 8192u
@@ -238,8 +239,10 @@ static int track_slices(void)                    /* the active track's slices: G
     int k = track_slot();
     if (k < 0)
         return 0;
-    static u32 t3[3 * SLMAX] __attribute__((section(".data")));
-    return smp_slices_get(k, t3);
+    /* v0.90: the count alone (the slice area's entry, as smp_slices_get counts it), without
+     * reading the table into a 768-byte buffer of its own; the rule below shares it */
+    int n = 0;
+    return smp_slices(k, &n) ? n : 0;
 }
 
 /* RANDOM 0: slice 1, 2, 3 .. on the note trigs in order (wrapping round the slices);
@@ -1129,6 +1132,51 @@ int slc_pop(u8 *it)
 #define GRID_TYPE 12                            /* dnfw.sampler.machines.TYPE_OF["GRID"] */
 #define KB_C0 60u
 u32 slc_kb_c __attribute__((section(".data"))) = 0;
+/* v0.90 (the owner, 2026-12-06: "map to trig keys sequentially (and across pages) when keyboard
+ * mode is folded in a certain key" -- "c chromatic"): KEYBOARD's setup at MODE FOLDED, SCALE
+ * CHROMATIC and ROOT C (stock lays that out as the plain, unfolded keyboard: a chromatic scale
+ * has nothing to fold), on a SLICE track with slices or a GRID track, SLCE at NOTE: [TRIG] k plays
+ * slice k, in order, and each KEYBOARD octave up from the middle one is the next 16 slices
+ * (OCT +1: 17-32 ..). Keys past the last slice are silent. Every other state: stock's notes, as
+ * v0.48. Read through stock's own getters, as KEYNOTES (0x40034460) reads them itself: the
+ * pattern (0x4018a97a), the active track's part of it (0x4003efa8), MODE (0x4003bc16: 1
+ * FOLDED), SCALE (0x4003bdb2: -1 CHROMATIC), ROOT (0x4003bce2: 0 C), each the track's or the
+ * pattern's as its PER TRACK switch says; the octave (0x40050564 of 0x4003f00c: 5 the
+ * middle, its low byte). The notes stay those the engine already maps (24 + slice): a pattern
+ * recorded this way plays the same slices unfolded. */
+#define KB_PAT ((u32 (*)(void))0x4018A97Au)
+#define KB_TRK ((u32 (*)(u32))0x4003EFA8u)
+#define KB_MODE ((u32 (*)(u32))0x4003BC16u)
+#define KB_SCALE ((u32 (*)(u32))0x4003BDB2u)
+#define KB_ROOT ((u32 (*)(u32))0x4003BCE2u)
+#define KB_OSRC ((u32 (*)(u32))0x4003F00Cu)
+#define KB_OCT ((u32 (*)(u32))0x40050564u)
+#define KB_FOLDED 1
+#define KB_MID_OCT 5
+u32 slc_fold_n __attribute__((section(".data"))) = 0;      /* keys answered by the rule (the gate counts) */
+
+static int fold_slot(u32 k)                     /* key K's slice under the rule; -1 stock's notes */
+{
+    u32 t = ACTIVE_TRACK;
+    if (!KIT || t > 15)
+        return -1;
+    u32 snd = SOUND(t);
+    int ty = (signed char)((volatile u8 *)snd)[0xDE];
+    if ((ty != SLICE_TYPE && ty != GRID_TYPE) || SOUND_VALUE(snd, SMP_SLICE_ID) != 0)
+        return -1;
+    u32 pat = KB_PAT(), trk = KB_TRK(pat);
+    if ((signed char)KB_MODE(trk) != KB_FOLDED || (signed char)KB_SCALE(trk) != -1
+        || (signed char)KB_ROOT(trk) != 0)
+        return -1;
+    int n = track_slices();                     /* GRID's count; SLICE's own (none: whole sample) */
+    if (n <= 0)
+        return -1;
+    int o = (signed char)KB_OCT(KB_OSRC(pat)) - KB_MID_OCT;
+    int idx = (int)k + (o > 0 ? 16 * o : 0);
+    slc_fold_n++;
+    return idx < n ? idx : 64;                  /* 64: past the last slice, silent */
+}
+
 u32 slc_keynotes(u32 kbd, u32 *vec, u32 k)
 {
     /* v0.48 (impbox; the owner: "keep the dt2 stock behavior for slices"): every key plays
@@ -1138,5 +1186,13 @@ u32 slc_keynotes(u32 kbd, u32 *vec, u32 k)
      * keyboard's C one slice off a C trig's, and on the last slice). The DSP turns the note
      * into its slice. Kept as the site's target (coldfire.py KEYNOTES_SITE): stock's call */
     slc_kb_c = k;
+    int idx = k < 16u ? fold_slot(k) : -1;
+    if (idx >= 0) {
+        if (idx >= SLMAX || !vec || !vec[0] || vec[2] < vec[0] + 4u)
+            return 0;                           /* past the last slice: silent (no notes) */
+        *(u32 *)vec[0] = 24u + (u32)idx;        /* the DSP: (note - 24) mod n, so slice idx itself */
+        vec[1] = vec[0] + 4u;
+        return 1;
+    }
     return KEYNOTES(kbd, vec, k);
 }

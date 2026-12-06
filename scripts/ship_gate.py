@@ -227,6 +227,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("recflow", "recorder flow (ColdFire)"),
        ("stockname", "stock NAME screen: NO, and its fallback (ColdFire)"),
        ("slice", "SLICE menus and SLICES keys (ColdFire)"),
+       ("slices-fold", "slice keys in order, KEYBOARD folded in C chromatic (ColdFire)"),
        ("samplist", "sample list, browser, playhead (ColdFire)"),
        ("colsw", "MACHINE SEL columns, SYN held (ColdFire)"),
        ("machines", "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)"),
@@ -595,6 +596,7 @@ def main() -> int:
                               ("jmp_on", "DIRECT JUMP (ColdFire)"),
                               ("tn_retune", "microtuning: KB SETUP's TUNE, the TUNING page, the frame's retune (ColdFire)"),
                               ("tn_poll", "microtuning: each project's tuning record (ColdFire)"),
+                              ("slc_fold_n", "slice keys in order, KEYBOARD folded in C chromatic (ColdFire)"),
                               ("slc_live_sends", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)")):
                 if re.search(rf"\b{sym}\b", csrc_text) and sym not in lay:
                     gate(what, False, f"{sym} is in the C but not in the layout: the check cannot run")
@@ -1204,6 +1206,27 @@ def main() -> int:
                                  "neighbour, bounded; UNLINKED as before" if busy_cmd else "")
                               if good else why)
             later("slice", "SLICE menus and SLICES keys (ColdFire)", "SLICE menus and SLICES keys (ColdFire)", [slc_cmd, busy_cmd, sorted(EMU_ENV.items())], slc_body)
+
+        # 6f2. v0.90 (the owner, 2026-12-06: the slice keys "sequentially (and across pages)" with
+        # KEYBOARD folded in C chromatic): emu_slices_fold.py calls slc_keynotes against stock's
+        # KEYNOTES: GRID 4..64 and SLICE 5, 7, 40 slices in order, pages by octave, none past the
+        # last; every other state (NORMAL, another scale, root D, SLCE at a slice, no slices, FM,
+        # ONESHOT) byte for byte stock's notes
+        if "slc_fold_n" in lay:
+            fsyms = work / "slices_fold_syms.json"
+            fsyms.write_text(json.dumps({k: lay[k] for k in ("slc_keynotes", "slc_fold_n", "slc_sl", "smp_dir_ok")}))
+            fold_cmd = [a.venv, "-u", "scripts/emu_slices_fold.py", "--root", ROOT, "--build", bdir,
+                        "--snapshot", snap, "--syms", fsyms, "--work", work / "slices_fold",
+                        "--python", a.venv]
+
+            def fold_body(tdir):
+                rc, out = run("slices fold", fold_cmd, logs, env=EMU_ENV, trace=tdir)
+                good = rc == 0 and re.findall(r'slices-fold: \{"ok": (true|false)', out) == ["true"]
+                return good, ("[TRIG] k is slice k (+16 an octave, none past the last) when folded in C "
+                              "chromatic; every other state stock's notes" if good else out[-1500:])
+            later("slices-fold", "slice keys in order, KEYBOARD folded in C chromatic (ColdFire)",
+                  "slice keys in order, KEYBOARD folded in C chromatic (ColdFire)",
+                  [fold_cmd, sorted(EMU_ENV.items())], fold_body)
 
         # 6g. v0.25, GRID's ALLOCATE SLICE (YES on a GRID track's page): trigs placed on steps
         # 1, 3, 5 in GRID RECORDING; CREATE LINEAR LOCKS locks slices 1, 2, 3 on them (the
