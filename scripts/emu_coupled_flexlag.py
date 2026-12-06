@@ -251,7 +251,7 @@ def main() -> int:
     loud = {b: round(v, 5) for b, v in pks.items() if v > 1e-3}
     pk_byvoice = max((abs(v) for v in xt), default=0.0)
     oth = sorted({v for blk_on in others_on[p2 // 32:(p2 + 2 * step) // 32] for v in blk_on})
-    if not link("2. track 1 sounds in pass 2", pk_t > 1e-3 and not oth,
+    if not link("2. track 1 has sound in pass 2 (a buffer with audio, no other track's sampler voice)", pk_t > 1e-3 and not oth,
                 f"track {T} peak {pk_t:.5f} (the track buffers holding audio; loud {loud}; not audio {junk}; "
                 f"by voice index {pk_byvoice:.5f}); "
                 f"other tracks' sampler voices playing {oth}"):
@@ -310,6 +310,31 @@ def main() -> int:
                              "rec_block": rec_block, "input_path": rec_start - 32 * rec_block,
                              "by_content": play_start - rec_start - P, "starts": [st[0] for st in starts][:12],
                              "peak": round(pk_t, 5)}
+    # 2026-12-05: what is heard is the take. The sound in pass 2 (check 2) may be the input's own path
+    # (a control with the take zeroed after recording kept 0.013 there): the playback is proven by
+    # its content. From the playback's first sample, each audio buffer against the input from the
+    # take's start, at the best lag within +-64 samples. Measured: v0.87 / t7 ~@, control ~@
+    N = 2048
+    seg_of = {}
+    ip = next((i for i in range(0, len(blk) * 32, 32) if 32 * blk[i // 32] >= play_start), None)
+    hear = (-1.0, None, None)
+    if ip is not None and rec_start is not None:
+        ref = [noise(rec_start + k) for k in range(N + 128)]
+        er = math.sqrt(sum(v * v for v in ref[64:64 + N])) or 1e-30
+        for b in audio:
+            seg = a_buf[b][ip + (play_start - 32 * blk[ip // 32]):][:N]
+            if len(seg) < N:
+                continue
+            es = math.sqrt(sum(v * v for v in seg)) or 1e-30
+            for d in range(-64, 65):
+                r = sum(seg[k] * ref[64 + k + d] for k in range(N)) / (es * er)
+                if r > hear[0]:
+                    hear = (r, b, d)
+    rep["numbers"]["heard"] = {"corr": round(hear[0], 4), "buffer": hear[1], "lag": hear[2]}
+    if not link("3b. what track 1 plays from the playback's first sample is the take (correlation > 0.5 with the "
+                "input from the take's start)", hear[0] > 0.5,
+                f"corr {hear[0]:.4f} in buffer {hear[1]} at {hear[2]} samples"):
+        return finish()
     link(f"4. the take plays on time: play's first sample less the take's, less the pattern, within {ON_TIME} samples (3 ms)",
          abs(lag) <= ON_TIME, f"lag {lag} samples ({lag / 48:.1f} ms, {lag / tick:.2f} ticks): play from {play_start}, "
          f"take from block {rec_block} (sample {32 * rec_block}), pattern {P}; by the take's content "
