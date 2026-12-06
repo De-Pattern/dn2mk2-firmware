@@ -55,6 +55,9 @@ ON_TIME = 144                           # samples (3 ms) either side
 TEMPO = 0x80005E60 + 2 * 108
 
 
+STOCK_TRACK_BUF = 0x259F68      # stock's 16 track buffers, 64 words each (L 0..31, R 32..63); src/dnfw/sampler/stereo.py
+
+
 def noise(n):
     """the input at sample n: a fixed pseudo-random value of n alone (an LCG of n, then mixed)"""
     v = (n * 2654435761 + 0x9E3779B9) & 0xFFFFFFFF
@@ -171,7 +174,8 @@ def main() -> int:
     rep["numbers"]["setup"] = {"rt_trig": rtv, "bpm": bpm120 / 120, "step_samples": step}
     fired0 = c.long(lay["rt_fired"])
     a_t, blk, log, sounds, flex = [], [], [], [], []
-    a_buf, others_on = [[] for _ in range(16)], []                # 2026-12-05: each track buffer; other tracks' voices
+    a_buf, others_on = [[] for _ in range(16)], []
+    tbuf = [[] for _ in range(16)]                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -205,6 +209,9 @@ def main() -> int:
         a_t += bt
         for v in range(16):
             a_buf[v] += list(c.last_bufs[v] or [0.0] * 32)
+        for t in range(16):                                      # stock's own track buffers (L half)
+            ws = [c.dsp_word(STOCK_TRACK_BUF + 256 * t + 4 * k) or 0 for k in range(32)]
+            tbuf[t] += [struct.unpack(">f", struct.pack(">I", w & 0xFFFFFFFF))[0] for w in ws]
         others_on.append([v for v in range(16) if vt[v] != T and (c.dsp_word(WD.SMP_STATE_DM + 128 * v) or 0) & 1])
         blk.append(c.blocks)
         fv = [(v, c.dsp_word(WD.SMP_STATE_DM + 128 * v), c.dsp_word(WD.SMP_STATE_DM + 128 * v + 8),
@@ -321,8 +328,11 @@ def main() -> int:
     if ip is not None and rec_start is not None:
         ref = [noise(rec_start + k) for k in range(N + 128)]
         er = math.sqrt(sum(v * v for v in ref[64:64 + N])) or 1e-30
-        for b in audio:
-            seg = a_buf[b][ip + (play_start - 32 * blk[ip // 32]):][:N]
+        cands = [(f"track{t}", tbuf[t]) for t in range(16)] + [(f"ptr{b}", a_buf[b]) for b in audio]
+        for b, arr in cands:
+            seg = arr[ip + (play_start - 32 * blk[ip // 32]):][:N]
+            if any(not (x == x) or abs(x) > 8 for x in seg):
+                continue
             if len(seg) < N:
                 continue
             es = math.sqrt(sum(v * v for v in seg)) or 1e-30
