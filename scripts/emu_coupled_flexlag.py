@@ -171,7 +171,7 @@ def main() -> int:
     rep["numbers"]["setup"] = {"rt_trig": rtv, "bpm": bpm120 / 120, "step_samples": step}
     fired0 = c.long(lay["rt_fired"])
     a_t, blk, log, sounds, flex = [], [], [], [], []
-    a_all, others_on = [], []                                    # 2026-12-05: every track buffer; other tracks' voices
+    a_buf, others_on = [[] for _ in range(16)], []                # 2026-12-05: each track buffer; other tracks' voices
     rec_seen = rec_done = False
     rec_block = None
     # PLAY, period by period: on step 1 the take starts as PLAY does (v0.76's exception), inside the
@@ -203,11 +203,8 @@ def main() -> int:
             if vt[v] == T:
                 bt = [x + (y if y == y else 0.0) for x, y in zip(bt, buf)]
         a_t += bt
-        ball = [0.0] * 32
         for v in range(16):
-            buf = c.last_bufs[v] or [0.0] * 32
-            ball = [x + (y if y == y else 0.0) for x, y in zip(ball, buf)]
-        a_all += ball
+            a_buf[v] += list(c.last_bufs[v] or [0.0] * 32)
         others_on.append([v for v in range(16) if vt[v] != T and (c.dsp_word(WD.SMP_STATE_DM + 128 * v) or 0) & 1])
         blk.append(c.blocks)
         fv = [(v, c.dsp_word(WD.SMP_STATE_DM + 128 * v), c.dsp_word(WD.SMP_STATE_DM + 128 * v + 8),
@@ -245,12 +242,18 @@ def main() -> int:
     # 0.00015 against 1e-4) and t7, whose tail had died, failed. So: the sound in pass 2 across all the
     # track buffers, while no voice of another track's sampler plays (so it is track 1's), as loud as a
     # take of the input (> 1e-3; the tails were 1e-4 and below)
-    xa = a_all[p2:p2 + 2 * step]
-    pk_t = max((abs(v) for v in xa), default=0.0)
+    # a buffer holding anything an audio block cannot (not finite, or beyond +-8 at any time in the
+    # run) is not a track's audio (an unused pointer): left out, and named
+    audio = [b for b in range(16) if all(x == x and abs(x) <= 8.0 for x in a_buf[b])]
+    junk = [b for b in range(16) if b not in audio]
+    pks = {b: max((abs(x) for x in a_buf[b][p2:p2 + 2 * step]), default=0.0) for b in audio}
+    pk_t = max(pks.values(), default=0.0)
+    loud = {b: round(v, 5) for b, v in pks.items() if v > 1e-3}
     pk_byvoice = max((abs(v) for v in xt), default=0.0)
     oth = sorted({v for blk_on in others_on[p2 // 32:(p2 + 2 * step) // 32] for v in blk_on})
     if not link("2. track 1 sounds in pass 2", pk_t > 1e-3 and not oth,
-                f"track {T} peak {pk_t:.5f} (all track buffers; by voice index {pk_byvoice:.5f}); "
+                f"track {T} peak {pk_t:.5f} (the track buffers holding audio; loud {loud}; not audio {junk}; "
+                f"by voice index {pk_byvoice:.5f}); "
                 f"other tracks' sampler voices playing {oth}"):
         return finish()
     P = 2 * step
