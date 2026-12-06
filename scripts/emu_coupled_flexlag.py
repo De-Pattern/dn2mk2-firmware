@@ -361,7 +361,7 @@ def main() -> int:
     ip = next((i for i in range(0, len(blk) * 32, 32) if 32 * blk[i // 32] >= play_start), None) \
         if play_start is not None else None
     if ip is not None and rec_start is not None:
-        ref = [noise(rec_start + k) for k in range(N + 128)]
+        ref = [noise(rec_start - 64 + k) for k in range(N + 128)]   # ref[64 + d + j]: the input at rec_start + d + j
         for b in range(16):
             seg = smp_buf[b][ip + (play_start - 32 * blk[ip // 32]):][:N]
             if len(seg) < N or any(not (x == x) or abs(x) > 8 for x in seg):
