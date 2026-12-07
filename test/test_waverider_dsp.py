@@ -168,8 +168,9 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
                                       dsp.PERC_TABLES_DDR,
                                       dsp.MD_TABLES_DDR,
                                       dsp.MD_DELAY_DDR,                         # v0.32: P-I's lines, zeroed
-                                      dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8]   # v0.17: the MD's
-    assert not any(ddr[-1][2])
+                                      dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8,   # v0.17: the MD's
+                                      dsp.PLATE_DDR]                            # v0.91: the plate's state header
+    assert not any(ddr[-1][2]) and not any(ddr[-2][2])   # the plate's header; the pool's rest
     assert not any(ddr[2][2]) and not any(ddr[3][2])      # the MD's tables (the DSP fills them), P-I's lines
     assert dsp.MD_TABLES_DDR + len(ddr[2][2]) <= dsp.MD_DELAY_DDR
     # v0.32: the voices' working state in L2 (zeros), inside the room proven on units
@@ -202,7 +203,7 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
                for a, n in tail)
     # v0.17: the sample pool's directory begins with its magic, and holds nothing (the
     # +Drive's samples are loaded in; the test sounds are gone)
-    assert struct.unpack_from("<II", ddr[-2][2]) == (0x31504D53, 0)
+    assert struct.unpack_from("<II", ddr[-3][2]) == (0x31504D53, 0)
     # the stock stream loads DDR to 0x8052fbe0 and init writes up to 0x80530be8
     # (scripts/sharc_ddr_ceiling.py); ours start 16 MB in
     assert min(a for _, a, _ in ddr) >= dsp.DDR_FLOOR > 0x80530BE8
@@ -456,3 +457,18 @@ def test_the_plate_reverb_places_overlap_nothing():
     import re
     text = (dsp.CODE.parent.parent.parent.parent / "csrc/waverider/sharc/plate.asm").read_text()
     assert f"{dsp.PLATE_SAVE_L2:#x}" in text and f"{dsp.PLATE_LINES_L2:#x}" in text
+
+
+def test_v091_a_sample_voice_is_reserved_at_its_own_floor():
+    """v0.91 (a tester: PERC went silent while a ONESHOT track played chords): each sample voice sounding is held
+    back from PERC's time at max(1.5 x its last cost, SMP_FLOOR), not FLOOR; the sample voices' own check uses
+    the same floor; PERC's and the Monomachine's voices keep FLOOR"""
+    from dnfw.perc import guard as G
+    assert G.SMP_FLOOR == 30_000 < G.FLOOR == 60_000
+    smp = "\n".join(_code_lines("smp"))
+    perc = "\n".join(_code_lines("perc"))
+    assert f"{G.SMP_FLOOR:#x}" in smp and f"{G.SMP_FLOOR:#x}" in perc      # the sample check; the reserve
+    assert f"{G.FLOOR:#x}" in perc                                         # PERC's own check
+    # a chord of four ONESHOT voices measured at 20,000 cycles each now holds back 120,000, not 240,000
+    held = lambda cost, floor: 4 * max(cost + cost // 2, floor)          # noqa: E731
+    assert held(20_000, G.SMP_FLOOR) == 120_000 and held(20_000, G.FLOOR) == 240_000

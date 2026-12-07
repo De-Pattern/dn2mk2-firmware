@@ -3172,7 +3172,7 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.iconst(0, 0)
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
-             struck=G.STRUCK, stop=stop)
+             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)

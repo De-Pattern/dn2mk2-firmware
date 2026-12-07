@@ -64,6 +64,14 @@ WHERE_NONE = 0xFFFF              # the voice's delay lines held nothing non-fini
 WHERE_DELAY = 0x8000             # | the first non-finite delay-line word's index (0..2047)
 LIMIT_DEFAULT = 400_000          # until a frame has been measured: 0.6 of 666,667 (1 GHz, 1,500 frames a second)
 FLOOR = 60_000                   # what a voice is expected to cost at least
+# v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
+# chords; with TONE in PERC's place it did not, the stock machines are not guarded): a sample voice
+# costs about 17,500 cycles a block by the cost model (docs/dsp-cost.md, v0.86 LEAN), but each one
+# sounding was held back from PERC's time at FLOOR, 60,000, three and a half times that. A chord of
+# four held 240,000 (the cap is 3/4 of the limit), and PERC's voices, which give way first, were left
+# out and stolen. A sample voice's floor is SMP_FLOOR, about 1.7 x its measured cost; its own last cost
+# x 1.5 still rules whenever it is higher, as before
+SMP_FLOOR = 30_000
 PERIOD_MIN, PERIOD_MAX = 300_000, 3_000_000
 
 
@@ -264,7 +272,7 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.ldi(13, 0, 4, "its last cost")
                 p.lsh(12, 13, -1)
                 p.iop(13, 13, "+", 12)         # x 1.5
-                p.iconst(12, FLOOR)
+                p.iconst(12, SMP_FLOOR)        # v0.91: a sample voice's floor
                 p.iop(13, 13, "MAX", 12)
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)
@@ -286,7 +294,7 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
-           limit: int = LIMIT, struck: int | None = None, stop=None) -> None:
+           limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR) -> None:
     """VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
     buffers' pointers (0x254a60). v0.36: RESTS (the slots' rest counters) given, a voice
@@ -310,7 +318,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.ldi(9, 0, 5, "this slot's last cost")
     p.lsh(10, 9, -1)
     p.iop(9, 9, "+", 10)                       # x 1.5
-    p.iconst(10, FLOOR)
+    p.iconst(10, floor)                        # v0.91: FLOOR, or a sample voice's SMP_FLOOR
     p.iop(9, 9, "MAX", 10)
     p.iop(8, 8, "+", 9)
     p.ld(10, limit)
