@@ -511,7 +511,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -685,6 +685,12 @@ def main(argv=None):
             results["3r_recwhole"] = step_recwhole(init, sound, machines, a.blocks)
             gc.collect()
             show(results["3r_recwhole"])
+
+        if "reserve" in steps:
+            print("\nstep 3q: the sample voices' reserve against PERC's time (v0.91)")
+            results["3q_reserve"] = step_reserve(warm, sound, machines)
+            gc.collect()
+            show(results["3q_reserve"])
 
         if "plate" in steps:
             print("\nstep 3p: the plate reverb in the stock core's place (v0.91)")
@@ -2885,6 +2891,47 @@ def step_mainmark(init, sound, machines) -> dict:
 
 
 # -- step 3e: the fast link (v0.16, docs/sampler.md) -------------------------------------------------
+
+def step_reserve(warm, sound, machines) -> dict:
+    """v0.91 (a tester: PERC muted while a ONESHOT track played chords): PERC on track 0, ONESHOT on tracks
+    1..12; at PERC's entry each block, N of the ONESHOT voices sounding (their ON word) at a measured cost
+    of 20,000 cycles, no new notes. The real perc_limit's RESERVE and LIMIT_PERC, read after the block:
+    each ringing voice holds its last cost x 1.25 (25,000), not FLOOR's 60,000; the cap still 3/4 of
+    LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR)."""
+    from dnfw.perc import guard as G           # noqa: PLC0415
+    from dnfw.sampler import machines as SMm   # noqa: PLC0415
+    from dnfw.sampler.program import V as SV   # noqa: PLC0415
+    one = SMm.TYPE_OF["ONESHOT"]
+    rows, checks = {}, {}
+
+    def case(n, cost, struck=False):
+        def at_perc(r):
+            for t in range(1, 13):
+                on = 1 if t <= n else 0
+                m2.poke(r.state, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + SV["on"], on)
+                m2.poke(r.state, G.COST_SMP + 4 * t, cost)
+        fr = lambda b: base_frame(sound, machines, t0=5, others={t: one for t in range(1, 13)},  # noqa: E731
+                                  trigger=struck, trigger_others=struck).to_bytes()
+        rr = run_blocks(warm(), fr, 3, extra_hooks={dsp.PERC_SW: at_perc})
+        st = rr["state"].state if rr.get("state") is not None else None
+        res, lim, lp = ((m2.word(st, G.RESERVE), m2.word(st, G.LIMIT), m2.word(st, G.LIMIT_PERC))
+                        if st is not None else (None, None, None))
+        return {"ok": bool(rr["ok"]), "reserve": res, "limit": lim, "limit_perc": lp}
+    for n in (4, 8, 12):
+        r = case(n, 20_000)
+        cap = (r["limit"] or 0) // 2 + (r["limit"] or 0) // 4
+        want = min(n * max(20_000 + 20_000 // 4, G.SMP_IDLE_FLOOR), cap)
+        rows[f"{n} ringing"] = {**r, "want": want}
+        checks[f"{n} ONESHOT voices ringing at 20,000: RESERVE {want:,} (x 1.25 each, capped), LIMIT_PERC = LIMIT - it"] = (
+            r["ok"] and r["reserve"] == want and r["limit_perc"] == r["limit"] - want)
+        print(f"    reserve {n}: {rows[f'{n} ringing']}", flush=True)
+    r = case(4, 5_000)
+    want = 4 * G.SMP_IDLE_FLOOR
+    rows["4 ringing, cheap"] = {**r, "want": want}
+    checks["4 cheap voices ringing: each at SMP_IDLE_FLOOR"] = r["ok"] and r["reserve"] == want
+    print(f"    reserve cheap: {rows['4 ringing, cheap']}", flush=True)
+    return {"ok": all(checks.values()), "checks": checks, "numbers": rows}
+
 
 PLATE_FRAME_PRE = 2586                 # the frame's FX slot: the reverb's PRE, DEC, FREQ, GAIN words (v0.91)
 PLATE_IN_BUF, PLATE_OUT_L, PLATE_OUT_R = 0x80058778, 0x800587F8, 0x80058878

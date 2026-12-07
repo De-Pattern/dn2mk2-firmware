@@ -72,6 +72,12 @@ FLOOR = 60_000                   # what a voice is expected to cost at least
 # out and stolen. A sample voice's floor is SMP_FLOOR, about 1.7 x its measured cost; its own last cost
 # x 1.5 still rules whenever it is higher, as before
 SMP_FLOOR = 30_000
+# v0.91, from QA's reading of the same report: the reserve is a prediction, and for a sample voice
+# that is already sounding the last block's cost is the best one there is (a sample voice's cost is
+# steady from block to block). Such a voice reserves its last cost x 1.25, at least SMP_IDLE_FLOOR;
+# only a voice struck this block (whose last cost says nothing of the new note) reserves
+# max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
+SMP_IDLE_FLOOR = 12_000
 PERIOD_MIN, PERIOD_MAX = 300_000, 3_000_000
 
 
@@ -216,8 +222,9 @@ def end_mark(p) -> None:
 def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig_word: int,
                frame_type) -> None:
     """v0.49, once a frame after entry(): RESERVE = the expected cost of every sample voice that
-    is sounding (its state's ON word) or triggered this block, each as around() expects it
-    (its last cost x 1.5, at least FLOOR), at most 3/4 of LIMIT; LIMIT_PERC = LIMIT - RESERVE.
+    is sounding (its state's ON word) or triggered this block (v0.91: struck this block, its last
+    cost x 1.5, at least SMP_FLOOR; ringing on, x 1.25, at least SMP_IDLE_FLOOR), at most 3/4 of
+    LIMIT; LIMIT_PERC = LIMIT - RESERVE.
     PERC's and the Monomachine's voices then give way first, and a sample voice (cheap) is not
     starved by them. A sample slot's new note clears its STRUCK bit. FRAME_TYPE(p, d, k2):
     Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4."""
@@ -270,9 +277,17 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.iop(12, 11, "+", 12)
                 p.seti(4, 12)
                 p.ldi(13, 0, 4, "its last cost")
-                p.lsh(12, 13, -1)
-                p.iop(13, 13, "+", 12)         # x 1.5
-                p.iconst(12, SMP_FLOOR)        # v0.91: a sample voice's floor
+
+                def struck_now():               # its last cost says nothing of the new note
+                    p.lsh(12, 13, -1)
+                    p.iop(13, 13, "+", 12)     # x 1.5
+                    p.iconst(12, SMP_FLOOR)    # v0.91: a sample voice's floor
+
+                def ringing():                  # v0.91: steady, so its last cost x 1.25
+                    p.lsh(12, 13, -2)
+                    p.iop(13, 13, "+", 12)
+                    p.iconst(12, SMP_IDLE_FLOOR)
+                p.ifz(10, "NE", struck_now, ringing)
                 p.iop(13, 13, "MAX", 12)
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)
