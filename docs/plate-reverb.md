@@ -36,8 +36,16 @@ Everything around the core is stock's.
 
 ## Cost
 
-Measured in the runner (step `plate`), a block, against the stock core it replaces: see
-`docs/dsp-cost.md`. The frame-time guard needs nothing new: it measures the stock tail after our voices
+Measured in the runner (step `plate`), a block, from the call site to where the FX function goes on, at DEC
+0x6000 (the cost model's estimate = instructions + 4 x L2 + 10 x DDR accesses, docs/dsp-cost.md):
+
+| | instructions | L1 | L2 | DDR | estimate (cycles) |
+|---|---|---|---|---|---|
+| the plate | 15,739 | 840 | 362 | 2,386 | 41,047 |
+| the stock core it replaces | 8,762 | 283 | 0 | 5,230 | 61,062 |
+
+The plate costs about a third less than the stock core: its busiest lines are in L2, where the stock core
+reads and writes DDR. About 6 % of a frame (666,667 cycles). The frame-time guard needs nothing new: it measures the stock tail after our voices
 (the voice chain, the FX block and the mix) every frame and holds its peak (`perc.guard` TAIL), so the
 plate's time is in that tail from the first frame.
 
