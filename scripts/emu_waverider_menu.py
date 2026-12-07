@@ -1748,6 +1748,56 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                      and entry[1] == 3000 and entry[3] == 1 and hdr[:4] == b"DN2Q"
                      and name == b"REC041" and count >= slot + 1
                      and not route.get("changed") and peek_ok)
+    elif scenario == "normlong":
+        # Q-D-11 (a tester: recording line in, NORMALIZING froze): one long take, its frames from
+        # NORMLONG_FRAMES (default 10 s at 48 kHz), peak 4,000, saved and normalised as rec.c does.
+        # Facts: it ends saved (1) within the period budget, the frames exact, and the save's mark
+        # (what rec.c's 20-second watchdog reads) never stands still longer than STILL periods
+        import math as _m
+        status_out()
+        for _ in range(200):
+            period()
+            call("smp_boot")
+            if long("smp_booted") == 2:
+                break
+        nfr = int(os.environ.get("NORMLONG_FRAMES", "480000")) & ~1
+        nslot, nplace, pk = 41, 1 << 20, 4000
+        noff = SM.REC_OFFSET + nplace
+        for k in range(nfr // 2):
+            a_ = int(pk * _m.sin(2 * _m.pi * 2 * k / 997.0))
+            b_ = int(pk * _m.sin(2 * _m.pi * (2 * k + 1) / 997.0))
+            pool[noff // 4 + k] = (a_ & 0xFFFF) | (b_ & 0xFFFF) << 16
+        call("smp_save_recording", nslot, nplace, nfr)
+        budget = int(os.environ.get("NORMLONG_BUDGET", "400000"))
+        mk_last, still, worst, per_state, periods = None, 0, 0, {}, 0
+        while periods < budget:
+            period()
+            call("smp_boot")
+            call("smp_save_mark")
+            mk = returned_d0() & 0xFFFFFFFF
+            periods += 1
+            per_state[mk >> 28] = per_state.get(mk >> 28, 0) + 1
+            if mk == mk_last:
+                still += 1
+                worst = max(worst, still)
+            else:
+                still = 0
+            mk_last = mk
+            if long("smp_saved"):
+                break
+        saved = struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0]
+        raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range(4))
+        pk = max(abs(int(pk * _m.sin(2 * _m.pi * f / 997.0))) for f in range(min(nfr, 997)))
+        g = (32767 << 16) // pk
+        first = list(struct.unpack_from("<8h", raw))
+        want = []
+        for k in range(8):
+            v = int(pk * _m.sin(2 * _m.pi * k / 997.0))
+            want.append(max(-32768, min(32767, v * (g >> 16) + ((v * (g & 0xFFFF)) >> 16))))
+        out.update(frames=nfr, periods=periods, saved=saved, worst_still=worst,
+                   per_state={str(k): v for k, v in sorted(per_state.items())},
+                   head_exact=first == want, head=first, want=want)
+        out["ok"] = bool(saved == 1 and first == want)
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check
