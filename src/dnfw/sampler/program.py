@@ -2326,8 +2326,8 @@ def recorder(p: Prog, L: Layout) -> None:
     p.ld(8, SM.REC_GAIN)
     p.ifz(8, "NE", gained)
     p.iconst(12, SM.REC_STAGE)
-    p.seti(3, 12)
-    p.fconst(5, 0.0)                          # the block's peak
+    p.seti(4, 12)                             # I4, not I3: I0, I3 and I5 are used pre-modified only (a stock
+    p.fconst(5, 0.0)                          # circular buffer may hold L3); the block's peak
 
     def frame():
         p.ldpost(3, 1)
@@ -2346,7 +2346,7 @@ def recorder(p: Prog, L: Layout) -> None:
         p.fop(6, 12, "-", 3)
         p.fop(6, 6, "MAX", 3)
         p.fop(5, 5, "MAX", 6)
-        p.stpost(3, 3)                        # staged as floats
+        p.stpost(4, 3)                        # staged as floats
     p.loop_r(2, 32, frame, one=12)
     p.st(C["rpk"], 5)
 

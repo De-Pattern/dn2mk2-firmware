@@ -1119,7 +1119,7 @@ wr_sm_else_90.:
 .GLOBAL wr_sm_else_89.;
 wr_sm_else_89.:
       R12 = 0x2df800;
-      I3 = R12;
+      I4 = R12;
       R5 = 0x0;                         // 0.0
       R2 = 0x20;
 .GLOBAL wr_sm_loop_91.;
@@ -1140,7 +1140,7 @@ wr_sm_loop_91.:
       F6 = F12 - F3;
       F6 = MAX(F6, F3);
       F5 = MAX(F5, F6);
-      DM(I3, M6) = F3;
+      DM(I4, M6) = F3;
       R12 = 0x1;
       R2 = R2 - R12;
       IF NE JUMP 0xbf2898;                   // -> wr_sm_loop_91.
