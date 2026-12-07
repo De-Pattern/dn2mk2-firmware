@@ -81,8 +81,7 @@ SMP_IDLE_FLOOR = 12_000
 # v0.92 (a tester's report: a PERC track muted while a ONESHOT track played chords; QA's items 3 and 4):
 # a PERC voice left out by the guard fades from its last sample to 0 over that block, instead of a step
 # to 0 (a click), and is stolen only at its third strike in a note, not its second; its strikes are
-# forgiven after FORGIVE blocks run in a row, so a long hit survives a few bad moments far apart. The
-# same rule as the plate reverb's sister firmware's short voices (its v0.48), ported. LASTS (16 words)
+# forgiven after FORGIVE blocks run in a row, so a long hit survives a few bad moments far apart. LASTS (16 words)
 # each slot's last sample, AT the block it last ran (block_count.asm's count, BLOCKS), RUN how many in a
 # row: three tables 0x40 apart, zeros at load. A left-out block fades only when the slot ran the block
 # before (else LASTS is an earlier note's: silence), and only once (a second block left out is silent)
