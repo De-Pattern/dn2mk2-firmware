@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-07T06:05:25+00:00",
+ "updated": "2026-12-07T06:07:32+00:00",
  "note": "Gating on the owner's laptop runner (v0.84-t8, source 257b460).",
  "gates": [
   {
    "label": "v0.84-t8 \u00b7 full gate (laptop)",
-   "done": 16,
+   "done": 18,
    "total": 75,
-   "frac": 0.213,
+   "frac": 0.24,
    "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "ColdFire: code 0x46708000..0x4670869c: no scale-8 addressing",
-    "ColdFire: MAIN OS: 306 hit(s), all in appended data that never executes",
     "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec",
-    "unit tests: 902 passed, 29 skipped in 425.69s (0:07:05)"
+    "unit tests: 902 passed, 29 skipped in 425.69s (0:07:05)",
+    "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
    ],
-   "log_written": "01:04"
+   "log_written": "01:06"
   }
  ]
 }
