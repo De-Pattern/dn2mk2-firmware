@@ -511,7 +511,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -685,6 +685,12 @@ def main(argv=None):
             results["3r_recwhole"] = step_recwhole(init, sound, machines, a.blocks)
             gc.collect()
             show(results["3r_recwhole"])
+
+        if "plate" in steps:
+            print("\nstep 3p: the plate reverb in the stock core's place (v0.91)")
+            results["3p_plate"] = step_plate(warm, sound, machines, stock_warm=lambda: init_on(snap, m2mach, stock_img, warm=True))
+            gc.collect()
+            show(results["3p_plate"])
 
         if "pvmix" in steps:
             print("\nstep 3f: the recorder's preview (after the engine's mix)")
@@ -2879,6 +2885,120 @@ def step_mainmark(init, sound, machines) -> dict:
 
 
 # -- step 3e: the fast link (v0.16, docs/sampler.md) -------------------------------------------------
+
+PLATE_FRAME_PRE = 2586                 # the frame's FX slot: the reverb's PRE, DEC, FREQ, GAIN words (v0.91)
+PLATE_IN_BUF, PLATE_OUT_L, PLATE_OUT_R = 0x80058778, 0x800587F8, 0x80058878
+
+
+def plate_frame(sound, machines, words) -> bytes:
+    """v0.91: an idle frame (no trigger) with the reverb's PRE, DEC, FREQ and GAIN words"""
+    f = bytearray(base_frame(sound, machines, t0=0).to_bytes())
+    for k, w_ in enumerate(words):
+        f[PLATE_FRAME_PRE + 2 * k:PLATE_FRAME_PRE + 2 * k + 2] = int(w_).to_bytes(2, "little")
+    return bytes(f)
+
+
+def step_plate(warm, sound, machines, stock_warm=None) -> dict:
+    """v0.91 (the owner, 2026-12-06: the master plate reverb): the stock FX function jumps to wr_plt in the stock
+    reverb core's place. Its input (the stock input stage's 32 samples) is noise poked at wr_plt's entry; its 64
+    outputs, read where the FX function resumes (sw 0xb83715), against dnfw.plate.live.Verb fed the same, bit for
+    bit, every block. Each case starts a fresh instance (its state's magic cleared at the first entry, as the
+    power-on's zeros do), so the model starts fresh too: its lines' clearing, then three settings, the controls
+    moving, the longest pre-delay; silence in gives silence out; a negative control (the model with PRE one step
+    longer is told apart); wr_plt runs exactly once a block."""
+    import numpy as np                           # noqa: PLC0415
+    from dnfw.plate import live as PLV         # noqa: PLC0415
+    res = {}
+
+    def case(name, words_of, x_of, n, need_sound=True, skew=None):
+        got, seen = [], []
+
+        def at_in(r):
+            if not seen:
+                m2.poke(r.state, dsp.PLATE_DDR, 0)          # a fresh instance, as at power-on
+            x = x_of(len(seen))
+            seen.append(x)
+            for i in range(32):
+                m2.poke(r.state, PLATE_IN_BUF + 4 * i, int(np.float32(x[i]).view(np.uint32)))
+
+        def at_out(r):
+            if seen and len(got) < len(seen):
+                got.append((np.array([m2.word(r.state, PLATE_OUT_L + 4 * i) for i in range(32)], np.uint32),
+                            np.array([m2.word(r.state, PLATE_OUT_R + 4 * i) for i in range(32)], np.uint32)))
+        rr = run_blocks(warm(), lambda b: plate_frame(sound, machines, words_of(b)), n,
+                        extra_hooks={dsp.PLATE_SW: at_in, dsp.PLATE_RESUME_SW: at_out})
+        v = PLV.Verb()
+        bad, peak = None, 0.0
+        for b, (gl, gr) in enumerate(got):
+            w_ = words_of(b)
+            if skew:
+                w_ = skew(w_)
+            wl, wr = v.block(w_, seen[b])
+            peak = max(peak, float(np.max(np.abs(wl))))
+            if bad is None and not (np.array_equal(gl, wl.view(np.uint32)) and np.array_equal(gr, wr.view(np.uint32))):
+                bad = b
+        ok = bool(rr["ok"] and len(got) == n and len(seen) == n and bad is None and ((peak > 1e-4) == need_sound))
+        res[name] = {"ok": ok, "blocks": len(got), "calls": len(seen), "first_mismatch": bad, "peak": peak,
+                     "halt": rr.get("halt")}
+        print(f"    plate {name}: {res[name]}", flush=True)
+        return res[name]
+
+    def noise(seed):
+        rs = np.random.RandomState(seed)
+        return lambda b: (rs.randn(32) * 0.3).astype(np.float32)
+    zero = lambda b: np.zeros(32, np.float32)          # noqa: E731
+    r_sil = case("silence in, the controls at 0: silence out", lambda b: (0, 0, 0, 0), zero, 30, need_sound=False)
+    r1 = case("noise, PRE 0, DEC 0x6000, FREQ and GAIN mid", lambda b: (0, 0x6000, 0x4000, 0x4000), noise(1), 70)
+    r2 = case("noise, everything at 0x7f00 (the longest pre-delay)", lambda b: (0x7F00,) * 4, noise(2), 40, need_sound=False)
+    r3 = case("noise, the controls moving",
+              lambda b: tuple((b * 0x0700 * (j + 1)) % 0x7F00 for j in range(4)) if b < 60 else (0, 0x7000, 0x7000, 0x7000),
+              noise(3), 70)
+    neg = case("negative control: the model with PRE one step longer", lambda b: (0, 0x6000, 0x4000, 0x4000), noise(4), 60,
+               skew=lambda w_: (w_[0] + 0x100, w_[1], w_[2], w_[3]))
+    # the cost: from the call site (sw 0xb8370c) to where the FX function goes on (0xb83715), the plate's
+    # block against the stock core's, the same frames (instructions, and memory accesses by region; the
+    # cost model's estimate = instructions + 4 x L2 + 10 x DDR, docs/dsp-cost.md). Written to the report.
+    cost = {}
+
+    def measure(name, init_fn, words):
+        counts, undo = _count_memory()
+        acc = {"n": 0, "ins": 0}
+
+        def at_site(r):
+            acc["a"] = r.steps_n
+            counts["on"] = True
+
+        def at_back(r):
+            if "a" in acc:
+                acc["ins"] += r.steps_n - acc.pop("a")
+                acc["n"] += 1
+            counts["on"] = False
+        try:
+            for k in ("L1", "L2", "DDR"):
+                counts[k] = 0
+            rr = run_blocks(init_fn(), lambda b: plate_frame(sound, machines, words), 40,
+                            extra_hooks={dsp.PLATE_SITE_SW: at_site, dsp.PLATE_RESUME_SW: at_back})
+        finally:
+            undo()
+        n = max(1, acc["n"])
+        row = {"ok": bool(rr["ok"]) and acc["n"] > 0, "blocks": acc["n"], "instructions": acc["ins"] // n,
+               **{k: counts[k] // n for k in ("L1", "L2", "DDR")}}
+        row["estimate"] = row["instructions"] + 4 * row["L2"] + 10 * row["DDR"]
+        cost[name] = row
+        print(f"    plate cost {name}: {row}", flush=True)
+    measure("plate, DEC 0x6000", warm, (0, 0x6000, 0x4000, 0x4000))
+    if stock_warm is not None:
+        measure("stock core, the same frames", stock_warm, (0, 0x6000, 0x4000, 0x4000))
+    res["cost"] = cost
+    checks = {"silence in, the controls at 0: silence out, every block": r_sil["ok"],
+              "the cost measured, a block of the plate's (and the stock core's)": all(v["ok"] for v in cost.values()),
+              "noise through the plate: bit-exact to the model, every block": r1["ok"],
+              "the longest pre-delay: bit-exact": r2["ok"],
+              "the controls moving: bit-exact": r3["ok"],
+              "the comparison tells a wrong program apart (negative control)": neg["first_mismatch"] is not None,
+              "wr_plt runs once a block": all(v_["calls"] == v_["blocks"] for k_, v_ in res.items() if k_ != "cost")}
+    return {"ok": all(checks.values()), "checks": checks, "numbers": res}
+
 
 def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
     """v0.25: the driver's call of 0x1c9d3f, run from its site (sw 0x1c9fd2) until it is
