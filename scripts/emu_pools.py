@@ -708,6 +708,33 @@ def run(cx):
     facts["12b the DSP's load stamped in the same pass reads as seen (link.c, signed)"] = load_shown == 50
     settle()
 
+    # 13. v0.88 (from RIFT; the owner: "the 32 MB record space MUST clear with a new project"): another
+    # project's take over the whole recordings' area holds none of this project's room. Planted in a
+    # valid list that is not the owner's (its directory page in our RAM, as res_build reads it), then
+    # put back. v0.38..v0.87 kept that room for the other project: the recorder said NO ROOM
+    plr = SM.MIRROR + 0x140000
+    from dnfw.waverider import dsp as _D   # noqa: PLC0415
+    owner = i32("smp_pl_owner")
+    other = next((q for q in range(128) if q != owner and m.read(plr + 0xD3000 + 16 * q, 1)[0]), None)
+    room13 = None
+    if other is not None:
+        ent = plr + 0x1000 + 0x1000 * other + 8          # its slot 1's entry
+        old = m.read(ent, 16)
+        area = SM.REC_END - SM.REC_OFFSET
+        m.write(ent, struct.pack("<III", _D.SMP_POOL_DDR + SM.REC_OFFSET, area // 2 - 512, 0x3F800000)
+                + bytes([1, 0, 0, 0]))
+        call("smp_pl_changed")
+        rw = scratch + 0x200
+        m.write(rw, bytes(4))
+        call("smp_rec_place", 5, rw)
+        room13 = struct.unpack(">I", m.read(rw, 4))[0]
+        m.write(ent, old)
+        call("smp_pl_changed")
+        settle()
+    notes["13"] = {"other_list": other, "owner": owner, "room": room13}
+    facts["13 another project's take over the whole recordings' area holds none of this project's room"] = (
+        other is not None and room13 is not None and room13 >= (SM.REC_END - SM.REC_OFFSET) // 2)
+
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0
     notes["dsp_watch"] = {"checked": watch["checked"], "bad": watch["bad"], "edit_lag": watch.get("edit_lag", 0)}
     io.pop("log", None)
