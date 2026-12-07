@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
 | v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
 | v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
 | v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
@@ -128,6 +129,44 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.88 — RECFIX (the recorder's space belongs to the open project)
+
+`DN2mod_v0.88_RECFIX_OS1.11.syx` (on `builds` under `v0.88-RECFIX/`)
+sha256 `33bab081d8c3476dcabf01efbfa65e02ca1bb914aed6960dd95ac81a610c877a`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step; pools gains fact 13: another project's
+take over the whole recordings' area holds none of the room in this one). Source: commit `1f98feea` (branch
+`recfix`).
+
+**Fix** (v0.87 underneath; everything else as v0.87):
+- **The RECORDER said NO ROOM / UNLOAD ONE in an empty, new project**, and nothing could be recorded. The
+  recordings' space (about 31 MB, five and a half minutes) was shared by every project, and the takes of
+  older, deleted or cleared projects still held their part of it. After enough projects with takes, no gap
+  was left. Now **the space is the open project's alone**: a new project always starts with all of it free.
+- A project you load again finds its own takes as it left them, as long as no other project has recorded
+  over them since. A take that was recorded over is held **silent** (it shows as not loaded), never played
+  as another project's audio. A load deletes nothing.
+- **NO ROOM now says what holds the space** on its second line: FLEX BUFS (the FLEX buffers' room) or
+  UNLOAD ONE.
+- **NO FREE SLOT** shows only when no slot is actually free now (before, it could show from the page's
+  first choice).
+
+**Tests**
+1. Make a new, empty project: open the RECORDER and record. It records (no NO ROOM).
+2. Record a few takes in project A, switch to project B, record there, then back to A: A's takes play,
+   unless B's recordings filled the space they used, in which case they stay silent (not loaded), never
+   B's audio.
+3. With FLEX buffers reserving room, fill the recorder until NO ROOM: its second line says FLEX BUFS.
+4. With every slot full, NO FREE SLOT; delete one, and the recorder records again.
+5. Everything you use from v0.87 works as before.
+
+**Not proven by the gate**
+- Everything on hardware; the space rules are proven in the emulator (pools, recorder steps).
+
+**Known issues**
+- A take another project recorded over stays silent: it is not yet copied back from its +DRIVE > RECORDED
+  copy (that comes next).
+- Everything listed for v0.87.
 
 ## v0.87 — FLEXFIX (FLEX recorder trigs: restarts that work, takes that are never refused for nothing)
 
