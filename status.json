@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-07T03:58:12+00:00",
+ "updated": "2026-12-07T04:00:18+00:00",
  "note": "Gating on the owner's laptop runner (v0.88, source 1f98fee).",
  "gates": [
   {
    "label": "v0.88 \u00b7 full gate (laptop)",
-   "done": 64,
+   "done": 65,
    "total": 75,
-   "frac": 0.853,
-   "status": "running: coupled_flexlag",
+   "frac": 0.867,
+   "status": "running: coupled_mute",
    "state": "run",
    "last": [
-    "FLEX: a recorder trig's take played by a note, on both processors (coupled): on the ColdFire and the DS",
     "FLEX buffers played by a ONESHOT track, on both processors (coupled): on the ColdFire and the DSP toget",
     "FLEX: a recorder trig restarts the running take, on both processors (coupled): on the ColdFire and the ",
-    "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled): on the Co"
+    "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled): on the Co",
+    "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled): on the ColdFire a"
    ],
-   "log_written": "22:14"
+   "log_written": "22:59"
   }
  ]
 }
