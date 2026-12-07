@@ -1051,6 +1051,21 @@ def _after_emuclk(name: str) -> list[int]:
     return [base + offs[k + 1] // 2 for k, c in enumerate(src) if c == "R8 = EMUCLK;"]
 
 
+def _fade_ramp(last: float) -> list:
+    """v0.92: perc.guard._fade's block from LAST (float32): a 32nd of it off each sample, the last 0
+    (a last sample not finite or 2 or more in size: zeros)"""
+    import numpy as _np
+    x = _np.float32(last)
+    if not _np.isfinite(x) or abs(x) >= 2.0:
+        x = _np.float32(0.0)
+    d = _np.float32(x * _np.float32(1.0 / 32.0))
+    out = []
+    for _ in range(32):
+        x = _np.float32(x - d)
+        out.append(float(x))
+    return out
+
+
 def step_guard(init, sound, machines, blocks) -> dict:
     """Two PERC tracks (0: TRX-SD, 1: EFM-SD), both struck on block 1. The runner's EMUCLK does
     not move, so the guard plays every voice (control run: every block bit-exact, no skip). Then
@@ -1107,8 +1122,13 @@ def step_guard(init, sound, machines, blocks) -> dict:
         "the guard reads the clock twice a voice (before, after)": len(at) == 2,
         "control: with the clock still, no voice is skipped and every voice is bit-exact":
             ctl["ok"] and ctl_skips == 0 and ctl_exact[0] > 0 and ctl_exact[1:] == (0, 0),
-        "fed past the limit: track 1 is silent from that block (its buffer all zeros)":
-            fr["ok"] and len(t1) == blocks and all(all(x == 0.0 for x in t1[b]) for b in range(FORCE, blocks))
+        # v0.92: the first block left out fades from the voice's last sample to 0 (perc.guard._fade:
+        # F9 = last x 1/32, then F8 -= F9 a sample, float32), every later one is silent
+        "fed past the limit: track 1's first block left out fades from its last sample to 0, exactly":
+            fr["ok"] and len(t1) == blocks and t1[FORCE] == _fade_ramp(t1[FORCE - 1][-1])
+            and abs(t1[FORCE - 1][-1]) > 0.0,
+        "... then silent (its buffer all zeros)":
+            fr["ok"] and all(all(x == 0.0 for x in t1[b]) for b in range(FORCE + 1, blocks))
             and max(V.peak(t1[b]) for b in range(FORCE)) > 0.0,   # (it sounded before)
         "... its voice state kept as it was (not run)": kept,
         "... the skips counted, one a block": skips == blocks - FORCE,

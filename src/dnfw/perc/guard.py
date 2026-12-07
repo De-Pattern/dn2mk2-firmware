@@ -78,6 +78,17 @@ SMP_FLOOR = 30_000
 # only a voice struck this block (whose last cost says nothing of the new note) reserves
 # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
 SMP_IDLE_FLOOR = 12_000
+# v0.92 (a tester's report: a PERC track muted while a ONESHOT track played chords; QA's items 3 and 4):
+# a PERC voice left out by the guard fades from its last sample to 0 over that block, instead of a step
+# to 0 (a click), and is stolen only at its third strike in a note, not its second; its strikes are
+# forgiven after FORGIVE blocks run in a row, so a long hit survives a few bad moments far apart. The
+# same rule as the plate reverb's sister firmware's short voices (its v0.48), ported. LASTS (16 words)
+# each slot's last sample, AT the block it last ran (block_count.asm's count, BLOCKS), RUN how many in a
+# row: three tables 0x40 apart, zeros at load. A left-out block fades only when the slot ran the block
+# before (else LASTS is an earlier note's: silence), and only once (a second block left out is silent)
+BLOCKS = 0x2DE118                 # block_count.asm: the blocks counted, at our entry
+FORGIVE = 64                      # 43 ms
+AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
 PERIOD_MIN, PERIOD_MAX = 300_000, 3_000_000
 
 
@@ -309,7 +320,8 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
-           limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR) -> None:
+           limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
+           lasts: int | None = None) -> None:
     """VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
     buffers' pointers (0x254a60). v0.36: RESTS (the slots' rest counters) given, a voice
@@ -318,7 +330,10 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     block and, with time short, flickered in and out (DDRW's four-note chord: one block
     two voices, the next one). v0.49: LIMIT the limit word (PERC's: LIMIT_PERC); STRUCK and
     STOP (a sample voice): left out a second time in one note (STRUCK's bit t set by the
-    first), STOP() ends the voice until its next note, instead of a crunchy flicker."""
+    first), STOP() ends the voice until its next note, instead of a crunchy flicker. v0.92: LASTS
+    (with STRIKES) the slots' last samples, then AT and RUN: a block the voice runs keeps its last
+    sample and counts the run, FORGIVE in a row clearing its strikes; a block left out fades from
+    the last sample when the voice ran the block before."""
     skip = p.label("gskip")
     done = p.label("gdone")
     p.e("R8 = EMUCLK;")
@@ -349,6 +364,8 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.iop(9, 10, "+", 9)
     p.seti(5, 9)
     p.sti(0, 5, 8)
+    if lasts is not None and strikes is not None:
+        _keep_last(p, t_word, buffers, strikes, lasts)
     p.jump("", done)
     p.place(skip)
     p.comment("no time left in this frame: the voice is silent this block (its state kept),")
@@ -423,6 +440,83 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     # I4, not I5: I5 is the DT2 decimator's, used only pre-modified (its L5 may be a
     # circular length on the unit, which a post-modify would wrap into stock memory)
     p.seti(4, 9, "the slot's buffer")
-    p.iconst(8, 0)
-    p.loop(COUNT, 8, lambda: [p.stpost(4, 8) for _ in range(4)])
+    if lasts is not None and strikes is not None:
+        _fade(p, t_word, lasts)
+    else:
+        p.iconst(8, 0)
+        p.loop(COUNT, 8, lambda: [p.stpost(4, 8) for _ in range(4)])
     p.place(done)
+
+
+def _keep_last(p, t_word: int, buffers: int, strikes: int, lasts: int) -> None:
+    """v0.92, a block the voice ran: LASTS[t] its buffer's last sample, AT[t] this block, RUN[t] one
+    more (1 after a gap); FORGIVE in a row clear its strikes. Clobbers R8-R13, I5."""
+    p.comment("v0.92: the voice's last sample, for a fade if it is left out later; its run in a row")
+    p.ld(9, t_word)
+    p.lsh(9, 9, 2)
+    p.iconst(10, buffers)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.ldi(11, 0, 5)                            # the slot's buffer
+    p.seti(5, 11)
+    p.ldi(8, 31, 5, "its last sample")
+    p.iconst(10, lasts)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.sti(0, 5, 8)
+    p.ld(11, BLOCKS)                           # now
+    p.iconst(10, lasts + AT_OFF)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.ldi(8, 0, 5)                             # the block it last ran
+    p.sti(0, 5, 11)
+    p.iconst(12, 1)
+    p.iop(8, 8, "+", 12)
+    p.iconst(10, lasts + RUN_OFF)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.ldi(13, 0, 5)
+    p.iop(13, 13, "+", 12)                     # in a row: one more
+    p.if_(8, "NE", 11, lambda: p.iconst(13, 1), kind="i")   # after a gap: the first
+    p.sti(0, 5, 13)
+
+    def clear():
+        p.iconst(10, strikes)
+        p.iop(10, 10, "+", 9)
+        p.seti(5, 10)
+        p.iconst(8, 0)
+        p.sti(0, 5, 8)
+    p.iconst(12, FORGIVE)
+    p.if_(13, "GE", 12, clear, kind="i")
+
+
+def _fade(p, t_word: int, lasts: int) -> None:
+    """v0.92, a block left out, I4 the slot's buffer: a ramp from LASTS[t] to 0 over the block when
+    the voice ran the block before (AT[t] + 1 = BLOCKS), else zeros; LASTS[t] then 0 (a second block
+    left out is silent). A last sample not finite, or 2 or more in size, starts from 0. Clobbers
+    R8-R12, I5."""
+    p.comment("v0.92: a fade from the voice's last sample to 0 over this block")
+    p.ld(9, t_word)
+    p.lsh(9, 9, 2)
+    p.iconst(12, lasts)
+    p.iop(9, 12, "+", 9)
+    p.seti(5, 9)
+    p.ldi(8, 0, 5, "its last sample")
+    p.iconst(12, 0)
+    p.sti(0, 5, 12)                            # once
+    p.iconst(10, AT_OFF)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.ldi(10, 0, 5, "the block it last ran")
+    p.iconst(12, 1)
+    p.iop(10, 10, "+", 12)
+    p.ld(11, BLOCKS)
+    p.if_(10, "NE", 11, lambda: p.iconst(8, 0), kind="i")
+    p.iconst(12, 0x7FFFFFFF)
+    p.e("R9 = R8 AND R12;")
+    p.iconst(12, 0x40000000)
+    p.e("COMP(R9, R12);", "|x| >= 2, inf or NaN: from 0")
+    p.e("IF GE R8 = R8 XOR R8;")
+    p.fconst(12, 1.0 / 32.0)
+    p.e("F9 = F8 * F12;", "a 32nd a sample")
+    p.loop(COUNT, 8, lambda: [(p.e("F8 = F8 - F9;"), p.stpost(4, 8)) for _ in range(4)])

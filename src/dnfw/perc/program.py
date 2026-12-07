@@ -77,7 +77,10 @@ RESTS_OFF = 0x3100
 # time in one note is stolen (rests until its next note); once is a one-block gap (a note's
 # first blocks cost the most: DDRW's chord lost three of its four voices to the attack alone)
 STRIKES_OFF = 0x3140
-STEAL_STRIKES = 2
+# v0.92 (a tester's report, QA's items 3 and 4): the third strike, not the second, and only within
+# FORGIVE blocks run in a row (perc.guard); each block left out fades from the voice's last sample
+STEAL_STRIKES = 3
+LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
 MNM_SCRATCH = 0x200A4000                   # dsp.MNM_SCRATCH_L2 (v0.32: L2; test_waverider_dsp holds them equal)
@@ -749,9 +752,10 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.e("COMP(R0, R12);")
     p.jump("LT", other)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
-             rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the second
+             rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.92)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
-             limit=G.LIMIT_PERC)                                                    # v0.49: after the samples' share
+             limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
+             lasts=L.md.mnm.scratch + LASTS_OFF)                                    # v0.92: a left-out block fades
     p.jump("", nxt)
     # not PERC: its voice is silenced, so a track that comes back to PERC starts clean
     # (v0.12: v0.11 resumed what it had left ringing)
