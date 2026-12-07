@@ -447,8 +447,22 @@ def main() -> int:
         since (gate_cache); else BODY(trace) -> (ok, detail), and a pass is kept. OWN: the
         files the step's verdict reads (v0.28, the SHARC runner's: gate_sharc.py), else
         all of this script's own inputs."""
-        key = [gate_cache.norm_cmd(c, work) for c in cmds]
+        # v0.91: the scripts a step's commands run are its inputs too. The tracer starts inside the interpreter,
+        # after it has opened the script it was given, so a step's own script (the SHARC runner's
+        # sharc_waverider_m5.py among them) was never traced: an edit to it reused the old pass. The marker in
+        # the key retires every record made without them
+        key = [gate_cache.norm_cmd(c, work) for c in cmds] + [["inputs: argv scripts (v0.91)"]]
+        argv_files = {}
+        for c in cmds:
+            for x in (c if isinstance(c, (list, tuple)) else [c]):
+                if isinstance(x, (str, pathlib.Path)) and str(x).endswith((".py", ".json")):
+                    f = pathlib.Path(x)
+                    f = (f if f.is_absolute() else ROOT / f).resolve()
+                    if f.is_file() and f.is_relative_to(ROOT) and not f.is_relative_to(pathlib.Path(work).resolve()):
+                        argv_files[str(f)] = "f:" + hashlib.sha256(f.read_bytes()).hexdigest()
         rec = gate_cache.lookup(ROOT, name, key, work)
+        if rec and any(rec["inputs"].get(k) != v for k, v in argv_files.items()):
+            rec = None                          # (a record that holds a script but not as it is now)
         if rec:
             reused[name] = rec["date"]
             print(f"  (reused: the pass of {rec['date']}, build {rec['build'][:12]}; its "
@@ -469,6 +483,7 @@ def main() -> int:
                                "differ between a full and an --only run; import it in the setup")
             ins = gate_cache.inputs(tdir, work, logs)
             ins.update(own_inputs(own))
+            ins.update(argv_files)
             gate_cache.store(ROOT, name, key, ins, detail, sha)
         return ok, detail
 
@@ -521,6 +536,25 @@ def main() -> int:
             rc_c, out_c = run("code fresh", [sys.executable, "scripts/gen_waverider_code.py", "--check"], logs,
                               env={"PYTHONPATH": str(ROOT / "src")})
             gate("ColdFire code current", rc_c == 0, out_c.strip()[-400:])
+            # v0.91: the DSP objects too. The laptop's gate runs these generators (the bench's gate.yml, in this
+            # order) before it builds, so a stale committed object would make its gated file differ from a plain
+            # apply of the commit. Each generator runs here; a changed object fails the step (the tree then holds
+            # the fresh objects: commit them and build again)
+            objs = sorted([*(ROOT / "csrc/waverider/sharc").glob("*.asm"), *(ROOT / "csrc/waverider/sharc").glob("*.json"),
+                           ROOT / "src/dnfw/waverider/sharc_code.json"])
+            before = {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in objs if f.is_file()}
+            gens = [[sys.executable, f"scripts/gen_{g}_asm.py"] for g in ("fascia", "smear", "mverb", "smp", "perc", "mfx", "mfx2", "ping")
+                    if (ROOT / f"scripts/gen_{g}_asm.py").is_file()]
+            gens.append([sys.executable, "scripts/gen_waverider_sharc.py", "--assemble"])
+            rc_g, out_g = 0, ""
+            for g in gens:
+                rc1, o1 = run("dsp fresh", g, logs, env={"PYTHONPATH": str(ROOT / "src")})
+                rc_g, out_g = rc_g or rc1, out_g + o1
+            changed = [str(f.relative_to(ROOT)) for f in objs if f.is_file() and
+                       before.get(f) != hashlib.sha256(f.read_bytes()).hexdigest()]
+            gate("DSP objects current", rc_g == 0 and not changed,
+                 "every generator gives the committed object" if rc_g == 0 and not changed else
+                 (f"stale, now regenerated: {changed}" if changed else out_g.strip()[-400:]))
         # and the file under test is what this tree builds, byte for byte (so every step below
         # tests these sources, not an older build of them)
         if wanted("rebuild"):

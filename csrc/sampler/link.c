@@ -1563,7 +1563,7 @@ u32 smp_rec_place(int dest, u32 *room)
 {
     u32 best = 0, best_len = 0;
     /* v0.38: and every other project's recordings (pools.c): their ends are candidates too,
-     * and nothing starts inside one or runs into one. v0.88 (from RIFT; the owner: "the 32 MB
+     * and nothing starts inside one or runs into one. v0.88 (the owner: "the 32 MB
      * record space MUST clear with a new project"): no more. Every list but the open one kept its
      * takes' room for good (a deleted project's too), until an empty project said NO ROOM. The
      * area is the open project's: another project's take recorded over is held silent when that

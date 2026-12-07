@@ -39,6 +39,7 @@ GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",
           ("flexlevel",),         # v0.50: a FLEX take's level, unity and GAIN
           ("mainmark",),          # v0.66: FLEX takes of MAIN and IN marked, made up on playback
           ("smpcost",),           # v0.86: the sample voices' cost held (LEAN)
+          ("plate",),             # v0.91: the plate reverb, bit-exact to its model
           ("recwhole",))          # v0.39: whole takes with the link at work (about 70 min)
 
 

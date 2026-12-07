@@ -100,7 +100,7 @@ def test_loaded_image_holds_our_bytes(built):
         assert bootstream.read_span(built, at, len(payload)) == payload, what
 
 
-def test_the_five_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
+def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     entry = bootstream.read_span(built, dsp.sw_to_load(dsp.ENTRY_SW), 8)
     assert entry == bytes.fromhex("3e06160000f60100")          # jump 0x16f600 (the block counter) ; nop
     # v0.13: the stock 8-entry lookup stays stock; its base pointer (sw 0x1c2958) moves to
@@ -144,9 +144,15 @@ def test_the_five_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     assert bootstream.read_span(stock7, pv, 18) == dsp.PVMIX_SITE_STOCK
     assert bootstream.read_span(built, pv, 18) == dsp.objects()["pvmix_jump"] + dsp.PVMIX_SITE_STOCK[6:]
     pv_off = bootstream.spans(stock7, pv, 6)[0][0]
+    # v0.91: the stock reverb core's call becomes JUMP wr_plt (the plate; its two delay slots stay, never reached)
+    pl = dsp.l2_sw_to_load(dsp.PLATE_SITE_SW)
+    assert bootstream.read_span(stock7, pl, 18) == dsp.PLATE_SITE_STOCK
+    assert bootstream.read_span(built, pl, 18) == dsp.objects()["plate_jump"] + dsp.PLATE_SITE_STOCK[6:]
+    assert len(dsp.objects()["plate_jump"]) == 6
+    pl_off = bootstream.spans(stock7, pl, 6)[0][0]
     allowed = (set(range(entry_off, entry_off + 8)) | set(range(look_off, look_off + 6))
                | set(range(idle_off, idle_off + 6)) | set(range(call_off, call_off + 6))
-               | set(range(pv_off, pv_off + 6)))
+               | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6)))
     assert diff and set(diff) <= allowed
 
 
@@ -425,3 +431,28 @@ def test_v037_the_recorders_main_tap_is_one_place():
     from dnfw.waverider import dsp
     assert SM.MAIN_TAP == dsp.MAIN_TAP_L2 == dsp.MNM_DT_L2 + dsp.MNM_DT_BYTES
     assert 0x20088400 <= dsp.MAIN_TAP_L2 and dsp.MAIN_TAP_L2 + dsp.MAIN_TAP_BYTES <= 0x200B0000
+
+
+def test_the_plate_reverb_places_overlap_nothing():
+    """v0.91: the plate's L1 words, L2 code, saved registers and short lines, and DDR state and long lines lie in
+    room nothing else of ours uses, and the program uses exactly those (its sizes from the model)"""
+    from dnfw.plate import live as PLV
+    w0, w1 = dsp.PLATE_WORDS_DM
+    assert dsp.PI_SCRATCH_DM + dsp.PI_SCRATCH_BYTES <= w0 and w1 <= dsp.REGION[1]
+    code = dsp.objects()["plate"]
+    assert dsp.SMP_TABLES_L2 + dsp.SMP_TABLES_BYTES <= dsp.PLATE_L2_LOAD
+    assert dsp.PLATE_L2_LOAD + len(code) + 256 <= dsp.PLATE_SAVE_L2 and dsp.PLATE_SAVE_L2 + 4 * 29 <= 0x200B0000
+    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= dsp.MD_STATE_L2
+    short = ("i0", "i1", "i2", "i3", "a_ap")
+    assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
+    long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
+    assert dsp.PLATE_DDR + 0x100 + 4 * long_words == dsp.PLATE_DDR_END
+    from dnfw.md import core as MDK
+    md_end = dsp.MD_DELAY_DDR + 16 * MDK.PI_DELAY_STRIDE
+    assert md_end <= dsp.PLATE_DDR and dsp.PLATE_DDR_END <= dsp.SMP_POOL_DDR
+    others = [(at, at + len(p)) for w, at, p in dsp.ddr_spans() if "plate" not in w]
+    assert all(b <= dsp.PLATE_DDR or a >= dsp.PLATE_DDR_END for a, b in others)
+    # the program addresses only these (and the stock frame, input and mix buffers)
+    import re
+    text = (dsp.CODE.parent.parent.parent.parent / "csrc/waverider/sharc/plate.asm").read_text()
+    assert f"{dsp.PLATE_SAVE_L2:#x}" in text and f"{dsp.PLATE_LINES_L2:#x}" in text
