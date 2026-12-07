@@ -33764,7 +33764,7 @@ wr_pk_else_2110.:
       R9 = R10 + R9;
       I5 = R9;
       DM(0, I5) = R8;
-      // v0.92: the voice's last sample, for a fade if it is left out later; its run in a row
+      // v0.91: the voice's last sample, for a fade if it is left out later; its run in a row
       R9 = DM(0x2dde80);
       R9 = LSHIFT R9 BY 2;
       R10 = 0x254a60;
@@ -33859,7 +33859,7 @@ wr_pk_else_2118.:
       I5 = R9;
       R9 = DM(0, I5);
       I4 = R9;                          // the slot's buffer
-      // v0.92: a fade from the voice's last sample to 0 over this block
+      // v0.91: a fade from the voice's last sample to 0 over this block
       R9 = DM(0x2dde80);
       R9 = LSHIFT R9 BY 2;
       R12 = 0x200a7180;

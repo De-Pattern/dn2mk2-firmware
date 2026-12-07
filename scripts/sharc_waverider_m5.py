@@ -1052,7 +1052,7 @@ def _after_emuclk(name: str) -> list[int]:
 
 
 def _fade_ramp(last: float) -> list:
-    """v0.92: perc.guard._fade's block from LAST (float32): a 32nd of it off each sample, the last 0
+    """v0.91: perc.guard._fade's block from LAST (float32): a 32nd of it off each sample, the last 0
     (a last sample not finite or 2 or more in size: zeros)"""
     import numpy as _np
     x = _np.float32(last)
@@ -1075,7 +1075,7 @@ def step_guard(init, sound, machines, blocks) -> dict:
     from dnfw.perc import guard as G
     from dnfw.perc import program as PPg
     FORCE = 3
-    ALT, ALT_BLOCKS = {3, 5, 7}, 12             # v0.92: left out every other block: each a fade, the third a steal
+    ALT, ALT_BLOCKS = {3, 5, 7}, 12             # v0.91: left out every other block: each a fade, the third a steal
     sd, efm = PM.NAMES.index("TRX-SD"), PM.NAMES.index("EFM-SD")
     at = _after_emuclk("perc")
 
@@ -1125,7 +1125,7 @@ def step_guard(init, sound, machines, blocks) -> dict:
         "the guard reads the clock twice a voice (before, after)": len(at) == 2,
         "control: with the clock still, no voice is skipped and every voice is bit-exact":
             ctl["ok"] and ctl_skips == 0 and ctl_exact[0] > 0 and ctl_exact[1:] == (0, 0),
-        # v0.92: the first block left out fades from the voice's last sample to 0 (perc.guard._fade:
+        # v0.91: the first block left out fades from the voice's last sample to 0 (perc.guard._fade:
         # F9 = last x 1/32, then F8 -= F9 a sample, float32), every later one is silent
         "fed past the limit: track 1's first block left out fades from its last sample to 0, exactly":
             fr["ok"] and len(t1) == blocks and t1[FORCE] == _fade_ramp(t1[FORCE - 1][-1])
@@ -1137,7 +1137,7 @@ def step_guard(init, sound, machines, blocks) -> dict:
         "... the skips counted, one a block": skips == blocks - FORCE,
         "... and track 0, and track 1 before it, bit-exact to the model": t0_bad == 0 and t1_early_bad == 0,
     }
-    # v0.92: left out on blocks 3, 5 and 7, run between: each left-out block fades from the block before
+    # v0.91: left out on blocks 3, 5 and 7, run between: each left-out block fades from the block before
     # (exactly), the third strike steals it (STEAL_STRIKES), and it stays silent from then on although
     # its steal's own block was a fade (the quiet test leaves a stolen voice resting, perc.program)
     al = runs(ALT)
@@ -1145,12 +1145,12 @@ def step_guard(init, sound, machines, blocks) -> dict:
     a_strk = m2.word(al["state"].state, PPg.MNM_SCRATCH + PPg.STRIKES_OFF + 4) if al["ok"] else None
     a_rest = m2.word(al["state"].state, PPg.MNM_SCRATCH + PPg.RESTS_OFF + 4) if al["ok"] else None
     n.update(alt_strikes=a_strk, alt_rests=a_rest, alt_peaks=[V.peak(o) if o else None for o in a1])
-    checks["v0.92: left out every other block: each left-out block a fade from the block before, exactly"] = (
+    checks["v0.91: left out every other block: each left-out block a fade from the block before, exactly"] = (
         al["ok"] and len(a1) == ALT_BLOCKS and all(a1[b] == _fade_ramp(a1[b - 1][-1]) and abs(a1[b - 1][-1]) > 0.0
                                                    for b in sorted(ALT)))
-    checks["v0.92: ... the voice runs between them (blocks 4 and 6 sound)"] = (
+    checks["v0.91: ... the voice runs between them (blocks 4 and 6 sound)"] = (
         al["ok"] and len(a1) == ALT_BLOCKS and V.peak(a1[4]) > 0.0 and V.peak(a1[6]) > 0.0)
-    checks["v0.92: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)"] = (
+    checks["v0.91: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)"] = (
         al["ok"] and a_strk == PPg.STEAL_STRIKES and (a_rest or 0) >= PPg.MNM_QUIET_BLOCKS
         and all(all(x == 0.0 for x in a1[b]) for b in range(max(ALT) + 1, ALT_BLOCKS)))
     # v0.29: the voices newest first. TRX-SD on slots 0, 1, 2, each struck in turn (blocks 1,

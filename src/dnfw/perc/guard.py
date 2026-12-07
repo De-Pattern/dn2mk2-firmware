@@ -78,7 +78,7 @@ SMP_FLOOR = 30_000
 # only a voice struck this block (whose last cost says nothing of the new note) reserves
 # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
 SMP_IDLE_FLOOR = 12_000
-# v0.92 (a tester's report: a PERC track muted while a ONESHOT track played chords; QA's items 3 and 4):
+# v0.91 (a tester's report: a PERC track muted while a ONESHOT track played chords; QA's items 3 and 4):
 # a PERC voice left out by the guard fades from its last sample to 0 over that block, instead of a step
 # to 0 (a click), and is stolen only at its third strike in a note, not its second; its strikes are
 # forgiven after FORGIVE blocks run in a row, so a long hit survives a few bad moments far apart. LASTS (16 words)
@@ -329,7 +329,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     block and, with time short, flickered in and out (DDRW's four-note chord: one block
     two voices, the next one). v0.49: LIMIT the limit word (PERC's: LIMIT_PERC); STRUCK and
     STOP (a sample voice): left out a second time in one note (STRUCK's bit t set by the
-    first), STOP() ends the voice until its next note, instead of a crunchy flicker. v0.92: LASTS
+    first), STOP() ends the voice until its next note, instead of a crunchy flicker. v0.91: LASTS
     (with STRIKES) the slots' last samples, then AT and RUN: a block the voice runs keeps its last
     sample and counts the run, FORGIVE in a row clearing its strikes; a block left out fades from
     the last sample when the voice ran the block before."""
@@ -448,9 +448,9 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
 
 
 def _keep_last(p, t_word: int, buffers: int, strikes: int, lasts: int) -> None:
-    """v0.92, a block the voice ran: LASTS[t] its buffer's last sample, AT[t] this block, RUN[t] one
+    """v0.91, a block the voice ran: LASTS[t] its buffer's last sample, AT[t] this block, RUN[t] one
     more (1 after a gap); FORGIVE in a row clear its strikes. Clobbers R8-R13, I5."""
-    p.comment("v0.92: the voice's last sample, for a fade if it is left out later; its run in a row")
+    p.comment("v0.91: the voice's last sample, for a fade if it is left out later; its run in a row")
     p.ld(9, t_word)
     p.lsh(9, 9, 2)
     p.iconst(10, buffers)
@@ -490,11 +490,11 @@ def _keep_last(p, t_word: int, buffers: int, strikes: int, lasts: int) -> None:
 
 
 def _fade(p, t_word: int, lasts: int) -> None:
-    """v0.92, a block left out, I4 the slot's buffer: a ramp from LASTS[t] to 0 over the block when
+    """v0.91, a block left out, I4 the slot's buffer: a ramp from LASTS[t] to 0 over the block when
     the voice ran the block before (AT[t] + 1 = BLOCKS), else zeros; LASTS[t] then 0 (a second block
     left out is silent). A last sample not finite, or 2 or more in size, starts from 0. Clobbers
     R8-R12, I5."""
-    p.comment("v0.92: a fade from the voice's last sample to 0 over this block")
+    p.comment("v0.91: a fade from the voice's last sample to 0 over this block")
     p.ld(9, t_word)
     p.lsh(9, 9, 2)
     p.iconst(12, lasts)

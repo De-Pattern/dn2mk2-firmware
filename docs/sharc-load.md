@@ -249,10 +249,10 @@ with its state kept, the skips counted one a block, track 0 bit-exact throughout
 **Not yet measured on the instrument:** the real cost of each voice and how often the
 guard skips. The limit is a fraction of the measured frame, not a guess at the clock.
 
-### v0.92: a PERC voice left out fades, and is stolen at its third strike
+### v0.91: a PERC voice left out fades, and is stolen at its third strike
 
 A tester's report (a PERC track muted within a few notes while a ONESHOT track played chords)
-and QA's reading of it. v0.91 made the sample voices' reserve realistic; v0.92 changes what
+and QA's reading of it. Beside the sample voices' reserve made realistic, v0.91 changes what
 happens to a PERC voice (the Machinedrum and Monomachine machines) that is left out anyway:
 
 - **A fade, not a step.** Each block a PERC voice runs, the guard keeps its buffer's last

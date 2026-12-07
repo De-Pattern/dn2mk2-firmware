@@ -77,7 +77,7 @@ RESTS_OFF = 0x3100
 # time in one note is stolen (rests until its next note); once is a one-block gap (a note's
 # first blocks cost the most: DDRW's chord lost three of its four voices to the attack alone)
 STRIKES_OFF = 0x3140
-# v0.92 (a tester's report, QA's items 3 and 4): the third strike, not the second, and only within
+# v0.91 (a tester's report, QA's items 3 and 4): the third strike, not the second, and only within
 # FORGIVE blocks run in a row (perc.guard); each block left out fades from the voice's last sample
 STEAL_STRIKES = 3
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
@@ -173,7 +173,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
                 p.ld(0, rests + 4 * u)
                 p.fconst(12, MNM_QUIET_LEVEL)
 
-                def loud(u=u):                 # sounding: not resting, unless stolen (v0.92: the steal's
+                def loud(u=u):                 # sounding: not resting, unless stolen (v0.91: the steal's
                     p.iconst(0, 0)             # own block may be a fade, perc.guard._fade; a voice at
                     p.ld(12, L.md.mnm.scratch + STRIKES_OFF + 4 * u)   # STEAL_STRIKES rests until its note)
                     p.iconst(13, STEAL_STRIKES)
@@ -758,10 +758,10 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.e("COMP(R0, R12);")
     p.jump("LT", other)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
-             rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.92)
+             rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
              limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
-             lasts=L.md.mnm.scratch + LASTS_OFF)                                    # v0.92: a left-out block fades
+             lasts=L.md.mnm.scratch + LASTS_OFF)                                    # v0.91: a left-out block fades
     p.jump("", nxt)
     # not PERC: its voice is silenced, so a track that comes back to PERC starts clean
     # (v0.12: v0.11 resumed what it had left ringing)
