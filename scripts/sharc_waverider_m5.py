@@ -1073,7 +1073,9 @@ def step_guard(init, sound, machines, blocks) -> dict:
     buffer is all zeros there, its voice state is what it was at PERC's entry (kept, not run),
     the skip counter counts those blocks, and track 0 is bit-exact throughout."""
     from dnfw.perc import guard as G
+    from dnfw.perc import program as PPg
     FORCE = 3
+    ALT, ALT_BLOCKS = {3, 5, 7}, 12             # v0.92: left out every other block: each a fade, the third a steal
     sd, efm = PM.NAMES.index("TRX-SD"), PM.NAMES.index("EFM-SD")
     at = _after_emuclk("perc")
 
@@ -1101,10 +1103,11 @@ def step_guard(init, sound, machines, blocks) -> dict:
 
         def feed(r):
             t = m2.word(r.state, PERC_L.C["t"]) or 0
-            if force and t == 1 and blk["b"] >= FORCE:
+            if force and t == 1 and (blk["b"] in force if isinstance(force, set) else blk["b"] >= FORCE):
                 mark0 = m2.word(r.state, G.MARK0) or 0
                 r.state.uregs[fx.UREG_CODES["R8"]] = fx.Const((mark0 + 0x10000000) & 0xFFFFFFFF)
-        return run_blocks(init, fb, blocks, extra_hooks={dsp.PERC_SW: at_perc, dsp.SMP_SW: at_smp, at[0]: feed})
+        return run_blocks(init, fb, blocks if not isinstance(force, set) else ALT_BLOCKS,
+                          extra_hooks={dsp.PERC_SW: at_perc, dsp.SMP_SW: at_smp, at[0]: feed})
 
     ctl = runs(False)
     ctl_skips = m2.word(ctl["state"].state, G.SKIPS) if ctl["ok"] else None
@@ -1134,6 +1137,22 @@ def step_guard(init, sound, machines, blocks) -> dict:
         "... the skips counted, one a block": skips == blocks - FORCE,
         "... and track 0, and track 1 before it, bit-exact to the model": t0_bad == 0 and t1_early_bad == 0,
     }
+    # v0.92: left out on blocks 3, 5 and 7, run between: each left-out block fades from the block before
+    # (exactly), the third strike steals it (STEAL_STRIKES), and it stays silent from then on although
+    # its steal's own block was a fade (the quiet test leaves a stolen voice resting, perc.program)
+    al = runs(ALT)
+    a1 = [blk.get(1, {}).get("out", []) for blk in al["perc"]] if al["ok"] else []
+    a_strk = m2.word(al["state"].state, PPg.MNM_SCRATCH + PPg.STRIKES_OFF + 4) if al["ok"] else None
+    a_rest = m2.word(al["state"].state, PPg.MNM_SCRATCH + PPg.RESTS_OFF + 4) if al["ok"] else None
+    n.update(alt_strikes=a_strk, alt_rests=a_rest, alt_peaks=[V.peak(o) if o else None for o in a1])
+    checks["v0.92: left out every other block: each left-out block a fade from the block before, exactly"] = (
+        al["ok"] and len(a1) == ALT_BLOCKS and all(a1[b] == _fade_ramp(a1[b - 1][-1]) and abs(a1[b - 1][-1]) > 0.0
+                                                   for b in sorted(ALT)))
+    checks["v0.92: ... the voice runs between them (blocks 4 and 6 sound)"] = (
+        al["ok"] and len(a1) == ALT_BLOCKS and V.peak(a1[4]) > 0.0 and V.peak(a1[6]) > 0.0)
+    checks["v0.92: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)"] = (
+        al["ok"] and a_strk == PPg.STEAL_STRIKES and (a_rest or 0) >= PPg.MNM_QUIET_BLOCKS
+        and all(all(x == 0.0 for x in a1[b]) for b in range(max(ALT) + 1, ALT_BLOCKS)))
     # v0.29: the voices newest first. TRX-SD on slots 0, 1, 2, each struck in turn (blocks 1,
     # 3, 5: dynamic allocation), the clock fed so that only the first voice a block fits:
     # that one is always the newest note, the older ones skipped (before, slot 0 kept it)

@@ -172,7 +172,13 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
                 p.loop(L.md.mnm.scratch + RANK_N, 32, peak)
                 p.ld(0, rests + 4 * u)
                 p.fconst(12, MNM_QUIET_LEVEL)
-                p.if_(7, "LT", 12, lambda: (p.iconst(12, 1), p.iop(0, 12, "+", 0)), lambda: p.iconst(0, 0))
+
+                def loud(u=u):                 # sounding: not resting, unless stolen (v0.92: the steal's
+                    p.iconst(0, 0)             # own block may be a fade, perc.guard._fade; a voice at
+                    p.ld(12, L.md.mnm.scratch + STRIKES_OFF + 4 * u)   # STEAL_STRIKES rests until its note)
+                    p.iconst(13, STEAL_STRIKES)
+                    p.if_(12, "GE", 13, lambda: p.ld(0, rests + 4 * u), kind="i")
+                p.if_(7, "LT", 12, lambda: (p.iconst(12, 1), p.iop(0, 12, "+", 0)), loud)
                 p.st(rests + 4 * u, 0)
             p.ifz(12, "NE", struck, listen)
             p.ld(0, rests + 4 * u)
