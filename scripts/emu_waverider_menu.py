@@ -1787,17 +1787,16 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 break
         saved = struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0]
         raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range(4))
-        pk = max(abs(int(pk * _m.sin(2 * _m.pi * f / 997.0))) for f in range(min(nfr, 997)))
+        src = [struct.unpack("<2h", struct.pack("<I", pool[noff // 4 + k]))[j]
+               for k in range(min(nfr, 998) // 2) for j in (0, 1)]
+        pk = max(abs(v) for v in src)
         g = (32767 << 16) // pk
         first = list(struct.unpack_from("<8h", raw))
-        want = []
-        for k in range(8):
-            v = int(pk * _m.sin(2 * _m.pi * k / 997.0))
-            want.append(max(-32768, min(32767, v * (g >> 16) + ((v * (g & 0xFFFF)) >> 16))))
+        want = [max(-32768, min(32767, v * (g >> 16) + ((v * (g & 0xFFFF)) >> 16))) for v in src[:8]]
         out.update(frames=nfr, periods=periods, saved=saved, worst_still=worst,
                    per_state={str(k): v for k, v in sorted(per_state.items())},
                    head_exact=first == want, head=first, want=want)
-        out["ok"] = bool(saved == 1 and first == want)
+        out["ok"] = bool(saved == 1 and first == want and worst < 30000)
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check
