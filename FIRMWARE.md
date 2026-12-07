@@ -126,6 +126,47 @@ Every flash, every version:
 
 ---
 
+## v0.84-t8 — STEREOUSB (TEST build: stereo + class-compliant USB multitrack)
+
+`DN2mod_v0.84-t8_STEREOUSB_OS1.11.syx` (on `builds` under `test/v0.84-t8-STEREOUSB/`)
+sha256 `2c6d439b1a3303b1340b3d267f5dadb4ee448364d87a8ba4191b77d79e271654`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (run 47702719827), every step. That includes the
+unit step's USB sender host test (plain and under ASan/UBSan), the nine USB sites against 1.11's bytes,
+Overbridge's path untouched, a power-on with USB CONFIG 3 saved, and the allocator guard. Source: commit
+`257b4602` (branch `stereo-usb`).
+
+**A test build.** It is v0.84-t7 STEREO (stereo samples, the comb filters in stereo) plus **USB MULTI/MIDI**.
+That is a fourth choice in SETTINGS > SYSTEM > USB CONFIG. With it the Digitone is a class-compliant USB
+audio device (iPadOS, macOS, Windows 10+, Linux: no driver) with 42 inputs at 48 kHz, 24-bit:
+
+- inputs 1-32: the 16 tracks as stereo pairs (track n on 2n-1, 2n);
+- 33-34: the main mix;
+- 35-40: the delay, reverb and chorus returns;
+- 41-42: the Digitone's audio inputs.
+
+USB AUDIO/MIDI, USB MIDI and OVERBRIDGE are unchanged. The sender is a port to OS 1.11 of naturarum's
+usb-multi 0.4 (GPL-2.0-or-later), with credit. The power-on crash that kept it out of t7 is fixed.
+
+**Tests**
+1. Everything from v0.84-t7 (the stereo and comb tests) still works the same.
+2. SETTINGS > SYSTEM > USB CONFIG lists USB MULTI/MIDI. Pick it: the computer or iPad sees a 42-input
+   device, with no driver.
+3. Each track on its own pair; the main mix, FX returns and inputs on theirs. A MIDI track's pair is silent.
+4. A busy pattern streaming for a long time: no sequencer lag, no dropouts.
+5. Switch between USB AUDIO/MIDI and USB MULTI/MIDI: the device leaves and comes back.
+6. Power off and on with USB MULTI/MIDI chosen: it starts in USB MULTI/MIDI.
+7. After using it, switch to USB MIDI and use Transfer (sample import, a firmware update): it works as before.
+
+**Not proven by the gate**
+- Everything USB: the emulator has no USB controller, so enumeration and the stream are only provable on a unit.
+- Everything on hardware, the right channel at the outputs above all.
+
+**Known issues**
+- Built on OS 1.11 (as every build). It has none of v0.85 to v0.88's changes.
+- USB CONFIG 3 is saved. Elektron's own OS reads a saved 3 as USB MIDI at power-on, so before going back
+  to stock, pick one of Elektron's choices first (or pick one afterwards).
+- Everything listed for v0.84-t7: the FX sends take the left side only, and the recorder and FLEX record mono.
+
 ## v0.84 — LOADALL (LOAD TO PROJECT loads every ticked sample; POOL FULL said)
 
 `DN2mod_v0.84_LOADALL_OS1.11.syx`
