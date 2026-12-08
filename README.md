@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
 | v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
 | v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
 | v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
@@ -129,6 +130,43 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.90 — SLICES (the slice keys in order, and v0.89 IDLE)
+
+`DN2mod_v0.90_SLICES_OS1.11.syx` (on `builds` under `v0.90-SLICES/`)
+sha256 `716dbaa7d9de214606c0d2692480a8057c7b3d5c6c87a07b54f511e88a8c1370`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step, incl. the new slices-fold: the KeyboardView's
+notes called in the emulator for GRID 4 to 64 and SLICE 5, 7 and 40 slices across octaves, and seven controls
+against stock's own notes, byte for byte). Source: commit `babbac68` (branch `slices-fold`).
+
+**New** (v0.88 underneath; everything else as v0.88):
+- **The slice keys in order.** On a SLICE track with slices, or a GRID track, with SLCE at NOTE, and KEYBOARD set
+  to **MODE FOLDED, SCALE CHROMATIC, ROOT C**: [TRIG] 1 to 16 play slices 1 to 16. Each KEYBOARD octave above
+  the middle one plays the next 16 (octave +1: slices 17 to 32, and so on). Keys past the last slice are silent.
+  In every other KEYBOARD setting, and on every other track, the keys play exactly the notes they did before.
+- **v0.89 IDLE** (never released on its own): the DSP's fixed cost each block, with nothing playing, is down
+  from 14,534 to 11,413 instructions (the TDM link and the recorder's input loop made leaner), which leaves more
+  room for voices. The slice editor's D now names its mode: PREVIEW ONCE or LOOPS.
+
+**Tests**
+1. A GRID track (GRID 16), SLCE at NOTE, KEYBOARD folded, chromatic, root C: [TRIG] 1 to 16 play slices 1 to 16
+   in order.
+2. GRID 64: octave up one, [TRIG] 1 plays slice 17; up three, [TRIG] 16 plays slice 64.
+3. A SLICE track with 7 slices: keys 1 to 7 play them; keys 8 to 16 are silent.
+4. Change SCALE, ROOT or MODE, or set SLCE to a slice: the keys play as they did on v0.88.
+5. The slice editor: D shows PREVIEW ONCE or LOOPS.
+6. A busy project (PERC, Monomachine, sample tracks, chords) plays as on v0.88, or with fewer dropped voices.
+
+**Not proven by the gate**
+- Everything on hardware: the key rule and the idle overhead are proven in the emulators.
+
+**Known issues**
+- There is no readout of which slices a page holds yet.
+- The trig LEDs show the stock keyboard's layout, not the slices.
+- Keys while KEYBOARD's octave is below the middle are silent under this rule.
+- POOL FULL from LOAD TO PROJECT in a new project (a tester's report): the shared sample pool's room is held by
+  other projects' samples, deleted projects' too. Load into the project's slots directly until the fix.
+- Everything listed for v0.88.
 
 ## v0.88 — RECFIX (the recorder's space belongs to the open project)
 
