@@ -219,6 +219,29 @@ CALL_SITE_STOCK = bytes.fromhex("040f26003884")
 PVMIX_SITE_SW = 0x1C9FD2
 PVMIX_SITE_STOCK = bytes.fromhex("04181c003f9dfe5f00814d18c09f1c00da9f")
 
+# v0.91 (the owner, 2026-12-06: "port the master plate reverb"): plate.asm (wr_plt, docs/plate-reverb.md), Dattorro's
+# plate in the stock reverb core's place. The core's call in the stock FX function (`CALL 0xb82d1a (DB)` and its two
+# delay-slot pushes, 18 bytes at sw 0xb8370c) becomes `JUMP PLATE_SW`; wr_plt saves the registers it uses, renders a
+# block from the stock input stage's 32 samples into the 64 the stock mix stage reads, puts them back and jumps on to
+# sw 0xb83715, past the call. Its places, each in room nothing else of ours or stock's uses:
+# - code: L2 after the DT2 reader's coefficients, in the room proven on units (to 0x200b0000); its saved registers
+#   (29 words) at the room's end;
+# - the five short lines (16 KB: the input diffusers and the A side's modulated allpass): L2 64 KB above the stock
+#   image, below the Machinedrum's voices;
+# - its 48 words: L1, the tail of REGION after the P-I scratch;
+# - its state and the long lines (0x100 + 63,488 words): DDR, clear of the Machinedrum's (0x82000000..) and the pool
+#   (0x84000000..). The state's first 256 bytes load as zeros, so every power-on starts a fresh instance (it clears
+#   its lines 4,096 words a block, silent meanwhile: 17 blocks, 11 ms).
+PLATE_L2_LOAD = SMP_TABLES_L2 + SMP_TABLES_BYTES        # 0x200ab000
+PLATE_SW = 0xB80000 + (PLATE_L2_LOAD - 0x20000000) // 2    # 0xbd5800
+PLATE_SAVE_L2 = 0x200AFF00                             # 29 words, to 0x200aff74
+PLATE_LINES_L2, PLATE_LINES_BYTES = 0x20098400, 0x4000   # to 0x2009c400
+PLATE_WORDS_DM = (0x2E6C00, 0x2E6CC0)                  # 48 words (REGION's tail: PI_SCRATCH ends 0x2e6c00)
+PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), then the long lines
+PLATE_SITE_SW = 0xB8370C
+PLATE_SITE_STOCK = bytes.fromhex("0418b8001a2dfe5f0281d014c09fb8001437")
+PLATE_RESUME_SW = 0xB83715
+
 
 class DspError(ValueError):
     pass
@@ -261,7 +284,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump")}
+                         "pvmix", "pvmix_jump", "plate", "plate_jump")}
 
 
 def pvmix_object() -> bytes:
@@ -354,7 +377,9 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
         ("sample pool: its empty directory's magic and count (v0.17: no test sounds; the +Drive's load in)",
          SMP_POOL_DDR, _smp_pool()[:8]),
         ("sample pool: the rest of its directory and names (zeros)", SMP_POOL_DDR + 8,
-         bytes(len(_smp_pool()) - 8))]
+         bytes(len(_smp_pool()) - 8)),
+        # v0.91: the plate's state header (its magic, the clearing counter ..): zeros, a fresh instance at power-on
+        ("the plate reverb's state header (zeros; v0.91)", PLATE_DDR, bytes(0x100))]
 
 
 def _perc_sine() -> bytes:
@@ -409,6 +434,12 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
         raise DspError(f"the DT2 reader's coefficients ({len(tb)} B) do not fit their L2 room")
     out.append(("the DT2 sample reader's coefficients, in L2 (from the owner's DT2 image; v0.18; L2 since v0.86)",
                 SMP_TABLES_L2, tb))
+    # v0.91: the plate reverb's code and 256 bytes of NOPs (its saved registers, at the room's end, need no load:
+    # it writes them before it reads them; the DSP's 1 MiB upload is the tighter limit)
+    code = obj["plate"]
+    if PLATE_L2_LOAD < SMP_TABLES_L2 + SMP_TABLES_BYTES or PLATE_SAVE_L2 - PLATE_L2_LOAD - len(code) < 256:
+        raise DspError(f"plate.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
+    out.append(("plate.asm (wr_plt), in L2 (v0.91)", PLATE_L2_LOAD, code + bytes(256)))
     return out
 
 
@@ -467,7 +498,11 @@ def placements() -> list[dict]:
             {"what": f"patch: the driver's call of 0x1c9d3f at sw {PVMIX_SITE_SW:#x} -> JUMP {PVMIX_SW:#x} "
                      "(the recorder's preview, then the same call)",
              "load_address": f"{sw_to_load(PVMIX_SITE_SW):#010x}", "bytes": len(PVMIX_SITE_STOCK),
-             "stock": PVMIX_SITE_STOCK.hex(), "new": (obj["pvmix_jump"] + PVMIX_SITE_STOCK[6:]).hex()}]
+             "stock": PVMIX_SITE_STOCK.hex(), "new": (obj["pvmix_jump"] + PVMIX_SITE_STOCK[6:]).hex()},
+            {"what": f"patch: the stock reverb core's call at sw {PLATE_SITE_SW:#x} -> JUMP {PLATE_SW:#x} "
+                     "(the plate reverb, then back past the call; v0.91)",
+             "load_address": f"{l2_sw_to_load(PLATE_SITE_SW):#010x}", "bytes": len(PLATE_SITE_STOCK),
+             "stock": PLATE_SITE_STOCK.hex(), "new": (obj["plate_jump"] + PLATE_SITE_STOCK[6:]).hex()}]
     return out
 
 
@@ -592,6 +627,10 @@ def section7(stock: bytes) -> bytes:
         raise DspError("sw 0x1c9fd2 is not the stock `CJUMP 0x1c9d3f (DB)` and its two pushes")
     if len(obj["pvmix_jump"]) != 6:
         raise DspError("the preview's JUMP is not one 48-bit instruction")
+    if bootstream.read_span(stock, l2_sw_to_load(PLATE_SITE_SW), len(PLATE_SITE_STOCK)) != PLATE_SITE_STOCK:
+        raise DspError(f"sw {PLATE_SITE_SW:#x} is not the stock reverb core's `CALL 0xb82d1a (DB)` and its pushes")
+    if len(obj["plate_jump"]) != 6:
+        raise DspError("the plate's JUMP is not one 48-bit instruction")
     if len(obj["emark_jump"]) != len(CALL_SITE_STOCK):
         raise DspError(f"the entry-mark JUMP is {len(obj['emark_jump'])} bytes, not {len(CALL_SITE_STOCK)}")
     lookup = struct.unpack("<8I", bootstream.read_span(stock, dm_to_load(LOOKUP_DM), 32))
@@ -615,6 +654,7 @@ def section7(stock: bytes) -> bytes:
     bootstream.write_span(out, l2_sw_to_load(IDLE_SITE_SW), obj["idle_jump"])
     bootstream.write_span(out, sw_to_load(CALL_SITE_SW), obj["emark_jump"])
     bootstream.write_span(out, sw_to_load(PVMIX_SITE_SW), obj["pvmix_jump"])
+    bootstream.write_span(out, l2_sw_to_load(PLATE_SITE_SW), obj["plate_jump"])    # v0.91: the plate reverb
     result = bytes(out)
     walked = bootstream.walk(result)
     if not walked.complete or walked.stopped_at != len(result):

@@ -241,3 +241,11 @@ Then the recorder's source loop (32 frames a block, sounding or not): CHAN, SRC 
 branched on at every frame; now the two read places and three factors (each the old step's constant, or 1.0
 where it was skipped: x 1.0 is exact) are settled once a block, with post-modified pointers. **11,413 a block**
 (-874; -3,121 or -21 % from 14,534 in all). Runner steps rec, mainrec, flexlevel, recwhole, tdm and link pass.
+
+## v0.91: the master plate reverb
+
+The plate (`docs/plate-reverb.md`) in the stock reverb core's place, a block at DEC 0x6000, measured by the
+runner's step `plate`: 15,739 instructions, 840 L1, 362 L2 and 2,386 DDR accesses, estimate 41,047 cycles. The
+stock core it replaces, on the same frames: 8,762 instructions, 0 L2 and 5,230 DDR accesses, estimate 61,062.
+The plate is about 20,000 cycles a block lighter. The frame-time guard's TAIL measures it as part of the stock
+tail; nothing to tell it.

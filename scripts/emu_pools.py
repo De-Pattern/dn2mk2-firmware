@@ -708,7 +708,7 @@ def run(cx):
     facts["12b the DSP's load stamped in the same pass reads as seen (link.c, signed)"] = load_shown == 50
     settle()
 
-    # 13. v0.88 (from RIFT; the owner: "the 32 MB record space MUST clear with a new project"): another
+    # 13. v0.88 (the owner: "the 32 MB record space MUST clear with a new project"): another
     # project's take over the whole recordings' area holds none of this project's room. Planted in a
     # valid list that is not the owner's (its directory page in our RAM, as res_build reads it), then
     # put back. v0.38..v0.87 kept that room for the other project: the recorder said NO ROOM

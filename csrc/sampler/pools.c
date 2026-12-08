@@ -192,7 +192,7 @@ static u32 res_n D_ = 0;
 static int res_owner D_ = -2;
 
 static u32 le32(const u8 *p) { return p[0] | p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
-/* v0.88 (from RIFT, the owner: "the 32 MB record space MUST clear with a new project"): an entry
+/* v0.88 (the owner: "the 32 MB record space MUST clear with a new project"): an entry
  * whose frames lie in the recordings' area. That area is the open project's alone now
  * (link.c smp_rec_place), so another project may have recorded over a take this list names: one
  * with a known sum is checked by the loader as ever (wrong -> silent, NOT LOADED); one without

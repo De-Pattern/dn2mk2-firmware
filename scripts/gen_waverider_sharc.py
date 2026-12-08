@@ -36,6 +36,7 @@ ENTRY_LINE = f"JUMP {dsp.COUNT_SW:#x};"           # the block counter, which goe
 IDLE_LINE = f"JUMP {dsp.IDLE_SW:#x};"
 EMARK_LINE = f"JUMP {dsp.EMARK_SW:#x};"
 LOOKUP_LINE = f"I5 = {dsp.LOOKUP16_DM:#x};"
+PLATE_LINE = f"JUMP {dsp.PLATE_SW:#x};"           # v0.91: the stock reverb core's call, via the plate
 PVMIX_LINE = f"JUMP {dsp.PVMIX_SW:#x};"           # v0.25: the driver's call of 0x1c9d3f, via the preview        # the machine lookup's base (v0.13)
 
 
@@ -85,6 +86,8 @@ def main(argv=None) -> int:
             ping = assemble("ping", dsp.PING_SW, work)
             pvmix = assemble("pvmix", dsp.PVMIX_SW, work)
             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
+            plate = assemble("plate", dsp.PLATE_SW, work)
+            pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
             ejump = one_jump(EMARK_LINE, dsp.CALL_SITE_SW, work)
             lptr = one_jump(LOOKUP_LINE, dsp.LOOKUP_SITE_SW, work)
             jump = one_jump(ENTRY_LINE, dsp.ENTRY_SW, work)
@@ -98,6 +101,8 @@ def main(argv=None) -> int:
             ping = committed("ping")
             pvmix = committed("pvmix")
             pjump = old["pvmix_jump"]
+            plate = committed("plate")
+            pljump = old["plate_jump"]
             ejump = old["emark_jump"]
             lptr = old["lookup_ptr"]
             if "entry_jump" not in old or "idle_jump" not in old:
@@ -115,7 +120,9 @@ def main(argv=None) -> int:
             "lookup_ptr": lptr,
             "ping": {k: v for k, v in ping.items() if k != "instruction_offsets"},
             "pvmix": {k: v for k, v in pvmix.items() if k != "instruction_offsets"},
-            "pvmix_jump": pjump}
+            "pvmix_jump": pjump,
+            "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
+            "plate_jump": pljump}
     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
     return 0

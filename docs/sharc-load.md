@@ -248,3 +248,28 @@ with its state kept, the skips counted one a block, track 0 bit-exact throughout
 
 **Not yet measured on the instrument:** the real cost of each voice and how often the
 guard skips. The limit is a fraction of the measured frame, not a guess at the clock.
+
+### v0.91: a PERC voice left out fades, and is stolen at its third strike
+
+A tester's report (a PERC track muted within a few notes while a ONESHOT track played chords)
+and QA's reading of it. Beside the sample voices' reserve made realistic, v0.91 changes what
+happens to a PERC voice (the Machinedrum and Monomachine machines) that is left out anyway:
+
+- **A fade, not a step.** Each block a PERC voice runs, the guard keeps its buffer's last
+  sample (LASTS), the block's number (AT, block_count.asm's count at 0x2de118) and how many
+  blocks it has run in a row (RUN): three 16-word tables in PERC's L2 scratch at offset
+  0x3180, zeros at load. A block it is left out writes a ramp from that last sample to 0
+  (a 32nd of it off each sample, float32) when it ran the block before, otherwise zeros;
+  the last sample is used once, so a second block left out is silent. A last sample not
+  finite, or 2 or more in size, ramps from 0.
+- **The third strike, not the second.** A voice is stolen (rests until its next note) at
+  STEAL_STRIKES = 3 strikes in a note, and 64 blocks run in a row (43 ms) forgive its
+  strikes, so a long note survives a few bad moments far apart.
+- **A stolen voice stays stolen.** The quiet test at the next block's entry reset a voice's
+  rest count whenever its buffer sounded, and the steal's own block can now be a fade; a
+  voice at STEAL_STRIKES keeps resting until its next note.
+
+**Checked** (step 3g, the guard): fed past the limit from block 3, track 1's block 3 is the
+ramp from its block 2's last sample exactly, then zeros; left out on blocks 3, 5 and 7 and run
+between, each left-out block is the ramp from the block before, it is stolen at the third
+(strikes 3, resting), and silent after.

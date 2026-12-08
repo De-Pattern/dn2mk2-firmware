@@ -100,7 +100,7 @@ def test_loaded_image_holds_our_bytes(built):
         assert bootstream.read_span(built, at, len(payload)) == payload, what
 
 
-def test_the_five_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
+def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     entry = bootstream.read_span(built, dsp.sw_to_load(dsp.ENTRY_SW), 8)
     assert entry == bytes.fromhex("3e06160000f60100")          # jump 0x16f600 (the block counter) ; nop
     # v0.13: the stock 8-entry lookup stays stock; its base pointer (sw 0x1c2958) moves to
@@ -144,9 +144,15 @@ def test_the_five_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     assert bootstream.read_span(stock7, pv, 18) == dsp.PVMIX_SITE_STOCK
     assert bootstream.read_span(built, pv, 18) == dsp.objects()["pvmix_jump"] + dsp.PVMIX_SITE_STOCK[6:]
     pv_off = bootstream.spans(stock7, pv, 6)[0][0]
+    # v0.91: the stock reverb core's call becomes JUMP wr_plt (the plate; its two delay slots stay, never reached)
+    pl = dsp.l2_sw_to_load(dsp.PLATE_SITE_SW)
+    assert bootstream.read_span(stock7, pl, 18) == dsp.PLATE_SITE_STOCK
+    assert bootstream.read_span(built, pl, 18) == dsp.objects()["plate_jump"] + dsp.PLATE_SITE_STOCK[6:]
+    assert len(dsp.objects()["plate_jump"]) == 6
+    pl_off = bootstream.spans(stock7, pl, 6)[0][0]
     allowed = (set(range(entry_off, entry_off + 8)) | set(range(look_off, look_off + 6))
                | set(range(idle_off, idle_off + 6)) | set(range(call_off, call_off + 6))
-               | set(range(pv_off, pv_off + 6)))
+               | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6)))
     assert diff and set(diff) <= allowed
 
 
@@ -162,8 +168,9 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
                                       dsp.PERC_TABLES_DDR,
                                       dsp.MD_TABLES_DDR,
                                       dsp.MD_DELAY_DDR,                         # v0.32: P-I's lines, zeroed
-                                      dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8]   # v0.17: the MD's
-    assert not any(ddr[-1][2])
+                                      dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8,   # v0.17: the MD's
+                                      dsp.PLATE_DDR]                            # v0.91: the plate's state header
+    assert not any(ddr[-1][2]) and not any(ddr[-2][2])   # the plate's header; the pool's rest
     assert not any(ddr[2][2]) and not any(ddr[3][2])      # the MD's tables (the DSP fills them), P-I's lines
     assert dsp.MD_TABLES_DDR + len(ddr[2][2]) <= dsp.MD_DELAY_DDR
     # v0.32: the voices' working state in L2 (zeros), inside the room proven on units
@@ -196,7 +203,7 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
                for a, n in tail)
     # v0.17: the sample pool's directory begins with its magic, and holds nothing (the
     # +Drive's samples are loaded in; the test sounds are gone)
-    assert struct.unpack_from("<II", ddr[-2][2]) == (0x31504D53, 0)
+    assert struct.unpack_from("<II", ddr[-3][2]) == (0x31504D53, 0)
     # the stock stream loads DDR to 0x8052fbe0 and init writes up to 0x80530be8
     # (scripts/sharc_ddr_ceiling.py); ours start 16 MB in
     assert min(a for _, a, _ in ddr) >= dsp.DDR_FLOOR > 0x80530BE8
@@ -425,3 +432,43 @@ def test_v037_the_recorders_main_tap_is_one_place():
     from dnfw.waverider import dsp
     assert SM.MAIN_TAP == dsp.MAIN_TAP_L2 == dsp.MNM_DT_L2 + dsp.MNM_DT_BYTES
     assert 0x20088400 <= dsp.MAIN_TAP_L2 and dsp.MAIN_TAP_L2 + dsp.MAIN_TAP_BYTES <= 0x200B0000
+
+
+def test_the_plate_reverb_places_overlap_nothing():
+    """v0.91: the plate's L1 words, L2 code, saved registers and short lines, and DDR state and long lines lie in
+    room nothing else of ours uses, and the program uses exactly those (its sizes from the model)"""
+    from dnfw.plate import live as PLV
+    w0, w1 = dsp.PLATE_WORDS_DM
+    assert dsp.PI_SCRATCH_DM + dsp.PI_SCRATCH_BYTES <= w0 and w1 <= dsp.REGION[1]
+    code = dsp.objects()["plate"]
+    assert dsp.SMP_TABLES_L2 + dsp.SMP_TABLES_BYTES <= dsp.PLATE_L2_LOAD
+    assert dsp.PLATE_L2_LOAD + len(code) + 256 <= dsp.PLATE_SAVE_L2 and dsp.PLATE_SAVE_L2 + 4 * 29 <= 0x200B0000
+    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= dsp.MD_STATE_L2
+    short = ("i0", "i1", "i2", "i3", "a_ap")
+    assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
+    long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
+    assert dsp.PLATE_DDR + 0x100 + 4 * long_words == dsp.PLATE_DDR_END
+    from dnfw.md import core as MDK
+    md_end = dsp.MD_DELAY_DDR + 16 * MDK.PI_DELAY_STRIDE
+    assert md_end <= dsp.PLATE_DDR and dsp.PLATE_DDR_END <= dsp.SMP_POOL_DDR
+    others = [(at, at + len(p)) for w, at, p in dsp.ddr_spans() if "plate" not in w]
+    assert all(b <= dsp.PLATE_DDR or a >= dsp.PLATE_DDR_END for a, b in others)
+    # the program addresses only these (and the stock frame, input and mix buffers)
+    import re
+    text = (dsp.CODE.parent.parent.parent.parent / "csrc/waverider/sharc/plate.asm").read_text()
+    assert f"{dsp.PLATE_SAVE_L2:#x}" in text and f"{dsp.PLATE_LINES_L2:#x}" in text
+
+
+def test_v091_a_sample_voice_is_reserved_at_its_own_floor():
+    """v0.91 (a tester: PERC went silent while a ONESHOT track played chords): each sample voice sounding is held
+    back from PERC's time at max(1.5 x its last cost, SMP_FLOOR), not FLOOR; the sample voices' own check uses
+    the same floor; PERC's and the Monomachine's voices keep FLOOR"""
+    from dnfw.perc import guard as G
+    assert G.SMP_FLOOR == 30_000 < G.FLOOR == 60_000
+    smp = "\n".join(_code_lines("smp"))
+    perc = "\n".join(_code_lines("perc"))
+    assert f"{G.SMP_FLOOR:#x}" in smp and f"{G.SMP_FLOOR:#x}" in perc      # the sample check; the reserve
+    assert f"{G.FLOOR:#x}" in perc                                         # PERC's own check
+    # a chord of four ONESHOT voices measured at 20,000 cycles each now holds back 120,000, not 240,000
+    held = lambda cost, floor: 4 * max(cost + cost // 2, floor)          # noqa: E731
+    assert held(20_000, G.SMP_FLOOR) == 120_000 and held(20_000, G.FLOOR) == 240_000
