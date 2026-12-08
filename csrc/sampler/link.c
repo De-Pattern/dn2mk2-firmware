@@ -2676,7 +2676,9 @@ static int bk_same(u32 k, int li)
 
 static int bk_next(void)
 {
-    extern int smp_lib_cap(void);
+    extern int smp_lib_cap(void), smp_lib_state;
+    if (smp_lib_state != 2)
+        return 0;                                    /* the library not read yet (a power-on): wait */
     for (u32 k = 0; k < (u32)REC_FIRST; k++) {
         if (!bk_on(k))
             continue;
