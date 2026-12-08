@@ -154,7 +154,11 @@ static u32 entry_check(const u8 *e) { return adler(e, 60, 1u) ^ 0x4C494245u; }
 
 /* which entries hold a sample, worked out once when the index is read or changes (the
  * browser asks thousands of times a frame: the check itself is far too slow for that) */
-static u32 used_bits[LIB_CAP / 32] __attribute__((section(".data")));
+/* v0.92: in our RAM (the mirror, between the editor's frames, ending at 0x7D200, and LOAD TO PROJECT's
+ * queue at 0x7E000), not 2 KB of zeros in the page renderer's image: used_all fills it whole before
+ * smp_lib_state is 2, and nothing reads it before (smp_lib_used) */
+#define used_bits ((u32 *)(SMP_MIRROR + 0x7D400u))
+_Static_assert(0x7D400u + LIB_CAP / 8u <= 0x7E000u, "the library's used bits lie below LOAD TO PROJECT's queue");
 static u16 fold_n[LIB_FOLDERS] __attribute__((section(".data")));   /* samples in each folder */
 /* v0.40: each folder's parent as the browser takes it (-1: the top), and its depth (1: top) */
 signed char smp_lib_fpar[LIB_FOLDERS] __attribute__((section(".data")));
@@ -966,6 +970,7 @@ int smp_lib_read(int k, u32 off, u32 bytes, void *buf)
 u32 smp_lib_rate(int k) { return smp_lib_used(k) ? lget(E(k) + 8) : 0; }
 /* v0.39: the adler-32 of entry K's frames (its +16, checked at END): what it is, wherever it lies */
 u32 smp_lib_sum(int k) { return smp_lib_used(k) ? lget(E(k) + 16) : 0; }
+int smp_lib_cap(void) { return LIB_CAP; }       /* v0.92: link.c's samples coming back look through every entry */
 int smp_lib_fmt(int k) { return smp_lib_used(k) ? E(k)[12] : 0; }
 
 /* v0.46: a recording into +DRIVE > RECORDED (folder 1), for link.c's rs_poll. BEGIN -> 0 started,
