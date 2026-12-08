@@ -838,7 +838,7 @@ def run(cx):
             o14 = (e1[0] - base) % 512
             known[e1[0]] = libx
             r14.update(queued=long("smp_bk_queued") - q0, back=long("smp_bk_back") - b0,
-                       lost=long("smp_bk_lost") - l0, told=long("smp_bk_told") - t0,
+                       lost=long("smp_bk_lost") - l0, why=hex(long("smp_bk_why")), told=long("smp_bk_told") - t0,
                        mismatch=long("smp_pl_mismatch") - mis14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
                        whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
                        named=pool_names(image_dir()).get(k14, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])

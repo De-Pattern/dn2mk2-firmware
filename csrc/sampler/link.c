@@ -1029,6 +1029,7 @@ static u32 bk_gen __attribute__((section(".data"))) = 1;               /* a load
 u32 smp_bk_queued __attribute__((section(".data"))) = 0;               /* the gate reads these */
 u32 smp_bk_back __attribute__((section(".data"))) = 0;
 u32 smp_bk_lost __attribute__((section(".data"))) = 0;
+u32 smp_bk_why __attribute__((section(".data"))) = 0;                 /* the last let go's reason (the gate's notes) */
 _Static_assert(REC_FIRST <= 128, "bk_m covers bank A");
 static u32 lib_id(u32 sum, u32 addr);
 
@@ -2676,7 +2677,7 @@ static int bk_same(u32 k, int li)
 
 static int bk_next(void)
 {
-    extern int smp_lib_cap(void), smp_lib_state;
+    extern int smp_lib_cap(void), smp_lib_state, smp_lib_count(void);
     if (smp_lib_state != 2)
         return 0;                                    /* the library not read yet (a power-on): wait */
     for (u32 k = 0; k < (u32)REC_FIRST; k++) {
@@ -2691,12 +2692,14 @@ static int bk_next(void)
                 li = j;
         if (li < 0) {
             smp_bk_lost++;                           /* not in the library, or changed since */
+            smp_bk_why = 1u << 24 | (bad(k) ? 2u : 0u) | (smp_lib_count() ? 1u : 0u);
             return 1;
         }
         u32 bytes = (fr * (fmt ? 2u : 4u) + 511u) & ~511u;
         u32 off = pool_room(bytes, 1);
         if (!off) {
             smp_bk_lost++;                           /* the pool full even so */
+            smp_bk_why = 2u << 24;
             return 1;
         }
         lp_k = li;
@@ -2787,8 +2790,10 @@ static void lp_poll(void)
     u8 *buf = smp_lib_stage();
     if (smp_lib_read(lp_k, lp_at, n, buf) != 0 || image_write(lp_off + lp_at, n, buf) != 0) {
         lp_k = -1;                                   /* the +Drive refused: this one stops */
-        if (lp_back)
+        if (lp_back) {
             smp_bk_lost++;                           /* (v0.92: one coming back stays silent) */
+            smp_bk_why = 3u << 24;
+        }
         lp_back = 0;
         return;
     }
@@ -2808,8 +2813,10 @@ static void lp_poll(void)
             dir_due |= DUE(lp_slot);
             one_due = lp_slot;
             smp_bk_back++;
-        } else
+        } else {
             smp_bk_lost++;                           /* another load since, or the slot changed */
+            smp_bk_why = 4u << 24 | (lp_back_gen == bk_gen ? 1u : 0u) | (bad((u32)lp_slot) ? 2u : 0u);
+        }
         lp_k = -1;
         return;
     }
