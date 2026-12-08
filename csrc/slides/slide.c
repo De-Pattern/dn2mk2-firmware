@@ -87,11 +87,20 @@ struct slide {
     u16 from[NS], to[NS];
 };
 
-struct slide sl_v[NV] D;
+/* v0.93: sl_v and sl_cap live in the pool's mirror RAM (+0x440000, after pools.c's LXF; the renderer's image had
+ * 1,440 bytes left). Nothing clears that RAM at power-on, so neither is read before it is written: a voice's slide
+ * only while its sl_on bit is set (trigger() writes the whole slide first), a track's values only while
+ * sl_cap_ok[t] says capture() wrote them. */
+#if !defined(SMP_MIRROR)
+#error "SMP_MIRROR: sl_v and sl_cap live in the mirror"
+#endif
+#define sl_v ((struct slide *)(SMP_MIRROR + 0x440000u))
+_Static_assert(sizeof(struct slide) * NV <= 0x4000u, "sl_v fits before sl_cap");
 /* v0.77 (oksami: features that cost every frame when nothing uses them): bit v set while voice v
  * slides (sl_v[v].n > 0), so the frame's smoother does nothing more than stock's without one */
 static u32 sl_on D = 0;
-u16 sl_cap[NV][NS] D;                           /* per track: the values before the trig */
+#define sl_cap ((u16 (*)[NS])(SMP_MIRROR + 0x444000u))  /* per track: the values before the trig */
+_Static_assert(0x444000u + 2u * NV * NS <= 0x448000u && 0x448000u <= SMP_MIRROR_BYTES, "sl_cap inside the mirror");
 u32 sl_cap_frame[NV] D = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
                           0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
                           0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
@@ -298,6 +307,8 @@ u32 sl_smooth(void *src)
         w = 120 * 120;
     u32 inc = (w << 16) / 112500u;              /* 1/24 steps a frame, 16.16, at 1x */
     for (u32 v = 0; v < NV; v++) {
+        if (!(sl_on >> v & 1u))                 /* v0.93: a voice not sliding is never read (sl_v is not cleared) */
+            continue;
         struct slide *sl = &sl_v[v];
         if (!sl->n) {
             sl_on &= ~(1u << v);

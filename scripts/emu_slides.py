@@ -39,6 +39,8 @@ sys.path.insert(0, str(HERE))
 from emulib.image import differences                           # noqa: E402
 from emulib import bounded                                      # noqa: E402
 from emulib.machine import Machine                             # noqa: E402
+from dnfw.sampler.machines import MIRROR as _MIRROR             # noqa: E402
+SL_V = _MIRROR + 0x440000            # v0.93: sl_v lives in the mirror (csrc/slides/slide.c), not in the layout
 
 ISR, ISR_RTE = 0x40025E36, 0x40027BC6
 STATE, SRC, OUT = 0x8000DE60, 0x80003AF0, 0x800068E4
@@ -560,7 +562,7 @@ def main() -> int:
         other = kit + 52 + SOUND_STRIDE * 1
         call(SYNC, other, V)
         run(3, "newsound after")
-        n = struct.unpack(">H", machine.read(lay["sl_v"], 2))[0]
+        n = struct.unpack(">H", machine.read(SL_V, 2))[0]
         check("a new sound on the voice mid-slide: the slide ends", n == 0, f"n {n}")
 
         # ---- 8. retrig: the same list applied again later re-slides from where it is -------
@@ -758,7 +760,7 @@ def main() -> int:
             run(10, f"nxt {name} 0")
             put32(lay["sl_nxt_last"], 0)
             trig(at, f0 + 1560)
-            units_now = struct.unpack(">H", machine.read(lay["sl_v"] + 2, 2))[0]
+            units_now = struct.unpack(">H", machine.read(SL_V + 2, 2))[0]
             u = want_units if want_units is not None else 24 * want_steps
             rows = run(40, f"nxt {name}")
             prog, want = 0, []
