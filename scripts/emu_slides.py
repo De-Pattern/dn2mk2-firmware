@@ -493,6 +493,7 @@ def main() -> int:
         tw = u16(SRC + 2 * idx(W, FREQ))
         put16(sw, 1); put16(sw + 2, 24); put32(sw + 4, 0); put32(sw + 8, 256)
         machine.write(sw + 12, bytes([FREQ])); put16(sw + 114, tw ^ 0x4000); put16(sw + 316, tw)
+        put32(STATE + 4 * idx(W, FREQ), tw << 16)   # (at its source: stock's smoother leaves it there)
         st_w = machine.long(STATE + 4 * idx(W, FREQ))
         trig(4, f0 + 300)
         check("a slide began", machine.long(lay["sl_started"]) == start + 1)
