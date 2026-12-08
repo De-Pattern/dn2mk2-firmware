@@ -333,7 +333,8 @@ def test_v023_keyboard_notes_ask_slc_keynotes_which_asks_stock():
     assert new[:2] == bytes.fromhex("4eb9") and len(new) == 6
     target = struct.unpack(">I", new[2:])[0]
     assert lo <= target < hi
-    assert struct.pack(">I", 0x40034460) in _chunked(target, 256)
+    # v0.90: the slices-fold rule (fold_slot, inlined) comes before stock's call: a wider window
+    assert struct.pack(">I", 0x40034460) in _chunked(target, 1024)
 
 
 def test_v039_the_startup_animation_chunk_is_his_frames():

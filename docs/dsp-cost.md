@@ -224,3 +224,20 @@ every block beside fifteen sounding voices. In every block our voices were done 
 0.42 and 0.58 of the frame, the guard leaving 189, 73 and 131 voice-blocks out, every buffer
 finite. Before any of it the voices' state was also filled with NaN and with random words
 (step 3g): every machine came through, finite.
+
+## The idle overhead (v0.87, 2026-12-04)
+
+Profiled with a hook on every instruction of ours (perc, smp, pvmix, ping and the stubs), blocks 4..11 of
+a run with nothing sounding (blocks 0..3 hold one-off fills: the Machinedrum's 0x800-word clear, ~12 K
+instructions once). Our code ran **14,534 instructions a block** with nothing sounding. The largest single
+part (~3,300) was the fast link's packet out (`tdm_tx`: the check over 63 units, 40 zeros, 64 tagged units),
+written as scratch-word loops. Now register counts and post-modified pointers, the same units in the same
+order with the same check: **12,287 a block** (-2,247, -15 %), every block, sounding or not. Runner steps
+link, tdm and rec pass (SEND decodes through slots 14..15 as before). Left: the recorder input's meter (32
+frames a block, ~1,100), the sample machines' per-slot dispatch (~900), the Machinedrum slots' standing
+work (~2,000, machine-dependent).
+
+Then the recorder's source loop (32 frames a block, sounding or not): CHAN, SRC and GAIN were reloaded and
+branched on at every frame; now the two read places and three factors (each the old step's constant, or 1.0
+where it was skipped: x 1.0 is exact) are settled once a block, with post-modified pointers. **11,413 a block**
+(-874; -3,121 or -21 % from 14,534 in all). Runner steps rec, mainrec, flexlevel, recwhole, tdm and link pass.

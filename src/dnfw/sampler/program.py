@@ -2297,61 +2297,58 @@ def recorder(p: Prog, L: Layout) -> None:
         p.iconst(12, SM.TRK_BUF)
         p.iop(9, 12, "+", 10)
     p.if_(8, "GE", 12, track, kind="i")
-    p.st(C["a"], 9)
-    p.iconst(6, 0)
-    p.st(C["x"], 6)
+    # v0.87 (the idle overhead, docs/dsp-cost.md): what the frames share is settled once a block,
+    # not each frame: the two reads' places (CHAN: L and R, L twice or R twice), and three factors,
+    # each the old step's constant or 1.0 where the old step was skipped (x 1.0 is exact): a track's
+    # 1/TRK_GAIN, GAIN's word, a track's unity. The same sums and products in the same order.
+    p.ld(8, C["rchan"])
+    p.ipass(10, 9)                            # the first read: L, or R for CHAN 2
+    p.iconst(12, 0x80)
+    p.iop(11, 12, "+", 9)                     # the second: R, or L for CHAN 1
+    p.iconst(12, 2)
+    p.if_(8, "EQ", 12, lambda: p.ipass(10, 11), kind="i")
+    p.iconst(12, 1)
+    p.if_(8, "EQ", 12, lambda: p.ipass(11, 9), kind="i")
+    p.seti(1, 10)
+    p.seti(2, 11)
+    p.fconst(13, 1.0)
+    p.fconst(14, 1.0)
+    p.fconst(7, 1.0)
+    p.ld(8, C["rsrc"])
+    p.iconst(12, 2)
+    p.if_(8, "GE", 12, lambda: p.fconst(13, 1.0 / SM.TRK_GAIN), kind="i")   # a track's slot carries it x TRK_GAIN
+
+    def gained():                             # v0.50: a FLEX take's GAIN (settings()), and a track's
+        p.ld(14, SM.REC_GAIN + 4)             # unity: x TRK_UNITY, the sample voice's -21.9 dB
+        p.ld(8, C["rsrc"])                    # at its defaults made up; v0.63: + TRK_HW_DB (the unit's)
+        p.iconst(12, 2)
+        p.if_(8, "GE", 12, lambda: p.fconst(7, SM.TRK_UNITY * 10.0 ** (SM.TRK_HW_DB / 20.0)), kind="i")
+    p.ld(8, SM.REC_GAIN)
+    p.ifz(8, "NE", gained)
+    p.iconst(12, SM.REC_STAGE)
+    p.seti(4, 12)                             # I4, not I3: I0, I3 and I5 are used pre-modified only (a stock
+    p.fconst(5, 0.0)                          # circular buffer may hold L3); the block's peak
 
     def frame():
-        p.ld(6, C["x"])
-        p.lsh(7, 6, 2)
-        p.ld(9, C["a"])
-        p.ipass(12, 9)
-        p.iop(9, 12, "+", 7)
-        p.seti(1, 9)
-        p.ldi(3, 0, 1)                        # L
-        p.ldi(4, 32, 1)                       # R
-        p.ld(8, C["rchan"])
-        p.iconst(12, 1)
-        p.if_(8, "EQ", 12, lambda: p.fpass(4, 3), kind="i")
-        p.iconst(12, 2)
-        p.if_(8, "EQ", 12, lambda: p.fpass(3, 4), kind="i")
+        p.ldpost(3, 1)
+        p.ldpost(4, 2)
         p.fop(3, 3, "+", 4)
         p.fconst(12, 0.5)
         p.fop(3, 3, "*", 12)                  # mono
-        p.ld(8, C["rsrc"])
-        p.iconst(12, 2)
-        p.if_(8, "GE", 12, lambda: (p.fconst(12, 1.0 / SM.TRK_GAIN), p.fop(3, 3, "*", 12)),
-              kind="i")                       # a track's slot carries it x TRK_GAIN
-
-        def gained():                         # v0.50: a FLEX take's GAIN (settings()), and a track's
-            p.ld(12, SM.REC_GAIN + 4)         # unity: x TRK_UNITY, the sample voice's -21.9 dB
-            p.fop(3, 3, "*", 12)              # at its defaults made up
-            p.ld(8, C["rsrc"])
-            p.iconst(12, 2)
-            p.if_(8, "GE", 12, lambda: (p.fconst(12, SM.TRK_UNITY * 10.0 ** (SM.TRK_HW_DB / 20.0)),
-                                        p.fop(3, 3, "*", 12)), kind="i")   # v0.63: + TRK_HW_DB (the unit's)
-        p.ld(8, SM.REC_GAIN)
-        p.ifz(8, "NE", gained)
+        p.fop(3, 3, "*", 13)
+        p.fop(3, 3, "*", 14)
+        p.fop(3, 3, "*", 7)
         p.fconst(12, 0.999969)
         p.fop(3, 3, "MIN", 12)
         p.fconst(12, -1.0)
         p.fop(3, 3, "MAX", 12)
-        p.ld(5, C["rpk"])                     # the block's peak
         p.fconst(12, 0.0)
         p.fop(6, 12, "-", 3)
         p.fop(6, 6, "MAX", 3)
         p.fop(5, 5, "MAX", 6)
-        p.st(C["rpk"], 5)
-        p.ld(6, C["x"])
-        p.lsh(7, 6, 2)
-        p.iconst(12, SM.REC_STAGE)
-        p.iop(7, 12, "+", 7)
-        p.seti(1, 7)
-        p.sti(0, 1, 3)                        # staged as floats
-        p.iconst(12, 1)
-        p.iop(6, 12, "+", 6)
-        p.st(C["x"], 6)
-    p.loop(C["n"], 32, frame)
+        p.stpost(4, 3)                        # staged as floats
+    p.loop_r(2, 32, frame, one=12)
+    p.st(C["rpk"], 5)
 
     p.ld(1, C["rst"])
     p.iconst(12, 1)
@@ -2827,21 +2824,13 @@ def tdm_tx(p: Prog, L: Layout) -> None:
         p.ld(6, G.BLOWN_COUNT)
         p.iop(6, 6, "AND", 12)
         p.st(SM.LINK_BUF + 4 * 22, 6)
-        p.iconst(0, 23)
-        p.st(K["u"], 0)
+        p.iconst(1, SM.LINK_BUF + 4 * 23)      # units 23..62: zeros
+        p.seti(1, 1)
+        p.iconst(6, 0)
 
         def zero():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.iconst(6, 0)
-            p.sti(0, 1, 6)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS - 1 - 23, zero)
+            p.stpost(1, 6)
+        p.loop_r(9, SM.TX_UNITS - 1 - 23, zero, one=12)
         _tx_out(p, K)
 
     def busy():
@@ -2916,58 +2905,43 @@ def tdm_tx(p: Prog, L: Layout) -> None:
 
 def _tx_out(p: Prog, K) -> None:
     """LINK_BUF's 64 units: unit 63 the check of the first 63, then each out tagged, unit i
-    at frame i >> 1, slot 14 + (i & 1), in this block's page (K['pg'])."""
-    if True:
-        p.iconst(5, SM.LINK_SEED)             # the check
-        p.iconst(0, 0)
-        p.st(K["u"], 0)
+    at frame i >> 1, slot 14 + (i & 1), in this block's page (K['pg']).
+    v0.87 (the idle overhead, docs/dsp-cost.md): register counts and post-modified pointers in
+    place of the scratch-word loops (the same units, the same order, the same check): 3,300 -> ~900
+    instructions a block, every block, sounding or not."""
+    p.iconst(5, SM.LINK_SEED)                 # the check
+    p.iconst(1, SM.LINK_BUF)
+    p.seti(1, 1)
 
-        def sumup():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.ldi(2, 0, 1)
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 2)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS - 1, sumup)
-        p.iconst(12, 0xFFFF)
-        p.iop(5, 5, "AND", 12)
-        p.st(SM.LINK_BUF + 4 * 63, 5)
-        # out: unit i at frame i >> 1, slot 14 + (i & 1), tagged
-        p.iconst(0, 0)
-        p.st(K["u"], 0)
+    def sumup():
+        p.ldpost(2, 1)
+        p.ipass(12, 5)
+        p.iop(5, 12, "+", 2)
+    p.loop_r(9, SM.TX_UNITS - 1, sumup, one=12)
+    p.iconst(12, 0xFFFF)
+    p.iop(5, 5, "AND", 12)
+    p.st(SM.LINK_BUF + 4 * 63, 5)
+    # out: a frame at a time, its two units (slots 14 and 15), tagged
+    p.iconst(1, SM.LINK_BUF)
+    p.seti(1, 1)
+    p.ld(4, K["pg"])
+    p.iconst(7, SM.TDM_TAG << 24)
 
-        def out():
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.ldi(2, 0, 1)
-            p.lsh(2, 2, 8)
-            p.iconst(12, SM.TDM_TAG << 24)
-            p.iop(2, 12, "+", 2)
-            p.lsh(3, 0, -1)
-            p.lsh(3, 3, 6)
-            p.iconst(12, 1)
-            p.iop(4, 0, "AND", 12)
-            p.lsh(4, 4, 2)
-            p.ld(5, K["pg"])
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 3)
-            p.ipass(12, 5)
-            p.iop(5, 12, "+", 4)
-            p.seti(1, 5)
-            p.sti(0, 1, 2)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.TX_UNITS, out)
+    def frame():
+        p.seti(3, 4)
+        p.ldpost(2, 1)
+        p.lsh(2, 2, 8)
+        p.ipass(12, 7)
+        p.iop(2, 12, "+", 2)
+        p.sti(0, 3, 2)
+        p.ldpost(2, 1)
+        p.lsh(2, 2, 8)
+        p.ipass(12, 7)
+        p.iop(2, 12, "+", 2)
+        p.sti(1, 3, 2)
+        p.iconst(12, 64)
+        p.iop(4, 12, "+", 4)
+    p.loop_r(9, SM.TX_UNITS // 2, frame, one=12)
 
 
 def verify_step(p: Prog, L: Layout) -> None:

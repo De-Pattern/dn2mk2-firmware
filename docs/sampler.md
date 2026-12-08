@@ -596,6 +596,20 @@ and replay the same slices). The stock TRIG MODE menu has a SLICES entry the DN2
 disables (value 1024, refused by its setter); it is left alone. The keys' LEDs still show
 the keyboard.
 
+**v0.90: the slice keys in order, KEYBOARD folded in C chromatic** (the owner, 2026-12-06).
+With KEYBOARD's setup at MODE FOLDED, SCALE CHROMATIC and ROOT C, on a SLICE track with
+slices or a GRID track whose SLCE is NOTE, [TRIG] k plays slice k. Each KEYBOARD octave above the
+middle one is the next 16 slices (+1: 17-32, +2: 33-48, +3: 49-64). Keys past the last slice,
+and every key below the middle octave, are silent. Stock lays folded chromatic out as the
+plain keyboard (a chromatic scale has nothing to fold), so the state was free. MODE, SCALE and
+ROOT are read through stock's own getters (`0x4003bc16`, `0x4003bdb2`, `0x4003bce2` on the
+active track's part of the pattern, `0x4003efa8(0x4018a97a())`), each the track's or the
+pattern's as KB SETUP's PER TRACK switch says; the octave through `0x40050564`. The notes are
+those the engine already maps to the slices (24 + slice), so a pattern recorded this way plays
+the same slices with the keyboard unfolded, and nothing new is saved. Every other state: v0.48's
+notes. Not yet: the screen does not say which 16 slices the keys hold, and the keys' LEDs show
+stock's (unfolded) keyboard. Gate step `slices-fold` (`scripts/emu_slices_fold.py`).
+
 ## v0.25: the playhead, the DT2's sample list and browser, modulated SAMP
 
 - **The playhead.** With no SEND running, the DSP's TDM packet carries each track's play
