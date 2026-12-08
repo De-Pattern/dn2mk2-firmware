@@ -2683,14 +2683,15 @@ static int bk_next(void)
     for (u32 k = 0; k < (u32)REC_FIRST; k++) {
         if (!bk_on(k))
             continue;
-        bk_m[k >> 5] &= ~(1u << (k & 31));
-        const u8 *e = ENTRY(k);
+        const u8 *e = ENTRY(k);                      /* (queued until it is back or let go: smp_pl_bad_fix
+                                                      * leaves a queued slot as it is, the copy in flight too) */
         u32 fr = le32(e + 4), fmt = e[12];
         int li = -1, cap = smp_lib_cap();
         for (int j = 0; j < cap && li < 0; j++)
             if (bk_same(k, j))
                 li = j;
         if (li < 0) {
+            bk_m[k >> 5] &= ~(1u << (k & 31));
             smp_bk_lost++;                           /* not in the library, or changed since */
             smp_bk_why = 1u << 24 | (bad(k) ? 2u : 0u) | (smp_lib_count() ? 1u : 0u);
             return 1;
@@ -2698,6 +2699,7 @@ static int bk_next(void)
         u32 bytes = (fr * (fmt ? 2u : 4u) + 511u) & ~511u;
         u32 off = pool_room(bytes, 1);
         if (!off) {
+            bk_m[k >> 5] &= ~(1u << (k & 31));
             smp_bk_lost++;                           /* the pool full even so */
             smp_bk_why = 2u << 24;
             return 1;
@@ -2714,7 +2716,7 @@ static int bk_next(void)
     return 0;
 }
 
-int smp_bk_busy(void) { return smp_bk_pending() + (lp_k >= 0 && lp_back); }   /* (the pop-up, the gate) */
+int smp_bk_busy(void) { return smp_bk_pending(); }   /* (the pop-up, the gate: the one in flight counted) */
 
 static void lp_poll(void)
 {
@@ -2791,6 +2793,7 @@ static void lp_poll(void)
     if (smp_lib_read(lp_k, lp_at, n, buf) != 0 || image_write(lp_off + lp_at, n, buf) != 0) {
         lp_k = -1;                                   /* the +Drive refused: this one stops */
         if (lp_back) {
+            bk_m[(u32)lp_slot >> 5] &= ~(1u << (lp_slot & 31));
             smp_bk_lost++;                           /* (v0.92: one coming back stays silent) */
             smp_bk_why = 3u << 24;
         }
@@ -2802,6 +2805,8 @@ static void lp_poll(void)
         return;
     if (lp_back) {                                   /* v0.92: back: its entry as it was, at its new place */
         lp_back = 0;
+        if (lp_back_gen == bk_gen)                   /* (a newer load cleared the queue: its own now) */
+            bk_m[(u32)lp_slot >> 5] &= ~(1u << (lp_slot & 31));
         if (lp_back_gen == bk_gen && bk_same((u32)lp_slot, lp_k)) {
             u8 *eb = ENTRY(lp_slot);
             put_le32(eb, SMP_POOL_DDR + lp_off);
