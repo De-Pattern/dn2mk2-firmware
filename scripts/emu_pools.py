@@ -326,8 +326,9 @@ def run(cx):
                 best = w
         return best
 
-    def power_cycle(active, limit=8000):
-        """off and on: the DSP's memory gone, our RAM garbage, the counters as the chunk loads them"""
+    def power_cycle(active, limit=8000, until=None):
+        """off and on: the DSP's memory gone, our RAM garbage, the counters as the chunk loads them.
+        UNTIL (v0.92, section 14b): also wait for it, the title bar's pop-up polled as rec_poll does"""
         pool.clear()
         dsp.update(seq=None, state=0, vdone=0, vsum=0, vsum2=0, send=None, ram=0)
         m.write(ACTIVE, struct.pack(">b", active))
@@ -341,7 +342,10 @@ def run(cx):
         for i in range(limit):
             period()
             call("smp_boot")
-            if long("smp_booted") == 2 and i32("smp_pl_state") == 0 and i32("smp_lstate") in (0, 4) and i > 20:
+            if until is not None:
+                call("smp_fb_load_poll")
+            if (long("smp_booted") == 2 and i32("smp_pl_state") == 0 and i32("smp_lstate") in (0, 4) and i > 20
+                    and (until is None or until())):
                 break
         watch["target"] = target_from(image_dir())
         watch["phase"] = f"power-on {active}"
@@ -825,7 +829,10 @@ def run(cx):
             disk[sec14] = bytes(b ^ 0x55 for b in disk.get(sec14, bytes(512)))
             q0, b0, l0, t0, mis14 = (long("smp_bk_queued"), long("smp_bk_back"), long("smp_bk_lost"),
                                      long("smp_bk_told"), long("smp_pl_mismatch"))
-            r14["case"] = power_cycle(7, limit=16000)    # (the DSP's copy gone: LIBX read from the +Drive)
+            # (the DSP's copy gone: LIBX read from the +Drive; until it is back and its directory saved, the
+            # DSP watch's target: the entry reaches the DSP one idle pass before the +Drive's directory)
+            r14["case"] = power_cycle(7, limit=16000, until=lambda: long("smp_bk_back") > b0
+                                      and entries(image_dir())[k14][0] != e0[0])
             for i in range(8000):
                 if long("smp_bk_back") > b0 or long("smp_bk_lost") > l0:
                     break
