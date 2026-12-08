@@ -771,6 +771,12 @@ def run(cx):
         m.write(ld + 8 + 16 * 60, b"".join(ents))
         real = (adler(libx) ^ ((xa * 0x9E3779B1) & 0xFFFFFFFF)) & 0xFFFFFFFF or 1
 
+        def rebuild14():                            # (the reserved extents rebuilt: the owner moved and back)
+            put("smp_pl_owner", 200)
+            call("smp_pl_res_count")
+            put("smp_pl_owner", owner14)
+            call("smp_pl_res_count")
+
         def room14_now(soft):
             call("smp_pool_room", 0x800, soft)
             return guest_call.returned["d0"] & 0xFFFFFFFF
@@ -779,13 +785,13 @@ def run(cx):
                                ("no_sum_in_its_list", real, 0), ("in_the_library", real, 1)):
             m.write(ld + SM.LIBID_OFFSET + 4 * 60, struct.pack("<IIII", 0, libid, 0, 0))
             m.write(lsum + 4 * 60, struct.pack("<IIII", 1, sm, 1, 1))
-            call("smp_pl_changed")
+            rebuild14()
             u0 = long("smp_pl_soft_used")
             room14[tag] = (room14_now(0), room14_now(1), long("smp_pl_soft_used") - u0, long("smp_pl_res_soft"))
         m.write(ld + 8 + 16 * 60, was14[0])
         m.write(ld + SM.LIBID_OFFSET + 4 * 60, was14[1])
         m.write(lsum + 4 * 60, was14[2])
-        call("smp_pl_changed")
+        rebuild14()
         settle()
     notes["14a"] = {"other": other14, "rooms": {k: [hex(x) for x in v] for k, v in room14.items()}}
     held = [room14.get(t) for t in ("no_libid", "libid_not_in_the_library", "no_sum_in_its_list")]
@@ -795,10 +801,26 @@ def run(cx):
         and got is not None and got[0] == 0 and got[1] == SM.REC_OFFSET - 0x10000 and got[2] == 1)
     # (b) project 7 (its slot 3 is LIBX, its sum in 7's list), loaded with LIBX's frames wrong
     r14 = {"owner": owner14}
-    if owner14 != 7:
+    # (section 9 emptied 7's LIBX, the give-back off: 7 takes it again, its sum into its list, then 9 is loaded)
+    if i32("smp_pl_owner") != 7:
+        switch(os_load, 7)
+    d0 = long("smp_lp_done")
+    call("smp_lib_load", 0)
+    for _ in range(3000):
+        step()
+        if long("smp_lp_done") > d0 and i32("smp_lstate") in (0, 4) and i32("smp_pl_state") == 0:
+            break
+    step(300)
+    l14 = list_dir(7)
+    k14 = next((k for k, v in pool_names(l14[0]).items() if v.startswith("LIBX")), None) if l14 else None
+    r14["reloaded_into"] = k14
+    r14["sum_in_list"] = bool(l14 and k14 is not None and l14[1][k14])
+    switch(os_load, 9)
+    owner14 = i32("smp_pl_owner")
+    if owner14 != 7 and k14 is not None and r14["sum_in_list"]:
         l14 = list_dir(7)
-        if l14 is not None and pool_names(l14[0]).get(3, "").startswith("LIBX"):
-            e0 = entries(l14[0])[3]
+        if l14 is not None:
+            e0 = entries(l14[0])[k14]
             sec14 = STORE_SECTOR + 1 + (e0[0] - base) // 512 + 1
             disk[sec14] = bytes(b ^ 0x55 for b in disk.get(sec14, bytes(512)))
             q0, b0, l0, t0, mis14 = (long("smp_bk_queued"), long("smp_bk_back"), long("smp_bk_lost"),
@@ -811,15 +833,15 @@ def run(cx):
                 call("smp_fb_load_poll")
             settle()
             disk[sec14] = bytes(b ^ 0x55 for b in disk[sec14])   # (put back: the old place is no one's now)
-            e1 = entries(image_dir())[3]
+            e1 = entries(image_dir())[k14]
             got14 = on_disk(STORE_SECTOR + 1 + (e1[0] - base) // 512, (2 * 1500 + 1023) // 512)
             o14 = (e1[0] - base) % 512
             known[e1[0]] = libx
             r14.update(queued=long("smp_bk_queued") - q0, back=long("smp_bk_back") - b0,
                        lost=long("smp_bk_lost") - l0, told=long("smp_bk_told") - t0,
                        mismatch=long("smp_pl_mismatch") - mis14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
-                       whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(3, "").startswith("LIBX"),
-                       named=pool_names(image_dir()).get(3, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])
+                       whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
+                       named=pool_names(image_dir()).get(k14, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])
     notes["14b"] = r14
     facts["14b v0.92: a loaded project's sample whose room another took comes back from the library, whole, and plays"] = (
         r14.get("queued") == 1 and r14.get("back") == 1 and r14.get("lost") == 0 and r14.get("mismatch") == 1
