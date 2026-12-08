@@ -154,6 +154,12 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         if address == BLK_READ:
             io["reads"] += 1
             data = b"".join(disk.get(sector + k, bytes(512)) for k in range(n // 512))
+            fl = io.get("flaky")                # v0.92 (emu_pools 14c): a sector that reads wrong N times, then right
+            if fl:
+                for k in range(n // 512):
+                    if fl.get(sector + k, 0) > 0:
+                        fl[sector + k] -= 1
+                        data = data[:512 * k] + bytes(b ^ 0x55 for b in data[512 * k:512 * k + 512]) + data[512 * k + 512:]
             uc.mem_write(buf, data)
         else:
             io["writes"] += 1
