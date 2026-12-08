@@ -825,7 +825,7 @@ def run(cx):
             disk[sec14] = bytes(b ^ 0x55 for b in disk.get(sec14, bytes(512)))
             q0, b0, l0, t0, mis14 = (long("smp_bk_queued"), long("smp_bk_back"), long("smp_bk_lost"),
                                      long("smp_bk_told"), long("smp_pl_mismatch"))
-            r14["switch"] = switch(os_load, 7, want_dir=None)
+            r14["case"] = power_cycle(7, limit=16000)    # (the DSP's copy gone: LIBX read from the +Drive)
             for i in range(8000):
                 if long("smp_bk_back") > b0 or long("smp_bk_lost") > l0:
                     break
