@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
 | v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
 | v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
 | v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
@@ -130,6 +131,45 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.91 — PLATE (a plate reverb, and fewer voices left out)
+
+`DN2mod_v0.91_PLATE_OS1.11.syx` (on `builds` under `v0.91-PLATE/`)
+sha256 `0b29d001233699e022e1fe7dd6bf789ac1938158aa37446be0f3769e170d8437`
+Gate: CLEARED TO FLASH, 2026-12-08 on the laptop runner (every step, incl. the SHARC runner's new plate step: the
+plate bit-exact to its model every block, silence in gives silence out, a negative control, its cost beside the
+stock core's; and the guard's fade and third-strike cases). Source: commit `b8931fdd` (branch `perc-fade`).
+
+**New** (v0.90 underneath; everything else as v0.90):
+- **A plate reverb.** The master reverb's core is now Dattorro's plate, in stereo. The REVERB page, the sends,
+  the input filters, MIX VOL and the routing are stock's. PRE is the pre-delay (0 to 0.3 s); DEC the decay, from
+  a short room to a long plate (DEC 64 about 4 s, 96 about 12 s, 127 about 32 s); FREQ and GAIN a high shelf in
+  the tank (FREQ its corner, GAIN how much of the highs stays). **Every saved project's reverb sounds
+  different**: the stock reverb is gone. It costs the DSP about a third less than the stock core did.
+- **Fewer sample voices left out.** The DSP guard reserved far more time for each sample voice than it
+  needs (its last cost x 1.5, never under 60,000 cycles); it now reserves its last cost x 1.25 while it rings, and
+  x 1.5 (at least 30,000) only on the block it is struck, so busy projects keep more voices.
+- **A PERC voice left out fades** (PERC is the Machinedrum; the Monomachine machines run the same way). When the
+  DSP has no time for a PERC voice in a block, the voice now ramps down from where it was instead of stopping
+  dead, and it is only stolen (rested until its next note) at its third miss in a note, not its second. A miss
+  is forgiven after 64 blocks (43 ms) in a row without one.
+
+**Tests**
+1. A project with reverb sends: the reverb is a plate. Turn DEC from low to high: a short room up to a long tail.
+2. PRE adds a gap before the tail; FREQ and GAIN darken or brighten the tail.
+3. Turn the reverb send off mid-tail and back: no click, no stuck tail.
+4. Power-on: the first notes play with no reverb burst or noise.
+5. A busy project (sample tracks playing chords, PERC tracks, Monomachine): fewer dropped notes than on v0.90; a
+   PERC hit that is cut short fades out rather than clicking.
+6. A long PERC note (a long decay) on a busy project keeps sounding through a short busy moment.
+
+**Not proven by the gate**
+- Everything on hardware: the plate's sound and cost, and the guard's reserve, are proven in the emulators.
+
+**Known issues**
+- POOL FULL from LOAD TO PROJECT in a new project (a tester's report): the shared sample pool's room is held by
+  other projects' samples. The fix is in v0.92, gating now. Until then, load into the project's slots directly.
+- Everything listed for v0.90.
 
 ## v0.90 — SLICES (the slice keys in order, and v0.89 IDLE)
 
