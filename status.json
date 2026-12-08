@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-08T08:51:00+00:00",
+ "updated": "2026-12-08T08:53:07+00:00",
  "note": "Gating on the owner's laptop runner (v0.91-plate, source b8931fd).",
  "gates": [
   {
    "label": "v0.91-plate \u00b7 full gate (laptop)",
-   "done": 19,
+   "done": 20,
    "total": 75,
-   "frac": 0.253,
-   "status": "running: sharc_waverider_m5",
+   "frac": 0.267,
+   "status": "running: waverider_menu",
    "state": "run",
    "last": [
-    "Overbridge's code untouched: 1907 instructions of Overbridge's path, 0 touched by the build; 38 indirec",
     "unit tests: 899 passed, 28 skipped in 445.26s (0:07:25)",
     "DSP load meter (ColdFire): the DSP load meter: the half second's peak in percent, none when the DSP is ",
-    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps "
+    "SAMP kept across sample machines (ColdFire): MACHINE SEL from ONESHOT to the next sample machine keeps ",
+    "PERC, SLICE and Monomachine tracks start on one voice (ColdFire): a track switched to PERC starts on VO"
    ],
-   "log_written": "03:50"
+   "log_written": "03:53"
   }
  ]
 }
