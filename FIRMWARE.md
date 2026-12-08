@@ -146,9 +146,9 @@ stock core's; and the guard's fade and third-strike cases). Source: commit `b893
   a short room to a long plate (DEC 64 about 4 s, 96 about 12 s, 127 about 32 s); FREQ and GAIN a high shelf in
   the tank (FREQ its corner, GAIN how much of the highs stays). **Every saved project's reverb sounds
   different**: the stock reverb is gone. It costs the DSP about a third less than the stock core did.
-- **Fewer sample voices left out.** The DSP guard reserved time for each sample voice as if it were twice as
-  heavy as it is; it now reserves what the voice last cost (x 1.25, x 1.5 on the block it is struck), so busy
-  projects keep more voices.
+- **Fewer sample voices left out.** The DSP guard reserved far more time for each sample voice than it
+  needs (its last cost x 1.5, never under 60,000 cycles); it now reserves its last cost x 1.25 while it rings, and
+  x 1.5 (at least 30,000) only on the block it is struck, so busy projects keep more voices.
 - **A PERC voice left out fades** (PERC is the Machinedrum; the Monomachine machines run the same way). When the
   DSP has no time for a PERC voice in a block, the voice now ramps down from where it was instead of stopping
   dead, and it is only stolen (rested until its next note) at its third miss in a note, not its second. A miss
