@@ -485,22 +485,26 @@ def main() -> int:
         expect_frames = next(i + 1 for i, v in enumerate(ramp(0, 1, 100000)) if v == 1)
         report["expected_ramp_frames"] = expect_frames
         report["ms_at_tempo"] = round(expect_frames / 1.5, 2)
+        trig(4, f0 + 300)
+        check("a slide began", machine.long(lay["sl_started"]) == start + 1)
         # v0.93: sl_v is in the mirror, not cleared at power-on. Plant the one dangerous kind of garbage on a
         # voice that never slid (W): a slide whose target equals the voice's source, so it would be applied.
         # The smoother must leave W alone (its sl_on bit is clear); the control (the guard taken out) moves it.
         W = 5
         sw = SL_V + 518 * W                     # struct slide: n, units, prog, mul, slot[101], from[101], to[101]
         tw = u16(SRC + 2 * idx(W, FREQ))
-        put16(sw, 1); put16(sw + 2, 24); put32(sw + 4, 0); put32(sw + 8, 256)
+        put16(sw, 1); put16(sw + 2, 0xFFFF); put32(sw + 4, 0); put32(sw + 8, 1)   # (long: never done in the run)
         machine.write(sw + 12, bytes([FREQ])); put16(sw + 114, tw ^ 0x4000); put16(sw + 316, tw)
         put32(STATE + 4 * idx(W, FREQ), tw << 16)   # (at its source: stock's smoother leaves it there)
+        machine.flush()                         # (the harness's writes reach the CPU at a flush)
         st_w = machine.long(STATE + 4 * idx(W, FREQ))
-        trig(4, f0 + 300)
-        check("a slide began", machine.long(lay["sl_started"]) == start + 1)
+        raw_w = machine.read(sw, 518)
         rows = run(expect_frames + 20, "on trig 4")
-        check("v0.93: a voice that never slid is not touched by garbage in its sl_v (the mirror is not cleared)",
-              machine.long(STATE + 4 * idx(W, FREQ)) == st_w,
-              f"state {machine.long(STATE + 4 * idx(W, FREQ)):#x}, was {st_w:#x}")
+        check("v0.93: a voice that never slid is not touched by garbage in its sl_v (the mirror is not cleared): "
+              "the smoother neither reads it into the sound nor writes it",
+              machine.long(STATE + 4 * idx(W, FREQ)) == st_w and machine.read(sw, 518) == raw_w,
+              f"state {machine.long(STATE + 4 * idx(W, FREQ)):#x}, was {st_w:#x}; "
+              f"record {'unchanged' if machine.read(sw, 518) == raw_w else 'written'}")
         for slot, frm, to in ((FREQ, 0x1000, 0x6000), (FDBK, 0x0800, 0x7000)):
             want = ramp(frm, to, expect_frames + 20)
             got = [r["state"][slot] >> 16 for r in rows]
