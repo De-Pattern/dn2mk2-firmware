@@ -264,6 +264,15 @@ def main() -> int:
         machine.flush()
         lay = json.loads(pathlib.Path(a.layout).read_text())["layout"]
         print(f"  installed {len(runs)} run(s) from {a.build}")
+        # v0.93: sl_v and sl_cap live in the mirror, which nothing clears at power-on: start them as garbage
+        # (as a real power-on may), so any read before a write shows (the control: with the smoother's sl_on
+        # guard taken out, a voice that never slid plays this garbage as a slide and the checks fail)
+        try:
+            uc.mem_map(SL_V & ~0xFFF, 0x8000)
+        except UcError:
+            pass                                              # (already mapped)
+        machine.write(SL_V, b"\xA5" * 0x8000)
+        machine.flush()
     else:
         print("  stock: nothing installed (the control)")
     build = not a.stock
