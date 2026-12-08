@@ -1075,6 +1075,7 @@
   "smp_pl_owner": 1185851680,
   "smp_pl_quiesce": 1185704376,
   "smp_pl_reload": 1185839684,
+  "smp_pl_res_count": 1185789278,
   "smp_pl_res_soft": 1185850280,
   "smp_pl_skipped": 1185839692,
   "smp_pl_soft": 1185850288,
