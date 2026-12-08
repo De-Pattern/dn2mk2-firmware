@@ -829,6 +829,7 @@ def run(cx):
             disk[sec14] = bytes(b ^ 0x55 for b in disk.get(sec14, bytes(512)))
             q0, b0, l0, t0, mis14 = (long("smp_bk_queued"), long("smp_bk_back"), long("smp_bk_lost"),
                                      long("smp_bk_told"), long("smp_pl_mismatch"))
+            ag14 = long("smp_pl_again")
             # (the DSP's copy gone: LIBX read from the +Drive; until it is back and its directory saved, the
             # DSP watch's target: the entry reaches the DSP one idle pass before the +Drive's directory)
             r14["case"] = power_cycle(7, limit=16000, until=lambda: long("smp_bk_back") > b0
@@ -846,14 +847,39 @@ def run(cx):
             known[e1[0]] = libx
             r14.update(queued=long("smp_bk_queued") - q0, back=long("smp_bk_back") - b0,
                        lost=long("smp_bk_lost") - l0, why=hex(long("smp_bk_why")), told=long("smp_bk_told") - t0,
-                       mismatch=long("smp_pl_mismatch") - mis14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
+                       mismatch=long("smp_pl_mismatch") - mis14, again=long("smp_pl_again") - ag14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
                        whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
                        named=pool_names(image_dir()).get(k14, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])
     notes["14b"] = r14
     facts["14b v0.92: a loaded project's sample whose room another took comes back from the library, whole, and plays"] = (
         r14.get("queued") == 1 and r14.get("back") == 1 and r14.get("lost") == 0 and r14.get("mismatch") == 1
-        and r14.get("moved") and r14.get("same_rest") and r14.get("whole") and r14.get("plays")
-        and r14.get("told", 0) >= 1)
+        and r14.get("again") == 1 and r14.get("moved") and r14.get("same_rest") and r14.get("whole")
+        and r14.get("plays") and r14.get("told", 0) >= 1)
+    settle()
+
+    # 14c. v0.92: one bad read is not a bad slot (RIFT's v0.36 K-B6 second read). LIBX's frames read wrong once at
+    # power-on, right the second time: read again, not marked, not queued, not moved, and it plays.
+    # (14b above is the other half: wrong both times, so the second read fails too and it is queued.)
+    r14c = {}
+    switch(os_load, 9)
+    l14c = list_dir(7)
+    k14c = next((k for k, v in pool_names(l14c[0]).items() if v.startswith("LIBX")), None) if l14c else None
+    if i32("smp_pl_owner") != 7 and k14c is not None:
+        e0c = entries(l14c[0])[k14c]
+        sec14c = STORE_SECTOR + 1 + (e0c[0] - base) // 512 + 1
+        io["flaky"] = {sec14c: 1}
+        q0, mis0, ag0 = long("smp_bk_queued"), long("smp_pl_mismatch"), long("smp_pl_again")
+        r14c["case"] = power_cycle(7, limit=16000)
+        settle()
+        left = io.pop("flaky", {}).get(sec14c)
+        e1c = entries(image_dir())[k14c]
+        r14c.update(read_wrong=left == 0, again=long("smp_pl_again") - ag0, mismatch=long("smp_pl_mismatch") - mis0,
+                    queued=long("smp_bk_queued") - q0, moved=e1c[0] != e0c[0],
+                    plays=dsp_pool().get(k14c, "").startswith("LIBX"))
+    notes["14c"] = r14c
+    facts["14c v0.92: one bad read of a slot is read again: not marked, not moved, and it plays"] = (
+        r14c.get("read_wrong") is True and r14c.get("again") == 1 and r14c.get("mismatch") == 0
+        and r14c.get("queued") == 0 and r14c.get("moved") is False and r14c.get("plays") is True)
     settle()
 
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0

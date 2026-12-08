@@ -851,6 +851,11 @@ static int l_area_read __attribute__((section(".data"))) = 0;   /* K_AREA from t
 int smp_area_ok(void);
 static int l_kind __attribute__((section(".data"))) = K_BLANK;
 static int l_entry __attribute__((section(".data"))) = -1;       /* the entry due next (a global slot) */
+/* v0.92: a slot that fails its sum is read once more before it counts as bad (RIFT's v0.36 K-B6 second read):
+ * one bad read of the +Drive never marks a slot or moves its sample */
+static int l_again_due __attribute__((section(".data"))) = -1;   /* the slot to read again next */
+static int l_again __attribute__((section(".data"))) = -1;       /* the slot last read again */
+u32 smp_pl_again __attribute__((section(".data"))) = 0;           /* second reads (the gate's) */
 /* v0.65: the pages whose blank (power-on, a switch), whole (the load's end) copy, count (a live
  * entry) or slice area is still to go to the DSP: bit b, bank b */
 static u32 l_blank_m __attribute__((section(".data"))) = 0;
@@ -1065,6 +1070,13 @@ static void slot_done(void)
     if (!s)
         s = 1;
     u32 want = smp_pl_expect(k, ENTRY(k));
+    if (want && want != s && l_again != k) {    /* v0.92: the first failure: read it once more */
+        l_again = k;
+        l_again_due = k;
+        smp_pl_again++;
+        l_entry = -1;
+        return;
+    }
     if (want && want != s) {
         pl_bad[(u32)k >> 5] |= 1u << (k & 31);  /* not given to the DSP: silent, never wrong */
         smp_pl_mismatch++;
@@ -1186,6 +1198,12 @@ static int next_range(void)
     }
     if (l_slot == 0 && !l_order_ok)
         load_order();
+    if (l_again_due >= 0) {                     /* v0.92: the second read, straight after the first */
+        int k = l_again_due;
+        l_again_due = -1;
+        if (slot_range((u32)k))
+            return 1;
+    }
     while (l_slot < (u32)SMP_ALL)
         if (slot_range(smp_l_order[l_slot++]))
             return 1;
@@ -1385,6 +1403,7 @@ void smp_load(void)                             /* load (again) whatever the ima
     for (u32 k = 0; k < 4; k++)                 /* v0.92: and its own samples to come back */
         bk_m[k] = 0;
     bk_gen++;
+    l_again = l_again_due = -1;                 /* v0.92: each load reads again for itself */
     l_slot = 0;
     l_kind = K_BLANK;
     l_entry = -1;
