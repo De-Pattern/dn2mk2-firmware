@@ -215,3 +215,40 @@ switched-to pool and its frames against the sample's own bytes (10,409 entry che
 | the DSP | never held another project's sample nor one half sent (10,409 entry checks). The 6 periods in which a slot just emptied *within* a project was still in the DSP (the edit reaches the +Drive's directory one UI pass before the DSP's: the existing order) are counted apart, as that project's own sample |
 
 The gate step passed through `ship_gate.py --only pools` on the merged tree (build sha256 `044fc731...`), and `--only link16` (the existing sample-link scenarios, with the lists' first power-on in them) passed too.
+
+
+## v0.92: POOL FULL in a new project, fixed
+
+A tester's report (2026-12-07): LOAD TO PROJECT said POOL FULL in a new project whose own pool was
+empty. Every project's list held its samples' room in the one shared pool for good, deleted
+projects' and the legacy list's too (`smp_pl_clash`, v0.38), so after enough projects no room was
+left for anyone. v0.88 freed the recordings' area this way; this frees the pool itself.
+
+- **Only when the pool is otherwise full.** `pool_room(bytes, soft)` looks for room exactly as
+  before first. Only when that finds none, and only for a LOAD TO PROJECT or a sample coming back,
+  does it look a second time with `smp_pl_soft = 1`. A preview never takes another project's room.
+- **Only room the library can give back.** In that second look, `res_build()` (pools.c) leaves out
+  another list's bank A slot when it has a LIBID, its list holds its sum, the +Drive library holds
+  its copy now (the frames, the format, and the sum its LIBID was mixed from: the library's sums
+  sorted in our RAM, `lx_build`/`lx_has`), it lies below the recorder's slots, has no slice table
+  after its frames and is not in the recordings' area. Recordings, samples with no library identity,
+  banks B..D's samples (their lists keep no LIBID) and meta blocks keep their room.
+- **Coming back.** That project's slot fails its sum when it is loaded again. Instead of being
+  emptied (`smp_pl_bad_fix`) it is queued (`bk_queue`), keeps its entry and stays silent (every
+  directory page sent to the DSP blanks a bad slot's entry); `lp_poll` finds its library entry by its
+  LIBID, copies the frames into the pool's own room and puts the entry back as it was but for the
+  address, with a new LIBID, then sends the slot to the DSP. The title bar says SAMPLES COMING BACK
+  once a load. A sample deleted from the library since, a slot changed meanwhile, or a pool full
+  even so: let go and counted (`smp_bk_lost`), and the slot is emptied as before (never wrong).
+- `smp_pl_reload = 0` turns both off (the gate's control, `emu_pools` section 9).
+- Room: LOAD TO PROJECT's queue and the library's used bits moved from the page renderer's image
+  to our RAM (the mirror, 0x7D400..0x7E400), freeing 3 KB of the image for this.
+
+**Checked** (`emu_pools` 14a, 14b): another list's samples over both free areas of the pool, with a
+real library sample (LIBX) among them: room inside it only when it has its LIBID, its list its sum,
+and the library its copy; none for each of the three controls. Project 7's LIBX with its frames
+changed on the +Drive: one mismatch, queued, back from the library at a new address, byte for byte,
+playing, SAMPLES COMING BACK said; the DSP watch clean throughout.
+
+Not yet: the second read of a slot that fails its sum (a single bad read now reloads it from the
+library, which is never wrong, only slower).

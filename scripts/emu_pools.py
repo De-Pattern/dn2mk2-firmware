@@ -36,6 +36,12 @@ What it checks, in order (each a key of the result's "facts"):
 12b. (v0.40 review) a LOAD that ends with no switch waits half a second for a NEW, whether the
     period it ended in is even or odd (939cbc42 gave the wait up at once on an even one); the
     DSP's load stamped in the pass it is read reads as seen.
+13. (v0.88) another project's take over the whole recordings' area holds none of this one's room;
+14. (v0.92, POOL FULL in a new project) (a) another project's sample gives its room when the pool
+    has none only if the library holds its copy and its list holds its sum: no LIBID, a LIBID the
+    library lacks, or no sum, and it keeps its room; (b) a loaded project's sample whose room another
+    took comes back from the library into the pool's own room, whole, and plays (section 9 is the
+    control, the give-back off: silent, emptied).
 """
 
 from __future__ import annotations
@@ -320,8 +326,9 @@ def run(cx):
                 best = w
         return best
 
-    def power_cycle(active, limit=8000):
-        """off and on: the DSP's memory gone, our RAM garbage, the counters as the chunk loads them"""
+    def power_cycle(active, limit=8000, until=None):
+        """off and on: the DSP's memory gone, our RAM garbage, the counters as the chunk loads them.
+        UNTIL (v0.92, section 14b): also wait for it, the title bar's pop-up polled as rec_poll does"""
         pool.clear()
         dsp.update(seq=None, state=0, vdone=0, vsum=0, vsum2=0, send=None, ram=0)
         m.write(ACTIVE, struct.pack(">b", active))
@@ -335,7 +342,10 @@ def run(cx):
         for i in range(limit):
             period()
             call("smp_boot")
-            if long("smp_booted") == 2 and i32("smp_pl_state") == 0 and i32("smp_lstate") in (0, 4) and i > 20:
+            if until is not None:
+                call("smp_fb_load_poll")
+            if (long("smp_booted") == 2 and i32("smp_pl_state") == 0 and i32("smp_lstate") in (0, 4) and i > 20
+                    and (until is None or until())):
                 break
         watch["target"] = target_from(image_dir())
         watch["phase"] = f"power-on {active}"
@@ -514,6 +524,8 @@ def run(cx):
         return {"facts": facts, "notes": notes, "ok": False, "stopped": 9}
     watch["where"] = "9"
     # 9. frames changed behind our back: silent, never wrong ----------------------------------------
+    # (v0.92: with the library's give-back off, as v0.38..v0.91; on, section 14 has the slot come back)
+    put("smp_pl_reload", 0)
     sec = STORE_SECTOR + 1 + (x_ent[0] - base) // 512 + 1
     disk[sec] = bytes(b ^ 0x55 for b in disk.get(sec, bytes(512)))
     mis0 = long("smp_pl_mismatch")
@@ -524,6 +536,7 @@ def run(cx):
         and 3 not in pool_names(image_dir()))
     notes["9"] = {"switch": r_x, "mismatch": long("smp_pl_mismatch") - mis0, "dsp": dsp_pool()}
     disk[sec] = bytes(b ^ 0x55 for b in disk[sec])         # (put back for what follows)
+    put("smp_pl_reload", 1)
 
     if stop < 10:
         return {"facts": facts, "notes": notes, "ok": False, "stopped": 10}
@@ -734,6 +747,140 @@ def run(cx):
     notes["13"] = {"other_list": other, "owner": owner, "room": room13}
     facts["13 another project's take over the whole recordings' area holds none of this project's room"] = (
         other is not None and room13 is not None and room13 >= (SM.REC_END - SM.REC_OFFSET) // 2)
+
+    # 14. v0.92 (POOL FULL in a new project, a tester's report 2026-12-07: every project's samples held
+    # their room for good, deleted projects' too, so a new project's LOAD TO PROJECT found none).
+    # (a) Another list's two library samples over both of the pool's free areas: no room without the
+    # give-back; with it (a LOAD TO PROJECT's look), room inside them. The control: the same two with no
+    # library identity (LIBID 0) hold theirs either way. (b) Project 7's library sample LIBX, its frames
+    # taken since (garbled under it): it comes back from the library into the pool's own room and plays,
+    # whole, its entry as before but for the address; SAMPLES COMING BACK said. Section 9 is the control
+    # (the give-back off: silent, emptied)
+    watch["where"] = "14"
+    settle()
+    plr14 = SM.MIRROR + 0x140000
+    owner14 = i32("smp_pl_owner")
+    other14 = next((q for q in range(128) if q != owner14 and m.read(plr14 + 0xD3000 + 16 * q, 1)[0]), None)
+    room14 = {}
+    if other14 is not None:
+        ld = plr14 + 0x1000 + 0x1000 * other14
+        lsum = plr14 + 0x82000 + 0x200 * other14
+        was14 = (m.read(ld + 8 + 16 * 60, 64), m.read(ld + SM.LIBID_OFFSET + 4 * 60, 16), m.read(lsum + 4 * 60, 16))
+        X = SM.REC_OFFSET - 0x10000                 # LIBX's copy here in the other list; all else of both areas held
+        xa = base + X
+        ents = [struct.pack("<IIII", base + SM.DATA_OFFSET, (X - SM.DATA_OFFSET) // 2, 0x3F800000, 1),
+                struct.pack("<IIII", xa, 1500, 0x3F800000, 1),
+                struct.pack("<IIII", base + X + 0x1000, (SM.REC_OFFSET - X - 0x1000) // 2, 0x3F800000, 1),
+                struct.pack("<IIII", base + SM.REC_END, (SM.POOL_BYTES - SM.REC_END) // 2, 0x3F800000, 1)]
+        m.write(ld + 8 + 16 * 60, b"".join(ents))
+        real = (adler(libx) ^ ((xa * 0x9E3779B1) & 0xFFFFFFFF)) & 0xFFFFFFFF or 1
+
+        def rebuild14():                            # (the reserved extents rebuilt: the owner moved and back)
+            put("smp_pl_owner", 200)
+            call("smp_pl_res_count")
+            put("smp_pl_owner", owner14)
+            call("smp_pl_res_count")
+
+        def room14_now(soft):
+            call("smp_pool_room", 0x800, soft)
+            return guest_call.returned["d0"] & 0xFFFFFFFF
+        # (P-A1: a LIBID the library has no copy for; P-A2: the list holds no sum for the slot)
+        for tag, libid, sm in (("no_libid", 0, 1), ("libid_not_in_the_library", real ^ 0x5A5A, 1),
+                               ("no_sum_in_its_list", real, 0), ("in_the_library", real, 1)):
+            m.write(ld + SM.LIBID_OFFSET + 4 * 60, struct.pack("<IIII", 0, libid, 0, 0))
+            m.write(lsum + 4 * 60, struct.pack("<IIII", 1, sm, 1, 1))
+            rebuild14()
+            u0 = long("smp_pl_soft_used")
+            room14[tag] = (room14_now(0), room14_now(1), long("smp_pl_soft_used") - u0, long("smp_pl_res_soft"))
+        m.write(ld + 8 + 16 * 60, was14[0])
+        m.write(ld + SM.LIBID_OFFSET + 4 * 60, was14[1])
+        m.write(lsum + 4 * 60, was14[2])
+        rebuild14()
+        settle()
+    notes["14a"] = {"other": other14, "rooms": {k: [hex(x) for x in v] for k, v in room14.items()}}
+    held = [room14.get(t) for t in ("no_libid", "libid_not_in_the_library", "no_sum_in_its_list")]
+    got = room14.get("in_the_library")
+    facts["14a v0.92: another project's sample gives its room when the pool has none only if the library holds its copy and its list its sum; the rest keep theirs"] = (
+        all(h is not None and h[0] == 0 and h[1] == 0 and h[2] == 0 for h in held)
+        and got is not None and got[0] == 0 and got[1] == SM.REC_OFFSET - 0x10000 and got[2] == 1)
+    # (b) project 7 (its slot 3 is LIBX, its sum in 7's list), loaded with LIBX's frames wrong
+    r14 = {"owner": owner14}
+    # (section 9 emptied 7's LIBX, the give-back off: 7 takes it again, its sum into its list, then 9 is loaded)
+    if i32("smp_pl_owner") != 7:
+        switch(os_load, 7)
+    d0 = long("smp_lp_done")
+    call("smp_lib_load", 0)
+    for _ in range(3000):
+        step()
+        if long("smp_lp_done") > d0 and i32("smp_lstate") in (0, 4) and i32("smp_pl_state") == 0:
+            break
+    step(300)
+    l14 = list_dir(7)
+    k14 = next((k for k, v in pool_names(l14[0]).items() if v.startswith("LIBX")), None) if l14 else None
+    r14["reloaded_into"] = k14
+    r14["sum_in_list"] = bool(l14 and k14 is not None and l14[1][k14])
+    switch(os_load, 9)
+    owner14 = i32("smp_pl_owner")
+    if owner14 != 7 and k14 is not None and r14["sum_in_list"]:
+        l14 = list_dir(7)
+        if l14 is not None:
+            e0 = entries(l14[0])[k14]
+            sec14 = STORE_SECTOR + 1 + (e0[0] - base) // 512 + 1
+            disk[sec14] = bytes(b ^ 0x55 for b in disk.get(sec14, bytes(512)))
+            q0, b0, l0, t0, mis14 = (long("smp_bk_queued"), long("smp_bk_back"), long("smp_bk_lost"),
+                                     long("smp_bk_told"), long("smp_pl_mismatch"))
+            ag14 = long("smp_pl_again")
+            # (the DSP's copy gone: LIBX read from the +Drive; until it is back and its directory saved, the
+            # DSP watch's target: the entry reaches the DSP one idle pass before the +Drive's directory)
+            r14["case"] = power_cycle(7, limit=16000, until=lambda: long("smp_bk_back") > b0
+                                      and entries(image_dir())[k14][0] != e0[0])
+            for i in range(8000):
+                if long("smp_bk_back") > b0 or long("smp_bk_lost") > l0:
+                    break
+                step()
+                call("smp_fb_load_poll")
+            settle()
+            disk[sec14] = bytes(b ^ 0x55 for b in disk[sec14])   # (put back: the old place is no one's now)
+            e1 = entries(image_dir())[k14]
+            got14 = on_disk(STORE_SECTOR + 1 + (e1[0] - base) // 512, (2 * 1500 + 1023) // 512)
+            o14 = (e1[0] - base) % 512
+            known[e1[0]] = libx
+            r14.update(queued=long("smp_bk_queued") - q0, back=long("smp_bk_back") - b0,
+                       lost=long("smp_bk_lost") - l0, why=hex(long("smp_bk_why")), told=long("smp_bk_told") - t0,
+                       mismatch=long("smp_pl_mismatch") - mis14, again=long("smp_pl_again") - ag14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
+                       whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
+                       named=pool_names(image_dir()).get(k14, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])
+    notes["14b"] = r14
+    facts["14b v0.92: a loaded project's sample whose room another took comes back from the library, whole, and plays"] = (
+        r14.get("queued") == 1 and r14.get("back") == 1 and r14.get("lost") == 0 and r14.get("mismatch") == 1
+        and r14.get("again") == 1 and r14.get("moved") and r14.get("same_rest") and r14.get("whole")
+        and r14.get("plays") and r14.get("told", 0) >= 1)
+    settle()
+
+    # 14c. v0.92: one bad read is not a bad slot (RIFT's v0.36 K-B6 second read). LIBX's frames read wrong once at
+    # power-on, right the second time: read again, not marked, not queued, not moved, and it plays.
+    # (14b above is the other half: wrong both times, so the second read fails too and it is queued.)
+    r14c = {}
+    switch(os_load, 9)
+    l14c = list_dir(7)
+    k14c = next((k for k, v in pool_names(l14c[0]).items() if v.startswith("LIBX")), None) if l14c else None
+    if i32("smp_pl_owner") != 7 and k14c is not None:
+        e0c = entries(l14c[0])[k14c]
+        sec14c = STORE_SECTOR + 1 + (e0c[0] - base) // 512 + 1
+        io["flaky"] = {sec14c: 1}
+        q0, mis0, ag0 = long("smp_bk_queued"), long("smp_pl_mismatch"), long("smp_pl_again")
+        r14c["case"] = power_cycle(7, limit=16000)
+        settle()
+        left = io.pop("flaky", {}).get(sec14c)
+        e1c = entries(image_dir())[k14c]
+        r14c.update(read_wrong=left == 0, again=long("smp_pl_again") - ag0, mismatch=long("smp_pl_mismatch") - mis0,
+                    queued=long("smp_bk_queued") - q0, moved=e1c[0] != e0c[0],
+                    plays=dsp_pool().get(k14c, "").startswith("LIBX"))
+    notes["14c"] = r14c
+    facts["14c v0.92: one bad read of a slot is read again: not marked, not moved, and it plays"] = (
+        r14c.get("read_wrong") is True and r14c.get("again") == 1 and r14c.get("mismatch") == 0
+        and r14c.get("queued") == 0 and r14c.get("moved") is False and r14c.get("plays") is True)
+    settle()
 
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0
     notes["dsp_watch"] = {"checked": watch["checked"], "bad": watch["bad"], "edit_lag": watch.get("edit_lag", 0)}

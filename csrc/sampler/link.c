@@ -851,6 +851,11 @@ static int l_area_read __attribute__((section(".data"))) = 0;   /* K_AREA from t
 int smp_area_ok(void);
 static int l_kind __attribute__((section(".data"))) = K_BLANK;
 static int l_entry __attribute__((section(".data"))) = -1;       /* the entry due next (a global slot) */
+/* v0.92: a slot that fails its sum is read once more before it counts as bad (RIFT's v0.36 K-B6 second read):
+ * one bad read of the +Drive never marks a slot or moves its sample */
+static int l_again_due __attribute__((section(".data"))) = -1;   /* the slot to read again next */
+static int l_again __attribute__((section(".data"))) = -1;       /* the slot last read again */
+u32 smp_pl_again __attribute__((section(".data"))) = 0;           /* second reads (the gate's) */
 /* v0.65: the pages whose blank (power-on, a switch), whole (the load's end) copy, count (a live
  * entry) or slice area is still to go to the DSP: bit b, bank b */
 static u32 l_blank_m __attribute__((section(".data"))) = 0;
@@ -1011,6 +1016,52 @@ u32 smp_pl_slot_sum(int k)
 
 static int bad(u32 k) { return k < (u32)SMP_ALL && (pl_bad[k >> 5] >> (k & 31) & 1u); }
 
+/* -- v0.92: samples coming back (POOL FULL in a new project: a tester's report, 2026-12-07) ---
+ * Every project's list used to hold its samples' room for good, deleted projects' too, so after
+ * enough projects a new one's LOAD TO PROJECT said POOL FULL. Now, when the pool has no room
+ * left over (pool_room's second look, pools.c smp_pl_soft), another project's library sample
+ * gives its room. That project's slot then fails its sum when it is loaded again: instead of
+ * being emptied (smp_pl_bad_fix), it is queued here and comes back from the +Drive library,
+ * found by its LIBID, into the pool's own room, its entry as it was but for the address. Until
+ * then it stays bad: every directory page sent to the DSP blanks its entry (silent, never wrong),
+ * and its list keeps naming it, so a project left before its samples came back loses nothing.
+ * Bank A's slots below the recorder's only; a recording, a slot with no library identity, or
+ * one with a slice table after its frames is emptied as before. smp_pl_reload 0: none of this
+ * (the gate's control) */
+int smp_pl_reload __attribute__((section(".data"))) = 1;
+static u32 bk_m[4] __attribute__((section(".data"))) = {0, 0, 0, 0};    /* slots to come back (their entries kept) */
+static u32 bk_gen __attribute__((section(".data"))) = 1;               /* a load voids the queue */
+u32 smp_bk_queued __attribute__((section(".data"))) = 0;               /* the gate reads these */
+u32 smp_bk_back __attribute__((section(".data"))) = 0;
+u32 smp_bk_lost __attribute__((section(".data"))) = 0;
+u32 smp_bk_why __attribute__((section(".data"))) = 0;                 /* the last let go's reason (the gate's notes) */
+_Static_assert(REC_FIRST <= 128, "bk_m covers bank A");
+static u32 lib_id(u32 sum, u32 addr);
+
+static int bk_on(u32 k) { return k < (u32)REC_FIRST && (bk_m[k >> 5] >> (k & 31) & 1u); }
+
+static void bk_queue(int k)
+{
+    if (!smp_pl_reload || k < 0 || k >= REC_FIRST || is_recording((u32)k))
+        return;
+    const u8 *e = ENTRY(k);
+    u32 id = le32(LIBID(k)), ns;
+    (void)slice_table(k, &ns);
+    if (!id || (ns && !(e[14] & 1)))
+        return;
+    bk_m[(u32)k >> 5] |= 1u << (k & 31);
+    smp_bk_queued++;
+}
+
+/* samples still to come back (the in-flight one counted by link.c's caller) */
+int smp_bk_pending(void)
+{
+    int n = 0;
+    for (u32 k = 0; k < (u32)REC_FIRST; k++)
+        n += bk_on(k);
+    return n;
+}
+
 /* a slot's frames all read and checked: its sum; against what its list recorded */
 static void slot_done(void)
 {
@@ -1019,10 +1070,18 @@ static void slot_done(void)
     if (!s)
         s = 1;
     u32 want = smp_pl_expect(k, ENTRY(k));
+    if (want && want != s && l_again != k) {    /* v0.92: the first failure: read it once more */
+        l_again = k;
+        l_again_due = k;
+        smp_pl_again++;
+        l_entry = -1;
+        return;
+    }
     if (want && want != s) {
         pl_bad[(u32)k >> 5] |= 1u << (k & 31);  /* not given to the DSP: silent, never wrong */
         smp_pl_mismatch++;
         l_entry = -1;
+        bk_queue(k);                            /* v0.92: back from the library, if it has it */
         return;
     }
     ssum_set(k, s);
@@ -1139,6 +1198,12 @@ static int next_range(void)
     }
     if (l_slot == 0 && !l_order_ok)
         load_order();
+    if (l_again_due >= 0) {                     /* v0.92: the second read, straight after the first */
+        int k = l_again_due;
+        l_again_due = -1;
+        if (slot_range((u32)k))
+            return 1;
+    }
     while (l_slot < (u32)SMP_ALL)
         if (slot_range(smp_l_order[l_slot++]))
             return 1;
@@ -1335,6 +1400,10 @@ void smp_load(void)                             /* load (again) whatever the ima
     area_m = 0;
     for (u32 k = 0; k < SMP_ALL / 32; k++)      /* v0.38: this load finds its own */
         pl_bad[k] = 0;
+    for (u32 k = 0; k < 4; k++)                 /* v0.92: and its own samples to come back */
+        bk_m[k] = 0;
+    bk_gen++;
+    l_again = l_again_due = -1;                 /* v0.92: each load reads again for itself */
     l_slot = 0;
     l_kind = K_BLANK;
     l_entry = -1;
@@ -2333,7 +2402,12 @@ extern int smp_lib_read(int k, u32 off, u32 bytes, void *buf);
 extern u8 *smp_lib_stage(void);
 extern int smp_lib_busy(void);
 #define LPQ 512                                 /* v0.84: was 16 (more ticked were dropped); the pool's slots are fewer */
-static short lp_q[LPQ] __attribute__((section(".data")));
+/* v0.92: in our RAM (the mirror, past the editor's frames: FINE ends at 0x7D200, META starts at 0x80000),
+ * not in the page renderer's image, which it filled with 1 KB of zeros; it needs none (head and tail
+ * say what holds a value) */
+#define lp_q ((short *)(SMP_MIRROR + 0x7E000u))
+_Static_assert(0x79000u + 2u * 8192u + 512u <= 0x7E000u && 0x7E000u + 2u * LPQ <= 0x80000u,
+               "LOAD TO PROJECT's queue lies between the editor's frames and the meta block");
 static u32 lp_head __attribute__((section(".data"))) = 0, lp_tail __attribute__((section(".data"))) = 0;
 static int lp_k __attribute__((section(".data"))) = -1;      /* the library entry being copied */
 static int lp_slot __attribute__((section(".data"))) = -1;
@@ -2365,9 +2439,19 @@ int smp_lib_pending(void) { return (int)(lp_head - lp_tail) + (lp_k >= 0); }
  * is let go and the title bar says so, once: "POOL FULL: n NOT LOADED" (rec_poll calls this) */
 u32 smp_lp_told __attribute__((section(".data"))) = 0;      /* POOL FULL said (for the gate) */
 u32 smp_lp_left __attribute__((section(".data"))) = 0;      /* how many it let go, the last time */
+int smp_bk_busy(void);
+u32 smp_bk_told __attribute__((section(".data"))) = 0;      /* SAMPLES COMING BACK said (for the gate) */
 void smp_fb_load_poll(void)
 {
     static u32 told_at __attribute__((section(".data"))) = 0;
+    static u32 bk_told_gen __attribute__((section(".data"))) = 0;
+    if (bk_told_gen != bk_gen && smp_bk_busy()) {  /* v0.92: once a load, while its samples come back */
+        bk_told_gen = bk_gen;
+        u32 p = *(volatile u32 *)0x446478C8u;
+        if (p)
+            ((void (*)(u32, const char *, ...))0x400562E6u)(p, "SAMPLES COMING BACK: %d", smp_bk_busy());
+        smp_bk_told++;
+    }
     if (!smp_lp_full)
         return;
     u32 left = 1u + (lp_head - lp_tail);        /* the one refused and those still queued */
@@ -2470,7 +2554,7 @@ int smp_lib_slot_of(int k)
 static int clashes(u32 a, u32 z, u32 lo, u32 hi) { return a < hi && lo < z; }
 
 /* BYTES (512-rounded) of room in the pool's areas -> its offset, or 0 */
-static u32 pool_room(u32 bytes)
+static u32 pool_room_in(u32 bytes)
 {
     static const u32 seg[2][2] = {{DATA_OFFSET, REC_OFFSET}, {REC_END, POOL_BYTES}};
     for (int g = 0; g < 2; g++) {
@@ -2520,6 +2604,27 @@ static u32 pool_room(u32 bytes)
     return 0;
 }
 
+/* v0.92 (POOL FULL in a new project): with SOFT, when the pool has no room left over from every
+ * project's samples, the room another project's library sample holds (pools.c smp_pl_soft): that
+ * sample comes back from the library when its project is loaded again (bk_queue). A LOAD TO
+ * PROJECT and a sample coming back may; a preview never does */
+u32 smp_pl_soft_used __attribute__((section(".data"))) = 0;      /* rooms so found (the gate reads it) */
+static u32 pool_room(u32 bytes, int soft)
+{
+    extern int smp_pl_on, smp_pl_soft;
+    u32 off = pool_room_in(bytes);
+    if (off || !soft || !smp_pl_on || !smp_pl_reload)
+        return off;
+    smp_pl_soft = 1;
+    off = pool_room_in(bytes);
+    smp_pl_soft = 0;
+    if (off)
+        smp_pl_soft_used++;
+    return off;
+}
+
+u32 smp_pool_room(u32 bytes, int soft) { return pool_room((bytes + 511u) & ~511u, soft); }   /* (the gate) */
+
 int smp_lib_preview(int k)                       /* -> 0: asked; -1: not now */
 {
     extern int smp_lib_used(int k), smp_lib_fmt(int k);
@@ -2530,7 +2635,7 @@ int smp_lib_preview(int k)                       /* -> 0: asked; -1: not now */
     if (b > PREVIEW_BYTES)
         b = PREVIEW_BYTES;
     b = (b + 511u) & ~511u;
-    u32 off = pool_room(b);
+    u32 off = pool_room(b, 0);
     if (!off || off > POOL_BYTES - PREVIEW_BYTES)
         return -1;                              /* (the DSP holds a preview below that: the review) */
     pv_k = k;
@@ -2574,6 +2679,64 @@ static void pv_poll(void)
     }
 }
 
+/* v0.92: the next slot to come back -> 1 one started (or let go), 0 none queued. Its library
+ * entry by its LIBID (the library sum mixed with the address it had) and its frames and format;
+ * its room by pool_room's second look too. Not found, no room, or the slot changed since it was
+ * queued: let go (counted), and the next smp_pl_bad_fix empties it as before */
+static int lp_back __attribute__((section(".data"))) = 0;       /* 1: lp_k comes back into lp_slot */
+static u32 lp_back_gen __attribute__((section(".data"))) = 0;
+/* slot K still names library entry LI as it did (its address and LIBID the pair, its frames and
+ * format the entry's) and is still held silent: else it changed since */
+static int bk_same(u32 k, int li)
+{
+    const u8 *e = ENTRY(k);
+    return bad(k) && smp_lib_used(li) && le32(e + 4) == smp_lib_frames(li) && e[12] == (u8)smp_lib_fmt(li)
+           && lib_id(smp_lib_sum(li), le32(e)) == le32(LIBID(k));
+}
+
+static int bk_next(void)
+{
+    extern int smp_lib_cap(void), smp_lib_state, smp_lib_count(void);
+    if (smp_lib_state != 2)
+        return 0;                                    /* the library not read yet (a power-on): wait */
+    for (u32 k = 0; k < (u32)REC_FIRST; k++) {
+        if (!bk_on(k))
+            continue;
+        const u8 *e = ENTRY(k);                      /* (queued until it is back or let go: smp_pl_bad_fix
+                                                      * leaves a queued slot as it is, the copy in flight too) */
+        u32 fr = le32(e + 4), fmt = e[12];
+        int li = -1, cap = smp_lib_cap();
+        for (int j = 0; j < cap && li < 0; j++)
+            if (bk_same(k, j))
+                li = j;
+        if (li < 0) {
+            bk_m[k >> 5] &= ~(1u << (k & 31));
+            smp_bk_lost++;                           /* not in the library, or changed since */
+            smp_bk_why = 1u << 24 | (bad(k) ? 2u : 0u) | (smp_lib_count() ? 1u : 0u);
+            return 1;
+        }
+        u32 bytes = (fr * (fmt ? 2u : 4u) + 511u) & ~511u;
+        u32 off = pool_room(bytes, 1);
+        if (!off) {
+            bk_m[k >> 5] &= ~(1u << (k & 31));
+            smp_bk_lost++;                           /* the pool full even so */
+            smp_bk_why = 2u << 24;
+            return 1;
+        }
+        lp_k = li;
+        lp_slot = (int)k;
+        lp_off = off;
+        lp_bytes = bytes;
+        lp_at = 0;
+        lp_back = 1;
+        lp_back_gen = bk_gen;
+        return 1;
+    }
+    return 0;
+}
+
+int smp_bk_busy(void) { return smp_bk_pending(); }   /* (the pop-up, the gate: the one in flight counted) */
+
 static void lp_poll(void)
 {
     pv_poll();
@@ -2604,6 +2767,8 @@ static void lp_poll(void)
         return;
     }
     if (lp_k < 0) {
+        if (dir_ok && bk_next())                     /* v0.92: this project's samples first */
+            return;
         if (lp_head == lp_tail)
             return;
         int k = lp_q[lp_tail++ % LPQ];
@@ -2628,7 +2793,7 @@ static void lp_poll(void)
                     s = G_OF(b, j);
         }
         u32 bytes = (smp_lib_frames(k) * (smp_lib_fmt(k) ? 2u : 4u) + 511u) & ~511u;
-        u32 off = s >= 0 ? pool_room(bytes) : 0;
+        u32 off = s >= 0 ? pool_room(bytes, 1) : 0;    /* (v0.92: other projects' library samples give room) */
         if (!off) {
             smp_lp_full = 1;
             return;
@@ -2646,11 +2811,39 @@ static void lp_poll(void)
     u8 *buf = smp_lib_stage();
     if (smp_lib_read(lp_k, lp_at, n, buf) != 0 || image_write(lp_off + lp_at, n, buf) != 0) {
         lp_k = -1;                                   /* the +Drive refused: this one stops */
+        if (lp_back) {
+            bk_m[(u32)lp_slot >> 5] &= ~(1u << (lp_slot & 31));
+            smp_bk_lost++;                           /* (v0.92: one coming back stays silent) */
+            smp_bk_why = 3u << 24;
+        }
+        lp_back = 0;
         return;
     }
     lp_at += n;
     if (lp_at < lp_bytes)
         return;
+    if (lp_back) {                                   /* v0.92: back: its entry as it was, at its new place */
+        lp_back = 0;
+        if (lp_back_gen == bk_gen)                   /* (a newer load cleared the queue: its own now) */
+            bk_m[(u32)lp_slot >> 5] &= ~(1u << (lp_slot & 31));
+        if (lp_back_gen == bk_gen && bk_same((u32)lp_slot, lp_k)) {
+            u8 *eb = ENTRY(lp_slot);
+            put_le32(eb, SMP_POOL_DDR + lp_off);
+            put_le32(LIBID(lp_slot), lib_id(smp_lib_sum(lp_k), SMP_POOL_DDR + lp_off));
+            pl_bad[(u32)lp_slot >> 5] &= ~(1u << (lp_slot & 31));    /* given to the DSP from now */
+            if (smp_hi < lp_off + lp_bytes)
+                smp_hi = lp_off + lp_bytes;
+            overview_clear(lp_slot);
+            dir_due |= DUE(lp_slot);
+            one_due = lp_slot;
+            smp_bk_back++;
+        } else {
+            smp_bk_lost++;                           /* another load since, or the slot changed */
+            smp_bk_why = 4u << 24 | (lp_back_gen == bk_gen ? 1u : 0u) | (bad((u32)lp_slot) ? 2u : 0u);
+        }
+        lp_k = -1;
+        return;
+    }
     u8 *e = ENTRY(lp_slot);                          /* done: the entry, the name */
     put_le32(e, SMP_POOL_DDR + lp_off);
     put_le32(e + 4, smp_lib_frames(lp_k));
@@ -2968,7 +3161,7 @@ int smp_pl_bad_any(void)
 {
     u32 a = 0;
     for (int k = 0; k < SMP_ALL / 32; k++)
-        a |= pl_bad[k];
+        a |= pl_bad[k] & ~(k < 4 ? bk_m[k] : 0u);   /* (v0.92: not those coming back) */
     return a != 0;
 }
 
@@ -2977,7 +3170,7 @@ int smp_pl_bad_any(void)
 void smp_pl_bad_fix(void)
 {
     for (u32 k = 0; k < (u32)SMP_ALL; k++) {
-        if (!bad(k))
+        if (!bad(k) || bk_on(k))                /* (v0.92: one coming back keeps its entry, silent) */
             continue;
         u8 *en = ENTRY(k);
         for (int j = 0; j < 16; j++)
@@ -2986,7 +3179,7 @@ void smp_pl_bad_fix(void)
         dir_due |= DUE(k);
     }
     for (u32 k = 0; k < SMP_ALL / 32; k++)
-        pl_bad[k] = 0;
+        pl_bad[k] &= k < 4 ? bk_m[k] : 0u;      /* (v0.92: those coming back stay bad until back) */
     dir_due |= 1;
 }
 
