@@ -113,7 +113,7 @@ MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 SMP_L2_LOAD = 0x200B0000                     # (PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v0.73)
 SMP_L2_SPAN = 0x8000                         # stereo: 32 KB (24 KB v0.28..v0.73)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
-PVMIX_ROOM = 0x600                           # its place: the last 1.5 KB of the sample machines' L2 span (v0.85: 1 KB before; the stepped preview)
+PVMIX_ROOM = 0x800                           # its place: the last 2 KB of the sample machines' L2 span (t9: stereo + the stepped preview; 1.5 KB v0.85, 1 KB before)
 PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB
 PVMIX_SW = 0xB80000 + (PVMIX_L2_LOAD - 0x20000000) // 2
 SMP_STATE_DM, SMP_STATE_STRIDE = 0x2DEF00, 128  # 16 voices x 128 bytes (v0.15)
