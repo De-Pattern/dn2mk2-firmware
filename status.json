@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-09T08:32:21+00:00",
+ "updated": "2026-12-09T08:34:19+00:00",
  "note": "Gating on the owner's laptop runner (v0.93-room, source 7aa5e14).",
  "gates": [
   {
@@ -7,15 +7,15 @@
    "done": 77,
    "total": 75,
    "frac": 1.0,
-   "status": "running: fuzz_ui",
-   "state": "run",
+   "status": "FAILED: UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): r\": \"0x46f4000",
+   "state": "bad",
    "last": [
     "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
     "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
     "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
     "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0"
    ],
-   "log_written": "03:10"
+   "log_written": "03:34"
   }
  ]
 }
