@@ -1890,6 +1890,18 @@ def main() -> int:
         INSTR_PER_SEC = 4_680_000              # emu.pit.INSTR_PER_SEC (digikit is on the path once Machine is built)
         isr_flags = dict(ssi0_request_hz=max(1, round(32 * INSTR_PER_SEC / a.isr_frame)), ssi0_legacy_upgrade=True)
     machine = Machine(a.snapshot, **isr_flags)
+    # v0.93: the pool's mirror (SMP_MIRROR, 5 MB up to 0x47000000) is RAM on the unit, so it is mapped
+    # whole, as emu_coupled, emu_flexcore and emu_bouncegone map it. The snapshot holds only the pages
+    # stock had touched, so the mod's first touch of a mirror page (v0.93's slides at +0x440000) is no
+    # missing hardware. A first touch anywhere else outside the snapshot, above the mirror included, is
+    # still recorded as a fault (the fuzz's control: sl_v moved to 0x47040000 fails it).
+    from unicorn import UC_PROT_ALL as _PROT, UcError as _UcErr
+    from dnfw.sampler import machines as _SMm
+    for _page in range(_SMm.MIRROR, _SMm.MIRROR + _SMm.MIRROR_BYTES, 0x100000):
+        try:
+            machine.uc.mem_map(_page, 0x100000, _PROT)
+        except _UcErr:
+            pass                               # already in the snapshot
     if a.isr_frame:
         from emu.pit import INSTR_PER_SEC as _ips
         assert _ips == INSTR_PER_SEC, "digikit's instruction clock changed: recalibrate --isr-frame"
