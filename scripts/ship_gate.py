@@ -640,11 +640,15 @@ def main() -> int:
             # pointer hands back whatever a0 held (operator new: the heap's own state). None may be
             # declared so in csrc: return u32 and cast the value.
             ptr_ret = re.compile(r"\(\s*(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\)"
-                                 r"\s*\([^()]*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Z][A-Z0-9_]*)")
-            bad = [f"{f.relative_to(ROOT)}:{n}: {m.group(0)}"
+                                 r"\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Za-z_]\w*)")
+            # (v0.95, RIFT v0.54's ac36c46e4: each file's text with its whitespace folded, so a cast split over lines
+            # is seen; a function pointer among the arguments; any address name; and no typedef of a pointer-returning
+            # function pointer, the cast's other spelling)
+            ptr_tdef = re.compile(r"typedef\s+(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\w+\s*\)\s*\(")
+            bad = [f"{f.relative_to(ROOT)}: {m.group(0)[:120]}"
                    for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
-                   for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1)
-                   for m in ptr_ret.finditer(line)]
+                   for text in (re.sub(r"\s+", " ", f.read_text(errors="replace")),)
+                   for m in (*ptr_ret.finditer(text), *ptr_tdef.finditer(text))]
             if bad:
                 gate("symbols: no stock routine declared as returning a pointer (it returns in d0)", False,
                      "; ".join(bad[:6]))
