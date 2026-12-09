@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-09T12:11:10+00:00",
+ "updated": "2026-12-09T12:13:26+00:00",
  "note": "Gating on the owner's laptop runner (v0.93-room-2, source 96f4945).",
  "gates": [
   {
    "label": "v0.93-room-2 \u00b7 full gate (laptop)",
-   "done": 74,
+   "done": 77,
    "total": 75,
-   "frac": 0.987,
-   "status": "running: boot_engine",
+   "frac": 1.0,
+   "status": "running: fuzz_ui",
    "state": "run",
    "last": [
-    "sample link (ColdFire): save, fast (a lost packet resent); every byte loaded and saved; the frame's rou",
-    "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire): banks B..D: B005 ",
-    "per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each p",
-    "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516"
+    "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
+    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
+    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his [reused: n",
+    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0"
    ],
-   "log_written": "07:07"
+   "log_written": "07:13"
   }
  ]
 }
