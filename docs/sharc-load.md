@@ -273,3 +273,16 @@ happens to a PERC voice (the Machinedrum and Monomachine machines) that is left 
 ramp from its block 2's last sample exactly, then zeros; left out on blocks 3, 5 and 7 and run
 between, each left-out block is the ramp from the block before, it is stolen at the third
 (strikes 3, resting), and silent after.
+
+### v0.94: a PERC voice left out fades back in
+
+From RIFT v0.53's YT-1 ("errors and clicks"). v0.91 faded a left-out voice out from its last sample, but the next block
+it ran came back at full size: a step. Now a voice that runs after a block it did not run (AT[t] + 1 is not this block),
+its note not struck this block (bit 16 + t of the trigger word clear), fades in over that block: sample j times
+(j + 1) / 32, the factor a running sum of 1/32 in float32, so the last sample is the voice's own. A note struck this block
+keeps its attack as it is. `perc.guard._fade_in`, read before `_keep_last` moves AT; only the buffer is touched, never
+the voice's state.
+
+**Checked** (step 3g, the guard, the ALT case: left out on blocks 3, 5 and 7): blocks 4 and 6 are the model's own block
+faded in, bit for bit, with the voice state the model's; block 2 (after a block it ran) is the model's own, untouched.
+**Control:** the same check on v0.93's DSP code (no fade in) fails it, every other check of the step passing.
