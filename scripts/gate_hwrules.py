@@ -45,6 +45,14 @@ def ranges() -> list[tuple[int, int, str]]:
                      ("the idle loop's back edge", dsp.IDLE_SITE_SW), ("the handler's call", dsp.CALL_SITE_SW),
                      ("the driver's call of the mix", dsp.PVMIX_SITE_SW)):
         out.append((sw - 48, sw + 48, f"round {name}"))
+    # v0.84-t7: the stereo R pass (stereo.asm) and a window round each of its patched call sites
+    # (the stage calls, the four hooks, the comb's call), on a build with stereo
+    from dnfw.sampler import machines as _smp
+    if _smp.STEREO:
+        from dnfw.sampler import stereo as ST
+        out.append((ST.CODE_SW, ST.CODE_SW + len(dsp.stereo_object()) // 2, "stereo.asm"))
+        for site, _stock, _ours in dsp.stereo_jumps():
+            out.append((site - 48, site + 48, f"round the stereo call at {site:#x}"))
     return out
 
 

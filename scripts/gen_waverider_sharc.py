@@ -85,6 +85,18 @@ def main(argv=None) -> int:
             emark = assemble("entry_mark", dsp.EMARK_SW, work)
             ping = assemble("ping", dsp.PING_SW, work)
             pvmix = assemble("pvmix", dsp.PVMIX_SW, work)
+            from dnfw.sampler import stereo as ST  # noqa: PLC0415
+            stereo = assemble("stereo", ST.CODE_SW, work)
+            import sharc_resolve_jumps as RJ  # noqa: PLC0415
+            from dnfw.sampler import stereo as ST  # noqa: PLC0415
+            lab = RJ.labels((SHARC / "stereo.asm").read_text(encoding="utf-8"))
+            sjumps = [one_jump(f"CJUMP {ST.CODE_SW + stereo['instruction_offsets'][lab[f'wr_st_t{k}']] // 2:#x} (DB);",
+                               site, work) for site, k in ST.SITES]
+            sjumps += [one_jump(f"JUMP {ST.CODE_SW + stereo['instruction_offsets'][lab[name]] // 2:#x};", site, work)
+                       for name, site in (("wr_st_smid", ST.MID_SITE), ("wr_st_spre", ST.SUM_PRE_SITE),
+                                          ("wr_st_spost", ST.SUM_POST_SITE), ("wr_st_span", ST.PAN_SITE))]
+            sjumps.append(one_jump(f"CJUMP {ST.CODE_SW + stereo['instruction_offsets'][lab['wr_st_comb']] // 2:#x} (DB);",
+                                   ST.COMB_SITE, work))          # v0.84-t7: the comb filters' wrapper
             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
@@ -100,6 +112,8 @@ def main(argv=None) -> int:
             emark = committed("entry_mark")
             ping = committed("ping")
             pvmix = committed("pvmix")
+            stereo = committed("stereo")
+            sjumps = old["stereo_jumps"]
             pjump = old["pvmix_jump"]
             plate = committed("plate")
             pljump = old["plate_jump"]
@@ -122,7 +136,9 @@ def main(argv=None) -> int:
             "pvmix": {k: v for k, v in pvmix.items() if k != "instruction_offsets"},
             "pvmix_jump": pjump,
             "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
-            "plate_jump": pljump}
+            "plate_jump": pljump,
+            "stereo": {k: v for k, v in stereo.items() if k != "instruction_offsets"},
+            "stereo_jumps": sjumps}
     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
     return 0

@@ -644,6 +644,8 @@ void rec_poll(void)
 {
     extern void boot_rec_take(void);            /* v0.81: the power-on restore's record (jump.c) */
     boot_rec_take();
+    extern void dg_poll(void);                  /* stereo-diag: the voices 9-16 diagnostic (diag.c) */
+    dg_poll();
     extern void tn_poll(void);                  /* v0.61: the project's tuning (tune.c) */
     tn_poll();
     extern void pf_poll(void);                  /* v0.69: the project's PERFORM macros (perf.c) */

@@ -13,6 +13,7 @@ either does nothing (the runner steps as usual), runs after the step (a
 post-fix), or replaces the step outright:
 
   G1  SIMD PEy is modelled only in Types 2c and 2a_short (compute) and 14a,
+      (6b_shiftimm included since 2026-11-13: it has no compute field)
       3b and 15a (memory companion). Everything else runs PEx only. We run
       such an instruction twice in SISD: PEy on a copy with R<->S (and the
       other complementary pairs) swapped and the transfer address one
@@ -23,6 +24,10 @@ post-fix), or replaces the step outright:
       out right only with it).                                   ("simd 17a")
   G3  (LW) register-pair transfers in Types 4b and 3b read Unknown and write
       nothing; Types 3a, 14a, 15a and 15b already do the pair.   ("lw ...")
+  G13 (2026-12-01) Type 4b's (l, x, w) = (1, 1, 1) is the plain normal word (this core: a
+      long-word pair, x8), and a (lw) modifier steps in normal words (this core: x8). Both as
+      upstream digikit now has them (TYPE4B_ACCESS_WIDTHS; _access_modifier_scale), PRM
+      p.13-32 and p.6-9. Engine-init snapshots made without it are not reused (SNAP_TAG).
   G4  L1 normal-word addresses (0x90000..0xe7fff) are used as byte
       addresses, so the math library's coefficient tables read as zero and
       sinf(x) returns x. An immediate NW address loaded into an I register
@@ -69,6 +74,7 @@ Two accelerations, each measured against the emulated code it replaces:
 from __future__ import annotations
 
 import collections
+import os
 import dataclasses
 import math
 import struct
@@ -98,6 +104,52 @@ def bind(tools_dir: str) -> None:
     ACCESS_WIDTHS, UREG_CODES = _aw, _uc
     _dm_read, _dm_write, _simd_active = _r, _w, _sa
     Const, _signed = _c, _s
+    _g13()
+
+
+# -- G13 (2026-12-01; found by the owner's QA from a static read, confirmed against upstream digikit) ---
+# This runner core (6f812e9) keys Type 4b's (l, x, w) = (1, 1, 1) as a long-word access: an 8-byte pair,
+# its immediate modifier x8. The PRM (p.13-32, BH/BHSE for Type 4b) has no (lw) row for 4b: (1, 1, 1) is
+# the plain normal word, x4. Upstream digikit corrected exactly this (sharc_core/encoding.py
+# TYPE4B_ACCESS_WIDTHS). And a (lw) access's modifier steps in normal words, not 8 bytes (PRM p.6-9,
+# Table 6-2: "except in the case of (lw)"; upstream's _access_modifier_scale). Both were wrong here, so
+# stock's pan stage stepped its per-voice gains 0x38 apart (the unit: 0x1c) and the boot loop that
+# builds the voice-block table (sw 0x1c14de, a 3b (lw) store with M0 = 2) wrote [v0, v1, 0, 0, v2, ..]
+# instead of sixteen pointers. Applied by this module (digikit itself is not modified).
+G13_APPLIED = False
+# engine-init snapshots made before G13 hold the boot loop's mis-stepped tables: their names carry this
+SNAP_TAG = ("" if os.environ.get("DNFW_G13") == "0" else "_g13") + ("_g12w" if os.environ.get("DNFW_G12_WIDE") == "1" else "")
+# (dev: DNFW_G13=0 runs without G13; DNFW_G12_WIDE=1 applies G12 everywhere. Each changes the boot
+# set-up, so each has its own engine-init snapshot: QA, 2026-12-02)
+
+
+def _g13() -> None:
+    global G13_APPLIED
+    if G13_APPLIED or os.environ.get("DNFW_G13") == "0":
+        return
+    from sharc_core import forms as _forms  # noqa: PLC0415
+    import sharc_core.memory as _mem  # noqa: PLC0415
+    import sharc_core.forms_move as _fmv  # noqa: PLC0415
+    import sharc_core.forms_dag as _fdg  # noqa: PLC0415
+    import sharc_core.forms_compute as _fcp  # noqa: PLC0415
+    orig4b = _forms.FORMS["4b"]
+
+    def type_4b(state, insn, f, name):
+        if (fm._field(f, "l"), fm._field(f, "x"), fm._field(f, "w")) == (1, 1, 1):
+            f = dict(f)
+            for k in list(f):
+                if k == "l" or k.startswith("l["):
+                    f[k] = 0                    # (0, 1, 1): this core's normal-word row
+        return orig4b(state, insn, f, name)
+    _forms.FORMS["4b"] = type_4b
+    orig_scale = _mem._access_modifier_scale
+
+    def scale(access_width, assume_nw32, *rest):
+        return orig_scale("normal-word" if access_width == "long-word" else access_width, assume_nw32, *rest)
+    for mod in (_mem, _fmv, _fdg, _fcp):
+        if getattr(mod, "_access_modifier_scale", None) is orig_scale:
+            mod._access_modifier_scale = scale
+    G13_APPLIED = True
 
 
 def F(f, name):
@@ -176,6 +228,16 @@ def as_const(x: float):
     return Const(struct.unpack("<I", struct.pack("<f", x))[0])
 
 
+# G12 applies only in stock's pan stage, where it was measured: there the stores must reach the
+# stereo buffers the sends and the main bus read, as they do on every unit. Applied to every
+# MODIFY without a width (2026-11-28, the v0.76-t1 gate), it moved some twenty other stock sites
+# and two of our L2 routines' addresses that no unit has shown, and the runner's link and MAIN
+# recorder steps then failed exactly alike on the released v0.76 (proven on units): its stock
+# run's voices and its master-mix buffer moved. Every release before was gated, and confirmed on
+# hardware, on the runner as it was there; widening G12 waits for each site's own evidence.
+G12_LO, G12_HI = 0x1C9AE7, 0x1C9B30
+
+
 class Fixups:
     def __init__(self):
         self.counts = collections.Counter()
@@ -187,10 +249,62 @@ class Fixups:
 
     def note(self, what: str, pc: int) -> None:
         self.counts[what] += 1
+        if pc not in self.sites[what] and os.environ.get("DNFW_FX_TRACE"):   # (dev: each new site, once)
+            print(f"[fx] {what} at sw {pc:#x}", file=sys.stderr, flush=True)
         self.sites[what].add(pc)
 
     # -- dispatch ------------------------------------------------------------------
     def pre(self, runner, insn):
+        act = self._pre0(runner, insn)
+        fix = self.raw_modify(runner, insn)
+        if fix is None:
+            return act
+        if act is None:
+            return fix
+        if callable(act):
+            return lambda r: (act(r), fix(r))
+        kind, fn = act
+        return (kind, lambda r: (fn(r), fix(r)))
+
+    # -- G12 -----------------------------------------------------------------------------
+    def raw_modify(self, runner, insn):
+        """MODIFY with no width suffix (Type 7a with w = 0 and l = 0, and Type 7b, which has no
+        width bits) adds M as it stands; only "(nw)" (w = 1) scales it by 4. The runner scales
+        both. Stock's pan stage (sw 0x1c9ae7..0x1c9b30) is where it shows: each voice's block x
+        its L and R gain ramps goes to its stereo buffer through `I0 = MODIFY(I1, M4)`, M4 the
+        buffer's byte address from the table at 0x258ee8 (w = 0), while the same loop steps the
+        block-pointer table with `MODIFY(I3, M6) (nw)`, M6 = 1 (w = 1). Scaled, the stores went
+        to 4 x the address and the stereo buffers (0x257ee8 + 0x100 v: what the sends and the
+        main bus read, sw 0x1c179d, 0x1c1fb0) stayed zero in every run (docs/stereo-assessment.md).
+        -> a post step that puts the destination at source + M, or None."""
+        t = insn.type_name
+        if t not in ("7a", "7b"):
+            return None
+        f = insn.fields
+        if t == "7a" and (F(f, "w") or F(f, "l")):
+            return None
+        s = runner.state
+        if not (G12_LO <= s.pc_sw <= G12_HI) and os.environ.get("DNFW_G12_WIDE") != "1":
+            return None                             # (only where it was measured: G12_LO's note; dev: DNFW_G12_WIDE=1)
+        if not getattr(s, "assume_nw32", False):
+            return None                             # (the runner scales by 1 already)
+        bank = 8 if F(f, "g") else 0
+        src_low = F(f, "is[2:2]") << 2 | F(f, "is[1:0]")
+        src, dst, m = src_low + bank, (src_low ^ F(f, "idis")) + bank, F(f, "m") + bank
+        length = s.uregs[UREG_CODES["L%d" % src]]
+        i0, m0 = s.uregs[16 + src], s.uregs[32 + m]
+        if not (isinstance(length, Const) and length.value == 0 and isinstance(i0, Const) and isinstance(m0, Const)):
+            return None                             # (a circular buffer, or not known: left as it runs)
+        want, scaled, pc = (i0.value + m0.value) & 0xFFFFFFFF, (i0.value + 4 * m0.value) & 0xFFFFFFFF, s.pc_sw
+
+        def post(r):
+            now = r.state.uregs[16 + dst]
+            if isinstance(now, Const) and now.value == scaled and scaled != want:
+                r.state.uregs[16 + dst] = Const(want)       # (not taken, or run otherwise: left)
+                self.note("MODIFY without a width: M unscaled (G12)", pc)
+        return post
+
+    def _pre0(self, runner, insn):
         t = insn.type_name
         s = runner.state
         in_simd = simd(s)
@@ -204,7 +318,12 @@ class Fixups:
             if t in FLOW:
                 if "compute[22:16]" in f:
                     return ("replace", lambda r: self.two_pass(r, insn, flow=True))
-            elif "compute[22:16]" in f or t in ("5a_move", "5b_move"):
+            elif "compute[22:16]" in f or t in ("5a_move", "5b_move") \
+                    or (t == "6b_shiftimm" and cond_of(f) == 31):
+                # (2026-11-13, found by armio's DN2 port: the shift-immediate form carries its
+                # operation in shiftimm fields, not compute, so it ran on PEx only and left Sn
+                # and PEy's status stale; stock's chain hits it at 0x1c948f and 0x1c94a1. A
+                # conditional one keeps G6's path. G11's FEXT mask still runs after, on Rn and Sn)
                 return ("replace", lambda r: self.two_pass(r, insn))
         if t in LOOP_ABORT_FORMS:
             return self.loop_abort(insn, s, pc) if F(f, "a") else None
@@ -224,7 +343,7 @@ class Fixups:
 
     @staticmethod
     def is_long(t, f) -> bool:
-        if t in ("4b", "3b"):
+        if t == "3b":                           # (G13: Type 4b has no (lw) form)
             return ACCESS_WIDTHS.get((F(f, "l"), F(f, "x"), F(f, "w"))) == "long-word"
         if t in ("3a", "15b"):
             return bool(F(f, "l"))
@@ -305,7 +424,7 @@ class Fixups:
             mv = s.uregs[32 + F(f, "m")]
             if not isinstance(mv, Const):
                 return None
-            off = _signed(mv.value, 32) * 8
+            off = _signed(mv.value, 32) * 4         # (G13: a (lw) modifier steps in normal words)
             code = F(f, "ureg")
         addr = iv.value if F(f, "u") else (iv.value + off) & 0xFFFFFFFF
         if F(f, "d"):

@@ -106,8 +106,12 @@ MAIN_TAP_BYTES = 0x200
 MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 # the sample machines (v0.13, docs/sampler.md): code in L2 after PERC's span, voices and
 # scratch in L1 (Waverider's former loop room), the sample pool in DDR from 64 MB in
-SMP_L2_LOAD = PERC_L2_LOAD + PERC_L2_SPAN    # 0x200e4000 (v0.59; 0x200e3000 v0.24..v0.58; 0x200d4000 v0.17..v0.23, 0x200d0000 until v0.16)
-SMP_L2_SPAN = 0x6000                         # v0.28: 24 KB (the re-latch took the code past 19 KB; 20 KB v0.18..v0.27, 32 KB until v0.16)
+# stereo: the sample program is 27 KB with the L and R render (24 KB held it until v0.73), so it
+# moves below PERC, to 0x200b0000 (32 KB): L2 between the room proven on units (to 0x200b0000)
+# and PERC (from 0x200c0000, on units since v0.11), 64 KB clear of the stock image as _check_l2
+# asks. 0x200e4000..0x200ea000, where it was, is free. ON THE UNIT: the first build with code there.
+SMP_L2_LOAD = 0x200B0000                     # (PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v0.73)
+SMP_L2_SPAN = 0x8000                         # stereo: 32 KB (24 KB v0.28..v0.73)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
 PVMIX_ROOM = 0x600                           # its place: the last 1.5 KB of the sample machines' L2 span (v0.85: 1 KB before; the stepped preview)
 PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB
@@ -234,8 +238,11 @@ PVMIX_SITE_STOCK = bytes.fromhex("04181c003f9dfe5f00814d18c09f1c00da9f")
 #   its lines 4,096 words a block, silent meanwhile: 17 blocks, 11 ms).
 PLATE_L2_LOAD = SMP_TABLES_L2 + SMP_TABLES_BYTES        # 0x200ab000
 PLATE_SW = 0xB80000 + (PLATE_L2_LOAD - 0x20000000) // 2    # 0xbd5800
-PLATE_SAVE_L2 = 0x200AFF00                             # 29 words, to 0x200aff74
-PLATE_LINES_L2, PLATE_LINES_BYTES = 0x20098400, 0x4000   # to 0x2009c400
+# t9 (USB MULTI + stereo onto v0.94): the stereo R pass's code and data take 0x20098400..0x2009fd80 (their room since
+# v0.84-t7), where v0.91 had put the short lines. The lines move to right after the code's 256 bytes of NOPs, to
+# 0x200aff80, and the saved registers 128 bytes up, to 0x200afff4: all inside the room proven on units (to 0x200b0000)
+PLATE_SAVE_L2 = 0x200AFF80                             # 29 words, to 0x200afff4
+PLATE_LINES_L2, PLATE_LINES_BYTES = 0x200ABF80, 0x4000   # to 0x200aff80
 PLATE_WORDS_DM = (0x2E6C00, 0x2E6CC0)                  # 48 words (REGION's tail: PI_SCRATCH ends 0x2e6c00)
 PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), then the long lines
 PLATE_SITE_SW = 0xB8370C
@@ -324,7 +331,7 @@ def spans() -> list[tuple[str, int, bytes]]:
         ("the fast link's scratch and packet buffer (zeros; v0.16)", SMP_LINK_DM, bytes(0x500)),
         ("sample machines' decimators: 16 voices x 48 bytes (zeros; v0.18)", SMP_DEC_DM, bytes(16 * 48)),
         ("the recorder's GAIN: index, factor (zeros; v0.50)", REC_GAIN_DM, bytes(8)),
-        ("the stepped preview's words (zeros; v0.85)", REC_GAIN_DM + 16, bytes(20)),
+        ("the stepped preview's words and stereo's pvw (zeros; v0.85, t9)", REC_GAIN_DM + 16, bytes(24)),
         # v0.45: PING removed: ping.asm is the shared tail alone (still at PING_SW; every
         # machine of ours returns through it). PING's state span went with it; the stub pads
         # with zeros to REGION's end, so those bytes still load as zeros.
@@ -437,9 +444,62 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     # v0.91: the plate reverb's code and 256 bytes of NOPs (its saved registers, at the room's end, need no load:
     # it writes them before it reads them; the DSP's 1 MiB upload is the tighter limit)
     code = obj["plate"]
-    if PLATE_L2_LOAD < SMP_TABLES_L2 + SMP_TABLES_BYTES or PLATE_SAVE_L2 - PLATE_L2_LOAD - len(code) < 256:
+    if (PLATE_L2_LOAD < SMP_TABLES_L2 + SMP_TABLES_BYTES or PLATE_LINES_L2 - PLATE_L2_LOAD - len(code) < 256
+            or PLATE_LINES_L2 + PLATE_LINES_BYTES > PLATE_SAVE_L2 or PLATE_SAVE_L2 + 4 * 29 > 0x200B0000):
         raise DspError(f"plate.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
     out.append(("plate.asm (wr_plt), in L2 (v0.91)", PLATE_L2_LOAD, code + bytes(256)))
+    if _smp_types.STEREO:                       # stereo stage 3: the R pass's code and its data (zeros)
+        from ..sampler import stereo as ST
+        code = stereo_object()
+        room = ST.DATA_L2 - ST.CODE_L2
+        if room - len(code) < 64:
+            raise DspError(f"stereo.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
+        out.append(("stereo.asm (the R pass), in L2", ST.CODE_L2, code + bytes(room - len(code))))
+        out.append(("the R pass's state, blocks and saves, in L2 (zeros)", ST.DATA_L2, bytes(ST.DATA_BYTES)))
+        # t9: nothing of the plate's (code, lines, saves) inside the R pass's room
+        for lo, hi in ((PLATE_L2_LOAD, PLATE_L2_LOAD + len(obj["plate"]) + 256),
+                       (PLATE_LINES_L2, PLATE_LINES_L2 + PLATE_LINES_BYTES), (PLATE_SAVE_L2, PLATE_SAVE_L2 + 4 * 29)):
+            if lo < ST.DATA_L2 + ST.DATA_BYTES and ST.CODE_L2 < hi:
+                raise DspError(f"the plate's {lo:#x}..{hi:#x} overlaps the stereo R pass's room")
+    return out
+
+
+def stereo_object() -> bytes:
+    spec = _code()
+    return sharc_object.load_bytes(bytes.fromhex(spec["stereo"]["object_parcels_be"]))
+
+
+def stereo_jumps() -> list[tuple[int, bytes, bytes]]:
+    """(call site sw, the stock CJUMP there, ours): each of the chain's stage calls (ST.SITES),
+    pointed at its stage's wrapper in stereo.asm"""
+    from ..sampler import stereo as ST
+    spec = _code()
+    out = []
+    jumps = spec["stereo_jumps"]
+    if len(jumps) != len(ST.SITES) + 5:
+        raise DspError("the stereo jumps are not the stage calls, the four hooks and the comb's call")
+    for (site, k), j in zip(ST.SITES, jumps, strict=False):
+        target = ST.STAGES[k][1]
+        stock = sharc_object.load_bytes(bytes.fromhex(f"180400{target:06x}"))
+        ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
+        if int(j["at_sw"], 16) != site or len(ours) != len(stock):
+            raise DspError(f"the stereo jump for sw {site:#x} is not one CJUMP there")
+        out.append((site, stock, ours))
+    # stage 4: the sum hook displaces one 48-bit load (the hook performs it)
+    for (site, stock_hex), j in zip(((ST.MID_SITE, "010f804f0000"), (ST.SUM_PRE_SITE, "040f3a418e06"),
+                                     (ST.SUM_POST_SITE, "120f250068b7"), (ST.PAN_SITE, "221420000000")),
+                                    jumps[len(ST.SITES):len(ST.SITES) + 4], strict=True):
+        ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
+        if int(j["at_sw"], 16) != site or len(ours) != 6:
+            raise DspError(f"the stereo sum hook for sw {site:#x} is not one JUMP there")
+        out.append((site, bytes.fromhex(stock_hex), ours))
+    # v0.84-t7: the comb filters' call (sw 0x1c9c08) to their own wrapper
+    j = jumps[len(ST.SITES) + 4]
+    stock = sharc_object.load_bytes(bytes.fromhex(f"180400{ST.COMB_TARGET:06x}"))
+    ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
+    if int(j["at_sw"], 16) != ST.COMB_SITE or len(ours) != len(stock):
+        raise DspError(f"the stereo jump for sw {ST.COMB_SITE:#x} is not one CJUMP there")
+    out.append((ST.COMB_SITE, stock, ours))
     return out
 
 
@@ -655,6 +715,11 @@ def section7(stock: bytes) -> bytes:
     bootstream.write_span(out, sw_to_load(CALL_SITE_SW), obj["emark_jump"])
     bootstream.write_span(out, sw_to_load(PVMIX_SITE_SW), obj["pvmix_jump"])
     bootstream.write_span(out, l2_sw_to_load(PLATE_SITE_SW), obj["plate_jump"])    # v0.91: the plate reverb
+    if _smp_types.STEREO:                       # stereo stage 3: the chain's stage calls -> the R pass
+        for site, stock_call, ours in stereo_jumps():
+            if bootstream.read_span(stock, sw_to_load(site), len(stock_call)) != stock_call:
+                raise DspError(f"sw {site:#x} is not the stock stage call")
+            bootstream.write_span(out, sw_to_load(site), ours)
     result = bytes(out)
     walked = bootstream.walk(result)
     if not walked.complete or walked.stopped_at != len(result):

@@ -121,7 +121,9 @@ def _md_ui() -> tuple[int, bytes, str] | None:
     from ..waverider import pages
     if not md_rom.available():
         return None
-    return (pages.MDUI_LOAD, md_ui.blob(),
+    blob = md_ui.blob()
+    assert len(blob) <= pages.MDUI_SPAN, f"the MD graphics ({len(blob)} B) outgrew their {pages.MDUI_SPAN:#x}"
+    return (pages.MDUI_LOAD, blob,
             "the Machinedrum's knob, pointers, clip and fonts (read from your MD OS, v0.20)")
 
 

@@ -1,42 +1,42 @@
 // plate.asm -- the master plate reverb in the stock reverb core's place (docs/plate-reverb.md).
 // GENERATED from the model src/dnfw/plate/live.py (Dattorro's plate on the SHARC's arithmetic) for this
 // firmware's layout (dnfw.waverider.dsp PLATE_*): L1 words 0x2e6c00..0x2e6cc0, the short lines in L2 at
-// 0x20098400, the state and long lines in DDR at 0x82690000, the saved registers at 0x200aff00.
+// 0x200abf80 (t9: moved from 0x20098400, the stereo R pass's room; the saves from 0x200aff00, by hand), the state and long lines in DDR at 0x82690000, the saved registers at 0x200aff80.
 // Do not edit by hand: test/test_plate_program.py holds this program to the model bit for bit.
 
 .SECTION/PM seg_pmco;
 
 .GLOBAL wr_plt.;
 wr_plt.:
-      DM(0x200aff00) = R0;
-      DM(0x200aff04) = R1;
-      DM(0x200aff08) = R2;
-      DM(0x200aff0c) = R3;
-      DM(0x200aff10) = R4;
-      DM(0x200aff14) = R5;
-      DM(0x200aff18) = R6;
-      DM(0x200aff1c) = R7;
-      DM(0x200aff20) = R8;
-      DM(0x200aff24) = R9;
-      DM(0x200aff28) = R10;
-      DM(0x200aff2c) = R11;
-      DM(0x200aff30) = R12;
-      DM(0x200aff34) = R13;
-      DM(0x200aff38) = R14;
-      DM(0x200aff3c) = R15;
-      DM(0x200aff40) = I0;
-      DM(0x200aff44) = I1;
-      DM(0x200aff48) = I2;
-      DM(0x200aff4c) = I3;
-      DM(0x200aff50) = I4;
-      DM(0x200aff54) = I5;
-      DM(0x200aff58) = I12;
-      DM(0x200aff5c) = M0;
-      DM(0x200aff60) = M1;
-      DM(0x200aff64) = M2;
-      DM(0x200aff68) = M3;
-      DM(0x200aff6c) = M4;
-      DM(0x200aff70) = ASTAT;
+      DM(0x200aff80) = R0;
+      DM(0x200aff84) = R1;
+      DM(0x200aff88) = R2;
+      DM(0x200aff8c) = R3;
+      DM(0x200aff90) = R4;
+      DM(0x200aff94) = R5;
+      DM(0x200aff98) = R6;
+      DM(0x200aff9c) = R7;
+      DM(0x200affa0) = R8;
+      DM(0x200affa4) = R9;
+      DM(0x200affa8) = R10;
+      DM(0x200affac) = R11;
+      DM(0x200affb0) = R12;
+      DM(0x200affb4) = R13;
+      DM(0x200affb8) = R14;
+      DM(0x200affbc) = R15;
+      DM(0x200affc0) = I0;
+      DM(0x200affc4) = I1;
+      DM(0x200affc8) = I2;
+      DM(0x200affcc) = I3;
+      DM(0x200affd0) = I4;
+      DM(0x200affd4) = I5;
+      DM(0x200affd8) = I12;
+      DM(0x200affdc) = M0;
+      DM(0x200affe0) = M1;
+      DM(0x200affe4) = M2;
+      DM(0x200affe8) = M3;
+      DM(0x200affec) = M4;
+      DM(0x200afff0) = ASTAT;
       R0 = 0x2e6a50;
       I5 = R0;                          // the scratch's base + WIN words
       R0 = DM(-0x7d970000);
@@ -63,7 +63,7 @@ wr_plt_else_1.:
       R0 = DM(-0x7d96fffc);
       R0 = PASS R0;
       IF NE JUMP 0xbd58a5;                   // -> wr_plt_else_3.
-      R9 = 0x20098400;
+      R9 = 0x200abf80;
       I4 = R9;
       R5 = R5 - R5;                     // 0
       R10 = 0x1000;
@@ -382,7 +382,7 @@ wr_plt_else_23.:
       R9 = R15 - R10;
       R13 = 0x3ff;
       R9 = R9 AND R13;
-      R12 = 0x20098400;
+      R12 = 0x200abf80;
       R9 = R9 + R12;
       I1 = R9;
       R1 = DM(0, I1);
@@ -397,7 +397,7 @@ wr_plt_else_23.:
       R10 = 0x2b0;
       R9 = R15 - R10;
       R9 = R9 AND R13;
-      R12 = 0x20098800;
+      R12 = 0x200ac380;
       R9 = R9 + R12;
       I1 = R9;
       R1 = DM(0, I1);
@@ -414,7 +414,7 @@ wr_plt_else_23.:
       R9 = R15 - R10;
       R13 = 0xfff;
       R9 = R9 AND R13;
-      R12 = 0x20098c00;
+      R12 = 0x200ac780;
       R9 = R9 + R12;
       I1 = R9;
       R1 = DM(0, I1);
@@ -430,7 +430,7 @@ wr_plt_else_23.:
       R9 = R15 - R10;
       R13 = 0x7ff;
       R9 = R9 AND R13;
-      R12 = 0x20099c00;
+      R12 = 0x200ad780;
       R9 = R9 + R12;
       I1 = R9;
       R1 = DM(0, I1);
@@ -460,7 +460,7 @@ wr_plt_else_23.:
       R9 = R15 - R10;
       R13 = 0x1fff;
       R9 = R9 AND R13;
-      R12 = 0x2009a400;
+      R12 = 0x200adf80;
       R9 = R9 + R12;
       I1 = R9;
       R1 = DM(0, I1);
@@ -802,35 +802,35 @@ wr_plt_else_23.:
       DM(-0x7d96fff8) = R0;
 .GLOBAL wr_plt_fi_8.;
 wr_plt_fi_8.:
-      R0 = DM(0x200aff00);
-      R1 = DM(0x200aff04);
-      R2 = DM(0x200aff08);
-      R3 = DM(0x200aff0c);
-      R4 = DM(0x200aff10);
-      R5 = DM(0x200aff14);
-      R6 = DM(0x200aff18);
-      R7 = DM(0x200aff1c);
-      R8 = DM(0x200aff20);
-      R9 = DM(0x200aff24);
-      R10 = DM(0x200aff28);
-      R11 = DM(0x200aff2c);
-      R12 = DM(0x200aff30);
-      R13 = DM(0x200aff34);
-      R14 = DM(0x200aff38);
-      R15 = DM(0x200aff3c);
-      I0 = DM(0x200aff40);
-      I1 = DM(0x200aff44);
-      I2 = DM(0x200aff48);
-      I3 = DM(0x200aff4c);
-      I4 = DM(0x200aff50);
-      I5 = DM(0x200aff54);
-      I12 = DM(0x200aff58);
-      M0 = DM(0x200aff5c);
-      M1 = DM(0x200aff60);
-      M2 = DM(0x200aff64);
-      M3 = DM(0x200aff68);
-      M4 = DM(0x200aff6c);
-      ASTAT = DM(0x200aff70);
+      R0 = DM(0x200aff80);
+      R1 = DM(0x200aff84);
+      R2 = DM(0x200aff88);
+      R3 = DM(0x200aff8c);
+      R4 = DM(0x200aff90);
+      R5 = DM(0x200aff94);
+      R6 = DM(0x200aff98);
+      R7 = DM(0x200aff9c);
+      R8 = DM(0x200affa0);
+      R9 = DM(0x200affa4);
+      R10 = DM(0x200affa8);
+      R11 = DM(0x200affac);
+      R12 = DM(0x200affb0);
+      R13 = DM(0x200affb4);
+      R14 = DM(0x200affb8);
+      R15 = DM(0x200affbc);
+      I0 = DM(0x200affc0);
+      I1 = DM(0x200affc4);
+      I2 = DM(0x200affc8);
+      I3 = DM(0x200affcc);
+      I4 = DM(0x200affd0);
+      I5 = DM(0x200affd4);
+      I12 = DM(0x200affd8);
+      M0 = DM(0x200affdc);
+      M1 = DM(0x200affe0);
+      M2 = DM(0x200affe4);
+      M3 = DM(0x200affe8);
+      M4 = DM(0x200affec);
+      ASTAT = DM(0x200afff0);
       JUMP 0xb83715;                    // the FX function, after the stock core's call
 .GLOBAL wr_plt_sub_o_exp2.;
 wr_plt_sub_o_exp2.:

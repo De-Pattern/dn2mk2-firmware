@@ -35,8 +35,35 @@ class StereoTracer(m4.ChainTracer):
         self.writes = collections.OrderedDict()   # pc -> [count, first call index, words]
         self.snap = None
 
+    n_all = 0
+    runs = None
+    run_at = None
+    pprev = None
+    c_at = None
+    ccost = []
+
     def pre(self, runner, insn):
         if self.active:
+            self.n_all += 1
+            pc = runner.state.pc_sw
+            if self.runs is None:
+                self.runs = []
+            # each run of the chain: from its entry until control is back next to the call
+            # site (the return lands 1..3 past it: plain or delayed call)
+            if pc == CHAIN and self.run_at is None and self.pprev is not None:
+                self.run_at = (self.n_all, self.pprev)
+            elif self.run_at is not None and 1 <= pc - self.run_at[1] <= 3:
+                self.runs.append(self.n_all - self.run_at[0])
+                self.run_at = None
+            if self.run_at is not None:            # the calls the chain's body makes, each timed
+                inb = 0x1C8EF1 <= pc < 0x1C9C5D
+                pin = self.pprev is not None and 0x1C8EF1 <= self.pprev < 0x1C9C5D
+                if pin and not inb and self.c_at is None:
+                    self.c_at = (self.n_all, pc)
+                elif inb and not pin and self.c_at is not None:
+                    self.ccost.append((hex(self.c_at[1]), self.n_all - self.c_at[0]))
+                    self.c_at = None
+            self.pprev = pc
             st = runner.state
             now = [m4.m2.word(st, base + 4 * k) for base in WATCH for k in (0, 5, 32, 37)]
             if self.snap is not None and now != self.snap and self.last_pc is not None:
@@ -88,6 +115,13 @@ def main() -> int:
             m4.fixups = lambda hooks=None: base_fix({**(hooks or {}), CHAIN: zero})
         on = m4.run_blocks(init, a.blocks, frame, type5=prep, tracer=tr, trace_block=a.blocks - 1)
         print("ok", on["ok"], on.get("halt"))
+        print(f"cost: traced block {tr.n_all:,} instructions; the chain's runs {tr.runs} "
+              f"(open at the end: {tr.run_at is not None})")
+        tot = collections.Counter()
+        for t, n in tr.ccost:
+            tot[t] += n
+        body = (tr.runs[0] if tr.runs else 0) - sum(tot.values())
+        print(f"  the body's own {body:,}; its calls: " + ", ".join(f"{t} {n:,}" for t, n in tot.most_common()))
         print("calls out of 0x1c8ef1 that touch track 0's mono buffer:")
         for i, c in enumerate(tr.calls):
             print(f"  {i:2d} {c['from']} -> {c['target']}  R4 {c['R4']}  peak {c['peak_in']:.4f} -> {c['peak_out']:.4f}")

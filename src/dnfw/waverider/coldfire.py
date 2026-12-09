@@ -450,6 +450,19 @@ JUMP_ISR_SITES = (                       # (site, stock bytes, its symbol, the i
 )
 JUMP_KEY_SLOT = 0x402008CC               # the PTN view's key handler, in its vtable
 JUMP_KEY_STOCK = 0x400FA6BE
+# USB MULTI/MIDI's sites on stock 1.11 (docs/usb-multi.md): (va, stock bytes, jsr|jmp|bytes, symbol or new bytes, why)
+UM_SITES = (
+    (0x400040E6, "203c40380000", "jsr", "um_dqh", "mode 5's endpoints: EP 0x83 IN's dQH word (56 or 882 bytes)"),
+    (0x40027772, "4eb940003d00", "jsr", "um_send", "the block handler, USB AUDIO mode: the stereo sender, or the 42"),
+    (0x400279D4, "4eb940003d00", "jsr", "um_mute", "the block handler's silent path: the same"),
+    (0x4000655E, "4eb940003b32", "jsr", "um_start", "SET_INTERFACE: the stream's start, the stock's or ours"),
+    (0x40006880, "10bc0022f4684e75", "jmp", "um_desc", "the descriptors' run-time values: the stock's last write, then mode 5's"),
+    (0x400CF0C8, "6606", "bytes", "6e06", "the start-up's USB mode: bne -> bgt, so a saved 3 starts mode 5"),
+    (0x40104F40, "205242a72f06", "jsr", "um_menu_hook", "the USB CFG menu: a fourth item, USB MULTI/MIDI"),
+    (0x40104A74, "4eb9400bb634", "jsr", "um_cfg_get", "USB AUDIO/MIDI's check box: 0-3, so a 3 does not tick it"),
+    (0x40104B22, "4ef940006c16", "jmp", "um_mode_set", "USB AUDIO/MIDI's choice: USB restarted when only the descriptors change"),
+)
+
 JUMP_GUARDS = (                          # what the shims jump back to and rely on
     (0x400DA40C, "7c027b01bc85", "jmp_tick resumes: moveq #2,%d6 ; mvs.b %d1,%d5 ; cmp.l %d5,%d6"),
     (0x400DA416, "227942c5aac0", "the queue's path: movea.l 0x42c5aac0,%a1"),
@@ -896,9 +909,24 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
                  "smp_er_retries", "smp_er_waits", "smp_er_resume",   # v0.41
                  # v0.40: the slice menus' wait, LINKED points, the playhead's redraw (gate: slice, samplist)
                  "slc_pop", "slc_poll", "slc_stock_asked", "slc_fails", "slc_linked", "smp_norm_state",
-                 "smp_pl_quiesce", "smp_analysis_slot", "smp_slot_frames", "wr_draws", "smp_pos_in", "smp_playhead",
+                 "smp_pl_quiesce", "smp_analysis_slot", "smp_slot_frames", "smp_slot_fmt", "wr_draws", "smp_pos_in", "smp_playhead",
                  # v0.40: folders inside folders
                  "smp_lib_fpar", "smp_fb_titletext", "smp_fb_delete"):   # the sample link's state (v0.15)
+        layout[name] = csyms[name]
+    # USB MULTI/MIDI (owner, 2026-12-04: "multi track out over usb"): a fourth USB CONFIG choice that
+    # sends all 42 DSP channels as a class-compliant USB Audio 2.0 device (csrc/usbmulti, ported to 1.11
+    # from naturarum's usb-multi 0.4, GPL-2.0-or-later; docs/usb-multi.md). Nine sites, each falling back to
+    # the stock code unless the choice is on; USB MIDI and OVERBRIDGE are untouched
+    for va, stock, kind, sym, what in UM_SITES:
+        st = bytes.fromhex(stock)
+        if kind == "bytes":
+            edit(va, bytes.fromhex(sym), what, st)
+        else:
+            op = "4eb9" if kind == "jsr" else "4ef9"
+            new = bytes.fromhex(op) + _long(csyms[sym])
+            edit(va, new + bytes(len(st) - len(new)).replace(b"\0\0", bytes.fromhex("4e71")) if len(st) > len(new) else new,
+                 what, st)
+    for name in ("um_on",):
         layout[name] = csyms[name]
     # v0.45: PING removed (owner, 2026-11-08): its chunk (the FLTR list's 'Ping', the filter
     # names, the LOAD bound, slot_to_id, the descriptor, the curve) is no longer composed, so

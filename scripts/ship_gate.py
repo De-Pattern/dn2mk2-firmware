@@ -185,7 +185,8 @@ TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py",
          "test/test_gate_cache_foreign.py",                 # v0.48: the cache's cross-worktree guard and its control
          "test/test_slides.py",
          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
-         "test/test_apopt.py", "test/test_banks.py"]        # v0.65: the optimal packer; banks B..D on the DSP's model
+         "test/test_apopt.py", "test/test_banks.py",        # v0.65: the optimal packer; banks B..D on the DSP's model
+         "test/test_usbmulti.py"]                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
@@ -215,6 +216,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("recorder", "recorder screen (ColdFire)"),
        ("mnmpages", "Monomachine pages and detents (ColdFire)"),
        ("playdet", "PLAY two detents a choice (ColdFire)"),
+       ("stfmt", "stereo format 2 (ColdFire)"),
        ("question", "stock questions and held keys (ColdFire)"),
        ("dialogs", "nothing of ours over a stock dialog (ColdFire)"),
        ("popup", "stock's pop-up over our pages (ColdFire)"),
@@ -256,6 +258,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("flexlag", "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
+       ("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -827,6 +830,8 @@ def main() -> int:
             scen = ("save", "fast", "dead", "high", "lowram") if "smp_ram" in lay else ("save", "fast", "dead")
             if "smp_slices_set" in lay:
                 scen += ("slices",)             # v0.23: the slice editor's reading and saving
+            if "smp_slot_fmt" in lay and "smp_frames_read" in lay:
+                scen += ("stereo",)             # stereo: a format-2 sample's power-on load, SLICE's read, the editor's frames
             if "smp_lib_state" in lay:
                 scen += ("lib",)                # v0.31: the +Drive's library, bounded to its region
             if "smp_heads" in lay:
@@ -863,7 +868,7 @@ def main() -> int:
 
             def l16_body(tdir):
                 rc, out = run("link16", l16_cmd, logs, env=EMU_ENV, trace=tdir)
-                oks = re.findall(r"link16 (save|fast|dead|high|lowram|slices|lib|live|nest|recstore|norm): .*\"ok\": (true|false)", out)
+                oks = re.findall(r"link16 (save|fast|dead|high|lowram|slices|stereo|lib|live|nest|recstore|norm): .*\"ok\": (true|false)", out)
                 good = rc == 0 and len(oks) == len(scen) and all(v == "true" for _, v in oks)
                 return good, ("save, fast (a lost packet resent); every byte loaded and saved; the frame's routing words stock's in "
                               "every period; v0.22: the RAM check first, past 128 MB loaded only when it "
@@ -879,6 +884,9 @@ def main() -> int:
                                  "its name, the slot marked as that sample, a power cut after any pass leaves no entry or "
                                  "all of it, a slot changed mid-copy stops it, no room writes nothing (recstore)"
                                  if "recstore" in scen else "")
+                              + ("; stereo: a stereo sample beside a mono one loads at power-on, every byte and its "
+                                 "format; SLICE's read finds its hits on either side; the editor's frames are "
+                                 "(L + R) / 2 (stereo)" if "stereo" in scen else "")
                               + ("; v0.41: takes at 4,000, 32,000 and 10 (-70 dBFS) normalised to full scale, every frame "
                                  "exact, none clipped; an all-zero take stays zero (norm)" if "norm" in scen else "")
                               if good else out[-800:])
@@ -2033,6 +2041,44 @@ def main() -> int:
             later("playdet", "PLAY two detents a choice (ColdFire)", "PLAY two detents a choice (ColdFire)",
                   [pd_cmd, sorted(EMU_ENV.items())], pd_body)
 
+            # 6h3. stereo, stage 1 (docs/stereo-assessment.md, "The build, in order"): format 2,
+            # int16 L R a frame. A directory of three slots: 0 stereo (format 2), 1 mono (format 1),
+            # 2 empty. smp_slot_fmt reads 2, 1, 0 (the browser's ST); TRIM keeps frames [100, 4000)
+            # of each: the stereo entry moves 400 bytes (4 a frame), the mono one 200 as before;
+            # frames 3900 both. (A build without stereo moves both 200: its negative control.)
+            if "smp_slot_fmt" in lay and "smp_trim" in lay:
+                from dnfw.sampler import machines as SMs    # noqa: PLC0415
+                Ms = SMs.MIRROR
+                ds = bytearray(0x10)
+                struct.pack_into("<II", ds, 0, SMs.POOL_MAGIC, 3)
+                a0, a1 = 0x84001000, 0x84005000
+                ent = struct.pack("<IIfI", a0, 4096, 1.0, SMs.FMT_I16S) + struct.pack("<IIfI", a1, 4096, 1.0, SMs.FMT_I16)
+                sst = ["wait:2", f"poke:{Ms:#x}:{ds[:8].hex()}{ent.hex()}" + "00" * 16,
+                       f"poke:{lay['smp_dir_ok']:#x}:00000001", "wait:2"]
+                sst += [f"call:{lay['smp_slot_fmt']:#x}:{k}" for k in (0, 1, 2)]
+                sst += [f"call:{lay['smp_trim']:#x}:{k}:100:4000" for k in (0, 1)]
+                sst += [f"mem:{Ms + 8:#x}:32"]
+                sjs = work / "stfmt.json"
+                sf_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                          "--snapshot", snap, "--steps", ",".join(sst), "--png-dir", work / "stfmt", "--json", sjs]
+
+                def sf_body(tdir):
+                    rc, out = run("stereo format", sf_cmd, logs, env=EMU_ENV, trace=tdir)
+                    if rc != 0 or not sjs.exists():
+                        return False, out[-800:]
+                    res = json.loads(sjs.read_text())
+                    d0 = [c["d0"] for c in res["direct_calls"]]
+                    e = bytes.fromhex(res["memory"][f"{Ms + 8:#x}"])
+                    (b0, f0), (b1, f1) = struct.unpack_from("<II", e, 0), struct.unpack_from("<II", e, 16)
+                    facts = {"formats 2, 1, 0": d0[:3] == [2, 1, 0], "both trims taken": d0[3:] == [0, 0],
+                             "stereo moves 4 a frame": (b0, f0) == (a0 + 400, 3900),
+                             "mono moves 2 a frame": (b1, f1) == (a1 + 200, 3900)}
+                    good = all(facts.values())
+                    return good, ("format 2 read as stereo; TRIM moves a stereo slot 4 bytes a frame, a mono one 2"
+                                  if good else f"{facts} d0 {d0} entries {b0:#x}/{f0} {b1:#x}/{f1}")
+                later("stfmt", "stereo format 2 (ColdFire)", "stereo format 2 (ColdFire)",
+                      [sf_cmd, sorted(EMU_ENV.items())], sf_body)
+
         # 6j. v0.30: a stock question's keys are stock's (a user's report: on a sample track, the
         # OS update's "UPGRADE OS NOW?" answered by our page; v0.29's save question), and a YES
         # with another key held (TRIG + YES) is stock's. On a GRID track's page: TRIG 1 held,
@@ -2643,17 +2689,27 @@ def main() -> int:
                   "--png-dir", work / "machines", "--json", ms_js]
         MB_ENV = {**EMU_ENV, "DT2_SYX": str(pathlib.Path(a.stock).resolve())}
 
+        # 2026-12-05 (QA-REPLY-usbmulti-boot-crash): with USB MULTI/MIDI built in, the power-on runs
+        # again with USB CONFIG saved as 3 (its own choice), so um_apply(1), mode 5 from a saved 3
+        # and the ticked menu item are booted too
+        mb3_cmd = ([*mb_cmd[:-4], "--out", work / "machines-boot-usb3.snap", "--json", work / "machines-boot-usb3.json",
+                    "--usbcfg", "3"] if "um_on" in lay else None)
+
         def mb_body(tdir):
             rc, out = run("machines: power-on", mb_cmd, logs, env=MB_ENV, trace=tdir)
             if rc != 0 or "machine boot: PASS" not in out:
                 return False, out[-800:]
+            if mb3_cmd is not None:
+                rc, out = run("machines: power-on, USB CONFIG 3", mb3_cmd, logs, env=MB_ENV, trace=tdir)
+                if rc != 0 or "machine boot: PASS" not in out:
+                    return False, "USB CONFIG 3: " + out[-800:]
             rc, out = run("machines: MACHINE SEL", ms_cmd, logs, env=MB_ENV, trace=tdir)
             good = rc == 0 and "machine sweep: PASS" in out
             return good, (f"a power-on with types {mb_types} on the tracks, each track of ours drawn, and all "
                           f"{len(_cfm.LIST_NEW)} rows of MACHINE SEL's own list picked: no read below 0x40000000 "
                           "by our code, no EXCEPTION" if good else out[-800:])
         later("machines", "every machine through MACHINE SEL's own list; a power-on with ours on the tracks (ColdFire)",
-              "every machine, MACHINE SEL's own list (ColdFire)", [mb_cmd, ms_cmd, sorted(MB_ENV.items())], mb_body)
+              "every machine, MACHINE SEL's own list (ColdFire)", [mb_cmd, mb3_cmd, ms_cmd, sorted(MB_ENV.items())], mb_body)
 
         # 6q. v0.33: the sample pages driven at random (scripts/emu_fuzz_ui.py: SAMP turns,
         # the list, the browser and its menu, page and [TRIG] keys, MACHINE SEL, the machine
@@ -3648,6 +3704,34 @@ def main() -> int:
             later("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)",
                   "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)",
                   [mu_cmd, sorted(EMU_ENV.items())], mu_body)
+
+        # stereo test builds (docs/stereo-assessment.md, "Field reports on v0.54-t1"): a stereo note
+        # (format 2) from the power-on load on, as the first note after boot, then the same note made
+        # mono from its L channel, then from its R: track 1's buffer after the sum and the stereo hook
+        # is the L run's in its L half, bit for bit, and the R run's in its R half to float rounding;
+        # no NaN anywhere (scripts/emu_coupled_stereo.py; v0.54-t1, its negative control, fails 3)
+        if "smp_slot_fmt" in lay:
+            sr_js = {pl: work / f"stroute_{pl}.json" for pl in ("stereo", "L", "R")}
+            sr_cmds = [[a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--build", a.build, "--stock", a.stock,
+                        "--snapshot", snap, "--pool", pl, "--json", sr_js[pl]] for pl in ("stereo", "L", "R")]
+            sr_cmp = [a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--compare",
+                      sr_js["stereo"], sr_js["L"], sr_js["R"]]
+
+            def sr_body(tdir):
+                for pl, cmd in zip(("stereo", "L", "R"), sr_cmds):
+                    rc, out = run(f"stroute {pl} coupled", cmd, logs, env=EMU_ENV, trace=tdir)
+                    if not sr_js[pl].exists():
+                        return False, out[-900:]
+                rc, out = run("stroute compare", sr_cmp, logs, env=EMU_ENV, trace=tdir)
+                last = out.strip().splitlines()[-1] if out.strip() else ""
+                if rc != 0 or not last.startswith("PASS"):
+                    return False, out[-900:]
+                l3 = next((ln for ln in out.splitlines() if "  ok    3." in ln), "")
+                return True, ("on the ColdFire and the DSP together: a stereo note from the power-on load, against "
+                              "the same note made mono from each channel: " + l3.split(" -- ", 1)[-1])
+            later("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)",
+                  "stereo: a stereo note is its L and R halves, on both processors (coupled)",
+                  [*sr_cmds, sr_cmp, sorted(EMU_ENV.items())], sr_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,
