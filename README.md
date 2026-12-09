@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
 | v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
 | v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
 | v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
@@ -132,6 +133,33 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.93 — ROOM (room for new features, two more safety checks)
+
+`DN2mod_v0.93_ROOM_OS1.11.syx` (on `builds` under `v0.93-ROOM/`)
+sha256 `26ba82906a48dced2b0d99cfdced1f8d7b5f2a1390b7f24155804186b2d43b34`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; slides gains a power-on-garbage check with its
+control; every emulator step now traps a bad free; the UI fuzz maps the pool's mirror RAM whole, as the other
+emulator steps do). Source: commit `96f49454` (branch `heaptrap`).
+
+**What changes** (v0.92 underneath; nothing you can hear changes):
+- **Room for new features.** The page code was down to its last 1,440 bytes. The parameter slides' working
+  memory (11.5 KB) moved to spare RAM, so 13,056 bytes are free for what comes next.
+- **Two more safety checks in every gate run**, against the kind of crash the USB MULTI test build hit at power-on:
+  every emulator step stops on a bad free of memory, and no routine the mod calls is treated as returning a
+  pointer where it returns a number.
+
+**Tests**
+1. The regression check above (it covers everything this version touches).
+2. Parameter slides: a slide trig on an FM Tone track and on a sample track glides as on v0.92, also right after
+   power-on, before anything else is played.
+3. Power off and on a few times: every boot is clean and the first slides after it behave.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.92.
 
 ## v0.92 — POOL (POOL FULL in a new project, fixed)
 
