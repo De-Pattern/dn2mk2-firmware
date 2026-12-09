@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.94 | 2026-12-09 | **FadeIn** (a PERC voice left out for a block by the frame guard fades back in on its next block instead of starting with a click; a note struck there keeps its attack) | `builds/v0.94-FADEIN/` | yes |
 | v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
 | v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
 | v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
@@ -133,6 +134,31 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.94 — FADEIN (a PERC voice left out comes back without a click)
+
+`DN2mod_v0.94_FADEIN_OS1.11.syx` (on `builds` under `v0.94-FADEIN/`)
+sha256 `32fa19c59cc47cbb196592433530980be3b524d264b5fb243407a4d5aa10a968`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; the SHARC runner's guard step gains the fade-in
+check: blocks 4 and 6 of the ALT case are the model's block faded in, exactly, block 2 untouched; its control, v0.93's
+DSP code, fails it). Source: commit `0a91cbfe` (branch `v094`).
+
+**What changes** (v0.93 underneath):
+- Since v0.91 a PERC voice the frame guard leaves out for a block fades out instead of cutting. Now, when it plays
+  again on its next block and no note was struck there, its first block **fades in** (sample j x (j + 1) / 32),
+  so it comes back from silence without a step. A note struck on that block keeps its attack as it is.
+
+**Tests**
+1. A busy pattern (several PERC tracks, FM tracks, the reverb): fewer clicks on PERC voices when the CPU is high,
+   and no new ones.
+2. A single PERC track alone: as on v0.93.
+3. The regression check above.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.93.
 
 ## v0.93 — ROOM (room for new features, two more safety checks)
 
