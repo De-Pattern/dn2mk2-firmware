@@ -74,9 +74,13 @@ class Mem:
 
 
 class Prog:
-    def __init__(self, mode: str = "emit", mem: Mem | None = None, prefix: str = "pk"):
+    def __init__(self, mode: str = "emit", mem: Mem | None = None, prefix: str = "pk", fast: bool = False):
         assert mode in ("emit", "run")
         self.mode, self.mem = mode, mem or Mem()
+        # v0.95 (after kittito's v0.649 speed-ups, his MnM FX fork): a loop's count steps down with the
+        # ALU's decrement, Rn = Rn - 1, one instruction, instead of R<one> = 1; Rn = Rn - R<one>. PERC's
+        # and the sampler's programs only; the effects programs keep their bytes
+        self.fast = fast
         self.lines: list[str] = []
         self.r = [0] * 16                 # R0..R15 (F aliases R)
         self.i = [0] * 8                  # I0..I7 (byte addresses)
@@ -256,6 +260,20 @@ class Prog:
         if self.run:
             self.setR(d, s32(self.r[a]) * s32(self.r[b]))
 
+    def dec(self, d: int, note: str = "") -> None:
+        """v0.95: Rd = Rd - 1 (the ALU's decrement; the flags as a subtract's). R12 untouched."""
+        self.e(f"R{d} = R{d} - 1;", note)
+        if self.run:
+            self.setR(d, self.r[d] - 1)
+
+    def _step_down(self, reg: int, one: int) -> None:
+        """a loop's count, one less: Rreg = Rreg - 1 when FAST; else Rone = 1, Rreg = Rreg - Rone"""
+        if self.fast:
+            self.dec(reg)
+        else:
+            self.iconst(one, 1)
+            self.iop(reg, reg, "-", one)
+
     def ipass(self, d: int, a: int, note: str = "") -> None:
         self.e(f"R{d} = PASS R{a};", note)
         if self.run:
@@ -397,16 +415,14 @@ class Prog:
             while True:
                 body()
                 self.ld(0, counter)
-                self.iconst(one, 1)
-                self.iop(0, 0, "-", one)
+                self._step_down(0, one)
                 self.st(counter, 0)
                 if self.r[0] == 0:
                     break
             return
         body()
         self.ld(0, counter)
-        self.iconst(one, 1)
-        self.iop(0, 0, "-", one)
+        self._step_down(0, one)
         self.st(counter, 0)
         self.jump("NE", top)
 
@@ -425,14 +441,12 @@ class Prog:
                 before = self.r[counter]
                 body()
                 assert self.r[counter] == before, f"loop_r: the body changed its count R{counter}"
-                self.iconst(one, 1)
-                self.iop(counter, counter, "-", one)
+                self._step_down(counter, one)
                 if self.r[counter] == 0:
                     break
             return
         body()
-        self.iconst(one, 1)
-        self.iop(counter, counter, "-", one)
+        self._step_down(counter, one)
         self.jump("NE", top)
 
     # -- leaf subroutines ---------------------------------------------------------------
