@@ -34,6 +34,11 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
+| v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
+| v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
+| v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
+| v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
 | v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
 | v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
 | v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
@@ -128,6 +133,184 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.93 — ROOM (room for new features, two more safety checks)
+
+`DN2mod_v0.93_ROOM_OS1.11.syx` (on `builds` under `v0.93-ROOM/`)
+sha256 `26ba82906a48dced2b0d99cfdced1f8d7b5f2a1390b7f24155804186b2d43b34`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; slides gains a power-on-garbage check with its
+control; every emulator step now traps a bad free; the UI fuzz maps the pool's mirror RAM whole, as the other
+emulator steps do). Source: commit `96f49454` (branch `heaptrap`).
+
+**What changes** (v0.92 underneath; nothing you can hear changes):
+- **Room for new features.** The page code was down to its last 1,440 bytes. The parameter slides' working
+  memory (11.5 KB) moved to spare RAM, so 13,056 bytes are free for what comes next.
+- **Two more safety checks in every gate run**, against the kind of crash the USB MULTI test build hit at power-on:
+  every emulator step stops on a bad free of memory, and no routine the mod calls is treated as returning a
+  pointer where it returns a number.
+
+**Tests**
+1. The regression check above (it covers everything this version touches).
+2. Parameter slides: a slide trig on an FM Tone track and on a sample track glides as on v0.92, also right after
+   power-on, before anything else is played.
+3. Power off and on a few times: every boot is clean and the first slides after it behave.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.92.
+
+## v0.92 — POOL (POOL FULL in a new project, fixed)
+
+`DN2mod_v0.92_POOL_OS1.11.syx` (on `builds` under `v0.92-POOL/`)
+sha256 `c7934bcb5d8eec2a96edc30ea4d68693af6eacae9205e3d7135733649794e189`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; pools gains 14a, another project's library
+samples over the whole pool give room only when the library holds their copy, with three controls; 14b, a project's
+sample whose room was taken comes back from the library at a new address, byte for byte, and plays; 14c, one bad
+read of a slot is read again, not marked, not moved). Source: commit `7faf9e1b` (branch `pool-room`).
+
+**Fix** (v0.91 underneath; everything else as v0.91):
+- **POOL FULL from LOAD TO PROJECT in a new, empty project.** The sample pool (the memory your projects' samples
+  play from) is shared by all projects, and every project that ever loaded samples kept its share of it for good,
+  deleted projects too. After enough projects, nothing was left for anyone. Now, **only when the pool is
+  otherwise full**, a load may use room held by another project's samples, and only samples the +Drive library
+  still holds a copy of. Recordings, samples with no library copy, and slice tables keep their room.
+- **Nothing is lost.** When you open that other project again, each sample whose room was used is found changed,
+  and it **comes back from the +Drive library** by itself: the title bar says **SAMPLES COMING BACK** while it
+  does. Until it is back the slot is silent, never another project's sound.
+- Every slot is **read twice** before it counts as changed, so one bad read never moves a sample.
+
+**Tests**
+1. The tester's case: in a new project, LOAD TO PROJECT a few samples from the +Drive library: they load (no
+   POOL FULL), unless this project alone has filled the pool.
+2. Open an older project whose samples you have not touched: everything plays as before.
+3. Fill the pool from one project, then open an older project that used library samples: SAMPLES COMING BACK
+   shows, and its samples play again after a moment.
+4. A sample deleted from the +Drive library since: its slot shows as not loaded; the other slots play.
+5. Recordings (the RECORDER's takes) are never given away: they play as before in their own project.
+6. Power off and on in the middle of SAMPLES COMING BACK: the project loads, and the rest come back.
+
+**Not proven by the gate**
+- Everything on hardware: the pool's give-back and the samples' return are proven in the emulators.
+
+**Known issues**
+- A sample that is no longer in the +Drive library cannot come back once its room was used. Keep the samples
+  your projects use in the library.
+- Everything listed for v0.91.
+
+## v0.91 — PLATE (a plate reverb, and fewer voices left out)
+
+`DN2mod_v0.91_PLATE_OS1.11.syx` (on `builds` under `v0.91-PLATE/`)
+sha256 `0b29d001233699e022e1fe7dd6bf789ac1938158aa37446be0f3769e170d8437`
+Gate: CLEARED TO FLASH, 2026-12-08 on the laptop runner (every step, incl. the SHARC runner's new plate step: the
+plate bit-exact to its model every block, silence in gives silence out, a negative control, its cost beside the
+stock core's; and the guard's fade and third-strike cases). Source: commit `b8931fdd` (branch `perc-fade`).
+
+**New** (v0.90 underneath; everything else as v0.90):
+- **A plate reverb.** The master reverb's core is now Dattorro's plate, in stereo. The REVERB page, the sends,
+  the input filters, MIX VOL and the routing are stock's. PRE is the pre-delay (0 to 0.3 s); DEC the decay, from
+  a short room to a long plate (DEC 64 about 4 s, 96 about 12 s, 127 about 32 s); FREQ and GAIN a high shelf in
+  the tank (FREQ its corner, GAIN how much of the highs stays). **Every saved project's reverb sounds
+  different**: the stock reverb is gone. It costs the DSP about a third less than the stock core did.
+- **Fewer sample voices left out.** The DSP guard reserved far more time for each sample voice than it
+  needs (its last cost x 1.5, never under 60,000 cycles); it now reserves its last cost x 1.25 while it rings, and
+  x 1.5 (at least 30,000) only on the block it is struck, so busy projects keep more voices.
+- **A PERC voice left out fades** (PERC is the Machinedrum; the Monomachine machines run the same way). When the
+  DSP has no time for a PERC voice in a block, the voice now ramps down from where it was instead of stopping
+  dead, and it is only stolen (rested until its next note) at its third miss in a note, not its second. A miss
+  is forgiven after 64 blocks (43 ms) in a row without one.
+
+**Tests**
+1. A project with reverb sends: the reverb is a plate. Turn DEC from low to high: a short room up to a long tail.
+2. PRE adds a gap before the tail; FREQ and GAIN darken or brighten the tail.
+3. Turn the reverb send off mid-tail and back: no click, no stuck tail.
+4. Power-on: the first notes play with no reverb burst or noise.
+5. A busy project (sample tracks playing chords, PERC tracks, Monomachine): fewer dropped notes than on v0.90; a
+   PERC hit that is cut short fades out rather than clicking.
+6. A long PERC note (a long decay) on a busy project keeps sounding through a short busy moment.
+
+**Not proven by the gate**
+- Everything on hardware: the plate's sound and cost, and the guard's reserve, are proven in the emulators.
+
+**Known issues**
+- POOL FULL from LOAD TO PROJECT in a new project: fixed in v0.92.
+- Everything listed for v0.90.
+
+## v0.90 — SLICES (the slice keys in order, and v0.89 IDLE)
+
+`DN2mod_v0.90_SLICES_OS1.11.syx` (on `builds` under `v0.90-SLICES/`)
+sha256 `716dbaa7d9de214606c0d2692480a8057c7b3d5c6c87a07b54f511e88a8c1370`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step, incl. the new slices-fold: the KeyboardView's
+notes called in the emulator for GRID 4 to 64 and SLICE 5, 7 and 40 slices across octaves, and seven controls
+against stock's own notes, byte for byte). Source: commit `babbac68` (branch `slices-fold`).
+
+**New** (v0.88 underneath; everything else as v0.88):
+- **The slice keys in order.** On a SLICE track with slices, or a GRID track, with SLCE at NOTE, and KEYBOARD set
+  to **MODE FOLDED, SCALE CHROMATIC, ROOT C**: [TRIG] 1 to 16 play slices 1 to 16. Each KEYBOARD octave above
+  the middle one plays the next 16 (octave +1: slices 17 to 32, and so on). Keys past the last slice are silent.
+  In every other KEYBOARD setting, and on every other track, the keys play exactly the notes they did before.
+- **v0.89 IDLE** (never released on its own): the DSP's fixed cost each block, with nothing playing, is down
+  from 14,534 to 11,413 instructions (the TDM link and the recorder's input loop made leaner), which leaves more
+  room for voices. The slice editor's D now names its mode: PREVIEW ONCE or LOOPS.
+
+**Tests**
+1. A GRID track (GRID 16), SLCE at NOTE, KEYBOARD folded, chromatic, root C: [TRIG] 1 to 16 play slices 1 to 16
+   in order.
+2. GRID 64: octave up one, [TRIG] 1 plays slice 17; up three, [TRIG] 16 plays slice 64.
+3. A SLICE track with 7 slices: keys 1 to 7 play them; keys 8 to 16 are silent.
+4. Change SCALE, ROOT or MODE, or set SLCE to a slice: the keys play as they did on v0.88.
+5. The slice editor: D shows PREVIEW ONCE or LOOPS.
+6. A busy project (PERC, Monomachine, sample tracks, chords) plays as on v0.88, or with fewer dropped voices.
+
+**Not proven by the gate**
+- Everything on hardware: the key rule and the idle overhead are proven in the emulators.
+
+**Known issues**
+- There is no readout of which slices a page holds yet.
+- The trig LEDs show the stock keyboard's layout, not the slices.
+- Keys while KEYBOARD's octave is below the middle are silent under this rule.
+- POOL FULL from LOAD TO PROJECT in a new project (a tester's report): the shared sample pool's room is held by
+  other projects' samples, deleted projects' too. Load into the project's slots directly until the fix.
+- Everything listed for v0.88.
+
+## v0.88 — RECFIX (the recorder's space belongs to the open project)
+
+`DN2mod_v0.88_RECFIX_OS1.11.syx` (on `builds` under `v0.88-RECFIX/`)
+sha256 `33bab081d8c3476dcabf01efbfa65e02ca1bb914aed6960dd95ac81a610c877a`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step; pools gains fact 13: another project's
+take over the whole recordings' area holds none of the room in this one). Source: commit `1f98feea` (branch
+`recfix`).
+
+**Fix** (v0.87 underneath; everything else as v0.87):
+- **The RECORDER said NO ROOM / UNLOAD ONE in an empty, new project**, and nothing could be recorded. The
+  recordings' space (about 31 MB, five and a half minutes) was shared by every project, and the takes of
+  older, deleted or cleared projects still held their part of it. After enough projects with takes, no gap
+  was left. Now **the space is the open project's alone**: a new project always starts with all of it free.
+- A project you load again finds its own takes as it left them, as long as no other project has recorded
+  over them since. A take that was recorded over is held **silent** (it shows as not loaded), never played
+  as another project's audio. A load deletes nothing.
+- **NO ROOM now says what holds the space** on its second line: FLEX BUFS (the FLEX buffers' room) or
+  UNLOAD ONE.
+- **NO FREE SLOT** shows only when no slot is actually free now (before, it could show from the page's
+  first choice).
+
+**Tests**
+1. Make a new, empty project: open the RECORDER and record. It records (no NO ROOM).
+2. Record a few takes in project A, switch to project B, record there, then back to A: A's takes play,
+   unless B's recordings filled the space they used, in which case they stay silent (not loaded), never
+   B's audio.
+3. With FLEX buffers reserving room, fill the recorder until NO ROOM: its second line says FLEX BUFS.
+4. With every slot full, NO FREE SLOT; delete one, and the recorder records again.
+5. Everything you use from v0.87 works as before.
+
+**Not proven by the gate**
+- Everything on hardware; the space rules are proven in the emulator (pools, recorder steps).
+
+**Known issues**
+- A take another project recorded over stays silent: it is not yet copied back from its +DRIVE > RECORDED
+  copy (that comes next).
+- Everything listed for v0.87.
 
 ## v0.87 — FLEXFIX (FLEX recorder trigs: restarts that work, takes that are never refused for nothing)
 
