@@ -480,8 +480,10 @@ class Prog:
         self.subs.setdefault(name, body)
         ret = self.label("ret")
         self.known.clear()
-        self.lines.append("      R12 = 0x0;".ljust(40) + f"// return address - 1: {ret}. - 1")
-        self.e("I12 = R12;")
+        # v0.95 (RIFT v0.54, 4895eb390): the return address straight into I12 (ureg = data32), as the routines'
+        # calls do: one instruction a call, and R12 kept (a leaf never read R12 before writing it: run mode, which
+        # the DSP equals, never set it)
+        self.lines.append("      I12 = 0x0;".ljust(40) + f"// return address - 1: {ret}. - 1")
         self.jump("", f"wr_{self.prefix}_sub_{name}")
         self.place(ret)
 
