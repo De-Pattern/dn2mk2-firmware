@@ -266,6 +266,22 @@ class Prog:
         if self.run:
             self.setR(d, self.r[d] - 1)
 
+    def inc(self, d: int, note: str = "") -> None:
+        """v0.95: Rd = Rd + 1 (the ALU's increment; the flags as an add's). R12 untouched."""
+        self.e(f"R{d} = R{d} + 1;", note)
+        if self.run:
+            self.setR(d, self.r[d] + 1)
+
+    def if_inc(self, a: int, cond: str, b: int, d: int, kind: str = "i") -> None:
+        """v0.95 (kittito's v0.649 B3): if (a COND b) Rd = Rd + 1, one conditional instruction after
+        the compare (no branch). The same Rd as if_(a, cond, b, lambda: (iconst(12, 1), iop(d, 12, "+",
+        d))), but R12 is left as it was."""
+        r = "F" if kind == "f" else "R"
+        self.e(f"COMP({r}{a}, {r}{b});")
+        self.e(f"IF {cond} R{d} = R{d} + 1;")
+        if self.run and COND[cond](self._cmp(a, b, kind)):
+            self.setR(d, self.r[d] + 1)
+
     def _step_down(self, reg: int, one: int) -> None:
         """a loop's count, one less: Rreg = Rreg - 1 when FAST; else Rone = 1, Rreg = Rreg - Rone"""
         if self.fast:
