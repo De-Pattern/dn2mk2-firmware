@@ -1228,14 +1228,14 @@ def step_guard(init, sound, machines, blocks) -> dict:
 
     def want(tail_pk):
         six = (P >> 1) + (P >> 4) + (P >> 5) + (P >> 7)
-        lim = max(P - tail_pk - (P >> 3), P >> 2)
+        lim = max(P - tail_pk - (P >> 4) - (P >> 5), P >> 2)   # v0.95-t1: the cushion 3P/32 (P/8 before)
         return min(six, lim)
     tl = limit_of(300_000)
     tl_ctl = limit_of(None)
     tl_bad = limit_of(500_000)                 # past 0.7 P: not a reading
     pk = 300_000 - (300_000 >> 12)             # held, eased once
     n["tail_limits"] = {"tail_300k": tl, "none": tl_ctl, "tail_500k": tl_bad}
-    checks["v0.32: a measured stock tail of 300,000 cycles sets LIMIT = P - tail - P/8 (below 0.6 P)"] = (
+    checks["v0.32: a measured stock tail of 300,000 cycles sets LIMIT = P - tail - 3P/32 (below 0.6 P)"] = (
         len(tl) == 3 and tl[-1] in (want(pk), want(pk - (pk >> 12))) and tl[-1] < want(0))
     checks["v0.32: ... no reading (the idle task did not run) leaves 0.6 P, as before"] = (
         len(tl_ctl) == 3 and all(x == want(0) for x in tl_ctl))

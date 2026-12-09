@@ -126,7 +126,7 @@ def entry(p) -> None:
 
 
 def tail_limit(p) -> None:
-    """v0.32: LIMIT = min(0.6 P, max(P - TAIL - P/8, P/4)), P the frame's length (R9 on entry).
+    """v0.32: LIMIT = min(0.6 P, max(P - TAIL - 3P/32, P/4)) (v0.95-t1; P/8 before), P the frame's length (R9 on entry).
     TAIL: the last frame's busy stretch after our entry (idle_load's AFTER moved on: the idle
     task ran since) less our own time then (OURS_END - PREV_MARK), held at its peak and eased
     by 1/4096 a frame; a reading that is not between 0 and 0.7 P is not taken. With no reading
@@ -164,8 +164,11 @@ def tail_limit(p) -> None:
     p.ld(10, MARK)
     p.st(PREV_MARK, 10)
     p.e("R10 = R13 - R8;", "P - TAIL")
-    p.lsh(11, 13, -3)
-    p.e("R10 = R10 - R11;", "less P/8")
+    # v0.95-t1 (CUSHION, a test build; docs/guard-cushion.md, after kittito's 0.648-t11): the cushion 3P/32, not P/8
+    p.lsh(11, 13, -4)
+    p.e("R10 = R10 - R11;", "less P/16")
+    p.lsh(11, 13, -5)
+    p.e("R10 = R10 - R11;", "and P/32: 3P/32 in all")
     p.lsh(11, 13, -2)
     p.e("COMP(R10, R11);")
     p.jump("GE", done)
