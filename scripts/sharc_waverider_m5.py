@@ -341,6 +341,7 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
                                 "state_mismatches": sum(1 for x, y in zip(model[t]["state"], got.get(t, {}).get("state", [])) if x != y)
                                 + (0 if t in got else PM.STATE_WORDS),
                                 "out": [V.bits_f32(x) for x in got.get(t, {}).get("out", [])],
+                                "model_out": [V.bits_f32(x) for x in model[t]["out"]],   # v0.94: the fade in's input
                                 "model_steps": model[t]["steps"]} for t in model})
         model, got = tap.get("smp_model", {}), tap.get("smp_dsp", {})
         out["smp"].append({t: {"type": model[t]["type"],
@@ -1066,6 +1067,16 @@ def _fade_ramp(last: float) -> list:
     return out
 
 
+def _fade_in(block: list) -> list:
+    """v0.94: perc.guard._fade_in's block (float32): sample j x (j + 1) / 32, the factor a running sum of 1/32"""
+    import numpy as _np
+    f, d, out = _np.float32(1.0 / 32.0), _np.float32(1.0 / 32.0), []
+    for x in block:
+        out.append(float(_np.float32(_np.float32(x) * f)))
+        f = _np.float32(f + d)
+    return out
+
+
 def step_guard(init, sound, machines, blocks) -> dict:
     """Two PERC tracks (0: TRX-SD, 1: EFM-SD), both struck on block 1. The runner's EMUCLK does
     not move, so the guard plays every voice (control run: every block bit-exact, no skip). Then
@@ -1150,6 +1161,15 @@ def step_guard(init, sound, machines, blocks) -> dict:
                                                    for b in sorted(ALT)))
     checks["v0.91: ... the voice runs between them (blocks 4 and 6 sound)"] = (
         al["ok"] and len(a1) == ALT_BLOCKS and V.peak(a1[4]) > 0.0 and V.peak(a1[6]) > 0.0)
+    # v0.94 (RIFT v0.53, YT-1): back after a left-out block, its note not struck: its block fades in, exactly
+    # (the model's own block x (j + 1) / 32), and its state is the model's (the fade touches only the buffer)
+    am = [blk.get(1, {}).get("model_out", []) for blk in al["perc"]] if al["ok"] else []
+    a_state = [blk.get(1, {}).get("state_mismatches", -1) for blk in al["perc"]] if al["ok"] else []
+    checks["v0.94: ... back after each left-out block it fades in over that block, exactly"] = (
+        al["ok"] and len(a1) == ALT_BLOCKS and all(a1[b] == _fade_in(am[b]) and V.peak(am[b]) > 0.0 for b in (4, 6))
+        and all(a_state[b] == 0 for b in (4, 6)))
+    checks["v0.94: ... while a block after one it ran is the model's own, untouched (block 2)"] = (
+        al["ok"] and len(a1) == ALT_BLOCKS and a1[2] == am[2])
     checks["v0.91: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)"] = (
         al["ok"] and a_strk == PPg.STEAL_STRIKES and (a_rest or 0) >= PPg.MNM_QUIET_BLOCKS
         and all(all(x == 0.0 for x in a1[b]) for b in range(max(ALT) + 1, ALT_BLOCKS)))

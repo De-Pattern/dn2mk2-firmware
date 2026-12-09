@@ -320,7 +320,7 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
-           lasts: int | None = None) -> None:
+           lasts: int | None = None, trig: int | None = None) -> None:
     """VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
     buffers' pointers (0x254a60). v0.36: RESTS (the slots' rest counters) given, a voice
@@ -332,7 +332,9 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     first), STOP() ends the voice until its next note, instead of a crunchy flicker. v0.91: LASTS
     (with STRIKES) the slots' last samples, then AT and RUN: a block the voice runs keeps its last
     sample and counts the run, FORGIVE in a row clearing its strikes; a block left out fades from
-    the last sample when the voice ran the block before."""
+    the last sample when the voice ran the block before. v0.94: TRIG (with LASTS) the block's trigger word: a
+    voice that runs after a block it did not run, its note not struck this block, fades in over this block
+    ((j + 1) / 32), so a left-out block is a dip, not a fade out then a step back in (RIFT v0.53's YT-1)."""
     skip = p.label("gskip")
     done = p.label("gdone")
     p.e("R8 = EMUCLK;")
@@ -364,6 +366,8 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.seti(5, 9)
     p.sti(0, 5, 8)
     if lasts is not None and strikes is not None:
+        if trig is not None:
+            _fade_in(p, t_word, buffers, lasts, trig)
         _keep_last(p, t_word, buffers, strikes, lasts)
     p.jump("", done)
     p.place(skip)
@@ -445,6 +449,53 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.iconst(8, 0)
         p.loop(COUNT, 8, lambda: [p.stpost(4, 8) for _ in range(4)])
     p.place(done)
+
+
+def _fade_in(p, t_word: int, buffers: int, lasts: int, trig: int) -> None:
+    """v0.94 (RIFT v0.53, YT-1): a block the voice ran after a block it did not (AT[t] + 1 != BLOCKS), its
+    note not struck this block (bit 16 + t of TRIG clear): its buffer fades in, sample j x (j + 1) / 32, so
+    it comes back from the fade out's 0 without a step. A note struck this block keeps its attack as it is.
+    Read before _keep_last moves AT. Clobbers R8-R13, I4, I5."""
+    p.comment("v0.94: back after a left-out block, not struck now: a fade in over this block")
+    p.ld(9, t_word)
+    p.lsh(9, 9, 2)
+    p.iconst(10, lasts + AT_OFF)
+    p.iop(10, 10, "+", 9)
+    p.seti(5, 10)
+    p.ldi(8, 0, 5, "the block it last ran")
+    p.iconst(12, 1)
+    p.iop(8, 8, "+", 12)
+    p.ld(11, BLOCKS)
+    p.iconst(10, 0)
+    p.if_(8, "NE", 11, lambda: p.iconst(10, 1), kind="i")      # a gap
+    p.ld(11, trig)
+    p.lsh(11, 11, -16)
+    p.ld(12, t_word)
+    p.iconst(13, 1)
+    p.e("R13 = LSHIFT R13 BY R12;")
+    if p.run:
+        p.setR(13, 1 << (p.r[12] & 31))
+    p.iop(11, 11, "AND", 13)
+    p.ifz(11, "NE", lambda: p.iconst(10, 0))                    # struck now: its attack as it is
+
+    def fade():
+        p.ld(9, t_word)
+        p.lsh(9, 9, 2)
+        p.iconst(10, buffers)
+        p.iop(10, 10, "+", 9)
+        p.seti(5, 10)
+        p.ldi(11, 0, 5)
+        p.seti(4, 11, "the slot's buffer")
+        p.fconst(12, 1.0 / 32.0)
+        p.fpass(9, 12, "(j + 1) / 32")
+
+        def one():
+            p.ldi(8, 0, 4)
+            p.e("F8 = F8 * F9;")
+            p.e("F9 = F9 + F12;")
+            p.stpost(4, 8)
+        p.loop(COUNT, 8, lambda: [one() for _ in range(4)], one=13)
+    p.ifz(10, "NE", fade)
 
 
 def _keep_last(p, t_word: int, buffers: int, strikes: int, lasts: int) -> None:

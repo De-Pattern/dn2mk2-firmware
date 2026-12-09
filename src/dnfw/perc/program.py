@@ -761,7 +761,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
              rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
              limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
-             lasts=L.md.mnm.scratch + LASTS_OFF)                                    # v0.91: a left-out block fades
+             lasts=L.md.mnm.scratch + LASTS_OFF,                                    # v0.91: a left-out block fades
+             trig=TRIG_WORD)                                                        # v0.94: and fades back in
     p.jump("", nxt)
     # not PERC: its voice is silenced, so a track that comes back to PERC starts clean
     # (v0.12: v0.11 resumed what it had left ringing)
