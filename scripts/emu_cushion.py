@@ -67,6 +67,10 @@ CONFIGS = {
     "C": ("4 Monomachine (SID, DPRO-WAVE, VO-6, FM+DYN) + 4 ONESHOT + 8 FM Tone, struck every 4 blocks",
           {0: mnm("SID 6581"), 1: mnm("DPRO-WAVE"), 2: mnm("VO-6"), 3: mnm("FM+DYN"),
            **{t: smp("ONESHOT") for t in range(4, 8)}, **{t: ("fm", 0) for t in range(8, 16)}}, 4),
+    "E": ("8 FM Tone + 4 PERC + 4 Monomachine: quiet until block 8, then all struck at once (set DNFW_CUSHION_RESET_AT=8:"
+          " the guard's TAIL as after a long quiet stretch)",
+          {**{t: ("fm", 0) for t in range(8, 16)}, **{t: perc("EFM-SD") for t in range(4, 8)},
+           **{t: mnm("VO-6") for t in range(4)}}, -8),
     "D": ("16 PERC (EFM-SD), a new note on the next voice every block (the stress step's scenario A)",
           {t: perc("EFM-SD") for t in range(16)}, 0),
 }
@@ -85,7 +89,10 @@ def words_of(kind):
 
 def frames_for(sound, machines, tracks: dict, every: int):
     def fb(b):
-        struck = set(tracks) if every and b % every == 1 else ({b % 16} if not every else set())
+        if every < 0:                        # E: one hit at block -every, nothing before
+            struck = set(tracks) if b == -every else set()
+        else:
+            struck = set(tracks) if every and b % every == 1 else ({b % 16} if not every else set())
         t0, w0 = words_of(tracks.get(0, ("fm", 0)))
         f = R.base_frame(sound, machines, t0=t0, overrides=w0, trigger=0 in struck)
         for t in range(1, 16):
@@ -136,9 +143,13 @@ def run(init, fb, blocks: int, counts) -> dict:
             r.state.uregs[fx.UREG_CODES[reg]] = fx.Const((base() + cycles(r)) & 0xFFFFFFFF)
         return at
 
+    reset_at = int(os.environ.get("DNFW_CUSHION_RESET_AT", "-1"))
+
     def at_perc(r):
         m2.poke(r.state, G.MARK0, base() & 0xFFFFFFFF)
         m2.poke(r.state, G.AFTER, after_total[0] & 0xFFFFFFFF)
+        if blk["b"] == reset_at:             # a long quiet stretch: TAIL eased away (1/4096 a frame), as on the unit
+            m2.poke(r.state, G.TAIL, 0)
 
     hooks = {dsp.PERC_SW: at_perc}
     for sw, reg in sites:
@@ -174,6 +185,9 @@ def summary(rr: dict) -> dict:
     loads = [x["load"] for x in rows]
     return {"ok": rr["ok"], "blocks": len(rows), "peak_load": max(loads), "mean_load": round(sum(loads) / len(loads), 4),
             "overruns": sum(1 for x in loads if x > 1.0), "over_0_95": sum(1 for x in loads if x > 0.95),
+            "overrun_blocks": [x["b"] for x in rows if x["load"] > 1.0],
+            "peak_load_after_block_3": max(loads[3:], default=None),
+            "first_blocks": [(x["load"], round(x["limit"] / P, 3), round(x["tail"] / P, 3)) for x in rows[:4]],
             "voices_left_out": rows[-1]["skips"], "last_tail_over_P": round(rows[-1]["tail"] / P, 4),
             "last_limit_over_P": round(rows[-1]["limit"] / P, 4),
             "ours_end_peak_over_P": round(max(x["ours_end"] for x in rows), 4), "halt": rr.get("halt")}
