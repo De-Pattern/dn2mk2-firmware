@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
 | v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
 | v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
 | v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
@@ -132,6 +133,44 @@ Every flash, every version:
 
 ---
 
+## v0.92 — POOL (POOL FULL in a new project, fixed)
+
+`DN2mod_v0.92_POOL_OS1.11.syx` (on `builds` under `v0.92-POOL/`)
+sha256 `c7934bcb5d8eec2a96edc30ea4d68693af6eacae9205e3d7135733649794e189`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; pools gains 14a, another project's library
+samples over the whole pool give room only when the library holds their copy, with three controls; 14b, a project's
+sample whose room was taken comes back from the library at a new address, byte for byte, and plays; 14c, one bad
+read of a slot is read again, not marked, not moved). Source: commit `7faf9e1b` (branch `pool-room`).
+
+**Fix** (v0.91 underneath; everything else as v0.91):
+- **POOL FULL from LOAD TO PROJECT in a new, empty project.** The sample pool (the memory your projects' samples
+  play from) is shared by all projects, and every project that ever loaded samples kept its share of it for good,
+  deleted projects too. After enough projects, nothing was left for anyone. Now, **only when the pool is
+  otherwise full**, a load may use room held by another project's samples, and only samples the +Drive library
+  still holds a copy of. Recordings, samples with no library copy, and slice tables keep their room.
+- **Nothing is lost.** When you open that other project again, each sample whose room was used is found changed,
+  and it **comes back from the +Drive library** by itself: the title bar says **SAMPLES COMING BACK** while it
+  does. Until it is back the slot is silent, never another project's sound.
+- Every slot is **read twice** before it counts as changed, so one bad read never moves a sample.
+
+**Tests**
+1. The tester's case: in a new project, LOAD TO PROJECT a few samples from the +Drive library: they load (no
+   POOL FULL), unless this project alone has filled the pool.
+2. Open an older project whose samples you have not touched: everything plays as before.
+3. Fill the pool from one project, then open an older project that used library samples: SAMPLES COMING BACK
+   shows, and its samples play again after a moment.
+4. A sample deleted from the +Drive library since: its slot shows as not loaded; the other slots play.
+5. Recordings (the RECORDER's takes) are never given away: they play as before in their own project.
+6. Power off and on in the middle of SAMPLES COMING BACK: the project loads, and the rest come back.
+
+**Not proven by the gate**
+- Everything on hardware: the pool's give-back and the samples' return are proven in the emulators.
+
+**Known issues**
+- A sample that is no longer in the +Drive library cannot come back once its room was used. Keep the samples
+  your projects use in the library.
+- Everything listed for v0.91.
+
 ## v0.91 — PLATE (a plate reverb, and fewer voices left out)
 
 `DN2mod_v0.91_PLATE_OS1.11.syx` (on `builds` under `v0.91-PLATE/`)
@@ -167,8 +206,7 @@ stock core's; and the guard's fade and third-strike cases). Source: commit `b893
 - Everything on hardware: the plate's sound and cost, and the guard's reserve, are proven in the emulators.
 
 **Known issues**
-- POOL FULL from LOAD TO PROJECT in a new project (a tester's report): the shared sample pool's room is held by
-  other projects' samples. The fix is in v0.92, gating now. Until then, load into the project's slots directly.
+- POOL FULL from LOAD TO PROJECT in a new project: fixed in v0.92.
 - Everything listed for v0.90.
 
 ## v0.90 — SLICES (the slice keys in order, and v0.89 IDLE)
