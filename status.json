@@ -1,21 +1,16 @@
 {
- "updated": "2026-12-09T08:34:19+00:00",
- "note": "Gating on the owner's laptop runner (v0.93-room, source 7aa5e14).",
+ "updated": "2026-12-09T09:28:48+00:00",
+ "note": "Gating on the owner's laptop runner (v0.93-room-2, source 96f4945).",
  "gates": [
   {
-   "label": "v0.93-room \u00b7 full gate (laptop)",
-   "done": 77,
+   "label": "v0.93-room-2 \u00b7 full gate (laptop)",
+   "done": 0,
    "total": 75,
-   "frac": 1.0,
-   "status": "FAILED: UI fuzz, two seeds, the audio interrupt at its real rate (ColdFire): r\": \"0x46f4000",
-   "state": "bad",
-   "last": [
-    "ERASE MOD DATA (ColdFire): ERASE MOD DATA: NO at each question and LEFT erase nothing; three YES: 20516",
-    "engine + LOAD/SAVE: evaluator clean, CODE intact, machine and filter types round-trip",
-    "boot from reset: booted and drew its UI, no fault; the start-up animation's first frame, his",
-    "boot from reset, the mod's RAM full of garbage: booted and drew its UI, no fault, with the mod's RAM (0"
-   ],
-   "log_written": "03:34"
+   "frac": 0.0,
+   "status": "running: setting up",
+   "state": "run",
+   "last": [],
+   "log_written": "--"
   }
  ]
 }
