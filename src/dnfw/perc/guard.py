@@ -487,7 +487,7 @@ def _fade_in(p, t_word: int, buffers: int, lasts: int, trig: int) -> None:
         p.ldi(11, 0, 5)
         p.seti(4, 11, "the slot's buffer")
         p.fconst(12, 1.0 / 32.0)
-        p.e("F9 = F12;", "(j + 1) / 32")
+        p.fpass(9, 12, "(j + 1) / 32")
 
         def one():
             p.ldi(8, 0, 4)

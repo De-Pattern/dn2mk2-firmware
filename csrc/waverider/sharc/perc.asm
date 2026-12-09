@@ -33801,7 +33801,7 @@ wr_pk_else_2117.:
       R11 = DM(0, I5);
       I4 = R11;                         // the slot's buffer
       R12 = 0x3d000000;                 // 0.03125
-      F9 = F12;                         // (j + 1) / 32
+      F9 = PASS F12;                    // (j + 1) / 32
       R0 = 0x8;
       DM(0x2de014) = R0;
 .GLOBAL wr_pk_loop_2119.;
