@@ -256,6 +256,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("flexlag", "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
+       ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -640,11 +641,15 @@ def main() -> int:
             # pointer hands back whatever a0 held (operator new: the heap's own state). None may be
             # declared so in csrc: return u32 and cast the value.
             ptr_ret = re.compile(r"\(\s*(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\)"
-                                 r"\s*\([^()]*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Z][A-Z0-9_]*)")
-            bad = [f"{f.relative_to(ROOT)}:{n}: {m.group(0)}"
+                                 r"\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Za-z_]\w*)")
+            # (v0.95, RIFT v0.54's ac36c46e4: each file's text with its whitespace folded, so a cast split over lines
+            # is seen; a function pointer among the arguments; any address name; and no typedef of a pointer-returning
+            # function pointer, the cast's other spelling)
+            ptr_tdef = re.compile(r"typedef\s+(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\w+\s*\)\s*\(")
+            bad = [f"{f.relative_to(ROOT)}: {m.group(0)[:120]}"
                    for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
-                   for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1)
-                   for m in ptr_ret.finditer(line)]
+                   for text in (re.sub(r"\s+", " ", f.read_text(errors="replace")),)
+                   for m in (*ptr_ret.finditer(text), *ptr_tdef.finditer(text))]
             if bad:
                 gate("symbols: no stock routine declared as returning a pointer (it returns in d0)", False,
                      "; ".join(bad[:6]))
@@ -3648,6 +3653,20 @@ def main() -> int:
             later("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)",
                   "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)",
                   [mu_cmd, sorted(EMU_ENV.items())], mu_body)
+
+        # v0.95 (RIFT v0.54's 91a0a7ed0): HEAPTRAP's negative control: stock's free called on the allocator's own
+        # state on the build must fail its process (exit 98), so every other emulator step's HEAPTRAP can fail
+        hp_cmd = [a.venv, "-u", "scripts/emu_heaptrap_control.py", "--build", bdir, "--snapshot", snap]
+
+        def hp_body(tdir):
+            rc, out = run("heaptrap control", hp_cmd, logs, env=EMU_ENV, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0 or not last.startswith("PASS"):
+                return False, out[-600:]
+            return True, ("stock's free called on the allocator's own state: the guard fails that process (exit 98), "
+                          "so every other emulator step's HEAPTRAP can fail")
+        later("heaptrap", "HEAPTRAP: its negative control (ColdFire)", "HEAPTRAP: its negative control (ColdFire)",
+              [hp_cmd, sorted(EMU_ENV.items())], hp_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,

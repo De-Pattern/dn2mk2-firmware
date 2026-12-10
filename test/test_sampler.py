@@ -646,7 +646,8 @@ def test_smp_asm_is_the_program_as_it_now_is():
     import gen_smp_asm as G
     def norm(ln):
         ln = re.sub(r"(JUMP|CALL) 0x[0-9a-f]+;\s*", r"\1 T; ", ln)
-        return re.sub(r"R12 = 0x[0-9a-f]+;\s*(// return address)", r"R12 = T; \1", ln)
+        # (v0.95, RIFT v0.54: a leaf's return address goes straight into I12)
+        return re.sub(r"([RI]12) = 0x[0-9a-f]+;\s*(// return address)", r"\1 = T; \2", ln)
     want = [norm(ln) for ln in G.build().splitlines()]
     have = [norm(ln) for ln in (root / "csrc/waverider/sharc/smp.asm").read_text().splitlines()]
     assert have == want, "run scripts/gen_smp_asm.py, then gen_waverider_sharc.py --assemble"
