@@ -1540,7 +1540,7 @@ def step_stress(init, sound, machines) -> dict:
     return {"ok": all(checks.values()), "checks": checks, "numbers": n}
 
 
-def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) -> dict:
+def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> dict:
     """v0.96 (Senpai, v0.94: PERC and MnM glitch beside busy PERC hats and ONESHOTs, and stay
     distorted after a reload until a reboot): nothing the guard does under load may outlast it.
     Run X: HEAVY blocks of busy hats (PERC CH/OH/EFM-HH/PI-HH, every control moving, a trig every
@@ -1562,13 +1562,20 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
     one = SM.TYPE_OF["ONESHOT"]
     types = {**{t: 5 for t in range(1, 8)}, **{t: one for t in range(8, 12)},
              12: MMx.TYPES[vo], 13: MMx.TYPES[sid], 14: 5, 15: MMx.TYPES[vo]}
+    RELOAD = 8
     total = heavy + quiet + probe_blocks
     PROBE = heavy + quiet
-    probes = (0, 2, 12, 13)                     # CH (TRX), EFM-HH, VO-6, SID: each played in the load
+    probes = (0, 1, 12, 8)                      # TRX-CH, TRX-OH, VO-6, a ONESHOT: each played in the load
 
     def frame(b, busy):
         rnd = _rr.Random(1000 + b)
-        f = base_frame(sound, machines, t0=5, overrides=perc_words(hats[0]), trigger=False, others=types)
+        # the reload: every track to MIDI (4) for RELOAD blocks after the load, then back to its machine, so no
+        # tail rings into the probe; what is left differing after that is state a machine change does not reset
+        reloading = heavy <= b < heavy + RELOAD
+        f = base_frame(sound, machines, t0=4 if reloading else 5, overrides=None if reloading else perc_words(hats[0]),
+                       trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
+        if reloading:
+            return f.to_bytes()
         for t in range(4):
             k = hats[t]
             params = [rnd.random() for _ in range(8)] if (busy and b < heavy) else None
@@ -1656,7 +1663,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
     peak = {t: peaks[t][1] for t in probes}
     checks = {
         "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
-        "every probe note after the load sounds as after silence: tracks 0 (TRX-CH), 2 (EFM-HH), 12 (VO-6), 13 (SID): "
+        "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 1 (TRX-OH), 12 (VO-6), 8 (ONESHOT): "
         "each block's RMS and the note's peak within 1 dB, nothing non-finite":
             all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
