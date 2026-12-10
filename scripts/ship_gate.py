@@ -257,6 +257,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
+       ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -3667,6 +3668,24 @@ def main() -> int:
                           "so every other emulator step's HEAPTRAP can fail")
         later("heaptrap", "HEAPTRAP: its negative control (ColdFire)", "HEAPTRAP: its negative control (ColdFire)",
               [hp_cmd, sorted(EMU_ENV.items())], hp_body)
+
+        # v0.96 (Ericxgao, PR #6 item 1; csrc/sampler/recclear.S, docs/record-clear.md): live recording's
+        # step clear in one setter call. The same live take on the build and on it with the hook's 8 bytes
+        # put back to stock: patterns and kit identical byte for byte; and --break (a wrong mask) must FAIL
+        rc_cmd = [a.venv, "-u", "scripts/emu_recclear.py", "--build", bdir, "--snapshot", snap]
+
+        def rc_body(tdir):
+            rc, out = run("recclear", rc_cmd, logs, env=EMU_ENV, trace=tdir)
+            if rc != 0 or "each fact passed" not in out:
+                return False, out[-900:]
+            rcb, outb = run("recclear --break", rc_cmd + ["--break"], logs, env=EMU_ENV, trace=tdir)
+            if rcb == 0 or "FAIL  3 " not in outb:
+                return False, "the negative control (a wrong mask in the batch) did not fail fact 3: " + outb[-600:]
+            facts_ = [ln for ln in out.splitlines() if ln.startswith("PASS")]
+            return True, "; ".join(f.split(": ", 1)[1] for f in facts_) + "; a wrong mask fails it"
+        later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
+              "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
+              [rc_cmd, sorted(EMU_ENV.items())], rc_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,

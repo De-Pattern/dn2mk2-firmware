@@ -2536,6 +2536,14 @@ def main() -> int:
             held = ok and (panel.settle(2_000_000) is not None) and machine.read(A(int(va, 0)), n_) == now
             untils.append({"va": va, "want": "!" + was.hex(), "got": now.hex(), "took": took,
                            "ok": ok and held, "held": held})
+        elif step.startswith("ramdump:"):
+            # v0.96: every mapped region, writable or not, to png_dir/NAME.ram: per region a
+            # header (">II": base, length) then its bytes (scripts/emu_recclear.py diffs two runs)
+            png_dir.mkdir(parents=True, exist_ok=True)
+            with open(png_dir / f"{step[8:]}.ram", "wb") as fh:
+                for lo, hi, _perms in sorted(uc.mem_regions()):
+                    fh.write(struct.pack(">II", lo, hi - lo + 1))
+                    fh.write(bytes(uc.mem_read(lo, hi - lo + 1)))
         elif step.startswith("mem:"):
             _, va, n = step.split(":")
             # a second read of the same address keeps the first: key it by its order

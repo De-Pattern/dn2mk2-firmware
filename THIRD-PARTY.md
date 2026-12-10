@@ -136,3 +136,13 @@ from), pull requests #212, #214 and #278 by [w-winter](https://github.com/w-wint
 their 1.11 specs (`src/dnfw/mods/arpscale_code.json`, `src/dnfw/mods/degreetranspose_code.json`,
 byte for byte, upstream commit 5923e1b) through `src/dnfw/mods/inkey.py`; the scripts that
 assembled them are in `scripts/upstream_inkey/`, unchanged. Same licence as this project.
+
+---
+
+## Pull requests to this repository
+
+Contributions made here under this repository's licence, credited where they are used:
+
+- **Ericxgao**, [#6](https://github.com/De-Pattern/dn2mk2-firmware/pull/6): the one-scan
+  slide/record lock lookup and idle PERFORM and tuning paths (v0.79); live recording's step
+  clear in one setter call (v0.96, `docs/record-clear.md`).
