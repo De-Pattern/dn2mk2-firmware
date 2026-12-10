@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
 | v0.94 | 2026-12-09 | **FadeIn** (a PERC voice left out for a block by the frame guard fades back in on its next block instead of starting with a click; a note struck there keeps its attack) | `builds/v0.94-FADEIN/` | yes |
 | v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
 | v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
@@ -134,6 +135,32 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.95 — SPEED (the same sound in fewer DSP steps)
+
+`DN2mod_v0.95_SPEED_OS1.11.syx` (on `builds` under `v0.95-SPEED/`)
+sha256 `b0586f57f9c3bc51ae829b2a7e08816de682e422c92e54852664eb7a8a12b1ea`
+Gate: CLEARED TO FLASH, 2026-12-10 on the laptop runner (every step; the SHARC runner compares the output with v0.94's,
+sample for sample; a new step, heaptrap, proves the heap guard of every emulator step can fail). Source: commit
+`61cdfd2c` (branch `speed`).
+
+**What changes** (v0.94 underneath; nothing you can hear changes):
+- PERC's and the sample machines' loops count down in a register instead of memory, the output guard keeps its
+  constants in registers, and the Monomachine voice ranking does without a test and branch per sample. The DSP
+  program is about 3 KB smaller. Re-derived from kittito's fork's speed-up notes; every sound is bit-identical to v0.94.
+- The ColdFire's symbol check now also catches a stock routine declared as returning a pointer.
+
+**Tests**
+1. A busy pattern you know (PERC, Monomachine and sample tracks, the reverb): sounds exactly as on v0.94; with FUNC
+   held on a PERC or Monomachine page the load reads the same or a little lower.
+2. FM Tone, FM Drum, WaveTone, Swarmer and a MIDI track as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.94. Under investigation: PERC and Monomachine voices glitching beside a busy PERC hat
+  pattern and/or a busy ONESHOT, with distortion that stays until a reboot (reported on v0.94, Q-D-17).
 
 ## v0.94 — FADEIN (a PERC voice left out comes back without a click)
 
