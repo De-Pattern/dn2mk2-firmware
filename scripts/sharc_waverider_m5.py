@@ -634,6 +634,11 @@ def main(argv=None):
             results["3t_tunewords"] = step_tunewords(warm(), sound, machines)
             print(json.dumps(results["3t_tunewords"]["numbers"])[:2000])
 
+        if "mtune" in steps:
+            print("\nstep 3m: our synth machines follow MASTER TUNE (Q-D-5)")
+            results["3m_mtune"] = step_mtune(warm(), sound, machines)
+            show(results["3m_mtune"])
+
         if "persist" in steps:
             print("\nstep 3p: nothing the guard does under load outlasts it (Senpai, v0.94)")
             results["3p_persist"] = step_persist(warm(), sound, machines)
@@ -1674,34 +1679,83 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
 
 
-def step_tunewords(init, sound, machines, blocks=30) -> dict:
+def step_tunewords(init, sound, machines, blocks=80) -> dict:
     """v0.96 (Q-D-5, master tune): which frame word, if any, retunes a stock FM Tone note. The ColdFire's
     frame builder copies UI globals into the frame at 0x40027630..0x4002767c (mirror 0x80005f36, 0x80005f38,
     0x800068b4, 0x800068b6 = 0x42431aad << 8, 0x800068b8, 0x800068da, 0x800068dc, 0x800068de). Each is set
     to a test value (at its ColdFire offset and with its 32-bit halves swapped) and track 0's pitch measured
     from its amp output's zero crossings."""
-    import math as _m
-    cands = [0xD6, 0xD8, 0xA54, 0xA56, 0xA58, 0xA7A, 0xA7C, 0xA7E]
-    offs = sorted({o for c in cands for o in (c, c ^ 2)})
-
-    def freq(values):
+    # 2026-12-10: the emulator's frames put MASTER TUNE at frame word 2648 (0xa58), Hz x 10 (440.0 = 0x1130,
+    # 439.9 = 0x112f; the other 15 words of that array 0). Measure stock FM's pitch at 440.0 and 432.0 there
+    # (and at the swapped half, 0xa5a), over a long window so 1.8 % resolves.
+    def freq(values, nb=blocks):
         def fb(b):
             f = base_frame(sound, machines, t0=0, trigger=(b == 1))
             for o, v in values.items():
                 f.put(o, v)
             return f.to_bytes()
-        rr = run_blocks(init, fb, blocks)
+        rr = run_blocks(init, fb, nb)
         xs = rr["amp_out"][32 * 10:]
-        zc = sum(1 for a, b2 in zip(xs, xs[1:]) if a <= 0 < b2)
-        return 48000 * zc / max(len(xs), 1), max((abs(x) for x in xs), default=0.0)
-    base, lvl = freq({})
-    res = {"base_hz": round(base, 2), "base_peak": round(lvl, 4), "moved": {}}
-    for o in offs:
-        for v in (0x0100, 0x7F00, 0xFF00):
-            hz, pk = freq({o: v})
-            if abs(hz - base) > 0.5 or abs(pk - lvl) > 1e-3:
-                res["moved"][f"{o:#x}={v:#x}"] = [round(hz, 2), round(pk, 4)]
+        ups = [i for i, (a, b2) in enumerate(zip(xs, xs[1:])) if a <= 0 < b2]
+        hz = 48000 * (len(ups) - 1) / (ups[-1] - ups[0]) if len(ups) > 2 else 0.0
+        return hz, max((abs(x) for x in xs), default=0.0)
+    res = {}
+    # where the unpack puts the word: the overlay bytes that differ between 4400 and 4320
+    ov = {}
+    for v in (4400, 4320):
+        f = base_frame(sound, machines, t0=0, trigger=False)
+        f.put(0xA58, v)
+        r = m4.unpack_call(init, f.to_bytes())
+        fx.run(r, 2_000_000, fixups(), stop_at=[0x1C3044])
+        ov[v] = dict(getattr(r.state, "overlay", {}) or {})
+    keys = sorted(k for k in set(ov[4400]) | set(ov[4320]) if ov[4400].get(k) != ov[4320].get(k))
+    res["unpack_diff"] = [[hex(k), ov[4400].get(k), ov[4320].get(k)] for k in keys[:64]]
+    if os.environ.get("DNFW_TUNE_UNPACK_ONLY"):
+        return {"ok": True, "checks": {"measured": True}, "numbers": res}
+    for label, vals in (("zero", {}), ("a58=4400", {0xA58: 4400}), ("a58=4320", {0xA58: 4320}),
+                        ("a5a=4400", {0xA5A: 4400}), ("a5a=4320", {0xA5A: 4320})):
+        hz, pk = freq(vals)
+        res[label] = [round(hz, 3), round(pk, 4)]
     return {"ok": True, "checks": {"measured": True}, "numbers": res}
+
+
+def step_mtune(init, sound, machines, blocks=6) -> dict:
+    """v0.96 (Q-D-5): MASTER TUNE. Every Monomachine machine plays note 64 on track 0 with the frame's master
+    tune word (2648) at 0 (the runner's frames), 4400 (440.0 Hz), 4320 (432.0) and 4399 (439.9). Its voice's
+    pitch word must be the note at 0 and 4400, the note + 12 log2(w / 4400) at the others (within 1e-4
+    semitones, 0.01 cent), PERC's output must match the model's every block (run_blocks), and the audio at
+    432 must differ from the audio at 440. Then a stock FM Tone note at 4400 and 4320: stock retunes too (the
+    word is the one stock reads)."""
+    from dnfw.mnm import machines as MMx
+    from dnfw.perc import program as PPm
+    note = 0x4000
+    from dnfw.mnm import core as MNC
+    pitch_at = PERC_L.md.state + 4 * MNC.VW["pitch"]
+    res, nums = {}, {}
+    for k, name in enumerate(MMx.NAMES):
+        typ = MMx.TYPES[k]
+        got, outs, agree = {}, {}, {}
+        for w in (0, 4400, 4320, 4399):
+            def fb(b, w=w):
+                f = base_frame(sound, machines, t0=typ, overrides=mnm_words(k), trigger=(b == 1))
+                f.header(FR.NOTE, 0, note)
+                f.put(0xA58, w)
+                return f.to_bytes()
+            rr = run_blocks(init, fb, blocks)
+            st = rr.get("state")
+            got[w] = V.bits_f32(m2.word(st.state, pitch_at) or 0) if st is not None else None
+            outs[w] = [x for blk in rr["buffers"][2:] for x in blk[0]] if rr["ok"] else None
+            agree[w] = rr["ok"] and all(v["out_mismatches"] == 0 for blk in rr["perc"] for v in blk.values())
+            rr.pop("state", None)
+        want = {w: 64.0 + PPm.master_tune_semitones(w) for w in got}
+        ok = all(got[w] is not None and abs(got[w] - want[w]) < 1e-4 for w in got)
+        moved = outs[4400] is not None and outs[4320] is not None and outs[4400] != outs[4320]
+        same0 = outs[0] is not None and outs[0] == outs[4400]
+        nums[name] = {"pitch": {w: got[w] and round(got[w], 6) for w in got}, "model_agrees": agree}
+        res[f"{name}: the pitch follows MASTER TUNE (0 and 440.0 = the note, 432.0 and 439.9 offset exactly); "
+            f"the audio at 432 differs, at 0 is 440's; PERC's output is the model's"] = ok and moved and same0 and all(agree.values())
+        print(f"    {name}: {nums[name]}", flush=True)
+    return {"ok": all(res.values()), "checks": res, "numbers": nums}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:

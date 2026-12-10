@@ -100,6 +100,55 @@ def t146(p: Prog, d: int, t: int) -> None:
     p.iop(d, 12, "+", 13)
 
 
+# v0.96 (Q-D-5): SETTINGS > SYSTEM > MASTER TUNE reaches the DSP as the frame's word at 2648 (track 0's entry
+# of the a3@(2648) array), in tenths of a hertz: 440.0 = 4400 (measured in the ColdFire emulator: 439.9 = 4399,
+# 439.7 = 4397; stock's unpack turns it into a float 440.0 in every track record). 0, as in the runner's frames,
+# leaves the pitch alone.
+MASTER_TUNE_WORD = M.FRAME + 2648        # its low half (the offset is a multiple of 4)
+MASTER_TUNE_REF = 4400
+MASTER_TUNE_RANGE = (3800, 5000)         # clamped to 380..500 Hz (+-2.6 semitones): the series below stays exact
+_LN_TERMS = 12
+
+
+def master_tune_semitones(w: int) -> float:
+    """The offset MASTER_TUNE adds, in semitones (the model's reference for the gate step)"""
+    if not w:
+        return 0.0
+    w = max(MASTER_TUNE_RANGE[0], min(MASTER_TUNE_RANGE[1], w))
+    return 12.0 * math.log2(w / MASTER_TUNE_REF)
+
+
+def master_tune(p: Prog, d: int) -> None:
+    """Fd += 12 log2(w / 4400), w the master tune word (nothing when it is 0). ln(1 + x), x = (w - 4400)/4400 in
+    [-0.137, 0.137], by its series to x^12 (the next term is under 1e-11). Clobbers R10..R13."""
+    p.ld(10, MASTER_TUNE_WORD)
+    p.iconst(12, 0xFFFF)
+    p.iop(10, 10, "AND", 12)
+
+    def apply():
+        p.iconst(12, MASTER_TUNE_RANGE[0])
+        p.iop(10, 10, "MAX", 12)
+        p.iconst(12, MASTER_TUNE_RANGE[1])
+        p.iop(10, 10, "MIN", 12)
+        p.iconst(12, MASTER_TUNE_REF)
+        p.iop(10, 10, "-", 12)
+        p.iconst(13, 0)
+        p.float_(10, 10, 13)                       # w - 4400, exact
+        p.fconst(12, 1.0 / MASTER_TUNE_REF)
+        p.fop(10, 10, "*", 12)                     # x
+        k = _LN_TERMS
+        p.fconst(11, (-1) ** (k + 1) / k)
+        for k in range(_LN_TERMS - 1, 0, -1):      # Horner: s = c_k + x s
+            p.fop(11, 11, "*", 10)
+            p.fconst(12, (-1) ** (k + 1) / k)
+            p.fop(11, 11, "+", 12)
+        p.fop(11, 11, "*", 10)                     # ln(1 + x)
+        p.fconst(12, 12.0 / math.log(2.0))
+        p.fop(11, 11, "*", 12)
+        p.fop(d, d, "+", 11)
+    p.ifz(10, "NE", apply)
+
+
 def half(p: Prog, d: int, off: int, k146: int) -> None:
     """Rd = the frame copy's 16-bit word at offset OFF for this slot (Rk146 = 146 t).
     Clobbers R0, R1, R12, I1."""
@@ -340,6 +389,7 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
         p.iconst(13, 0xFF)
         p.iop(12, 12, "AND", 13)
         p.if_(12, "EQ", 13, lambda: p.iconst(8, 0), kind="i")    # NaN, infinite: 0
+        master_tune(p, 8)
         p.ifz(8, "LT", lambda: p.iconst(8, 0))                    # negative: 0
         MNC.vws(p, "pitch", 8)
     p.ifz(0, "NE", mnm_note)
