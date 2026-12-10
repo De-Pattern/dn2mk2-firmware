@@ -1599,10 +1599,13 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
         def clock(r):
             r.state.uregs[fx.UREG_CODES["R8"]] = fx.Const(((b_now["b"] + 1) * P + cycles(r)) & 0xFFFFFFFF)
 
+        skips_seen = []
+
         def at_dispatch(r):
             for k in ("L1", "L2", "DDR"):
                 counts[k] = 0
             counts["on"] = True
+            skips_seen.append(m2.word(r.state, G.SKIPS) or 0)    # the guard's count as each block starts
 
         def at_perc(r):
             base = (b_now["b"] + 1) * P
@@ -1615,6 +1618,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
             b_now["b"] = b
             return frame(b, busy)
         rr = run_blocks(init, fb, total, extra_hooks=hooks)
+        rr["skips_by_block"] = [y - x for x, y in zip(skips_seen, skips_seen[1:])]
         st = rr.get("state")
         skips = m2.word(st.state, G.SKIPS) if rr.get("ok") else None
         return rr, skips
@@ -1624,11 +1628,12 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
     # a different history: compare what is heard. Per block of the probe's first 24: RMS within 1 dB
     # (or both under 1e-4), and the probe's peak within 1 dB; nothing non-finite
     import math as _m
-    worst, nonfinite, peaks = {}, 0, {}
+    worst, nonfinite, peaks, detail = {}, 0, {}, {}
     for t in probes:
         at = PROBE + 4 * probes.index(t)
         bad = 0.0
         px = py = 0.0
+        detail[t] = []
         for b in range(at, min(at + 24, total)):
             xs, ys = rx["buffers"][b][t], ry["buffers"][b][t]
             if not all(map(_m.isfinite, xs)) or not all(map(_m.isfinite, ys)):
@@ -1637,6 +1642,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
             rxs = _m.sqrt(sum(v * v for v in xs) / len(xs))
             rys = _m.sqrt(sum(v * v for v in ys) / len(ys))
             px, py = max(px, max(map(abs, xs))), max(py, max(map(abs, ys)))
+            detail[t].append([b - at, round(rxs, 6), round(rys, 6)])
             if rxs < 1e-4 and rys < 1e-4:
                 continue
             bad = max(bad, abs(20 * _m.log10(max(rxs, 1e-9) / max(rys, 1e-9))))
@@ -1652,7 +1658,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
     }
     return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy,
             "worst_block_db": {str(t): v for t, v in worst.items()}, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
-            "nonfinite": nonfinite}
+            "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
+            "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:
