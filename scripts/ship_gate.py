@@ -259,6 +259,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
+       ("usbcopy", "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -717,6 +718,17 @@ def main() -> int:
         if wanted("overbridge"):
             ob_args = [sys.executable, "scripts/gate_overbridge.py", work / "stock_section_3_MAIN_OS.bin",
                        bdir / "section_3_MAIN_OS.bin"]
+            # v0.96-t1 (owner, 2026-12-10: "option 2"): a TEST build may carry PR #6's USB audio copies,
+            # the path's only allowed change besides the link's hook, and only as exactly the jumps this
+            # tree makes (its step usbcopy proves the copies against stock's loops). Never a release:
+            # VERSION must carry a -tN. Rollback rule: docs/usb-copy.md
+            uc_jumps = [e for e in W.SPEC["edits"] if e["va"] in (0x40003264, 0x40003480)]
+            if uc_jumps:
+                if "-t" not in (ROOT / "VERSION").read_text():
+                    gate("Overbridge's code untouched", False,
+                         "the USB copies patch Overbridge's path: allowed in a test build only (owner, 2026-12-10)")
+                ob_args += ["--allow-usbcopy", ",".join(hex(int.from_bytes(bytes.fromhex(e["new"])[2:6], "big"))
+                                                        for e in sorted(uc_jumps, key=lambda e: e["va"]))]
             rc_o, out_o = run("overbridge", [*ob_args, "--json", work / "overbridge.json"], logs)
             rc_c, out_c = run("overbridge_control", [*ob_args, "--control", f"{A(0x400DB092):#x}"], logs)
             last = out_o.strip().splitlines()[-1] if out_o.strip() else ""
@@ -3724,6 +3736,25 @@ def main() -> int:
         later("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
               "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
               [fp_py, a.venv], fp_body)
+        # v0.96 (Ericxgao, PR #6 item 2; csrc/sampler/usbcopy.S, docs/usb-copy.md): USB audio's two
+        # fixed-stride copies inline, run against stock's memcpy loops from the same random states;
+        # --break (a long dropped from each) must FAIL both facts
+        uc_cmd = [a.venv, "-u", "scripts/emu_usbcopy.py", "--build", bdir / "section_3_MAIN_OS.bin",
+                  "--stock", work / "stock_section_3_MAIN_OS.bin"]
+
+        def uc_body(tdir):
+            rc, out = run("usbcopy", uc_cmd, logs, trace=tdir)
+            if rc != 0 or "each fact passed" not in out:
+                return False, out[-900:]
+            rcb, outb = run("usbcopy --break", uc_cmd + ["--break"], logs, trace=tdir)
+            if rcb == 0 or outb.count("FAIL  the ") != 2:
+                return False, "the negative control (a long dropped from each copy) did not fail both: " + outb[-600:]
+            runs_ = next((ln for ln in out.splitlines() if ln.endswith(" runs")), "")
+            return True, (f"both copies leave memory and registers as stock's memcpy loops ({runs_}: 0..32 frames "
+                          "and a negative count, 4- and 2-byte buffers); a long dropped from each fails both")
+        later("usbcopy", "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)",
+              "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)",
+              [uc_cmd], uc_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,

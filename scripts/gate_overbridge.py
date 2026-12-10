@@ -110,6 +110,9 @@ def main() -> int:
     p.add_argument("build")
     p.add_argument("--json")
     p.add_argument("--control", default=None, help="a root the build is known to patch: it must be found")
+    p.add_argument("--allow-usbcopy", default=None, metavar="FULL,RETURNS",
+                   help="owner, 2026-12-10 (test builds only, docs/usb-copy.md): the USB audio copies' two sites "
+                        "may be patched, each to exactly a jump to this address (and nothing else in the path)")
     a = p.parse_args()
     stock = pathlib.Path(a.stock).read_bytes()
     build = pathlib.Path(a.build).read_bytes()
@@ -120,6 +123,16 @@ def main() -> int:
         if va + len(blob) <= BASE + len(stock):
             changed.update(range(va, va + len(blob)))
     allowed = set(range(HOOK, HOOK + HOOK_BYTES))
+    if a.allow_usbcopy:
+        # the owner's exception (2026-12-10, after PR #6 item 2): each site holds exactly the jump to its
+        # copy (a jmp abs.l, the rest nops), so the bytes allowed here can mean nothing else; the copies
+        # themselves are proven against stock's memcpy loops by the gate step usbcopy
+        for (site, n), target in zip(((0x40003264, 8), (0x40003480, 6)), a.allow_usbcopy.split(",")):
+            want = bytes.fromhex("4ef9") + int(target, 0).to_bytes(4, "big") + bytes.fromhex("4e71") * ((n - 6) // 2)
+            if build[site - BASE:site - BASE + n] != want:
+                print(f"FAIL: the USB copy site {site:#x} is not exactly the jump to {target}")
+                return 1
+            allowed |= set(range(site, site + n))
     isr_part = [va for va in code if ISR <= va < HOOK]
     if a.control:                       # the negative control: the detector must see a patched site
         cs, _ = reach(code, [int(a.control, 0)], stop_at=set())
@@ -140,7 +153,8 @@ def main() -> int:
         pathlib.Path(a.json).write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep))
     print(("PASS" if ok else "FAIL") + f": {len(seen)} instructions of Overbridge's path, "
-          f"{len(hits)} touched by the build; {len(indirect)} indirect calls not followed")
+          f"{len(hits)} touched by the build; {len(indirect)} indirect calls not followed"
+          + ("; the USB copies' two jumps allowed (owner, 2026-12-10, test builds)" if a.allow_usbcopy else ""))
     return 0 if ok else 1
 
 
