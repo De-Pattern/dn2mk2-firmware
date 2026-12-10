@@ -629,6 +629,11 @@ def main(argv=None):
             show(results["3s_stress"])
             gc.collect()
 
+        if "tunewords" in steps:
+            print("\nstep 3t: which frame word retunes a stock note (Q-D-5)")
+            results["3t_tunewords"] = step_tunewords(warm(), sound, machines)
+            print(json.dumps(results["3t_tunewords"]["numbers"])[:2000])
+
         if "persist" in steps:
             print("\nstep 3p: nothing the guard does under load outlasts it (Senpai, v0.94)")
             results["3p_persist"] = step_persist(warm(), sound, machines)
@@ -1660,6 +1665,36 @@ def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) ->
             "worst_block_db": {str(t): v for t, v in worst.items()}, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
             "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
+
+
+def step_tunewords(init, sound, machines, blocks=30) -> dict:
+    """v0.96 (Q-D-5, master tune): which frame word, if any, retunes a stock FM Tone note. The ColdFire's
+    frame builder copies UI globals into the frame at 0x40027630..0x4002767c (mirror 0x80005f36, 0x80005f38,
+    0x800068b4, 0x800068b6 = 0x42431aad << 8, 0x800068b8, 0x800068da, 0x800068dc, 0x800068de). Each is set
+    to a test value (at its ColdFire offset and with its 32-bit halves swapped) and track 0's pitch measured
+    from its amp output's zero crossings."""
+    import math as _m
+    cands = [0xD6, 0xD8, 0xA54, 0xA56, 0xA58, 0xA7A, 0xA7C, 0xA7E]
+    offs = sorted({o for c in cands for o in (c, c ^ 2)})
+
+    def freq(values):
+        def fb(b):
+            f = base_frame(sound, machines, t0=0, trigger=(b == 1))
+            for o, v in values.items():
+                f.put(o, v)
+            return f.to_bytes()
+        rr = run_blocks(init, fb, blocks)
+        xs = rr["amp_out"][32 * 10:]
+        zc = sum(1 for a, b2 in zip(xs, xs[1:]) if a <= 0 < b2)
+        return 48000 * zc / max(len(xs), 1), max((abs(x) for x in xs), default=0.0)
+    base, lvl = freq({})
+    res = {"base_hz": round(base, 2), "base_peak": round(lvl, 4), "moved": {}}
+    for o in offs:
+        for v in (0x0100, 0x7F00, 0xFF00):
+            hz, pk = freq({o: v})
+            if abs(hz - base) > 0.5 or abs(pk - lvl) > 1e-3:
+                res["moved"][f"{o:#x}={v:#x}"] = [round(hz, 2), round(pk, 4)]
+    return {"ok": True, "checks": {"measured": True}, "numbers": res}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:
