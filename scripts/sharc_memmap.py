@@ -1,0 +1,300 @@
+"""Who touches which DSP memory: the mod's code against the stock engine's (December stability plan).
+
+    python scripts/sharc_memmap.py --steps rec,mainrec,pvmix,plate,... --out out/memmap.json
+
+Runs `sharc_waverider_m5` (the SHARC runner, its own scenes, unchanged) with a recorder on
+every DM read and write (the same wrapping as `sharc_strict_memory`: digikit is untouched,
+the run is the same run). Each access is filed by the code that made it: **ours** when the
+instruction's address (pc, short-word) lies in one of the mod's DSP objects
+(`dnfw/waverider/sharc_code.json`: each object's `load_sw` and length), **stock** otherwise.
+Addresses are kept a word at a time (4 bytes), in byte terms (the loader alias and the
+normal-word forms of L1 folded onto the plain byte address).
+
+The finding is the overlap: a word our code writes that stock code also reads or writes,
+or a word stock code writes that our code reads. Most of those are interfaces meant to be
+shared (the frame, the track buffers, the mix we add to): `docs/memmap.json` lists them as
+`shared` with a reason, and only an overlap outside them is reported as a clash. The case it
+exists for: our code keeping its own state in a word stock also writes (a recorder's staged
+block, say), which sounds like distortion that never goes away.
+
+A runner's trace is evidence, not proof: code paths the scenes never reach are not in it.
+Adapted, with thanks, from the sister firmware's tool of the same name.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / "src"))
+
+ALIAS = 0x28000000
+L1 = [(0x240000, 0x270000), (0x2C0000, 0x2F0000), (0x300000, 0x320000), (0x380000, 0x3A0000)]
+NW = [(lo // 4, hi // 4) for lo, hi in L1]
+L2 = (0x20000000, 0x20100000)
+DDR = (0x80000000, 0xA0000000)
+# the harness's own: the runner's stack (down from 0x300000) and m4's UNPACK_LOCAL
+EXEMPT = [(0x2F0000, 0x300000), (0x284800, 0x284840)]
+
+OURS: list[tuple[int, int, str]] = []            # (lo_sw, hi_sw, object)
+# word (byte address & ~3) -> packed bits: owner k's read at bit 2k, its write at 2k+1 (OWNERS[k]; 0 is stock).
+# A plain int per word: the runs touch millions of stock words (DDR delay lines) and a dict per word ran out of memory.
+touched: dict[int, int] = {}
+OWNERS: list[str] = ["stock"]
+_owner_ix: dict[str, int] = {"stock": 0}
+
+
+def unpack(v: int) -> dict:
+    out = {}
+    k = 0
+    while v:
+        if v & 3:
+            out[OWNERS[k]] = v & 3
+        v >>= 2
+        k += 1
+    return out
+
+
+def ix(o: str) -> int:
+    k = _owner_ix.get(o)
+    if k is None:
+        k = _owner_ix[o] = len(OWNERS)
+        OWNERS.append(o)
+    return k
+# word -> a few (owner, kind, pc) examples
+where: dict[int, list] = collections.defaultdict(list)
+counts = collections.Counter()
+EXEC: list = [None]                               # the pc of the instruction executing, None between steps
+
+
+def our_objects() -> list[tuple[int, int, str]]:
+    d = json.loads((ROOT / "src/dnfw/waverider/sharc_code.json").read_text())
+    out = []
+    for name, v in d.items():
+        if not isinstance(v, dict) or "load_sw" not in v:
+            continue
+        lo = int(v["load_sw"], 16)
+        par = v.get("object_parcels_be") or v.get("parcels_be") or ""
+        n = len(par) // 4                         # 16-bit parcels: one short word each
+        if n:
+            out.append((lo, lo + n, name))
+    return sorted(out)
+
+
+_owner_cache: dict = {}
+
+
+def owner(pc) -> str:
+    o = _owner_cache.get(pc)
+    if o is None:
+        o = next((n for lo, hi, n in OURS if lo <= pc < hi), "stock")
+        _owner_cache[pc] = o
+    return o
+
+
+def norm(a: int) -> int | None:
+    """-> the plain byte address of a data access, or None (an MMR, nothing we map)."""
+    if ALIAS <= a < ALIAS + 0x400000:
+        a -= ALIAS
+    for lo, hi in L1:
+        if lo <= a < hi:
+            return a
+    for k, (lo, hi) in enumerate(NW):
+        if lo <= a < hi:
+            return a * 4
+    if L2[0] <= a < L2[1] or DDR[0] <= a < DDR[1]:
+        return a
+    return None
+
+
+def note(state, address, width, write: bool) -> None:
+    a = getattr(address, "value", address)
+    if not isinstance(a, int):
+        return
+    b = norm(a)
+    if b is None:
+        return
+    if any(lo <= b < hi for lo, hi in EXEMPT):
+        return
+    pc = EXEC[0]
+    if pc is None:                                # the harness's own pokes and reads (between steps)
+        counts["harness"] += 1
+        return
+    o = owner(pc)
+    bit = (2 if write else 1) << (2 * ix(o))
+    for w in range(b & ~3, b + max(1, width), 4):
+        old = touched.get(w, 0)
+        if not old & bit:
+            touched[w] = old | bit
+            if (o != "stock" or old & ~3) and len(where[w]) < 6:
+                where[w].append((o, "w" if write else "r", pc))
+    counts[("ours" if o != "stock" else "stock", write)] += 1
+
+
+def install(runner_cls) -> None:
+    step = getattr(runner_cls.step, "__wrapped_memmap__", runner_cls.step)
+
+    def traced_step(self):
+        EXEC[0] = self.state.pc_sw
+        try:
+            return step(self)
+        finally:
+            EXEC[0] = None
+    traced_step.__wrapped_memmap__ = step
+    runner_cls.step = traced_step
+    import sharc_core.memory as mem
+    orig_r, orig_w = mem._dm_read, mem._dm_write
+    orig_r = getattr(orig_r, "__wrapped_memmap__", orig_r)
+    orig_w = getattr(orig_w, "__wrapped_memmap__", orig_w)
+
+    def r(state, address, width, *args, **kw):
+        note(state, address, width, False)
+        return orig_r(state, address, width, *args, **kw)
+
+    def w(state, address, width, value):
+        note(state, address, width, True)
+        return orig_w(state, address, width, value)
+    r.__wrapped_memmap__ = orig_r
+    w.__wrapped_memmap__ = orig_w
+    for m in list(sys.modules.values()):
+        for name, new, old in (("_dm_read", r, orig_r), ("_dm_write", w, orig_w)):
+            cur = getattr(m, name, None)
+            if cur is old or getattr(cur, "__wrapped_memmap__", None) is old:
+                try:
+                    setattr(m, name, new)
+                except (AttributeError, TypeError):
+                    pass
+
+
+def ranges(words: list[int]) -> list[tuple[int, int]]:
+    out = []
+    for w in sorted(words):
+        if out and w == out[-1][1]:
+            out[-1][1] = w + 4
+        else:
+            out.append([w, w + 4])
+    return [tuple(x) for x in out]
+
+
+def shared_list() -> list[tuple[int, int, str, frozenset]]:
+    """docs/memmap.json's `shared`: [lo, hi) words meant to be shared, by the owners named (and only them)"""
+    p = ROOT / "docs/memmap.json"
+    if not p.exists():
+        return []
+    return [(int(e["lo"], 16), int(e["hi"], 16), e["name"], frozenset(e["owners"]))
+            for e in json.loads(p.read_text())["shared"]]
+
+
+def clash(d: dict) -> bool:
+    """two owners on one word, one of OUR objects writing it: our write reaching stock or another of our
+    objects, or stock (or another object) touching a word we keep. Our reads of what stock alone writes
+    (the frame, its parameters) are inputs, not clashes."""
+    if len(d) < 2:
+        return False
+    ours_w = [o for o, b in d.items() if o != "stock" and b & 2]
+    return any(o != w for w in ours_w for o in d)
+
+
+def analyse() -> dict:
+    shared = shared_list()
+
+    def known(w):
+        owners = set(unpack(touched[w]))
+        return next((n for lo, hi, n, ok in shared if lo <= w < hi and owners <= ok), None)
+    clash_w = [w for w, v in touched.items() if v > 3 and clash(unpack(v))]
+    per_obj = collections.defaultdict(list)
+    for w, v in touched.items():
+        if v <= 3:
+            continue
+        for o in unpack(v):
+            if o != "stock":
+                per_obj[o].append(w)
+    out = {"counts": {(k if isinstance(k, str) else f"{k[0]} {'write' if k[1] else 'read'}"): n
+                      for k, n in counts.items()},
+           "our_objects": [(f"{lo:#x}", f"{hi:#x}", n) for lo, hi, n in OURS],
+           "footprint": {o: [(f"{lo:#x}", f"{hi:#x}") for lo, hi in ranges(ws)] for o, ws in sorted(per_obj.items())},
+           "overlaps": []}
+    groups = collections.OrderedDict()
+    for w in sorted(clash_w):
+        key = tuple(sorted(unpack(touched[w]).items()))
+        last = next(reversed(groups), None) if groups else None
+        if last and last[1] == key and last[0][1] == w:
+            (lo, _hi), k = last
+            del groups[last]
+            groups[((lo, w + 4), key)] = None
+        else:
+            groups[((w, w + 4), key)] = None
+    for (lo, hi), key in groups:
+        who = ", ".join(f"{o} {'rw' if b == 3 else 'w' if b == 2 else 'r'}" for o, b in key)
+        ex = [(o, k, f"{pc:#x}" if isinstance(pc, int) else pc) for o, k, pc in where[lo][:6]]
+        out["overlaps"].append({"lo": f"{lo:#x}", "hi": f"{hi:#x}", "bytes": hi - lo, "who": who,
+                                "shared": known(lo), "examples": ex})
+    out["clashes"] = [o for o in out["overlaps"] if not o["shared"]]
+    return out
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", type=pathlib.Path, default=ROOT / "out/memmap.json")
+    p.add_argument("--merge", nargs="+", type=pathlib.Path,
+                   help="no run: merge the raw traces of earlier runs (their --out files) and report")
+    a, rest = p.parse_known_args(argv)
+    OURS[:] = our_objects()
+    if a.merge:
+        for f in a.merge:
+            for lo, hi, d in json.loads(f.read_text())["raw"]:
+                bits = 0
+                for o, b in d.items():
+                    bits |= b << (2 * ix(o))
+                for w in range(lo, hi, 4):
+                    touched[w] = touched.get(w, 0) | bits
+            for w, ex in json.loads(f.read_text()).get("raw_where", {}).items():
+                where[int(w, 16)] = (where[int(w, 16)] + [tuple(e) for e in ex])[:6]
+        return report(a.out, 0)
+    import sharc_waverider_m5 as G
+    bind = G.fx.bind
+
+    def bound(*args, **kw):
+        r = bind(*args, **kw)
+        install(G.fx.sr.Runner)
+        return r
+    G.fx.bind = bound
+    rc = 0
+    try:
+        G.main(rest)
+    except SystemExit as e:                       # the runner's own verdict does not matter here
+        rc = e.code if isinstance(e.code, int) else 0
+    return report(a.out, rc)
+
+
+def report(out: pathlib.Path, rc: int) -> int:
+    res = analyse()
+    res["runner_rc"] = rc
+    runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
+    for w in sorted(touched):
+        v = touched[w]
+        if runs and runs[-1][1] == w and runs[-1][3] == v:
+            runs[-1][1] = w + 4
+        else:
+            runs.append([w, w + 4, None, v])
+    res["raw"] = [[lo, hi, unpack(v)] for lo, hi, _n, v in runs]
+    res["raw_where"] = {f"{w:#x}": [list(e) for e in ex] for w, ex in where.items() if ex}
+    a_out = out
+    a_out.parent.mkdir(parents=True, exist_ok=True)
+    a_out.write_text(json.dumps(res))
+    print(f"\nmemmap: {res['counts']}")
+    print(f"  {len(res['overlaps'])} overlapping ranges, {len(res['clashes'])} not listed as shared:")
+    for o in res["clashes"][:60]:
+        print(f"   {o['lo']}..{o['hi']} ({o['bytes']} B) {o['who']}  e.g. {o['examples'][:3]}")
+    print(f"  written to {a_out}")
+    return 1 if res["clashes"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
