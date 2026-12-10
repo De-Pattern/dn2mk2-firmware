@@ -1,0 +1,51 @@
+{
+  "about": "Words meant to be shared between owners (stock and our objects), each with why. scripts/sharc_memmap.py reports any overlap outside these as a clash. Reviewed 2026-12-10 from the first pass (rec, mainrec, pvmix, plate). Every entry names the owners allowed; a different owner on the same words is still a clash.",
+  "shared": [
+    {
+      "lo": "0x268438",
+      "hi": "0x268538",
+      "name": "the main mix (sampler.machines.MIX_BUF): the preview adds to it, stock's master mix makes and reads it",
+      "owners": [
+        "pvmix",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x2c08e8",
+      "hi": "0x2c18e8",
+      "name": "the fast link's transmit ring (sampler.machines.TDM_TX, v0.16): ours writes slots 14..15 of each frame, stock's link reads the ring",
+      "owners": [
+        "smp",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x804acf90",
+      "hi": "0x804ad790",
+      "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them",
+      "owners": [
+        "perc",
+        "smp",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x800587f8",
+      "hi": "0x800588f8",
+      "name": "the stock FX function's mix-stage input (docs/plate-reverb.md): the plate writes the 64 samples in the stock reverb core's place",
+      "owners": [
+        "plate",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x2de000",
+      "hi": "0x2de140",
+      "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs",
+      "owners": [
+        "perc",
+        "smp"
+      ]
+    }
+  ]
+}
