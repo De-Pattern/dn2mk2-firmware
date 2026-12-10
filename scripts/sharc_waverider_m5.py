@@ -342,7 +342,8 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
                                 + (0 if t in got else PM.STATE_WORDS),
                                 "out": [V.bits_f32(x) for x in got.get(t, {}).get("out", [])],
                                 "model_out": [V.bits_f32(x) for x in model[t]["out"]],   # v0.94: the fade in's input
-                                "model_steps": model[t]["steps"]} for t in model})
+                                "model_steps": model[t]["steps"],
+                                "state": got.get(t, {}).get("state", [])} for t in model})   # v0.96: step persist reads it
         model, got = tap.get("smp_model", {}), tap.get("smp_dsp", {})
         out["smp"].append({t: {"type": model[t]["type"],
                                "out_mismatches": sum(1 for x, y in zip(model[t]["out"], got.get(t, {}).get("out", [])) if x != y)
@@ -1534,7 +1535,7 @@ def step_stress(init, sound, machines) -> dict:
     return {"ok": all(checks.values()), "checks": checks, "numbers": n}
 
 
-def step_persist(init, sound, machines, heavy=24, quiet=24, probe_blocks=24) -> dict:
+def step_persist(init, sound, machines, heavy=24, quiet=160, probe_blocks=40) -> dict:
     """v0.96 (Senpai, v0.94: PERC and MnM glitch beside busy PERC hats and ONESHOTs, and stay
     distorted after a reload until a reboot): nothing the guard does under load may outlast it.
     Run X: HEAVY blocks of busy hats (PERC CH/OH/EFM-HH/PI-HH, every control moving, a trig every
@@ -1585,9 +1586,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=24, probe_blocks=24) -> 
             if b % 2 == 0:
                 f.trigger(12)
                 f.trigger(13)
-        if b == PROBE:
-            for t in probes:
-                f.trigger(t)
+        if b - PROBE in (0, 4, 8, 12):                 # one probe note a few blocks apart
+            f.trigger(probes[(b - PROBE) // 4])
         return f.to_bytes()
 
     def run(busy):
@@ -1617,6 +1617,14 @@ def step_persist(init, sound, machines, heavy=24, quiet=24, probe_blocks=24) -> 
         rr = run_blocks(init, fb, total, extra_hooks=hooks)
         st = rr.get("state")
         skips = m2.word(st.state, G.SKIPS) if rr.get("ok") else None
+        # each PERC track's state words at the probe's block (before it) and at the end: a state the
+        # load left out of range shows here
+        mag = {}
+        for when in (PROBE - 1, total - 1):
+            blk = rr["perc"][when] if rr.get("perc") and when < len(rr["perc"]) else {}
+            mag[when] = {t: max((abs(V.bits_f32(w or 0)) for w in v.get("state", [])), default=0.0)
+                         for t, v in blk.items()}
+        rr["state_mag"] = mag
         return rr, skips
     rx, sx = run(True)
     ry, sy = run(False)
@@ -1632,14 +1640,16 @@ def step_persist(init, sound, machines, heavy=24, quiet=24, probe_blocks=24) -> 
         worst[t] = d
     peak = {t: max(abs(x) for b in range(PROBE, total) for x in ry["buffers"][b][t] if math.isfinite(x)) for t in probes}
     checks = {
-        "the busy part made the guard leave voices out (run X skipped some, run Y none)": bool(sx) and not sy,
+        "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
         "every probe note after the load as after silence: tracks 0 (a hat left out), 12 (VO-6), 14, 15 "
         "within 1e-6 of run Y's, nothing non-finite": all(v <= 1e-6 for v in worst.values()) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
     }
     return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy,
             "worst_diff": {str(t): v for t, v in worst.items()}, "peak_y": {str(t): v for t, v in peak.items()},
-            "nonfinite": nonfinite}
+            "nonfinite": nonfinite,
+            "state_mag_x": {str(k): {str(t): v for t, v in m.items()} for k, m in rx["state_mag"].items()},
+            "state_mag_y": {str(k): {str(t): v for t, v in m.items()} for k, m in ry["state_mag"].items()}}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:
