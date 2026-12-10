@@ -501,15 +501,6 @@ LFO_MASK_LEA = 0x40039570               # the LFO destination list's lea 0x400dc
 LFO_MASK_STOCK = 0x400DC30E
 KB_REC_SITES = (0x40072D74, 0x40072DCA)    # v0.48: the RECORD key's jsr 0x40055cca (grid recording on?), both toggles
 KB_REC_STOCK = bytes.fromhex("4eb940055cca")
-# v0.96 (Ericxgao, PR #6 item 2): USB audio's two fixed-stride memcpy loops inline (csrc/sampler/usbcopy.S,
-# docs/usb-copy.md): the loop's first bytes, its whole body after them (the guard), its symbol
-UC_LOOPS = ((0x40003264, "2007ed88d0af002c",
-             "b6876f3e48780038" "2f002f0c4e934878" "00542f06486c0038" "4e93068600000054"
-             "49ec008c52874fef" "001860cc",
-             "uc_copy_full", "the full copy: 56 + 84 B a frame through memcpy (a3)"),
-            (0x40003480, "20052247eb88",
-             "d3c02005ed88d086" "b8856f1248780020" "2f092f004e965285" "4fef000c60dc",
-             "uc_copy_returns", "the returns copy: 32 B a frame through memcpy (fp)"))
 # v0.96 (Ericxgao, PR #6): live recording's step clear (0x40054850) in one setter call from its
 # two recording callers (csrc/sampler/recclear.S, docs/record-clear.md)
 RC_SITE, RC_STOCK = 0x40054850, bytes.fromhex("4feffff048d7041c")
@@ -723,17 +714,6 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     # second press turned grid recording off and left KEYBOARD off (seen in the emulator).
     # kb_rec_hook (sampler/hooks.S) asks the same question and gives KEYBOARD back as stock's
     # release path does.
-    # v0.96 (Ericxgao, PR #6 item 2): USB audio's fixed-stride copies inline
-    _need(content, 0x400031a6, bytes.fromhex("47f940134490"), "the full copy's a3 is memcpy")
-    _need(content, 0x40003434, bytes.fromhex("4df940134490"), "the returns copy's fp is memcpy")
-    _need(content, 0x40134490, bytes.fromhex("226f0004206f0008202f000c"), "memcpy(dst, src, n)")
-    for site, first, body, sym, what in UC_LOOPS:
-        old = bytes.fromhex(first)
-        _need(content, site + len(old), bytes.fromhex(body), what)
-        new = bytes.fromhex("4ef9") + _long(csyms[sym])
-        edit(site, new + bytes.fromhex("4e71") * ((len(old) - len(new)) // 2),
-             f"USB audio: {what.split(':')[0]} inline (v0.96, PR #6)", old)
-
     # v0.96 (Ericxgao, PR #6): the step clear's two recording callers in one setter call
     for site, want, what in RC_CALLERS:
         _need(content, site, bytes.fromhex(want), what)
