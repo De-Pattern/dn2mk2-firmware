@@ -628,6 +628,12 @@ def main(argv=None):
             show(results["3s_stress"])
             gc.collect()
 
+        if "persist" in steps:
+            print("\nstep 3p: nothing the guard does under load outlasts it (Senpai, v0.94)")
+            results["3p_persist"] = step_persist(warm(), sound, machines)
+            show(results["3p_persist"])
+            gc.collect()
+
         if "slicestatic" in steps:
             print("\nstep 3ss: SAMP onto an empty slot at a note (dreamsaremaps, v0.42)")
             sss = step_slicestatic(warm(), sound, machines, a.blocks)
@@ -1526,6 +1532,114 @@ def step_stress(init, sound, machines) -> dict:
         "nothing non-finite": fin,
     }
     return {"ok": all(checks.values()), "checks": checks, "numbers": n}
+
+
+def step_persist(init, sound, machines, heavy=24, quiet=24, probe_blocks=24) -> dict:
+    """v0.96 (Senpai, v0.94: PERC and MnM glitch beside busy PERC hats and ONESHOTs, and stay
+    distorted after a reload until a reboot): nothing the guard does under load may outlast it.
+    Run X: HEAVY blocks of busy hats (PERC CH/OH/EFM-HH/PI-HH, every control moving, a trig every
+    block), four P-I tracks, four ONESHOTs and two Monomachine voices (VO-6, SID), on the memory
+    clock, so the guard leaves voices out; then QUIET blocks with no trig; then one note on each
+    probe track (0: a hat that was left out, 12: VO-6, 14: a PERC never struck, 15: a VO-6 never
+    struck) and PROBE_BLOCKS more. Run Y: the same kit, no trig before the probe. The probe tracks'
+    buffers from the probe on must be the same in X and Y (within 1e-6), and finite."""
+    from dnfw.perc import guard as G
+    from dnfw.mnm import machines as MMx
+    import random as _rr
+    P = 666_667
+    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp"))
+    counts, _undo = _count_memory()
+    MEM_SCALE = float(os.environ.get("DNFW_MEM_SCALE", "0.9"))
+    hats = [PM.NAMES.index(n) for n in ("TRX-CH", "TRX-OH", "EFM-HH", "PI-HH")]
+    pi = [k for k, n in enumerate(PM.NAMES) if n.startswith("PI-")]
+    vo, sid = MMx.NAMES.index("VO-6"), MMx.NAMES.index("SID 6581")
+    one = SM.TYPE_OF["ONESHOT"]
+    types = {**{t: 5 for t in range(1, 8)}, **{t: one for t in range(8, 12)},
+             12: MMx.TYPES[vo], 13: MMx.TYPES[sid], 14: 5, 15: MMx.TYPES[vo]}
+    total = heavy + quiet + probe_blocks
+    PROBE = heavy + quiet
+    probes = (0, 12, 14, 15)
+
+    def frame(b, busy):
+        rnd = _rr.Random(1000 + b)
+        f = base_frame(sound, machines, t0=5, overrides=perc_words(hats[0]), trigger=False, others=types)
+        for t in range(4):
+            k = hats[t]
+            params = [rnd.random() for _ in range(8)] if (busy and b < heavy) else None
+            for slot, w in perc_words(k, params=params).items():
+                f.param(t, slot, w)
+        for t in range(4, 8):
+            for slot, w in perc_words(pi[t % len(pi)]).items():
+                f.param(t, slot, w)
+        for t in range(8, 12):
+            for slot, w in smp_words({SM.SAMP_REC: 4}).items():
+                f.param(t, slot, w)
+        for t, k in ((12, vo), (13, sid), (15, vo)):
+            for slot, w in mnm_words(k).items():
+                f.param(t, slot, w)
+        for slot, w in perc_words(hats[0]).items():
+            f.param(14, slot, w)
+        if busy and b < heavy:
+            for t in range(12):
+                f.trigger(t)
+            if b % 2 == 0:
+                f.trigger(12)
+                f.trigger(13)
+        if b == PROBE:
+            for t in probes:
+                f.trigger(t)
+        return f.to_bytes()
+
+    def run(busy):
+        b_now = {"b": 0}
+
+        def cycles(r):
+            return int(getattr(r, "steps_n", 0) + MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"]))
+
+        def clock(r):
+            r.state.uregs[fx.UREG_CODES["R8"]] = fx.Const(((b_now["b"] + 1) * P + cycles(r)) & 0xFFFFFFFF)
+
+        def at_dispatch(r):
+            for k in ("L1", "L2", "DDR"):
+                counts[k] = 0
+            counts["on"] = True
+
+        def at_perc(r):
+            base = (b_now["b"] + 1) * P
+            m2.poke(r.state, G.MARK0, base & 0xFFFFFFFF)
+            m2.poke(r.state, G.MARK, (base + cycles(r)) & 0xFFFFFFFF)
+        hooks = {dsp.PERC_SW: at_perc, m3.DISPATCH: at_dispatch}
+        hooks.update({s_: clock for s_ in sites})
+
+        def fb(b):
+            b_now["b"] = b
+            return frame(b, busy)
+        rr = run_blocks(init, fb, total, extra_hooks=hooks)
+        st = rr.get("state")
+        skips = m2.word(st.state, G.SKIPS) if rr.get("ok") else None
+        return rr, skips
+    rx, sx = run(True)
+    ry, sy = run(False)
+    worst, nonfinite = {}, 0
+    for t in probes:
+        d = 0.0
+        for b in range(PROBE, total):
+            for x, y in zip(rx["buffers"][b][t], ry["buffers"][b][t]):
+                if not (math.isfinite(x) and math.isfinite(y)):
+                    nonfinite += 1
+                    continue
+                d = max(d, abs(x - y))
+        worst[t] = d
+    peak = {t: max(abs(x) for b in range(PROBE, total) for x in ry["buffers"][b][t] if math.isfinite(x)) for t in probes}
+    checks = {
+        "the busy part made the guard leave voices out (run X skipped some, run Y none)": bool(sx) and not sy,
+        "every probe note after the load as after silence: tracks 0 (a hat left out), 12 (VO-6), 14, 15 "
+        "within 1e-6 of run Y's, nothing non-finite": all(v <= 1e-6 for v in worst.values()) and not nonfinite,
+        "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
+    }
+    return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy,
+            "worst_diff": {str(t): v for t, v in worst.items()}, "peak_y": {str(t): v for t, v in peak.items()},
+            "nonfinite": nonfinite}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:
