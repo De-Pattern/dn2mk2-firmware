@@ -18,7 +18,6 @@ exists for: our code keeping its own state in a word stock also writes (a record
 block, say), which sounds like distortion that never goes away.
 
 A runner's trace is evidence, not proof: code paths the scenes never reach are not in it.
-Adapted, with thanks, from the sister firmware's tool of the same name.
 """
 
 from __future__ import annotations
