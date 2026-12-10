@@ -451,7 +451,17 @@ def test_the_plate_reverb_places_overlap_nothing():
     code = dsp.objects()["plate"]
     assert dsp.SMP_TABLES_L2 + dsp.SMP_TABLES_BYTES <= dsp.PLATE_L2_LOAD
     assert dsp.PLATE_L2_LOAD + len(code) + 256 <= dsp.PLATE_SAVE_L2 and dsp.PLATE_SAVE_L2 + 4 * 29 <= 0x200B0000
-    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= dsp.MD_STATE_L2
+    # t9: the short lines moved from 0x20098400 (now the stereo R pass's room) to between the plate's code (and its
+    # 256 bytes of NOPs) and its saved registers; they must clear the code, the registers, the stereo room and
+    # every other L2 span of ours
+    from dnfw.sampler import stereo as ST
+    lo, hi = dsp.PLATE_LINES_L2, dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES
+    assert dsp.L2_IMAGE_END + 0x10000 <= lo
+    assert dsp.PLATE_L2_LOAD + len(code) + 256 <= lo and hi <= dsp.PLATE_SAVE_L2
+    assert hi <= ST.CODE_L2 or lo >= ST.DATA_L2 + ST.DATA_BYTES
+    for w, at, p in dsp.l2_spans():
+        if "plate" not in w:
+            assert at + len(p) <= lo or at >= hi, w
     short = ("i0", "i1", "i2", "i3", "a_ap")
     assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
     long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
