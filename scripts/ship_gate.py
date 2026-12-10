@@ -258,6 +258,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
+       ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -3686,6 +3687,43 @@ def main() -> int:
         later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               [rc_cmd, sorted(EMU_ENV.items())], rc_body)
+
+        # v0.96: Ericxgao's compiled checks (PR #6; v0.79's one-scan lock lookup, PERFORM's and tuning's
+        # idle paths): the real slide.c, perf.c and tune.c run in unicorn. They were never in the unit
+        # list (the gate's python has no unicorn, so they would only have skipped) and had not compiled
+        # since v0.93 moved the slides' state to the mirror. Run with the gate's python and the
+        # emulator's own unicorn package; every test must pass, none skip. Negative control: a copy of
+        # csrc whose pf_apply ignores a new publication (`if (nlive)`) must fail the publication test.
+        fp_py = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rs", "test/test_interrupt_fastpaths.py"]
+
+        def fp_body(tdir):
+            import shutil                       # noqa: PLC0415
+            uc_pkg = pathlib.Path(os.path.abspath(a.venv)).parent.parent / "lib/python3.12/site-packages/unicorn"   # the venv, not its python's target
+            if not uc_pkg.is_dir():
+                return False, f"the emulator's unicorn package is not at {uc_pkg}: unchecked is not passing"
+            fpdir = work / "fastpaths"
+            shutil.rmtree(fpdir, ignore_errors=True)
+            (fpdir / "path").mkdir(parents=True)
+            (fpdir / "path" / "unicorn").symlink_to(uc_pkg, target_is_directory=True)
+            env_ = {"PYTHONPATH": f"src{os.pathsep}{fpdir / 'path'}", "DN2_OS": "1.11"}
+            rc, out = run("fastpaths", fp_py, logs, env=env_, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0 or not re.fullmatch(r"\d+ passed in .*", last) or "skipped" in out:
+                return False, f"every test must pass and none skip: {out[-700:]}"
+            shutil.copytree(ROOT / "csrc", fpdir / "csrc")
+            perf_ = fpdir / "csrc/sampler/perf.c"
+            src_ = perf_.read_text()
+            if src_.count("if (pf_gen != seen_gen || nlive)") != 1:
+                return False, "the negative control's line is not in perf.c"
+            perf_.write_text(src_.replace("if (pf_gen != seen_gen || nlive)", "if (nlive)"))
+            rcb, outb = run("fastpaths --break", fp_py, logs, env={**env_, "FASTPATHS_CSRC": str(fpdir / "csrc")},
+                            trace=tdir)
+            if rcb == 0 or "test_perform_publication_retires_offsets" not in outb:
+                return False, "the negative control (pf_apply ignoring a new publication) did not fail: " + outb[-500:]
+            return True, f"{last.split(' in ')[0]}, none skipped; pf_apply ignoring a new publication fails it"
+        later("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
+              "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
+              [fp_py, a.venv], fp_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,
