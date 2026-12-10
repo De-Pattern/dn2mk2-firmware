@@ -258,6 +258,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
+       ("usbcopy", "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -3686,6 +3687,26 @@ def main() -> int:
         later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               [rc_cmd, sorted(EMU_ENV.items())], rc_body)
+
+        # v0.96 (Ericxgao, PR #6 item 2; csrc/sampler/usbcopy.S, docs/usb-copy.md): USB audio's two
+        # fixed-stride copies inline, run against stock's memcpy loops from the same random states;
+        # --break (a long dropped from each) must FAIL both facts
+        uc_cmd = [a.venv, "-u", "scripts/emu_usbcopy.py", "--build", bdir / "section_3_MAIN_OS.bin",
+                  "--stock", work / "stock_section_3_MAIN_OS.bin"]
+
+        def uc_body(tdir):
+            rc, out = run("usbcopy", uc_cmd, logs, trace=tdir)
+            if rc != 0 or "each fact passed" not in out:
+                return False, out[-900:]
+            rcb, outb = run("usbcopy --break", uc_cmd + ["--break"], logs, trace=tdir)
+            if rcb == 0 or outb.count("FAIL  the ") != 2:
+                return False, "the negative control (a long dropped from each copy) did not fail both: " + outb[-600:]
+            runs_ = next((ln for ln in out.splitlines() if ln.endswith(" runs")), "")
+            return True, (f"both copies leave memory and registers as stock's memcpy loops ({runs_}: 0..32 frames "
+                          "and a negative count, 4- and 2-byte buffers); a long dropped from each fails both")
+        later("usbcopy", "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)",
+              "USB audio's copies inline: memory and registers as stock's memcpy loops, and its control (ColdFire)",
+              [uc_cmd], uc_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,
