@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
 | v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
 | v0.94 | 2026-12-09 | **FadeIn** (a PERC voice left out for a block by the frame guard fades back in on its next block instead of starting with a click; a note struck there keeps its attack) | `builds/v0.94-FADEIN/` | yes |
 | v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
@@ -135,6 +136,42 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.96 — RECCLEAR (master tune for the Monomachine machines; lighter live recording)
+
+`DN2mod_v0.96_RECCLEAR_OS1.11.syx` (on `builds` under `v0.96-RECCLEAR/`)
+sha256 `d33c2b106fb23c5a296ec052e0968ae0e1abffe589fbcdfe9534a6fc0f8c25ff`
+Gate: CLEARED TO FLASH, 2026-12-11 on the laptop runner (run 48625495897, every step). New steps: `recclear` (the same
+live take recorded with and without the change, patterns and kit byte for byte equal; its control pokes a wrong mask
+and fails), `fastpaths` (v0.79's idle fast paths' own tests, never in the gate before; its control breaks the
+publication test) and the SHARC runner's `mtune` (below; its control, the pre-fix DSP code, fails it for every
+machine). Source: commit `95294810` (branch `pr6-port`).
+
+**What changes** (v0.95 underneath):
+- **MASTER TUNE.** The Digitone sends SETTINGS > SYSTEM > MASTER TUNE to the DSP as one word, tenths of a hertz
+  (440.0 = 4400; measured in the ColdFire emulator). The Monomachine machines (SID 6581, DPRO-WAVE, DPRO-DDRW,
+  DPRO-DENS, VO-6, FM+STAT, FM+PAR, FM+DYN) now add 12 log2(word / 4400) semitones to their note, as the stock
+  machines follow it: at 432.0 a note plays 31.8 cents lower. The ColdFire does not fold the tune into the note
+  itself (the note word is the same at 440.0 and 435.0), so nothing is tuned twice. PERC's Machinedrum drums don't
+  use the played note and are unchanged; the sample machines play samples at their own pitch as before.
+- **Live recording.** Each recorded step was cleared with five calls into stock's lock-clearing code, four of them
+  repeating the first one's work; now one call with the same result (Ericxgao's pull request #6, ported).
+
+**Tests**
+1. MASTER TUNE at 432.0: a Monomachine track and an FM Tone track on the same note are in tune with each other;
+   back at 440.0 both move back together.
+2. REC + PLAY with the sequencer running, chords of 4 to 7 trig keys (KEYBOARD on or off): every note lands as on v0.95.
+3. Grid recording and erasing trigs while recording: as before.
+4. FM Tone, FM Drum, WaveTone, Swarmer and a MIDI track as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware. The stock FM machines' own response to the word was not measured in the runner (its
+  pitch measure was inconclusive on an FM tone); test 1 checks the two agree on a unit.
+
+**Known issues**
+- Everything listed for v0.95. Q-D-17 (distortion that stays until a reboot after a busy pattern): not reproduced in
+  the emulator; nothing of ours outlasts a heavy load and a reload, and the DSP memory map finds no unintended
+  overlap with stock (docs/memmap.json).
 
 ## v0.95 — SPEED (the same sound in fewer DSP steps)
 
