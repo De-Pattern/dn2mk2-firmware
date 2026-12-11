@@ -54,6 +54,8 @@
  *  35 FTAILS  u8 F -> v0.82: four folders from F: the name's letters 24..30 (FOLDERS sends 0..23)
  *  36 PEEK    u32 offset -> v0.83 (link 10): it, then 112 bytes of the +Drive's pool image there
  *                (read only; status 1 outside the image or while an image is being sent)
+ *  37 GUARDW  u8 window -> v0.97: u32 periods since the DSP last sent it (0xFFFFFFFF never), then
+ *                its 16 words of the DSP's guard (GUARD + 64 window; dnfw.perc.guard), read only
  *  27 ENTRY   u8 slot -> v0.35: its 16-byte pool entry (base, frames, rate, format word, little
  *                endian), its 8-byte short name, u32 the pool's DSP address
  *
@@ -90,7 +92,7 @@ _Static_assert(SMP_MIRROR_BYTES >= 0x10000u + 3u * 0x10000u, "the stages fit in 
 #define TDM_TX(h) ((volatile u32 *)(0x4E6E0100u + ((u32)(h) << 11)))
 #define TDM_RX(h) ((volatile u32 *)(0x4E6DF100u + ((u32)(h) << 11)))
 
-#define PROTO 10                                /* v0.83: PEEK (36); v0.82: the names' ends (34), the folders' (35); v0.79: MOVE (32), MOVE FOLDER (33); v0.40: FOLDER IN (30), TREE (31): folders in folders; v0.35: DROP (26); v0.31: the library (16..23); v0.22: 400 MB, the recordings' area a hole */
+#define PROTO 11                                /* v0.97: GUARDW (37); v0.83: PEEK (36); v0.82: the names' ends (34), the folders' (35); v0.79: MOVE (32), MOVE FOLDER (33); v0.40: FOLDER IN (30), TREE (31): folders in folders; v0.35: DROP (26); v0.31: the library (16..23); v0.22: 400 MB, the recordings' area a hole */
 #define BLK_READ  ((int (*)(u32, u32, void *))0x4012C59Au)          /* (sector, bytes, buf) -> 0 ok */
 #define BLK_WRITE ((int (*)(u32, u32, const void *))0x4012C780u)
 #define BLK_READY (*(volatile u32 *)0x4461B68Cu)                    /* the device is up */
@@ -358,6 +360,25 @@ volatile u32 smp_blown_info __attribute__((section(".data"))) = 0;    /* slot | 
 volatile u32 smp_blown_where __attribute__((section(".data"))) = 0xFFFF;
 volatile u32 smp_blown_mask __attribute__((section(".data"))) = 0;    /* slots, cumulative this power-on */
 volatile u32 smp_blown_at __attribute__((section(".data"))) = 0;      /* periods | 1 when the count last moved */
+
+/* v0.97 (December stability plan): the guard's words (dnfw.perc.guard GUARD .. + 0x140), a window
+ * of GUARD_WIN_WORDS from each idle packet (units 23..55), kept as last heard, for SysEx 37 GUARDW.
+ * Read only: nothing here or on the DSP acts on them */
+static u32 smp_gwin[GUARD_WINS * GUARD_WIN_WORDS] __attribute__((section(".data")));
+static u32 smp_gwin_at[GUARD_WINS] __attribute__((section(".data")));   /* periods | 1 when heard; 0 never */
+
+/* (through explicit pointers: indexing the units by 2 k let the compiler pick a 68020 scaled
+ * index the ColdFire cannot execute) */
+static void __attribute__((noinline)) gwin_in(u32 w, const u16 *u)
+{
+    u32 *g = smp_gwin + w * GUARD_WIN_WORDS;
+    for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
+        u32 lo = *u++;
+        u32 hi = *u++;
+        *g++ = lo | hi << 16;
+    }
+    smp_gwin_at[w] = periods | 1u;
+}
 static u32 scan_seq __attribute__((section(".data"))) = 0;           /* the last SCAN's sequence (SysEx 25) */
 
 int smp_blown_recent(void)                      /* the last two seconds */
@@ -555,6 +576,9 @@ void smp_tdm(u32 h)
             smp_blown_info = v[20];
             smp_blown_where = v[21];
             smp_blown_at = periods | 1u;
+        }
+        if (v[23] < GUARD_WINS) {               /* v0.97: a window of the guard's words */
+            gwin_in(v[23], v + 24);
         }
         return;
     }
@@ -3277,6 +3301,28 @@ static const u8 sx_hdr[6] = {0xF0, 0x00, 0x20, 0x3C, 0x7D, 0x01};
 
 /* from the SysEx router (hooks.S, smp_rx_hook): MSG F0..F7, LEN bytes, from SOURCE.
  * Anything not ours, or not from USB, is left to the router as it was. */
+/* v0.97: the commands after the chain in smp_rx, in a function of their own (a case in the chain
+ * changes its jump table, whose offsets the ColdFire check reads as code): 37 GUARDW u8 window ->
+ * u32 periods since the DSP last sent it (0xFFFFFFFF never), its 16 guard words; read only.
+ * Anything else: status 2, as before */
+static u32 __attribute__((noinline)) smp_rx_more(u8 cmd, const u8 *rq, u32 n, u32 r)
+{
+    if (cmd != 37) {
+        rp[3] = 2;
+        return r;
+    }
+    u32 w = n >= 4 ? rq[3] : 0xFFu;
+    if (w >= GUARD_WINS) {
+        rp[3] = 1;
+        return r;
+    }
+    put32(rp + r, smp_gwin_at[w] ? periods - smp_gwin_at[w] : 0xFFFFFFFFu); r += 4;
+    for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
+        put32(rp + r, smp_gwin[w * GUARD_WIN_WORDS + k]); r += 4;
+    }
+    return r;
+}
+
 void smp_rx(const u8 *msg, u32 len, u32 source)
 {
     if (source != 2 && source != 4)
@@ -3490,7 +3536,7 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
             rp[r++] = scan_seq >> 8; rp[r++] = scan_seq;
         }
     } else {
-        rp[3] = 2;
+        r = smp_rx_more(cmd, rq, n, r);         /* v0.97: GUARDW, or unknown (status 2) */
     }
     for (int k = 0; k < 6; k++)
         tx[k] = sx_hdr[k];

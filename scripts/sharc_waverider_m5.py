@@ -4009,9 +4009,18 @@ def step_tdm(init, sound, machines, blocks) -> dict:
             command(r, rx, 22, SM.CMD_SEND, base_w, SM.RX_WORDS * n)
         state["b"] += 1
 
+    from dnfw.perc import guard as GD
+    state["gw"] = []
+
     def after_smp(r):
         at = SM.TDM_TX + (state["pg"][-1] << 11) + 56
         state["tx"].append(SL.tx_decode(lambda o: m2.word(r.state, at + o) or 0))
+        g = SL.guard_window(lambda o: m2.word(r.state, at + o) or 0)   # v0.97: idle packets' guard words
+        if g is not None:
+            w, ws = g
+            mem = [(m2.word(r.state, GD.GUARD + 64 * w + 4 * k) or 0) & 0xFFFFFFFF
+                   for k in range(SM.GUARD_WIN_WORDS)]
+            state["gw"].append((state["b"], w, ws, mem))
 
     def frames(b):
         return base_frame(sound, machines, t0=ONE, trigger=(b == 1),
@@ -4060,8 +4069,17 @@ def step_tdm(init, sound, machines, blocks) -> dict:
             ok and back == want,
         "every sample track bit-exact to the model, every block": ok and exact[1] == exact[2] == 0,
     }
+    # v0.97 (December stability plan): the idle packets carry the guard's words, window by window
+    gw = state["gw"]
+    seq = [w for _b, w, _ws, _m in gw]
+    diff = sorted({64 * w + 4 * k for _b, w, ws, m in gw for k in range(SM.GUARD_WIN_WORDS) if ws[k] != m[k]})
+    checks["v0.97: the idle packets carry the guard's words, the windows in turn 0..4, each word as the "
+           "guard holds it after the sample machines"] = (
+        ok and len(gw) >= SM.GUARD_WINS and all(b == (a + 1) % SM.GUARD_WINS for a, b in zip(seq, seq[1:]))
+        and set(seq) == set(range(SM.GUARD_WINS)) and not diff)
     return {"ok": all(checks.values()), "checks": checks,
-            "numbers": {"status": stat, "packets_back": sum(1 for p in state["tx"] if p),
+            "numbers": {"guard_windows": len(gw), "guard_window_seq": seq[:12], "guard_differs_at": diff[:20],
+                        "status": stat, "packets_back": sum(1 for p in state["tx"] if p),
                         "pages": sorted(set(state["pg"])), "exact": exact, "halt": run.get("halt")}}
 
 
