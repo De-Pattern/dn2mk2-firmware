@@ -1725,7 +1725,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                       "y0": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t)][t]],
                       "y1": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t) + 1][t]]} for t in probes}
     return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy, "scan": scan, "first_blocks": first,
-            "worst_block_db": {str(t): v for t, v in worst.items()}, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
+            "worst_block_db": {str(t): v for t, v in worst.items()}, "perc_slot_peaks_y": {str(sl): round(max((max(map(abs, blk[sl]["out"])) for blk in ry.get("perc", []) if sl in blk and blk[sl]["out"]), default=0.0), 5) for sl in range(16)} if ry.get("ok") else None, "track_peaks_y": [round(max((max(map(abs, blk[t])) for blk in ry["buffers"] if blk[t]), default=0.0), 5) for t in range(16)] if ry.get("ok") else None, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
             "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
 
