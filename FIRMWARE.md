@@ -134,6 +134,32 @@ Every flash, every version:
 
 ---
 
+## v0.95-t1 — CUSHION (TEST build: the frame guard's cushion 3P/32)
+
+`DN2mod_v0.95-t1_CUSHION_OS1.11.syx` (on `builds` under `test/v0.95-t1-CUSHION/`)
+sha256 `914f0252e2a1489de358cdbd7f92003587b0a515cb9b7d33cd5c136f957e7702`
+Gate: CLEARED TO FLASH, 2026-12-10 on the laptop runner (run 48500203562), every step. Source: commit
+`7a7acf73` (branch `cushion-t1`).
+
+**A test build.** It is v0.95 SPEED with one change: the frame guard keeps 3/32 of each block free for the stock
+engine's own work instead of 1/8 (docs/guard-cushion.md). In the emulator's timing model, busy passages (8 FM tracks
+with PERC, Monomachine and sample chords) leave 12-17 % fewer voice-blocks out, and no block after the first
+overran with either cushion. The model is calibrated on one frame of a unit; the unit's own load meter is the test.
+
+**Tests**
+1. A busy pattern that makes voices drop out on v0.95: fewer drop out on this build.
+2. Hold FUNC on a PERC or Monomachine page while it plays: note the highest load the tempo display shows.
+3. Listen for any crackle, glitch or silence, above all when many tracks hit at once after a quiet stretch.
+4. The regression check: FM Tone, FM Drum, WaveTone, Swarmer and a MIDI track play as before; SAVE PROJECT,
+   power off and on, reload.
+
+**Not proven by the gate**
+- The real frame time on a unit: the margin is the timing model's, and a missed deadline would be heard as a
+  glitch (it cannot harm the unit; reflash v0.95 to undo).
+
+**Known issues**
+- Built on OS 1.11 (as every build). Everything listed for v0.95. Go back to v0.95 for everyday use if anything is off.
+
 ## v0.93 — ROOM (room for new features, two more safety checks)
 
 `DN2mod_v0.93_ROOM_OS1.11.syx` (on `builds` under `v0.93-ROOM/`)
