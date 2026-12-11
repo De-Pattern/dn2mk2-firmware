@@ -646,7 +646,8 @@ def main(argv=None):
 
         if "persist" in steps:
             print("\nstep 3p: nothing the guard does under load outlasts it (Senpai, v0.94)")
-            results["3p_persist"] = step_persist(warm(), sound, machines)
+            size = [int(x) for x in os.environ.get("DNFW_PERSIST_SIZE", "").split(",") if x]   # a short diagnostic run
+            results["3p_persist"] = step_persist(warm(), sound, machines, *size)
             show(results["3p_persist"])
             gc.collect()
 
@@ -1577,6 +1578,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     PROBE = heavy + quiet
     probes = (0, 2, 12, 8)                      # TRX-CH, EFM-HH, VO-6, a ONESHOT: each played in the load (TRX-OH,
                                                 # track 1, sounds in neither run at its probe: 2026-12-11)
+    if os.environ.get("DNFW_PERSIST_PROBES"):    # a diagnostic run's own probe tracks (four)
+        probes = tuple(int(x) for x in os.environ["DNFW_PERSIST_PROBES"].split(","))
 
     def frame(b, busy):
         rnd = _rr.Random(1000 + b)
