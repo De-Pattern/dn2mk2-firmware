@@ -1671,7 +1671,11 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
         px = py = 0.0
         detail[t] = []
         for b in range(at, min(at + 24, total)):
-            xs, ys = rx["buffers"][b][t], ry["buffers"][b][t]
+            if t < 8 or t == 14:                     # a PERC track: its voice's own output (the runner's track-buffer
+                xs = (rx["perc"][b].get(t) or {}).get("out") or [0.0] * BLOCK   # tap sees only track 0's PERC
+                ys = (ry["perc"][b].get(t) or {}).get("out") or [0.0] * BLOCK   # voice, 2026-12-11)
+            else:
+                xs, ys = rx["buffers"][b][t], ry["buffers"][b][t]
             if not all(map(_m.isfinite, xs)) or not all(map(_m.isfinite, ys)):
                 nonfinite += 1
                 continue
