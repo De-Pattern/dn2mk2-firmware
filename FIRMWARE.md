@@ -145,7 +145,7 @@ Gate: CLEARED TO FLASH, 2026-12-11 on the laptop runner (run 48753930815), every
 (Overbridge and class-compliant USB audio) with its own copy routine in place of two calls to stock's general
 copy, a block at a time, so it spends less time each audio frame. The audio is the same: the copy test compares it
 with stock's in 1,120 emulator runs, byte for byte. The Overbridge gate step allows exactly these two changed
-sites, on test builds only, while that copy test passes (docs/usbcopy.md).
+sites, on test builds only, while that copy test passes (docs/usb-copy.md).
 
 **Tests**
 1. USB CONFIG OVERBRIDGE: Overbridge Engine sees the unit; stream main, several tracks and the input for minutes
@@ -159,7 +159,7 @@ sites, on test builds only, while that copy test passes (docs/usbcopy.md).
 
 **Rollback rule (owner, 2026-12-10)**: any USB audio or Overbridge symptom on this build (crackles, clicks,
 dropouts, silence or noise, tracks on the wrong channel, the computer losing the unit while streaming) pulls this
-change first: go back to v0.96. docs/usbcopy.md says how.
+change first: go back to v0.96. docs/usb-copy.md says how.
 
 **Known issues**
 - Built on OS 1.11 (as every build). Everything listed for v0.96.
