@@ -22,7 +22,7 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   (CPU shows when FUNC is **not** held), said `dn2diag.py` SCAN only counts non-finite words (a raw read of
   the guard's words needs a new read-only command), and gave the post to the owner for #claude-troubleshooting.
 
-### 12:55 to 13:05, the bench in this session
+### 12:55 to 13:02, the bench in this session
 - The owner's go-ahead (12:51, 12:54): do what is needed, follow this repository's rules, back up anything
   changed, keep detailed notes, work without pausing.
 - The five stock files were copied from the project's files into `/home/claude/stock` (private to this
@@ -36,7 +36,7 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   engine-init snapshot `m2_init_75fdd2cdcbab.snap` copied from the bench's `snapshots/sharc/`.
 - One SHARC runner process at a time, as the handoff asks. The runner here is PyPy (`../pypy-venv`).
 
-### 13:05 to 13:25, F2 measured: the cost table is a mean
+### 13:02 to 13:12, F2 measured: the cost table is a mean
 - **`66d576c`** `scripts/audit_cost_blocks.py` and `docs/qa/data/cost-blocks-2026-12-11.txt`.
 - What it does: the same window as `step_cost` (PERC's entry to the stock return, our code only), but one
   row per block instead of `sum // 8`, less a run with nothing sounding.
@@ -53,15 +53,15 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   played** (blocks 0 and 1 of every "fx" row: 5,281 to 5,342, then 4,797). Eight idle PERC tracks with
   effects on would take 6 % of a frame for silence.
 
-### 13:25 to 14:05, F5: the state-diff scene, first run inconclusive
+### 13:12 to 13:22, F5: the state-diff scene, first run inconclusive
 - **`93390df`** `scripts/audit_state_diff.py` and `docs/qa/data/state-diff-v1-inconclusive-2026-12-11.txt`.
 - The first note used every knob at its top; it was still ringing at the probe (0.16 to 1.9 in level), so
   the differences are the old note's tail, not leftover state. Kept as a record of what not to do.
 - One thing it does show: TRX-BD's probe note is identical from its third block on (0.0 difference) even
   over a ringing tail, so that machine's trig re-initialises everything it uses.
-- Rerun with the shortest first note (`--first zero`) started 14:05.
+- Rerun with the shortest first note (`--first zero`) started 13:25.
 
-### 13:50, F3 measured: a sample chord leaves PERC out
+### 13:22, F3 measured: a sample chord leaves PERC out
 - **`c8fbc7e`** `scripts/audit_reserve.py` and `docs/qa/data/reserve-chord-2026-12-11.txt`.
 - It runs on `scripts/emu_cushion.py`'s clock (the stock's tail handed to the guard), 26 blocks a scene.
   Tracks: four TRX-BD (2,400 cycles each, the cheapest PERC voice), two SID 6581, four ONESHOT.
@@ -80,7 +80,7 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   comes out about the same (180,000 here, 164,000 derived from the unit), but anything that depends on the
   split does not.
 
-### 14:05 to 14:30, F5: the state-diff scene, second run
+### 13:25 to 13:32, F5: the state-diff scene, second run
 - `scripts/audit_state_diff.py` gained `--first zero` (every knob at 0, the track effects on: the note that
   dies soonest). Output: `docs/qa/data/state-diff-v2-2026-12-11.txt`.
 - TRX-BD: silent before the probe (6e-8), the probe sample-identical to a fresh voice's. 25 words differ
@@ -91,7 +91,7 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   difference is six times the tail. **A P-I voice's delay lines are not cleared by a note.**
 - TRX-CH: noise; the sample-for-sample measure cannot judge it. A level or spectrum measure is needed.
 
-### 14:30 to 15:00, F6: a finite runaway
+### 13:32 to 13:40, F6: a finite runaway
 - `scripts/audit_runaway.py`. Output: `docs/qa/data/runaway-2026-12-11.txt`.
 - PI-HH, its 2,048 delay-line words set to 1e6 at block 6, notes at 1, 16, 28, 40 blocks: no wipe is
   recorded (BLOWN_COUNT 0), no sample is non-finite, and from block 14 the output's peak sits at 1.39 to
@@ -104,9 +104,9 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   - PI-HH: up to 3.39 during the abuse; 1.0 to 1.4 for some 15 blocks after, then near clean.
 - So: the stuck state exists and nothing detects it; ordinary controls moved fast drive a P-I voice to the
   +18 dBFS clamp with no load at all; a natural route from the second to the first is not shown yet.
-- 15:00: a sweep started, five P-I machines x six seeds, 24 abuse blocks, 64 blocks a run.
+- 13:42: a sweep started, five P-I machines x six seeds, 24 abuse blocks, 64 blocks a run.
 
-### 15:00 to 16:05, the abuse sweep
+### 13:42 to 14:25, the abuse sweep
 - `scripts/audit_runaway.py --abuse 24 --seeds 1..6` on PI-HH, PI-RS, PI-SD, PI-BD, PI-RC (30 runs of 64
   blocks). Output: `docs/qa/data/runaway-abuse-sweep-2026-12-11.txt`.
 - No run ended stuck, no wipe, nothing non-finite. Bursts well over the machines' normal level are the rule:
@@ -114,5 +114,5 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
 - So the natural way into the stuck state of F6 is still not found. What is found: with nothing else
   playing, moving a P-I voice's knobs while it retriggers sends up to +18 dBFS into the stock chain.
 - Reading while it ran: PERC's track effects are applied after a silenced block too (F13, new in the report).
-- 16:05: the block-by-block cost of the 28 PERC machines not yet measured started (defaults, and with the
+- 14:27: the block-by-block cost of the 28 PERC machines not yet measured started (defaults, and with the
   track effects on).

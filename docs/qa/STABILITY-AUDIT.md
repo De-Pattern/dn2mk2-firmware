@@ -18,7 +18,7 @@ decline it.
 `docs/qa/AUDIT-LOG.md` has the trail), and the section below holds what has been measured. Findings not
 named there are still reading only. The list of what I could not check is at the end.
 
-## Measured since the first report (2026-12-11, 13:00 to 16:00 New York)
+## Measured since the first report (2026-12-11, 13:00 to 14:30 New York)
 
 All in the SHARC runner on `main`'s DSP program, with scripts on this branch (`scripts/audit_*.py`) and their
 output in `docs/qa/data/`. None is a gate step.
