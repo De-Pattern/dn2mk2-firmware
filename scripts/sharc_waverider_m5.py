@@ -1618,6 +1618,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                 f.trigger(13)
         if b - PROBE in (0, 4, 8, 12):                 # one probe note a few blocks apart
             f.trigger(probes[(b - PROBE) // 4])
+        if busy and os.environ.get("DNFW_PERSIST_CONTROL2") and b - PROBE in (2, 6, 10, 14):
+            f.trigger(probes[(b - PROBE) // 4])        # the energy check's negative control: run X's probes played twice
         return f.to_bytes()
 
     def run(busy):
@@ -1674,7 +1676,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
             if o:
                 return o, kind
         return rr["buffers"][b][t], "buffer"
-    worst, nonfinite, peaks, detail, source = {}, 0, {}, {}, {}
+    worst, nonfinite, peaks, detail, source, energy = {}, 0, {}, {}, {}, {}
     for t in probes:
         at = PROBE + 4 * probes.index(t)
         bad = 0.0
@@ -1701,12 +1703,19 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                 bad = max(bad, abs(20 * _m.log10(max(rxs, 1e-9) / max(rys, 1e-9))))
         worst[t] = round(bad, 2)
         peaks[t] = [round(px, 5), round(py, 5), round(20 * _m.log10(max(px, 1e-9) / max(py, 1e-9)), 2)]
+        # the whole note's energy (24 blocks): a free-running oscillator (the Monomachine's) meets the note's attack
+        # at another phase after another history, so its windows differ by a dB or two while the note does not;
+        # distortion left behind would add energy to the whole note
+        ex = sum(r[1] ** 2 for r in detail[t]) or 1e-18
+        ey = sum(r[2] ** 2 for r in detail[t]) or 1e-18
+        energy[t] = round(10 * _m.log10(ex / ey), 2)
     peak = {t: peaks[t][1] for t in probes}
     checks = {
         "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
         "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 2 (EFM-HH), 12 (VO-6), 8 (ONESHOT): "
-        "each 4-block window's RMS and the note's peak within 1 dB at the voice's own output, nothing non-finite":
-            all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
+        "the whole note's energy (24 blocks) and its peak within 1 dB at the voice's own output, nothing non-finite "
+        "(each 4-block window's dB reported)":
+            all(abs(v) <= 1.0 for v in energy.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
     }
     # v0.97 (Q-D-17, the reload): what a reload does not reset. The shared tables both PERC and the
@@ -1742,7 +1751,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                       "y0": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t)][t]],
                       "y1": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t) + 1][t]]} for t in probes}
     return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy, "scan": scan, "first_blocks": first,
-            "worst_window_db": {str(t): v for t, v in worst.items()}, "probe_source": {str(t): v for t, v in source.items()}, "perc_slot_peaks_y": {str(sl): round(max((max(map(abs, blk[sl]["out"])) for blk in ry.get("perc", []) if sl in blk and blk[sl]["out"]), default=0.0), 5) for sl in range(16)} if ry.get("ok") else None, "track_peaks_y": [round(max((max(map(abs, blk[t])) for blk in ry["buffers"] if blk[t]), default=0.0), 5) for t in range(16)] if ry.get("ok") else None, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
+            "worst_window_db": {str(t): v for t, v in worst.items()}, "note_energy_db": {str(t): v for t, v in energy.items()}, "probe_source": {str(t): v for t, v in source.items()}, "perc_slot_peaks_y": {str(sl): round(max((max(map(abs, blk[sl]["out"])) for blk in ry.get("perc", []) if sl in blk and blk[sl]["out"]), default=0.0), 5) for sl in range(16)} if ry.get("ok") else None, "track_peaks_y": [round(max((max(map(abs, blk[t])) for blk in ry["buffers"] if blk[t]), default=0.0), 5) for t in range(16)] if ry.get("ok") else None, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
             "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
 
