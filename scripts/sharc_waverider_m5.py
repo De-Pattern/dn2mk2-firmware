@@ -1603,10 +1603,11 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                 f.param(t, slot, w)
         for slot, w in perc_words(hats[0]).items():
             f.param(14, slot, w)
-        if busy and b < heavy:
+        light = os.environ.get("DNFW_PERSIST_LIGHT")    # one note on each track at the start, no load: is
+        if busy and b < heavy and (not light or b == 0):  # what differs the guard's, or any earlier note's?
             for t in range(12):
                 f.trigger(t)
-            if b % 2 == 0:
+            if b % 2 == 0 and not light:
                 f.trigger(12)
                 f.trigger(13)
         if b - PROBE in (0, 4, 8, 12):                 # one probe note a few blocks apart
@@ -1680,7 +1681,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     peak = {t: peaks[t][1] for t in probes}
     checks = {
         "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
-        "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 1 (TRX-OH), 12 (VO-6), 8 (ONESHOT): "
+        "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 2 (EFM-HH), 12 (VO-6), 8 (ONESHOT): "
         "each block's RMS and the note's peak within 1 dB, nothing non-finite":
             all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
