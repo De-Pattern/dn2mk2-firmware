@@ -34,6 +34,39 @@ output in `docs/qa/data/`. None is a gate step.
 | **F6** demonstrated | `audit_runaway.py`, PI-HH, delay lines set to 1e6 | **Never wiped, never recovers.** No non-finite sample, no wipe recorded, and the output sits at a peak of 1.4 (the machine's own limiter) through two new notes, where a clean voice peaks at 0.3 to 1.0. Under the guard's "2 or more" test too, so nothing detects it. Only a machine change or a reboot clears those words. |
 | new, Q-D-17 | `audit_runaway.py --abuse`: one voice, a note every block for 14 blocks with knobs moving at random, **no load** | **PI-RS reaches the +-8 clamp (+18 dBFS)** and PI-HH 3.4. Both come most of the way back within about 10 blocks of normal play. |
 | the same, swept | five P-I machines x six seeds, 24 abuse blocks | **In 30 runs none stayed stuck and none was wiped.** Highest peaks: PI-RS 8.0 (the clamp), PI-HH 7.85, PI-BD 6.97, PI-SD 3.56, PI-RC 2.89, against clean peaks of about 1.4. Afterwards the last ten blocks are within 0.9 to 1.4 x the clean run's level. |
+| the whole table | `audit_cost_blocks.py`, the other 28 PERC machines | `docs/qa/COST-TABLE-worst-block.md`: all 42 machines. The mean understates the worst block by 1.37 to 2.5 x. Heaviest: VO-6 40,902, DPRO-DENS 39,320, TRX-CY 39,254 (about 6 % of a frame each). Lightest with effects on: about 7,100 to 8,000, of which 5,300 is the effects. |
+
+
+### Proposed code for F3 (two commits, emulator only, not gated)
+
+`1806766` and `c44ec86` on this branch change the guard's expectations, nothing else:
+
+1. a PERC or Monomachine voice **not struck** this block is expected at its last cost x 1.5, at least 12,000,
+   not at FLOOR (60,000);
+2. a voice **struck** with the machine it last ran is expected at the most that machine has cost in its slot
+   x 1.25; only a note that brings another machine keeps FLOOR;
+3. a ringing sample voice reserves at most SMP_FLOOR;
+4. a sample voice struck this block reserves its last cost x 2.125 (a voice struck while it rings runs both
+   notes for a block).
+
+The chord scene over 34 blocks (`docs/qa/data/reserve-proposal-2026-12-11.txt`): **48 voice-blocks left out
+on `main`, 22 with the first commit, 15 with both**, and the four cheap PERC voices play in every chord
+after the first. What is still left out is real overload: that block needs about 221,000 cycles of a
+198,000 window. The scene with the samples silent stays at 0.
+
+What the build session should know before taking any of it:
+
+- The DSP objects in those commits are regenerated so the runner runs the source. **No firmware image was
+  built**, and nothing was gated. Each is one `git revert` away.
+- A machine whose cost follows its knobs (DPRO-DENS: 11,700 to 39,300; VO-6) can cost more on a note than
+  its slot has seen. The slot then overshoots once by up to about 28,000 cycles and remembers. The P/8
+  cushion (83,000) covers about three such voices in one block.
+- The first note of a machine in a slot still meets FLOOR, so the first chord still drops everything.
+- Without part 4, part 2 lets PERC run and the chord's fourth sample voice is the one left out, then
+  stopped. That would undo v0.49's sample-first rule, so the two commits belong together.
+- It uses 33 words of the Monomachine scratch in L2 (0x200A7240 to 0x200A72C4), until now unused.
+- I ran the runner's own `guard` and `reserve` steps on it; the result is in the log. I did not run the
+  unit tests, `stress`, `chords` or any ColdFire step.
 
 **What this changes for Q-D-17.** There is now a second suspect beside F4, and this one is demonstrated in
 part: a P-I voice has a state that sounds distorted, passes every check, survives notes, and by the code
@@ -313,6 +346,13 @@ long-standing voices 9 to 16 report.
 **The question for the reporter:** how many tracks in that project play stereo samples, and are they set to
 more than one voice?
 
+**Against the build session's reading** (bench `notes/2026-12-11-q-d-16-project.md`, which suspects the
+pool slot's saved format byte): that note says the mono survives power cycles. A slot that is never freed is
+cleared by a reboot, but the same four-voice shortage comes straight back in a project that spreads stereo
+samples over more than four voices, so "still mono after a reboot" fits both. Their question to the reporter
+(does the slot still show ST?) and this one together decide it: ST shown and more than four voices is this
+finding; no ST is the format byte.
+
 **Suggested fix.** Free the slot when the voice stops sounding, or let `_assign` take the slot of a holder
 that is not sounding.
 
@@ -333,6 +373,18 @@ So if t9's code, inside that handler, makes the RTOS switch tasks or runs past t
 the old registers back while the RTOS believes another task is running, and the next switch saves a context
 that belongs to nobody. v0.94 passing and t9 failing would then mean: something on t9's tick path now blocks,
 yields or takes much longer.
+
+**Added 14:50, and it makes this the leading explanation.** The bench note puts the corrupted context's
+"stack top near 0x46a1ff00". `scripts/emu_jump.py:74` has `STACK_TOP = 0x46A20000`, and `isr()` and `guest()`
+both set `sp = STACK_TOP - 0x100` (`:196`, `:210`): **0x46A1FF00 is the harness's own stack, not a task's.**
+So "the jump task" in the note is the harness's made-up interrupt context. For the RTOS to hold a saved
+context there, it must have switched tasks (or taken an exception) while running inside a synthetic
+`isr()`; the harness then reused the same eight bytes and the handler's own pushes ran over the saved
+frame. A saved frame with its SR word overwritten and its PC intact is what that leaves.
+
+What it does not settle is whether a unit would mind. If t9's tick path makes the RTOS yield from inside the
+timer interrupt, that is a real fault. If it only takes longer or lets a second interrupt in, it may be the
+harness alone. The check below tells which.
 
 **Check first:** in the rapid/pp run, log every trap #0 and every change of the current task between
 `isr()`'s entry and its return, and whether the bound was hit, on v0.94 and on t9. If t9 switches there, the

@@ -116,3 +116,49 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
 - Reading while it ran: PERC's track effects are applied after a silenced block too (F13, new in the report).
 - 14:27: the block-by-block cost of the 28 PERC machines not yet measured started (defaults, and with the
   track effects on).
+
+### 14:27 to 14:40, the whole cost table
+- The other 28 PERC machines, 8 blocks each, defaults and with the track effects on (56 runs).
+  `docs/qa/COST-TABLE-worst-block.md` holds all 42 machines; raw rows appended to
+  `docs/qa/data/cost-blocks-2026-12-11.txt`.
+- Caveat written into the table: 8 blocks is short for a machine whose cost is still rising (TRX-XT, TRX-XC,
+  TRX-CB step up at block 5), and moving knobs, machine changes and chords are not in it.
+
+### 14:43, the owner's correction
+- My role is the auditor's only: no builds, no gates, no publishing, no feedback/TAKEN, no bench STATE, no
+  QA branches. Work only on `audit/stability`. Findings are input. Keep going until the deliverable is
+  complete, then say so and stop. Nothing done before this was outside those limits.
+
+### 14:40 to 15:10, proposed code for F3 (the first source change on this branch)
+- **What changed and why.** `src/dnfw/perc/guard.py` and `src/dnfw/perc/program.py`: the guard's
+  expectation of a voice's cost, in four parts (the report, "Proposed code for F3"). The reason is the
+  measurement of 13:22: six cheap voices dropped for two blocks at every sample chord with 25 % of the
+  frame idle.
+- **Generated files.** `csrc/waverider/sharc/perc.asm`, `perc.json` and
+  `src/dnfw/waverider/sharc_code.json` were regenerated with `scripts/gen_perc_asm.py` and
+  `scripts/gen_waverider_sharc.py --assemble`, because the SHARC runner runs the assembled objects, not
+  the Python. Before changing anything I ran the generator on the untouched source: it reproduced the
+  checked-in `perc.asm` byte for byte. **No firmware image (.syx) was built and nothing was gated.**
+- **Commits.** `1806766` (the PERC side) and `c44ec86` (the sample side). Each reverts cleanly on its own
+  order: revert `c44ec86` first, then `1806766`. `main` is untouched.
+- **Steps along the way** (each rerun of `audit_reserve.py`'s chord scene):
+  1. idle floor only: the second dropped block went from 6 voices to 4;
+  2. and the ringing reserve capped: the second block clean; 36 left out became 24 (26 blocks);
+  3. and the struck voice's peak per slot: first attempt left more out than expected, because a slot's
+     first block with a machine holds the voice's reset (2,048 delay words cleared) and that became the
+     "peak". Changed so a machine's peak starts at 0 (unknown, FLOOR) and is learned from later blocks;
+  4. with PERC then running, the chord's fourth sample voice ran out of frame and was left out: the
+     sample reserve at a retrigger was short (30,000 reserved, 32,700 used). Part 4 (x 2.125) fixes
+     that, so samples keep their place and the Monomachine voices give way when the frame is truly full.
+- **Result** over 34 blocks: main 48 voice-blocks left out, the first commit alone 22, both 15.
+- One generator failure on the way: an integer add with R2 first breaks the hardware rule "integer adds
+  take R8..R15 first"; the generator refused it and the previous objects stayed in place. Fixed by using R8.
+- **From here on the worktree's DSP program is the proposal's, not main's.** Measurements of main's
+  behaviour taken before 14:40 are on main's program; anything after says which it ran.
+
+### 14:50, T9-JUMP and Q-D-16 revisited
+- T9-JUMP: the bench note's "stack top near 0x46a1ff00" is `emu_jump.py`'s `STACK_TOP - 0x100`. The
+  context that was "corrupted" is the harness's synthetic interrupt frame (F11, updated).
+- Q-D-16: read the build session's new note (`notes/2026-12-11-q-d-16-project.md` in the bench). It
+  suspects the saved format byte; F10's unfreed slot fits the same symptoms. The two questions to the
+  reporter together decide it (F10, updated).
