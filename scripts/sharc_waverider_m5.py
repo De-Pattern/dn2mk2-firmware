@@ -1582,7 +1582,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
         rnd = _rr.Random(1000 + b)
         # the reload: every track to MIDI (4) for RELOAD blocks after the load, then back to its machine, so no
         # tail rings into the probe; what is left differing after that is state a machine change does not reset
-        reloading = heavy <= b < heavy + RELOAD
+        reloading = heavy <= b < heavy + RELOAD and not os.environ.get("DNFW_PERSIST_NORELOAD")
         f = base_frame(sound, machines, t0=4 if reloading else 5, overrides=None if reloading else perc_words(hats[0]),
                        trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
         if reloading:
