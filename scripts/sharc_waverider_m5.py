@@ -1661,38 +1661,51 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     rx, sx = run(True)
     ry, sy = run(False)
     # noise machines (the hats) and the Monomachine's free-running parts are not sample-exact after
-    # a different history: compare what is heard. Per block of the probe's first 24: RMS within 1 dB
-    # (or both under 1e-4), and the probe's peak within 1 dB; nothing non-finite
+    # a different history: compare what is heard. The voice's own output where the runner records it (PERC and
+    # Monomachine in "perc", the sample machines in "smp"), before the stock track chain (whose own filter state
+    # carries over a machine change, stock's as much as ours: 2026-12-11), else the track buffer. Over 4-block
+    # windows of the probe's first 24 (a noise machine never repeats block for block after another history): RMS
+    # within 1 dB (or both under 1e-4), the note's peak within 1 dB; nothing non-finite
     import math as _m
-    worst, nonfinite, peaks, detail = {}, 0, {}, {}
+
+    def voice_out(rr, b, t):
+        for kind in ("perc", "smp"):
+            o = (rr[kind][b].get(t) or {}).get("out") if b < len(rr[kind]) else None
+            if o:
+                return o, kind
+        return rr["buffers"][b][t], "buffer"
+    worst, nonfinite, peaks, detail, source = {}, 0, {}, {}, {}
     for t in probes:
         at = PROBE + 4 * probes.index(t)
         bad = 0.0
         px = py = 0.0
         detail[t] = []
+        wx, wy = [], []
         for b in range(at, min(at + 24, total)):
-            if t < 8 or t == 14:                     # a PERC track: its voice's own output (the runner's track-buffer
-                xs = (rx["perc"][b].get(t) or {}).get("out") or [0.0] * BLOCK   # tap sees only track 0's PERC
-                ys = (ry["perc"][b].get(t) or {}).get("out") or [0.0] * BLOCK   # voice, 2026-12-11)
-            else:
-                xs, ys = rx["buffers"][b][t], ry["buffers"][b][t]
+            xs, kx = voice_out(rx, b, t)
+            ys, ky = voice_out(ry, b, t)
+            source[t] = ky
             if not all(map(_m.isfinite, xs)) or not all(map(_m.isfinite, ys)):
                 nonfinite += 1
                 continue
-            rxs = _m.sqrt(sum(v * v for v in xs) / len(xs))
-            rys = _m.sqrt(sum(v * v for v in ys) / len(ys))
             px, py = max(px, max(map(abs, xs))), max(py, max(map(abs, ys)))
-            detail[t].append([b - at, round(rxs, 6), round(rys, 6)])
-            if rxs < 1e-4 and rys < 1e-4:
-                continue
-            bad = max(bad, abs(20 * _m.log10(max(rxs, 1e-9) / max(rys, 1e-9))))
+            wx += xs
+            wy += ys
+            if (b - at) % 4 == 3:
+                rxs = _m.sqrt(sum(v * v for v in wx) / len(wx))
+                rys = _m.sqrt(sum(v * v for v in wy) / len(wy))
+                detail[t].append([b - at - 3, round(rxs, 6), round(rys, 6)])
+                wx, wy = [], []
+                if rxs < 1e-4 and rys < 1e-4:
+                    continue
+                bad = max(bad, abs(20 * _m.log10(max(rxs, 1e-9) / max(rys, 1e-9))))
         worst[t] = round(bad, 2)
         peaks[t] = [round(px, 5), round(py, 5), round(20 * _m.log10(max(px, 1e-9) / max(py, 1e-9)), 2)]
     peak = {t: peaks[t][1] for t in probes}
     checks = {
         "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
         "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 2 (EFM-HH), 12 (VO-6), 8 (ONESHOT): "
-        "each block's RMS and the note's peak within 1 dB, nothing non-finite":
+        "each 4-block window's RMS and the note's peak within 1 dB at the voice's own output, nothing non-finite":
             all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
     }
@@ -1729,7 +1742,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                       "y0": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t)][t]],
                       "y1": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t) + 1][t]]} for t in probes}
     return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy, "scan": scan, "first_blocks": first,
-            "worst_block_db": {str(t): v for t, v in worst.items()}, "perc_slot_peaks_y": {str(sl): round(max((max(map(abs, blk[sl]["out"])) for blk in ry.get("perc", []) if sl in blk and blk[sl]["out"]), default=0.0), 5) for sl in range(16)} if ry.get("ok") else None, "track_peaks_y": [round(max((max(map(abs, blk[t])) for blk in ry["buffers"] if blk[t]), default=0.0), 5) for t in range(16)] if ry.get("ok") else None, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
+            "worst_window_db": {str(t): v for t, v in worst.items()}, "probe_source": {str(t): v for t, v in source.items()}, "perc_slot_peaks_y": {str(sl): round(max((max(map(abs, blk[sl]["out"])) for blk in ry.get("perc", []) if sl in blk and blk[sl]["out"]), default=0.0), 5) for sl in range(16)} if ry.get("ok") else None, "track_peaks_y": [round(max((max(map(abs, blk[t])) for blk in ry["buffers"] if blk[t]), default=0.0), 5) for t in range(16)] if ry.get("ok") else None, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
             "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
 
