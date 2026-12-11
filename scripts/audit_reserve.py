@@ -109,7 +109,9 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
         rows.append({"b": b, "entry": seen.get("entry"), "load": round(end / P, 3), "limit": w(G.LIMIT),
                      "tail": w(G.TAIL), "reserve": w(G.RESERVE), "limit_perc": w(G.LIMIT_PERC),
                      "skips": w(G.SKIPS), "ours_end": (w(G.OURS_END) - base()) & 0xFFFFFFFF,
-                     "strikes": [w(STRIKES + 4 * t) for t in PERC_T + MNM_T]})
+                     "strikes": [w(STRIKES + 4 * t) for t in PERC_T + MNM_T],
+                     "peaks": ([w(dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t) for t in PERC_T + MNM_T]
+                               if hasattr(PP, "GPEAKS_OFF") else None)})
         state = r
     return rows
 
@@ -147,7 +149,8 @@ def main() -> None:
                     if x["b"] % 8 in (1, 2, 5, 6) or left:
                         print(f"  b{x['b']:3d} entry {x['entry']:7d} limit {x['limit']:7d} tail {x['tail']:7d} reserve "
                               f"{x['reserve']:7d} limit_perc {x['limit_perc']:7d} ours_end {x['ours_end']:7d} "
-                              f"load {x['load']:.3f} left out {left:2d} strikes {x['strikes']}")
+                              f"load {x['load']:.3f} left out {left:2d} strikes {x['strikes']}"
+                              + (f" peaks {x['peaks']}" if x["peaks"] else ""))
                 print(f"  total left out: {rows[-1]['skips']}; peak load {max(x['load'] for x in rows)}")
                 sys.stdout.flush()
     finally:

@@ -1,0 +1,52 @@
+# before any change (main's DSP program)
+== quiet-samples (entry-extra 0)
+  b  1 entry   17735 limit  197280 tail  386054 reserve       0 limit_perc  197280 ours_end   55215 load 0.621 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b  2 entry   19299 limit  197374 tail  385960 reserve       0 limit_perc  197374 ours_end   94820 load 0.678 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b  5 entry   17615 limit  197656 tail  385678 reserve       0 limit_perc  197656 ours_end   94484 load 0.677 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b  6 entry   17615 limit  197750 tail  385584 reserve       0 limit_perc  197750 ours_end   94484 load 0.677 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b  9 entry   17813 limit  198032 tail  385302 reserve       0 limit_perc  198032 ours_end   88272 load 0.671 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 10 entry   19299 limit  198126 tail  385208 reserve       0 limit_perc  198126 ours_end   96168 load 0.680 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 13 entry   17615 limit  198407 tail  384927 reserve       0 limit_perc  198407 ours_end   58153 load 0.623 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 14 entry   17615 limit  198500 tail  384834 reserve       0 limit_perc  198500 ours_end   94484 load 0.677 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 17 entry   17813 limit  198779 tail  384555 reserve       0 limit_perc  198779 ours_end   88272 load 0.627 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 18 entry   19299 limit  198872 tail  384462 reserve       0 limit_perc  198872 ours_end   96168 load 0.637 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 21 entry   17615 limit  199151 tail  384183 reserve       0 limit_perc  199151 ours_end   94484 load 0.634 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 22 entry   17615 limit  199244 tail  384090 reserve       0 limit_perc  199244 ours_end   94484 load 0.634 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  b 25 entry   17813 limit  199523 tail  383811 reserve       0 limit_perc  199523 ours_end   55241 load 0.578 left out  0 strikes [0, 0, 0, 0, 0, 0]
+  total left out: 0; peak load 0.956
+== chord (entry-extra 0)
+  b  1 entry   17875 limit  197280 tail  386054 reserve  120000 limit_perc   77280 ours_end   95984 load 0.684 left out  6 strikes [1, 1, 1, 1, 1, 1]
+  b  2 entry   20473 limit  197374 tail  385960 reserve   81926 limit_perc  115448 ours_end  126526 load 0.727 left out  0 strikes [1, 1, 1, 1, 1, 1]
+  b  5 entry   17673 limit  197656 tail  385678 reserve   80241 limit_perc  117415 ours_end  124684 load 0.724 left out  0 strikes [1, 1, 1, 1, 1, 1]
+  b  6 entry   17673 limit  197750 tail  385584 reserve   80426 limit_perc  117324 ours_end  124646 load 0.723 left out  0 strikes [1, 1, 1, 1, 1, 1]
+  b  9 entry   18011 limit  198032 tail  385302 reserve  120000 limit_perc   78032 ours_end  161529 load 0.783 left out  6 strikes [1, 1, 1, 1, 1, 1]
+  b 10 entry   20475 limit  198126 tail  385208 reserve  163554 limit_perc   49532 ours_end  102267 load 0.691 left out  6 strikes [2, 2, 2, 2, 2, 2]
+  b 13 entry   17673 limit  198407 tail  384927 reserve   80241 limit_perc  118166 ours_end  124684 load 0.724 left out  0 strikes [2, 2, 2, 2, 2, 2]
+  b 14 entry   17673 limit  198500 tail  384834 reserve   80426 limit_perc  118074 ours_end  124646 load 0.723 left out  0 strikes [2, 2, 2, 2, 2, 2]
+  b 17 entry   18011 limit  198779 tail  384555 reserve  120000 limit_perc   78779 ours_end  161529 load 0.739 left out  6 strikes [1, 1, 1, 1, 1, 1]
+  b 18 entry   20475 limit  198872 tail  384462 reserve  163554 limit_perc   49718 ours_end  102267 load 0.647 left out  6 strikes [2, 2, 2, 2, 2, 2]
+  b 21 entry   17673 limit  199151 tail  384183 reserve   80241 limit_perc  118910 ours_end  124684 load 0.680 left out  0 strikes [2, 2, 2, 2, 2, 2]
+  b 22 entry   17673 limit  199244 tail  384090 reserve   80426 limit_perc  118818 ours_end  124646 load 0.680 left out  0 strikes [2, 2, 2, 2, 2, 2]
+  b 25 entry   18011 limit  199523 tail  383811 reserve  120000 limit_perc   79523 ours_end  161529 load 0.739 left out  6 strikes [1, 1, 1, 1, 1, 1]
+  total left out: 36; peak load 0.956
+
+# proposal 1 only (PERC side: idle floor, per-slot machine key and peak)
+== chord (entry-extra 0)
+  b  1 entry   17875 limit  197281 tail  386053 reserve  120000 limit_perc   77281 ours_end   96474 load 0.684 left out  6 strikes [1, 1, 1, 1, 1, 1] peaks [0, 0, 0, 0, 0, 0]
+  b  2 entry   20473 limit  197375 tail  385959 reserve   81922 limit_perc  115453 ours_end  127064 load 0.728 left out  0 strikes [1, 1, 1, 1, 1, 1] peaks [3667, 3668, 3667, 3668, 3749, 3755]
+  b  5 entry   17673 limit  197657 tail  385677 reserve   80241 limit_perc  117416 ours_end  125223 load 0.724 left out  0 strikes [1, 1, 1, 1, 1, 1] peaks [4504, 4505, 4504, 4505, 4586, 4593]
+  b  6 entry   17673 limit  197751 tail  385583 reserve   80426 limit_perc  117325 ours_end  125185 load 0.724 left out  0 strikes [1, 1, 1, 1, 1, 1] peaks [4504, 4505, 4504, 4505, 4586, 4593]
+  b  9 entry   18011 limit  198033 tail  385301 reserve  120000 limit_perc   78033 ours_end  184811 load 0.818 left out  1 strikes [0, 0, 0, 0, 0, 0] peaks [6296, 6296, 6296, 6296, 16097, 16103]
+  b 10 entry   20475 limit  198127 tail  385207 reserve  137841 limit_perc   60286 ours_end  122372 load 0.721 left out  3 strikes [0, 0, 0, 1, 1, 1] peaks [6952, 6953, 6952, 6296, 16097, 16103]
+  b 13 entry   17673 limit  198408 tail  384926 reserve   80196 limit_perc  118212 ours_end  156409 load 0.771 left out  0 strikes [0, 0, 0, 1, 1, 1] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 14 entry   17673 limit  198501 tail  384833 reserve   80266 limit_perc  118235 ours_end  146580 load 0.756 left out  0 strikes [0, 0, 0, 1, 1, 1] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 17 entry   18011 limit  198780 tail  384554 reserve  120000 limit_perc   78780 ours_end  199845 load 0.797 left out  1 strikes [0, 0, 0, 0, 0, 1] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 18 entry   20475 limit  198873 tail  384461 reserve  163715 limit_perc   49719 ours_end  109204 load 0.658 left out  5 strikes [0, 1, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 21 entry   17673 limit  199152 tail  384182 reserve   80241 limit_perc  118911 ours_end  156537 load 0.728 left out  0 strikes [0, 1, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 22 entry   17673 limit  199245 tail  384089 reserve   80426 limit_perc  118819 ours_end  156499 load 0.728 left out  0 strikes [0, 1, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 25 entry   18011 limit  199524 tail  383810 reserve  120000 limit_perc   79524 ours_end  199717 load 0.796 left out  1 strikes [0, 0, 0, 0, 0, 1] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 26 entry   20475 limit  199617 tail  383717 reserve  163555 limit_perc   49905 ours_end  112504 load 0.663 left out  4 strikes [0, 0, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 29 entry   17673 limit  199896 tail  383438 reserve   80241 limit_perc  119655 ours_end  141656 load 0.705 left out  0 strikes [0, 0, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 30 entry   17673 limit  199989 tail  383345 reserve   80426 limit_perc  119563 ours_end  156499 load 0.728 left out  0 strikes [0, 0, 1, 1, 1, 2] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  b 33 entry   18011 limit  200268 tail  383066 reserve  120000 limit_perc   80268 ours_end  199717 load 0.796 left out  1 strikes [0, 0, 0, 0, 0, 1] peaks [6952, 6953, 6952, 6953, 16097, 16103]
+  total left out: 22; peak load 0.957
