@@ -190,3 +190,37 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
 - No long task is under way. Next pass: whatever the build session lands; if nothing, the stock-machine
   version of the Q-D-17b scene (a stock FM track through the same type change, the track buffer after the
   chain compared with a clean run) is the first candidate, on `main`'s program.
+
+## For a pass that starts in a fresh session: standing the bench up (about 10 minutes)
+
+A scheduled pass starts with nothing on disk. Reading needs only the two clones. Running the emulators
+needs this, as done on 2026-12-11 12:55:
+
+1. Clone De-Pattern/dn2mk2-firmware (push) and De-Pattern/dn2mk2-bench (read).
+2. The five stock files are in the claude.ai project's files, read with the Projects tool (`project_read`
+   by name gives a local path): `Digitone_II_OS1.11.syx`, `Digitakt_II_OS1.17.syx`,
+   `Elektron_SPS1-1UW_OS1.63.syx`, `Elektron_SFX6-60_OS1.32B.syx`, and `elektron_sps1-1uw_os1.63.bin`, which
+   must be saved as `md_uw_os1.63.bin`. Copy them into one private folder outside every clone (never commit
+   them). `setup.sh` checks their sha256.
+3. `bash dn2mk2-bench/setup.sh <that folder>`: it builds `/home/claude/dn2` (digikit, selache, the PyPy
+   runner venv, a pinned firmware checkout) and ends with `bench_selfcheck: ... 0 problem(s)`.
+4. The scripts reach their inputs as `ROOT.parent/...`, so the audit's checkout must sit inside it:
+   `git worktree add /home/claude/dn2/audit-wt audit/stability` from the firmware clone, then
+   `python3 dn2mk2-bench/tools/make_00_resources.py Digitone_II_OS1.11.syx stock-dist audit-wt` run in
+   `/home/claude/dn2`.
+5. Copy `dn2mk2-bench/snapshots/sharc/m2_init_*.snap` into `audit-wt/out/waverider/` (building it takes 18
+   minutes otherwise).
+6. Run with PyPy, one process at a time, from `audit-wt`:
+   `../pypy-venv/bin/python scripts/audit_reserve.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu`.
+   A 26-block scene takes about a minute and a half; `run_blocks`-based scripts about 5 seconds a block.
+
+**Which DSP program a run uses.** The runner runs the assembled objects in the checkout
+(`csrc/waverider/sharc/perc.json`, `src/dnfw/waverider/sharc_code.json`), not the Python source. On
+`audit/stability` those are the F3 proposal's since `1806766`. To measure `main`'s behaviour, add a second
+worktree at `main` beside it (`/home/claude/dn2/main-wt`, same steps 4 and 5) and copy the `audit_*.py`
+scripts into it untracked.
+
+### 2026-12-11 17:05, the scheduled task
+- The owner asked what he had to do about the scheduled pass. Nothing: the task "DN2 mk2 stability audit
+  pass" already exists (created 16:58, enabled, 16:47 and 22:47 New York, automatic approval). Its first
+  firing is tonight at 22:47. I created nothing and scheduled nothing.
