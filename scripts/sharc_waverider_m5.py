@@ -2118,25 +2118,35 @@ def step_costsweep(init, sound, machines) -> dict:
     only = [x for x in os.environ.get("DNFW_SWEEP_ONLY", "").split(",") if x]
 
     def measure(fb):
-        ins = {}
+        ins = {"blocks": []}
 
         def at_perc(r):
             ins["a"] = r.steps_n
+            ins["l2"], ins["ddr"] = counts["L2"], counts["DDR"]
             counts["on"] = True
 
         def at_ping(r):
             ins.setdefault("sum", 0)
-            ins["sum"] += r.steps_n - ins.get("a", r.steps_n)
+            d = r.steps_n - ins.get("a", r.steps_n)
+            ins["sum"] += d
             counts["on"] = False
+            # the audit's F2 (2026-12-11): each block's own estimate, so the worst block is seen, not only the mean
+            ins["blocks"].append(d + 4 * (counts["L2"] - ins.get("l2", counts["L2"]))
+                                 + 10 * (counts["DDR"] - ins.get("ddr", counts["DDR"])))
         for k in ("L1", "L2", "DDR"):
             counts[k] = 0
         rr = run_blocks(init, fb, 8, extra_hooks={dsp.PERC_SW: at_perc, dsp.PING_SW: at_ping})
         n = 8
         i, l2, ddr = ins.get("sum", 0) // n, counts["L2"] // n, counts["DDR"] // n
-        return {"ok": rr["ok"], "instructions": i, "L2": l2, "DDR": ddr}
+        return {"ok": rr["ok"], "instructions": i, "L2": l2, "DDR": ddr, "blocks": ins["blocks"]}
 
     def est(v, base):
         return (v["instructions"] - base["instructions"]) + 4 * (v["L2"] - base["L2"]) + 10 * (v["DDR"] - base["DDR"])
+
+    def est_worst(v, base):
+        """the worst single block less the silent run's mean block (the budget's number, F2)"""
+        b0 = base["instructions"] + 4 * base["L2"] + 10 * base["DDR"]
+        return max(v["blocks"]) - b0 if v["blocks"] else None
     try:
         base = measure(lambda b: base_frame(sound, machines, trigger=False).to_bytes())
         rng = random.Random(20261210)
@@ -2148,13 +2158,15 @@ def step_costsweep(init, sound, machines) -> dict:
                     "defaults, effects on": (d, [1.0] * len(PL.FX_OFF))}
             for j in range(3):
                 sets[f"random {j}"] = ([rng.random() for _ in range(8)], [rng.random() for _ in range(len(PL.FX_OFF))])
-            res = {}
+            res, resw = {}, {}
             for label, (pp, fxv) in sets.items():
                 v = measure((lambda pp=pp, fxv=fxv: lambda b: base_frame(
                     sound, machines, overrides=perc_words(k, pp, fxv), trigger=b == 1).to_bytes())())
                 res[label] = est(v, base) if v["ok"] else None
+                resw[label] = est_worst(v, base) if v["ok"] else None
             worst = max((x for x in res.values() if x is not None), default=None)
-            rows[name] = {"estimates": res, "worst": worst,
+            rows[name] = {"estimates": res, "worst": worst, "worst_block": max((x for x in resw.values() if x is not None), default=None),
+                          "block_estimates": resw,
                           "worst_setting": next((l for l, x in res.items() if x == worst), None)}
             print(f"    {name}: worst {worst} ({rows[name]['worst_setting']}), {res}", flush=True)
         for k, name in enumerate(MMx.NAMES):
@@ -2164,7 +2176,7 @@ def step_costsweep(init, sound, machines) -> dict:
             sets = {"defaults": d, "all 0": [0] * 8, "all top": [127] * 8}
             for j in range(3):
                 sets[f"random {j}"] = [rng.randrange(128) for _ in range(8)]
-            res = {}
+            res, resw = {}, {}
             for label, kn in sets.items():
                 def fb(b, kn=kn):
                     f = base_frame(sound, machines, t0=MMx.TYPES[k], trigger=b == 1)
@@ -2173,8 +2185,10 @@ def step_costsweep(init, sound, machines) -> dict:
                     return f.to_bytes()
                 v = measure(fb)
                 res[label] = est(v, base) if v["ok"] else None
+                resw[label] = est_worst(v, base) if v["ok"] else None
             worst = max((x for x in res.values() if x is not None), default=None)
-            rows[name] = {"estimates": res, "worst": worst,
+            rows[name] = {"estimates": res, "worst": worst, "worst_block": max((x for x in resw.values() if x is not None), default=None),
+                          "block_estimates": resw,
                           "worst_setting": next((l for l, x in res.items() if x == worst), None)}
             print(f"    {name}: worst {worst} ({rows[name]['worst_setting']}), {res}", flush=True)
     finally:
