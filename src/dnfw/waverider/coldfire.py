@@ -501,6 +501,13 @@ LFO_MASK_LEA = 0x40039570               # the LFO destination list's lea 0x400dc
 LFO_MASK_STOCK = 0x400DC30E
 KB_REC_SITES = (0x40072D74, 0x40072DCA)    # v0.48: the RECORD key's jsr 0x40055cca (grid recording on?), both toggles
 KB_REC_STOCK = bytes.fromhex("4eb940055cca")
+# v0.96 (Ericxgao, PR #6): live recording's step clear (0x40054850) in one setter call from its
+# two recording callers (csrc/sampler/recclear.S, docs/record-clear.md)
+RC_SITE, RC_STOCK = 0x40054850, bytes.fromhex("4feffff048d7041c")
+RC_CALLERS = ((0x40055886, "4ebaefc84fef000c", "held-step maintenance: jsr 0x40054850 (flag 0)"),
+              (0x40045234, "4eb9400548504fef000c", "a recorded note's step: jsr 0x40054850 (flag 1)"))
+RC_BODY = bytes.fromhex("242f0014262f0018282f001c2f024ebab02e588fb0836f4e7984"
+                        "45fafe1c2f0448780001")   # 0x40054858..: the body rc_batch hands back to
 KEYNOTES_SITE = 0x40058BE8              # v0.23: KeyboardView's jsr 0x40034460(kbd, &notes, key)
 KEYNOTES_STOCK = bytes.fromhex("4eb940034460")
 MACHSEL_COLSW_SITE = 0x4005BABE         # v0.35: MACHINE SEL's redraw after LEFT / RIGHT (jsr 0x4011c7ba)
@@ -707,6 +714,15 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     # second press turned grid recording off and left KEYBOARD off (seen in the emulator).
     # kb_rec_hook (sampler/hooks.S) asks the same question and gives KEYBOARD back as stock's
     # release path does.
+    # v0.96 (Ericxgao, PR #6): the step clear's two recording callers in one setter call
+    for site, want, what in RC_CALLERS:
+        _need(content, site, bytes.fromhex(want), what)
+    _need(content, RC_SITE + 8, RC_BODY, "the step clear's body: the guard, then the setter five times")
+    _need(content, 0x40054690, bytes.fromhex("4e56ffe448d7043c"), "the flag setter's entry")
+    edit(RC_SITE, bytes.fromhex("4ef9") + _long(csyms["rc_batch"]) + bytes.fromhex("4e71"),
+         "the step clear from live recording: one setter call with the union of its flags (v0.96, PR #6)",
+         RC_STOCK)
+
     for site in KB_REC_SITES:
         _need(content, site - 4, bytes.fromhex("2f2a006c"), "the RECORD key's handler pushes its recorder")
         _need(content, site + 6, bytes.fromhex("4fef00104a00"), "the handler pops three arguments and tests the answer")

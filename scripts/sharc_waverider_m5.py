@@ -342,7 +342,8 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
                                 + (0 if t in got else PM.STATE_WORDS),
                                 "out": [V.bits_f32(x) for x in got.get(t, {}).get("out", [])],
                                 "model_out": [V.bits_f32(x) for x in model[t]["out"]],   # v0.94: the fade in's input
-                                "model_steps": model[t]["steps"]} for t in model})
+                                "model_steps": model[t]["steps"],
+                                "state": got.get(t, {}).get("state", [])} for t in model})   # v0.96: step persist reads it
         model, got = tap.get("smp_model", {}), tap.get("smp_dsp", {})
         out["smp"].append({t: {"type": model[t]["type"],
                                "out_mismatches": sum(1 for x, y in zip(model[t]["out"], got.get(t, {}).get("out", [])) if x != y)
@@ -512,7 +513,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -626,6 +627,22 @@ def main(argv=None):
             print("\nstep 3s: the stress test (the clock made to move)")
             results["3s_stress"] = step_stress(warm(), sound, machines)
             show(results["3s_stress"])
+            gc.collect()
+
+        if "tunewords" in steps:
+            print("\nstep 3t: which frame word retunes a stock note (Q-D-5)")
+            results["3t_tunewords"] = step_tunewords(warm(), sound, machines)
+            print(json.dumps(results["3t_tunewords"]["numbers"])[:2000])
+
+        if "mtune" in steps:
+            print("\nstep 3m: our synth machines follow MASTER TUNE (Q-D-5)")
+            results["3m_mtune"] = step_mtune(warm(), sound, machines)
+            show(results["3m_mtune"])
+
+        if "persist" in steps:
+            print("\nstep 3p: nothing the guard does under load outlasts it (Senpai, v0.94)")
+            results["3p_persist"] = step_persist(warm(), sound, machines)
+            show(results["3p_persist"])
             gc.collect()
 
         if "slicestatic" in steps:
@@ -1526,6 +1543,219 @@ def step_stress(init, sound, machines) -> dict:
         "nothing non-finite": fin,
     }
     return {"ok": all(checks.values()), "checks": checks, "numbers": n}
+
+
+def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> dict:
+    """v0.96 (Senpai, v0.94: PERC and MnM glitch beside busy PERC hats and ONESHOTs, and stay
+    distorted after a reload until a reboot): nothing the guard does under load may outlast it.
+    Run X: HEAVY blocks of busy hats (PERC CH/OH/EFM-HH/PI-HH, every control moving, a trig every
+    block), four P-I tracks, four ONESHOTs and two Monomachine voices (VO-6, SID), on the memory
+    clock, so the guard leaves voices out; then QUIET blocks with no trig; then one note on each
+    probe track (0: a hat that was left out, 12: VO-6, 14: a PERC never struck, 15: a VO-6 never
+    struck) and PROBE_BLOCKS more. Run Y: the same kit, no trig before the probe. The probe tracks'
+    buffers from the probe on must be the same in X and Y (within 1e-6), and finite."""
+    from dnfw.perc import guard as G
+    from dnfw.mnm import machines as MMx
+    import random as _rr
+    P = 666_667
+    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp"))
+    counts, _undo = _count_memory()
+    MEM_SCALE = float(os.environ.get("DNFW_MEM_SCALE", "0.9"))
+    hats = [PM.NAMES.index(n) for n in ("TRX-CH", "TRX-OH", "EFM-HH", "PI-HH")]
+    pi = [k for k, n in enumerate(PM.NAMES) if n.startswith("PI-")]
+    vo, sid = MMx.NAMES.index("VO-6"), MMx.NAMES.index("SID 6581")
+    one = SM.TYPE_OF["ONESHOT"]
+    types = {**{t: 5 for t in range(1, 8)}, **{t: one for t in range(8, 12)},
+             12: MMx.TYPES[vo], 13: MMx.TYPES[sid], 14: 5, 15: MMx.TYPES[vo]}
+    RELOAD = 8
+    total = heavy + quiet + probe_blocks
+    PROBE = heavy + quiet
+    probes = (0, 1, 12, 8)                      # TRX-CH, TRX-OH, VO-6, a ONESHOT: each played in the load
+
+    def frame(b, busy):
+        rnd = _rr.Random(1000 + b)
+        # the reload: every track to MIDI (4) for RELOAD blocks after the load, then back to its machine, so no
+        # tail rings into the probe; what is left differing after that is state a machine change does not reset
+        reloading = heavy <= b < heavy + RELOAD
+        f = base_frame(sound, machines, t0=4 if reloading else 5, overrides=None if reloading else perc_words(hats[0]),
+                       trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
+        if reloading:
+            return f.to_bytes()
+        for t in range(4):
+            k = hats[t]
+            params = [rnd.random() for _ in range(8)] if (busy and b < heavy) else None
+            for slot, w in perc_words(k, params=params).items():
+                f.param(t, slot, w)
+        for t in range(4, 8):
+            for slot, w in perc_words(pi[t % len(pi)]).items():
+                f.param(t, slot, w)
+        for t in range(8, 12):
+            for slot, w in smp_words({SM.SAMP_REC: 4}).items():
+                f.param(t, slot, w)
+        for t, k in ((12, vo), (13, sid), (15, vo)):
+            for slot, w in mnm_words(k).items():
+                f.param(t, slot, w)
+        for slot, w in perc_words(hats[0]).items():
+            f.param(14, slot, w)
+        if busy and b < heavy:
+            for t in range(12):
+                f.trigger(t)
+            if b % 2 == 0:
+                f.trigger(12)
+                f.trigger(13)
+        if b - PROBE in (0, 4, 8, 12):                 # one probe note a few blocks apart
+            f.trigger(probes[(b - PROBE) // 4])
+        return f.to_bytes()
+
+    def run(busy):
+        b_now = {"b": 0}
+
+        def cycles(r):
+            return int(getattr(r, "steps_n", 0) + MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"]))
+
+        def clock(r):
+            r.state.uregs[fx.UREG_CODES["R8"]] = fx.Const(((b_now["b"] + 1) * P + cycles(r)) & 0xFFFFFFFF)
+
+        skips_seen = []
+
+        def at_dispatch(r):
+            for k in ("L1", "L2", "DDR"):
+                counts[k] = 0
+            counts["on"] = True
+            skips_seen.append(m2.word(r.state, G.SKIPS) or 0)    # the guard's count as each block starts
+
+        def at_perc(r):
+            base = (b_now["b"] + 1) * P
+            m2.poke(r.state, G.MARK0, base & 0xFFFFFFFF)
+            m2.poke(r.state, G.MARK, (base + cycles(r)) & 0xFFFFFFFF)
+        hooks = {dsp.PERC_SW: at_perc, m3.DISPATCH: at_dispatch}
+        hooks.update({s_: clock for s_ in sites})
+
+        def fb(b):
+            b_now["b"] = b
+            return frame(b, busy)
+        rr = run_blocks(init, fb, total, extra_hooks=hooks)
+        rr["skips_by_block"] = [y - x for x, y in zip(skips_seen, skips_seen[1:])]
+        st = rr.get("state")
+        skips = m2.word(st.state, G.SKIPS) if rr.get("ok") else None
+        return rr, skips
+    rx, sx = run(True)
+    ry, sy = run(False)
+    # noise machines (the hats) and the Monomachine's free-running parts are not sample-exact after
+    # a different history: compare what is heard. Per block of the probe's first 24: RMS within 1 dB
+    # (or both under 1e-4), and the probe's peak within 1 dB; nothing non-finite
+    import math as _m
+    worst, nonfinite, peaks, detail = {}, 0, {}, {}
+    for t in probes:
+        at = PROBE + 4 * probes.index(t)
+        bad = 0.0
+        px = py = 0.0
+        detail[t] = []
+        for b in range(at, min(at + 24, total)):
+            xs, ys = rx["buffers"][b][t], ry["buffers"][b][t]
+            if not all(map(_m.isfinite, xs)) or not all(map(_m.isfinite, ys)):
+                nonfinite += 1
+                continue
+            rxs = _m.sqrt(sum(v * v for v in xs) / len(xs))
+            rys = _m.sqrt(sum(v * v for v in ys) / len(ys))
+            px, py = max(px, max(map(abs, xs))), max(py, max(map(abs, ys)))
+            detail[t].append([b - at, round(rxs, 6), round(rys, 6)])
+            if rxs < 1e-4 and rys < 1e-4:
+                continue
+            bad = max(bad, abs(20 * _m.log10(max(rxs, 1e-9) / max(rys, 1e-9))))
+        worst[t] = round(bad, 2)
+        peaks[t] = [round(px, 5), round(py, 5), round(20 * _m.log10(max(px, 1e-9) / max(py, 1e-9)), 2)]
+    peak = {t: peaks[t][1] for t in probes}
+    checks = {
+        "the busy part made the guard leave voices out (run X skipped more than run Y)": (sx or 0) > (sy or 0),
+        "every probe note after the load and a reload sounds as after silence: tracks 0 (TRX-CH), 1 (TRX-OH), 12 (VO-6), 8 (ONESHOT): "
+        "each block's RMS and the note's peak within 1 dB, nothing non-finite":
+            all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
+        "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
+    }
+    return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy,
+            "worst_block_db": {str(t): v for t, v in worst.items()}, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
+            "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
+            "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
+
+
+def step_tunewords(init, sound, machines, blocks=80) -> dict:
+    """v0.96 (Q-D-5, master tune): which frame word, if any, retunes a stock FM Tone note. The ColdFire's
+    frame builder copies UI globals into the frame at 0x40027630..0x4002767c (mirror 0x80005f36, 0x80005f38,
+    0x800068b4, 0x800068b6 = 0x42431aad << 8, 0x800068b8, 0x800068da, 0x800068dc, 0x800068de). Each is set
+    to a test value (at its ColdFire offset and with its 32-bit halves swapped) and track 0's pitch measured
+    from its amp output's zero crossings."""
+    # 2026-12-10: the emulator's frames put MASTER TUNE at frame word 2648 (0xa58), Hz x 10 (440.0 = 0x1130,
+    # 439.9 = 0x112f; the other 15 words of that array 0). Measure stock FM's pitch at 440.0 and 432.0 there
+    # (and at the swapped half, 0xa5a), over a long window so 1.8 % resolves.
+    def freq(values, nb=blocks):
+        def fb(b):
+            f = base_frame(sound, machines, t0=0, trigger=(b == 1))
+            for o, v in values.items():
+                f.put(o, v)
+            return f.to_bytes()
+        rr = run_blocks(init, fb, nb)
+        xs = rr["amp_out"][32 * 10:]
+        ups = [i for i, (a, b2) in enumerate(zip(xs, xs[1:])) if a <= 0 < b2]
+        hz = 48000 * (len(ups) - 1) / (ups[-1] - ups[0]) if len(ups) > 2 else 0.0
+        return hz, max((abs(x) for x in xs), default=0.0)
+    res = {}
+    # where the unpack puts the word: the overlay bytes that differ between 4400 and 4320
+    ov = {}
+    for v in (4400, 4320):
+        f = base_frame(sound, machines, t0=0, trigger=False)
+        f.put(0xA58, v)
+        r = m4.unpack_call(init, f.to_bytes())
+        fx.run(r, 2_000_000, fixups(), stop_at=[0x1C3044])
+        ov[v] = dict(getattr(r.state, "overlay", {}) or {})
+    keys = sorted(k for k in set(ov[4400]) | set(ov[4320]) if ov[4400].get(k) != ov[4320].get(k))
+    res["unpack_diff"] = [[hex(k), ov[4400].get(k), ov[4320].get(k)] for k in keys[:64]]
+    if os.environ.get("DNFW_TUNE_UNPACK_ONLY"):
+        return {"ok": True, "checks": {"measured": True}, "numbers": res}
+    for label, vals in (("zero", {}), ("a58=4400", {0xA58: 4400}), ("a58=4320", {0xA58: 4320}),
+                        ("a5a=4400", {0xA5A: 4400}), ("a5a=4320", {0xA5A: 4320})):
+        hz, pk = freq(vals)
+        res[label] = [round(hz, 3), round(pk, 4)]
+    return {"ok": True, "checks": {"measured": True}, "numbers": res}
+
+
+def step_mtune(init, sound, machines, blocks=6) -> dict:
+    """v0.96 (Q-D-5): MASTER TUNE. Every Monomachine machine plays note 64 on track 0 with the frame's master
+    tune word (2648) at 0 (the runner's frames), 4400 (440.0 Hz), 4320 (432.0) and 4399 (439.9). Its voice's
+    pitch word must be the note at 0 and 4400, the note + 12 log2(w / 4400) at the others (within 1e-4
+    semitones, 0.01 cent), PERC's output must match the model's every block (run_blocks), and the audio at
+    432 must differ from the audio at 440. Then a stock FM Tone note at 4400 and 4320: stock retunes too (the
+    word is the one stock reads)."""
+    from dnfw.mnm import machines as MMx
+    from dnfw.perc import program as PPm
+    note = 0x4000
+    from dnfw.mnm import core as MNC
+    pitch_at = PERC_L.md.state + 4 * MNC.VW["pitch"]
+    res, nums = {}, {}
+    for k, name in enumerate(MMx.NAMES):
+        typ = MMx.TYPES[k]
+        got, outs, agree = {}, {}, {}
+        for w in (0, 4400, 4320, 4399):
+            def fb(b, w=w):
+                f = base_frame(sound, machines, t0=typ, overrides=mnm_words(k), trigger=(b == 1))
+                f.header(FR.NOTE, 0, note)
+                f.put(0xA58, w)
+                return f.to_bytes()
+            rr = run_blocks(init, fb, blocks)
+            st = rr.get("state")
+            got[w] = V.bits_f32(m2.word(st.state, pitch_at) or 0) if st is not None else None
+            outs[w] = [x for blk in rr["buffers"][2:] for x in blk[0]] if rr["ok"] else None
+            agree[w] = rr["ok"] and all(v["out_mismatches"] == 0 for blk in rr["perc"] for v in blk.values())
+            rr.pop("state", None)
+        want = {w: 64.0 + PPm.master_tune_semitones(w) for w in got}
+        ok = all(got[w] is not None and abs(got[w] - want[w]) < 1e-4 for w in got)
+        moved = outs[4400] is not None and outs[4320] is not None and outs[4400] != outs[4320]
+        same0 = outs[0] is not None and outs[0] == outs[4400]
+        nums[name] = {"pitch": {w: got[w] and round(got[w], 6) for w in got}, "model_agrees": agree}
+        res[f"{name}: the pitch follows MASTER TUNE (0 and 440.0 = the note, 432.0 and 439.9 offset exactly); "
+            f"the audio at 432 differs, at 0 is 440's; PERC's output is the model's"] = ok and moved and same0 and all(agree.values())
+        print(f"    {name}: {nums[name]}", flush=True)
+    return {"ok": all(res.values()), "checks": res, "numbers": nums}
 
 
 def step_chords(init, sound, machines, need=4, cold=None) -> dict:

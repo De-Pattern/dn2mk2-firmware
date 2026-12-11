@@ -41,6 +41,7 @@ GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",
           ("smpcost",),           # v0.86: the sample voices' cost held (LEAN)
           ("plate",),             # v0.91: the plate reverb, bit-exact to its model
           ("reserve",),           # v0.91: the sample voices' reserve against PERC's time
+          ("mtune",),             # v0.96: the Monomachine machines follow MASTER TUNE (Q-D-5)
           ("recwhole",))          # v0.39: whole takes with the link at work (about 70 min)
 
 

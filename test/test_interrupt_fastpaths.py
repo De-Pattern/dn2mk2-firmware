@@ -14,9 +14,12 @@ import pytest
 
 from dnfw import slides as SL
 from dnfw.patch import cbuild
+from dnfw.sampler import machines as SM
 from dnfw.waverider import tunings
 
 ROOT = Path(__file__).resolve().parents[1]
+# the gate's negative control (ship_gate.py step fastpaths) compiles a mutated copy of csrc
+CSRC = Path(os.environ.get("FASTPATHS_CSRC", ROOT / "csrc"))
 BASE, RAM, STOP, STACK = 0x46000000, 0x46100000, 0x461F0000, 0x461E0000
 TABLE, LIST, SOUND, FRAME = RAM, RAM + 0x6000, RAM + 0x7000, RAM + 0x8000
 OWNER, VSOUND = 0x80005308, 0x800052A8
@@ -57,9 +60,11 @@ def linked(tmp_path_factory):
                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     cbuild.CToolchain.run = run
     try:
-        return cbuild.build([ROOT / "csrc/slides/slide.c", ROOT / "csrc/sampler/perf.c",
-                             ROOT / "csrc/sampler/tune.c", stub], base=BASE,
+        return cbuild.build([CSRC / "slides/slide.c", CSRC / "sampler/perf.c",
+                             CSRC / "sampler/tune.c", stub], base=BASE,
                             include=[tmp], toolchain=tool,
+                            # v0.93: the slides' per-voice state lives in the pool's mirror (slide.c)
+                            defines={"SMP_MIRROR": hex(SM.MIRROR), "SMP_MIRROR_BYTES": hex(SM.MIRROR_BYTES)},
                             entries=["sl_build", "sl_apply", "sl_pre", "sl_smooth", "sl_lock_get",
                                      "sl_ticks", "pf_apply", "pf_publish", "pf", "pf_mute", "pf_frames",
                                      "tn_retune", "tn_publish", "tn_cur", "tn_root", "tn_mask", "tn_frames"])
@@ -76,7 +81,8 @@ class Machine:
         self.cpu.ctl_set_cpu_model(reg.UC_CPU_M68K_CFV4E)
         for at, size in ((BASE, 0x200000), (0x80000000, 0x20000),
                          (0x400D0000, 0x10000), (0x40580000, 0x10000),
-                         (0x42C50000, 0x10000)):
+                         (0x42C50000, 0x10000),
+                         (SM.MIRROR + 0x440000, 0x10000)):   # v0.93: sl_v and sl_cap in the mirror
             self.cpu.mem_map(at, size)
         self.cpu.mem_write(BASE, linked.image)
         # Stock smoother is a no-op returning 37. We verify it is still called.
