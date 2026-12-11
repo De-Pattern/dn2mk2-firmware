@@ -74,6 +74,75 @@ survives a reload onto the same machine (F5). What is not shown is a natural way
 abuse drives the same voices to the clamp, but they came back in all 30 runs of the sweep. The tester
 post's step 2 (change the machine and back) separates the two suspects: it cures this one and not F4.
 
+## Pass of 2026-12-11, 16:55 to 17:35 New York
+
+How the audit runs changed at 17:00 (`claude/HANDOFF-dn2mk2-to-stability-auditor-how-it-runs-2026-12-11.md`):
+one pass per trigger, no self-scheduling. This is the first such pass. It ran nothing in the emulator; it
+reviewed what the build session landed and answered its questions.
+
+**Status of the findings after the build session's reply (15:20) and channel doc (15:30):**
+
+| finding | decision | note |
+|---|---|---|
+| F2 | accepted | the budget uses the worst block |
+| F3 and its two commits | week 2's review | with the budget design |
+| F6 | taken | a range check on recursive state |
+| F13 | taken | into the cost table |
+| F11 | taken | the trap and task-change log is week 3 |
+| F10 | **not the reporter's case** | see below; still a defect of the stereo line |
+| F4 | open | waits for the guard words from a unit (`stab/guardw`) |
+| F1, F5, F7, F8, F9, F12 | no decision yet | six; under the limit of eight |
+
+**F10 withdrawn as Q-D-16's cause.** The reporter's answers settle it: the slot no longer shows ST and a
+reload from the library plays stereo again, so the saved format byte changed. An unfreed slot cannot do
+either. I was wrong to rank it first. One line from reading `main` that may help the build session's lead 1:
+the only writer of a pool slot's format on the main line is the library load (`csrc/sampler/link.c:2851`,
+the library entry's format copied in), and the main line treats any format but 1 as a slot it cannot play
+(`link.c:797`, `:2948`). So what a build without stereo does to a format-2 slot when it opens and saves
+that project is the path to trace.
+
+**Review of `stab/guardw` (commit `cd448d0`), by reading.**
+
+- It is read only on both sides, as described. The DSP copies 16 words into the idle packet's spare units
+  and advances a window counter it masks and bounds; the ColdFire keeps the last of each window.
+- **It gives what F4 needs without a hold on the DSP**, because the pairs that must come from one frame sit
+  in one window: MARK (0x124) and MARK0 (0x13C) are both in window 4, and PREV (0x04), PREV_MARK (0x24) and
+  OURS_END (0x28) are all in window 0. So `MARK - MARK0` is that frame's entry time, and `OURS_END - PREV`
+  is where our voices ended in the frame before.
+- **The tool should compute those differences itself**, modulo 2^32, for every sample, and keep their lowest
+  and highest. As written it keeps the highest raw value of each word (`tools/dn2diag.py`, `worst[off] =
+  max(...)`), which means nothing for a free-running clock stamp. For LIMIT the lowest is the worst, not the
+  highest.
+- F4 is about a value with two states, so the tool should print the entry time once a second as a series
+  (or its lowest, highest and a count in each third of the range), not only one worst figure.
+- Each window is one packet in five, so a single block's cost (a note's block) is caught about one time in
+  five. For the cost table that is enough if the tester's pattern loops for 30 seconds or more; say so in the
+  tester steps.
+
+**Q-D-17b, the build session's two questions.**
+
+1. *Is F5 (PI-RS keeps its delay lines) a separate case?* Yes. F5 was measured at the voice's own output,
+   with the machine never changing and no reload. It is the machine's own state.
+2. *Would a stock machine show the same carry-over?* I have not run it. One thing in the description points
+   away from a filter: the loaded run's block is the clean run's waveform times -75 **sample for sample**. A
+   filter's leftover state adds its own ringing to the block; it does not scale the input by one number. A
+   constant factor over a whole block is what a gain that was left at a stale value does, for the one block
+   before it is set again: the amp's level or envelope, or a track level that is interpolated a block at a
+   time. So the check I would make first is to print the stock chain's per-track gain words for that track
+   in the block before and the block of the probe, in both runs. A stock FM track put through the same
+   type change would also tell, and if it shows the same factor the cause is stock's and not ours to reset,
+   only to avoid (for instance by not passing through the other type).
+
+**The memory-map gate step (`stab/memmap`).** Not run by me. On what it still cannot see, two things the
+tool could add cheaply, both from F9:
+
+- circular buffers: whenever an instruction runs with a non-zero length register, claim the whole span from
+  its base register to base plus length for the code that ran it, not only the words it happened to touch;
+- DMA: record every write to the SPORT and link DMA start and count registers and claim the buffer they
+  describe for stock.
+
+Each turns something the trace cannot see into a span the merge step can compare.
+
 ## Summary
 
 1. The plan's direction (a fixed budget, the guard dormant) is right. **Its numbers are not.** The room for

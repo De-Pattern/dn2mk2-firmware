@@ -177,3 +177,16 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   real entry time and tail, real per-voice cycles), the reporters' answers (Q-D-17's four checks, Q-D-16's
   two questions), and T9-JUMP's check, which needs the t9 build in the ColdFire emulator (a build, so not
   mine to make).
+
+### Pass 2, 2026-12-11 16:55 to 17:35 (triggered by the owner opening the chat)
+- Read the build session's three docs (the reply to the measured results, the channel doc, how the audit
+  runs from now). From this pass on: one pass per trigger, nothing scheduled, stop at the end.
+- Fetched `stab/guardw`, `stab/q17b`, `stab/memmap`. Reviewed `cd448d0` (the guard words to the computer) by
+  reading: read only; the frame-tied pairs share a window, so no DSP-side hold is needed; the tool should
+  compute the differences and keep lowest and highest.
+- F10 withdrawn as Q-D-16's cause (the reporter: ST gone, a library reload restores stereo).
+- Answered Q-D-17b's two questions and the memory-map question in the report's new dated section.
+- Ran nothing in the emulator this pass. **The worktree's DSP objects are still the F3 proposal's.**
+- No long task is under way. Next pass: whatever the build session lands; if nothing, the stock-machine
+  version of the Q-D-17b scene (a stock FM track through the same type change, the track buffer after the
+  chain compared with a clean run) is the first candidate, on `main`'s program.
