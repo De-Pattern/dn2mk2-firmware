@@ -3219,6 +3219,12 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
     p.seti(2, 12)
     p.iconst(0, 0)
     vs(p, "on", 0)
+    # Q-D-17b (2026-12-11): and its decimator's history zeroed, so a track that comes back to a sample machine
+    # starts its first note as at power-on, not through the last note's samples (a ramp on the first block)
+    dec_at(p, L)
+    p.iconst(0, 0)
+    for k in range(DEC_WORDS):
+        p.sti(k, 5, 0)
     p.place(nxt)
     p.ld(0, PP.MNM_SCRATCH + PP.SMP_I)
     p.iconst(12, 1)
