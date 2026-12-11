@@ -366,6 +366,12 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
 
     def fresh():
         MDV.reset(p, L.md)
+        # Q-D-17b (2026-12-11): and the slot's own 32 state words (envelopes, noise, the track effects' filters),
+        # zeroed as at power-on. Until v0.97 only the Machinedrum words and delay lines were, so the first block
+        # after a machine change ran the new note through the old note's filter state: one block of a ghost
+        p.iconst(6, 0)
+        for k in range(M.STATE_WORDS):
+            p.sti(k, 2, 6)
         p.iconst(0, 1)
         M.vs(p, "on", 0)
     p.ifz(0, "EQ", fresh)
