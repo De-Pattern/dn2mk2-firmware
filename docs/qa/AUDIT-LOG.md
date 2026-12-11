@@ -79,3 +79,29 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
   386,000 = 58 %). On the unit in October it was 33 % before and 29 % after. The window for our voices
   comes out about the same (180,000 here, 164,000 derived from the unit), but anything that depends on the
   split does not.
+
+### 14:05 to 14:30, F5: the state-diff scene, second run
+- `scripts/audit_state_diff.py` gained `--first zero` (every knob at 0, the track effects on: the note that
+  dies soonest). Output: `docs/qa/data/state-diff-v2-2026-12-11.txt`.
+- TRX-BD: silent before the probe (6e-8), the probe sample-identical to a fresh voice's. 25 words differ
+  (the effects' filter words `f3a f3b f4a f4b`, `amph`, 20 machine words) with no effect on the sound.
+- EFM-RS: identical once the last of the tail (3e-5) is gone.
+- PI-RS: 1,536 delay-line words differ and the probe differs by about 0.1 against a peak of 1.46, not
+  decaying over five blocks. The first note was not quite silent (0.017), so part is tail, but the
+  difference is six times the tail. **A P-I voice's delay lines are not cleared by a note.**
+- TRX-CH: noise; the sample-for-sample measure cannot judge it. A level or spectrum measure is needed.
+
+### 14:30 to 15:00, F6: a finite runaway
+- `scripts/audit_runaway.py`. Output: `docs/qa/data/runaway-2026-12-11.txt`.
+- PI-HH, its 2,048 delay-line words set to 1e6 at block 6, notes at 1, 16, 28, 40 blocks: no wipe is
+  recorded (BLOWN_COUNT 0), no sample is non-finite, and from block 14 the output's peak sits at 1.39 to
+  1.40 almost every block to the end, through both later notes. The clean voice peaks at 0.3 to 1.0.
+  The value is under 2, so the leave-out fade's test does not see it either.
+- `--abuse` (no poke: a note every block for 14 blocks, knobs and effects at seeded random values, then
+  normal notes), one voice, nothing else playing:
+  - PI-RS: peaks 2.87, 3.34, 2.76, 3.36, **8.0, 7.92**, 6.28, 4.16 during the abuse; back to the clean
+    note's 1.4 afterwards, its tails about twice the clean run's at the end.
+  - PI-HH: up to 3.39 during the abuse; 1.0 to 1.4 for some 15 blocks after, then near clean.
+- So: the stuck state exists and nothing detects it; ordinary controls moved fast drive a P-I voice to the
+  +18 dBFS clamp with no load at all; a natural route from the second to the first is not shown yet.
+- 15:00: a sweep started, five P-I machines x six seeds, 24 abuse blocks, 64 blocks a run.

@@ -14,10 +14,31 @@ decline it.
 - **[derived]** arithmetic of mine on numbers the repository already holds. Check the arithmetic.
 - **[hypothesis]** fits the evidence; not proven. Each has a test that would settle it.
 
-**I ran nothing.** This was a reading audit: the SHARC runner and the ColdFire emulator need the stock and
-Machinedrum images and the digikit checkouts, which this session does not have (`ship_gate.py --list` stops at
-`md163/md_uw_os1.63.bin`). Every number below comes from the repository's own measurements. The list of what
-I could not check is at the end, and it is long.
+**The first report (09:30) ran nothing.** Since 13:00 the bench runs in this session (the owner's go-ahead;
+`docs/qa/AUDIT-LOG.md` has the trail), and the section below holds what has been measured. Findings not
+named there are still reading only. The list of what I could not check is at the end.
+
+## Measured since the first report (2026-12-11, 13:00 to 16:00 New York)
+
+All in the SHARC runner on `main`'s DSP program, with scripts on this branch (`scripts/audit_*.py`) and their
+output in `docs/qa/data/`. None is a gate step.
+
+| finding | what ran | result |
+|---|---|---|
+| **F2** confirmed, one number corrected | `audit_cost_blocks.py`, 14 machines, 34 runs | The worst block is **1.3 to 1.7 x** the 8-block mean in every run. TRX-CY: mean 23,101, steady 30,300, note block 33,943, with track effects 39,254 (5.9 % of a frame). VO-6 at the top 40,902; DPRO-DENS at the top 39,320. My "perhaps 50,000" for the note's block was too high: it is about 3,600 over a steady block. |
+| new | the same runs | **PERC's track effects cost about 5,300 cycles a block on a voice that has never played.** |
+| **F3** confirmed | `audit_reserve.py`: 4 TRX-BD, 2 SID, 4 ONESHOT | Without the samples struck: 0 voices left out. With a four-note ONESHOT chord: **all six PERC / Monomachine voices left out on the chord's block and the next one**, at a load of 0.69 to 0.78. TRX-BD costs 2,400 cycles. |
+| **F3**, a second cause found | the same | A sample voice struck while still ringing costs about 32,700 for that one block; the next block reserves 1.25 x that (163,554 for four) although the cost is back to 20,000. That is the second dropped block. |
+| **F1** consistent | the same | On the model's clock LIMIT is 197,000 after MARK0 and we enter at 18,000: a window of about 180,000 (27 % of a frame), near the 164,000 derived from the unit. |
+| **F5** partly answered | `audit_state_diff.py`, 4 PERC machines | TRX-BD and EFM-RS: the probe note is sample-identical after a first note has died away, so their trig re-initialises what they use. The track effects' filter words and `amph` do differ but did not change the sound. **PI-RS keeps its delay lines across notes** (1,536 of 2,048 words differ, the note differs by about 7 % of its peak). TRX-CH is noise and cannot be judged sample for sample. |
+| **F6** demonstrated | `audit_runaway.py`, PI-HH, delay lines set to 1e6 | **Never wiped, never recovers.** No non-finite sample, no wipe recorded, and the output sits at a peak of 1.4 (the machine's own limiter) through two new notes, where a clean voice peaks at 0.3 to 1.0. Under the guard's "2 or more" test too, so nothing detects it. Only a machine change or a reboot clears those words. |
+| new, Q-D-17 | `audit_runaway.py --abuse`: one voice, a note every block for 14 blocks with knobs moving at random, **no load** | **PI-RS reaches the +-8 clamp (+18 dBFS)** and PI-HH 3.4. Both come most of the way back within about 10 blocks of normal play. A seed sweep over five P-I machines is running. |
+
+**What this changes for Q-D-17.** There is now a second suspect beside F4, and this one is demonstrated in
+part: a P-I voice has a state that sounds distorted, passes every check, survives notes, and by the code
+survives a reload onto the same machine (F5). What is not shown is a natural way into it: knob-and-retrigger
+abuse drives the same voices to the clamp but they came back in the two seeds first tried. The tester
+post's step 2 (change the machine and back) separates the two suspects: it cures this one and not F4.
 
 ## Summary
 
@@ -91,9 +112,10 @@ Of those 8 blocks:
   machine change, `voice.py:206-211`), the machine's init and trig, then the render;
 - blocks 3 to 7 render.
 
-**[derived]** Six blocks carry the whole sum. A steady block costs about 8/6 of the table (TRX-CY: about
-40,000, not 30,600), and the note's block more, perhaps 50,000. A frame has to fit its worst block, and on
-step 1 of a bar every track's note lands in the same block.
+**[derived, then measured]** Six blocks carry the whole sum. A steady block costs about 8/6 of the mean and
+the note's block a little more: see the table above for the numbers (my first estimate of the note's block
+was too high). A frame has to fit its worst block, and on step 1 of a bar every track's note lands in the
+same block.
 
 The clock behind the table has one fitted number: MEM_SCALE 0.9 from the silent frame, which is mostly stock's
 DDR accesses (`sharc_waverider_m5.py:1288-1292`). The cost of our own code (instructions and L2, run from L2
@@ -123,8 +145,10 @@ chord. At the cap, LIMIT_PERC is about 97,000, less than the time already gone a
 
 v0.91 lowered the floors. The cap's reference is the fault.
 
-**Suggested fix.** Until the guard goes dormant: take the cap from the time left at entry, not from LIMIT, and
-reserve a sample voice's measured worst block instead of a floor three times its cost.
+**Suggested fix.** Until the guard goes dormant: take the cap from the time left at entry, not from LIMIT;
+reserve a sample voice's measured worst block instead of a floor three times its cost; do not let one
+retrigger block's cost set the next block's reserve; and give a PERC voice that is not struck this block
+its last cost with a margin instead of the 60,000 floor, as v0.91 did for sample voices.
 
 **RIFT:** yes if it has `perc_limit`'s reserve.
 
