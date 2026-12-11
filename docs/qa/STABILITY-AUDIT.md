@@ -65,7 +65,7 @@ What the build session should know before taking any of it:
 - Without part 4, part 2 lets PERC run and the chord's fourth sample voice is the one left out, then
   stopped. That would undo v0.49's sample-first rule, so the two commits belong together.
 - It uses 33 words of the Monomachine scratch in L2 (0x200A7240 to 0x200A72C4), until now unused.
-- I ran the runner's own `guard` and `reserve` steps on it; the result is in the log. I did not run the
+- The runner's own `guard` and `reserve` steps pass on it (all 20 checks). I did not run the
   unit tests, `stress`, `chords` or any ColdFire step.
 
 **What this changes for Q-D-17.** There is now a second suspect beside F4, and this one is demonstrated in

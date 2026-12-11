@@ -162,3 +162,18 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
 - Q-D-16: read the build session's new note (`notes/2026-12-11-q-d-16-project.md` in the bench). It
   suspects the saved format byte; F10's unfreed slot fits the same symptoms. The two questions to the
   reporter together decide it (F10, updated).
+
+### 15:10 to 15:20, the runner's own steps on the proposal
+- `sharc_waverider_m5.py --steps guard,reserve` (the runner alone, not the ship gate) on the proposal's
+  program: **every check passes** (the guard's 16, the reserve's 4), including the fades, the steal at the
+  third strike, newest-first and the measured-tail limit.
+- Not run on the proposal: the unit tests, `stress`, `chords`, `smp`, any ColdFire step.
+
+### Where the audit stands (15:20)
+- Done: the four beliefs attacked (F1 to F9, F12, F13), each open bug given its best explanation with the
+  test that settles it (F3 for Q-D-10/11 measured; F4 and F6 for Q-D-17; F10 for Q-D-16; F11 for T9-JUMP),
+  the verdict, the scenes, and one proposal with measurements.
+- Not closable from here, handed to the build session in the project: anything that needs a unit (F4, the
+  real entry time and tail, real per-voice cycles), the reporters' answers (Q-D-17's four checks, Q-D-16's
+  two questions), and T9-JUMP's check, which needs the t9 build in the ColdFire emulator (a build, so not
+  mine to make).
