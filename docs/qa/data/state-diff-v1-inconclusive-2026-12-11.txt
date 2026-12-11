@@ -1,0 +1,8 @@
+TRX-CH   first=top: X's level just before the probe 1.61e-01; probe peak 0.176; audio max diff by block ['2.44e-01', '1.34e-01', '1.55e-01', '3.17e-01', '3.34e-01']
+         words differing: state 5, md 87 (stream 67), delay 0; ['state.f3a', 'state.f3b', 'state.f4a', 'state.f4b', 'state.amph', 'S[0]', 'S[6]', 'S[7]', 'S[8]', 'S[9]', 'S[10]', 'S[12]', 'S[13]', 'S[20]', 'S[21]', 'S[28]', 'S[29]', 'S[34]', 'S[35]', 'S[36]', 'S[37]', 'S[42]', 'S[43]', 'S[44]']
+TRX-BD   first=top: X's level just before the probe 3.63e-01; probe peak 1.305; audio max diff by block ['2.23e-01', '1.09e-02', '0.00e+00', '0.00e+00', '0.00e+00']
+         words differing: state 5, md 22 (stream 0), delay 0; ['state.f3a', 'state.f3b', 'state.f4a', 'state.f4b', 'state.amph', 'S[0]', 'S[6]', 'S[10]', 'S[11]', 'S[48]', 'S[49]', 'S[50]', 'S[51]', 'S[52]', 'S[53]', 'S[54]', 'S[55]', 'S[56]', 'S[63]', 'S[64]', 'S[65]', 'S[66]', 'S[67]', 'S[68]']
+EFM-RS   first=top: X's level just before the probe 1.91e+00; probe peak 1.294; audio max diff by block ['6.40e-01', '3.57e-02', '7.04e-04', '1.40e-05', '3.43e-07']
+         words differing: state 5, md 21 (stream 21), delay 0; ['state.f3a', 'state.f3b', 'state.f4a', 'state.f4b', 'state.amph']
+PI-RS    first=top: X's level just before the probe 4.03e-01; probe peak 1.462; audio max diff by block ['3.26e-01', '2.30e-01', '2.04e-01', '1.54e-01', '1.54e-01']
+         words differing: state 5, md 94 (stream 67), delay 1536; ['state.f3a', 'state.f3b', 'state.f4a', 'state.f4b', 'state.amph', 'S[20]', 'S[21]', 'S[22]', 'S[29]', 'S[30]', 'S[31]', 'S[32]', 'S[33]', 'S[34]', 'S[35]', 'S[39]', 'S[41]', 'S[42]', 'S[43]', 'S[44]', 'S[45]', 'S[46]', 'S[47]', 'S[48]']
