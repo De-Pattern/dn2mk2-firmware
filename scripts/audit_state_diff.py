@@ -2,8 +2,8 @@
 when its machine never changes.
 
 Two runs of one PERC voice on track 0, the machine type the same in every block:
-  X: a first note at block 1 (--first: defaults, or every knob at its top with the track effects
-     on), then quiet, then the probe note at block PROBE at the machine's defaults;
+  X: a first note at block 1 (--first: defaults; top, every knob at its top with the track effects
+     on; zero, every knob at 0 with the effects on, the note that dies soonest), then quiet, then the probe note at block PROBE at the machine's defaults;
   Y: quiet, then the same probe note at block PROBE.
 Compared: the voice's output from the probe on, sample for sample, and at the end every word of
 the voice (its 32 state words, its 256 Machinedrum words, its 2,048 delay-line words).
@@ -56,7 +56,11 @@ def run(init, sound, machines, k: int, first: str | None, probe: int, tail: int)
 
     def fb(b):
         early = first is not None and b < probe - 2
-        pp, fxv = (top, fxon) if (early and first == "top") else (None, None)
+        pp, fxv = (None, None)
+        if early and first == "top":
+            pp, fxv = top, fxon
+        elif early and first == "zero":              # the shortest note, the track effects on: silent by the probe
+            pp, fxv = [0.0] * 8, fxon
         trig = b == probe or (first is not None and b == 1)
         return R.base_frame(sound, machines, overrides=R.perc_words(k, pp, fxv), trigger=trig).to_bytes()
     rr = R.run_blocks(init, fb, probe + tail)
@@ -73,7 +77,7 @@ def main() -> None:
     ap.add_argument("--image", type=pathlib.Path, required=True)
     ap.add_argument("--digikit", type=pathlib.Path, required=True)
     ap.add_argument("--machines", default="TRX-BD,TRX-CH")
-    ap.add_argument("--first", default="top", choices=("defaults", "top"))
+    ap.add_argument("--first", default="top", choices=("defaults", "top", "zero"))
     ap.add_argument("--probe", type=int, default=48)
     ap.add_argument("--tail", type=int, default=6)
     ap.add_argument("--json", type=pathlib.Path)
