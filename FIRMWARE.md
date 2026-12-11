@@ -134,6 +134,36 @@ Every flash, every version:
 
 ---
 
+## v0.96-t1 — USBCOPY (TEST build: the USB audio copy, faster)
+
+`DN2mod_v0.96-t1_USBCOPY_OS1.11.syx` (on `builds` under `test/v0.96-t1-USBCOPY/`)
+sha256 `5c9c2316cc138e44de1ee296bbd5f0d23ed62c000453061b06dbd164e018709f`
+Gate: CLEARED TO FLASH, 2026-12-11 on the laptop runner (run 48753930815), every step. Source: commit
+`dd06da13` (branch `usbcopy-t1`).
+
+**A test build.** It is v0.96 RECCLEAR with one change, from pull request #6: the ColdFire copies its USB audio
+(Overbridge and class-compliant USB audio) with its own copy routine in place of two calls to stock's general
+copy, a block at a time, so it spends less time each audio frame. The audio is the same: the copy test compares it
+with stock's in 1,120 emulator runs, byte for byte. The Overbridge gate step allows exactly these two changed
+sites, on test builds only, while that copy test passes (docs/usbcopy.md).
+
+**Tests**
+1. USB CONFIG OVERBRIDGE: Overbridge Engine sees the unit; stream main, several tracks and the input for minutes
+   with a busy pattern: no crackle, click, dropout or noise, each track on its own channel.
+2. USB CONFIG USB AUDIO (no Overbridge): record the main out on a computer the same way.
+3. Audio from the computer into the unit (USB input): clean, on the right channel.
+4. Change USB CONFIG and back while connected: the unit comes back and streams again.
+
+**Not proven by the gate**
+- USB audio on a unit: the emulator does not model the USB controller reading its buffers.
+
+**Rollback rule (owner, 2026-12-10)**: any USB audio or Overbridge symptom on this build (crackles, clicks,
+dropouts, silence or noise, tracks on the wrong channel, the computer losing the unit while streaming) pulls this
+change first: go back to v0.96. docs/usbcopy.md says how.
+
+**Known issues**
+- Built on OS 1.11 (as every build). Everything listed for v0.96.
+
 ## v0.93 — ROOM (room for new features, two more safety checks)
 
 `DN2mod_v0.93_ROOM_OS1.11.syx` (on `builds` under `v0.93-ROOM/`)
