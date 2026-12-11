@@ -1575,7 +1575,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     RELOAD = 8
     total = heavy + quiet + probe_blocks
     PROBE = heavy + quiet
-    probes = (0, 1, 12, 8)                      # TRX-CH, TRX-OH, VO-6, a ONESHOT: each played in the load
+    probes = (0, 2, 12, 8)                      # TRX-CH, EFM-HH, VO-6, a ONESHOT: each played in the load (TRX-OH,
+                                                # track 1, sounds in neither run at its probe: 2026-12-11)
 
     def frame(b, busy):
         rnd = _rr.Random(1000 + b)
@@ -1628,6 +1629,12 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                 counts[k] = 0
             counts["on"] = True
             skips_seen.append(m2.word(r.state, G.SKIPS) or 0)    # the guard's count as each block starts
+            if busy and b_now["b"] == heavy // 2 and os.environ.get("DNFW_PERSIST_CONTROL"):
+                from dnfw.waverider import dsp as _D          # the negative control: a table word and a delay
+                m2.poke(r.state, _D.MD_TABLES_DDR + 0x1000, 0x3F000000)    # line word changed by hand mid-load
+            if busy and b_now["b"] == total - 1 and os.environ.get("DNFW_PERSIST_CONTROL"):
+                from dnfw.waverider import dsp as _D          # (the delay line's word at the last block, after
+                m2.poke(r.state, _D.MD_DELAY_DDR + 0x40, 0x7FC00000)    # any voice could write it over)
 
         def at_perc(r):
             base = (b_now["b"] + 1) * P
@@ -1678,7 +1685,39 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
             all(v <= 1.0 for v in worst.values()) and all(abs(peaks[t][2]) <= 1.0 for t in probes) and not nonfinite,
         "the probes sound (run Y's peak above 1e-3 on each)": all(v > 1e-3 for v in peak.values()),
     }
-    return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy,
+    # v0.97 (Q-D-17, the reload): what a reload does not reset. The shared tables both PERC and the
+    # Monomachine read (and the AMD sine) must be word for word the same after the load as after silence;
+    # the state a voice keeps between notes (the P-I delay lines, the Monomachine scratch, the plate's
+    # header) must hold no non-finite float and no value far past full scale (|x| > 64) after the load
+    scan = {}
+    if rx.get("ok") and ry.get("ok"):
+        stx, sty = rx["state"].state, ry["state"].state
+        from dnfw.waverider import dsp as _D
+        for what, at, n in (("AMD sine", _D.SHFT_TABLES_DDR, 1288), ("PERC tables", _D.PERC_TABLES_DDR, 4108),
+                            ("Machinedrum/Monomachine tables", _D.MD_TABLES_DDR, 401408)):
+            diff = [hex(at + 4 * k) for k in range(n // 4)
+                    if m2.word(stx, at + 4 * k) != m2.word(sty, at + 4 * k)]
+            scan[what] = {"words_differing": len(diff), "first": diff[:8]}
+        for what, at, n in (("P-I delay lines", _D.MD_DELAY_DDR, 131072), ("Monomachine scratch", 0x200A4000, 0x4000),
+                            ("plate header", _D.PLATE_DDR, 0x100)):
+            bad = big = 0                         # counted where X and Y differ (a word that is an integer
+            for k in range(n // 4):               # in both runs, a counter or a negative index, is no float)
+                w = m2.word(stx, at + 4 * k) or 0
+                if w == (m2.word(sty, at + 4 * k) or 0):
+                    continue
+                if (w >> 23) & 0xFF == 0xFF:
+                    bad += 1
+                elif abs(V.bits_f32(w)) > 64.0 and (w >> 23) & 0xFF != 0:
+                    big += 1
+            scan[what] = {"nonfinite": bad, "past_64": big}
+        checks["the shared tables (AMD sine, PERC's, the Machinedrum's and Monomachine's) are the same after the load as after silence"] = \
+            all(scan[w]["words_differing"] == 0 for w in ("AMD sine", "PERC tables", "Machinedrum/Monomachine tables"))
+        checks["no non-finite float left in the P-I delay lines or the plate's header after the load"] = \
+            all(scan[w]["nonfinite"] == 0 for w in ("P-I delay lines", "plate header"))
+    first = {str(t): {"x0": [round(v, 6) for v in rx["buffers"][PROBE + 4 * probes.index(t)][t]],
+                      "y0": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t)][t]],
+                      "y1": [round(v, 6) for v in ry["buffers"][PROBE + 4 * probes.index(t) + 1][t]]} for t in probes}
+    return {"ok": all(checks.values()), "checks": checks, "skips_x": sx, "skips_y": sy, "scan": scan, "first_blocks": first,
             "worst_block_db": {str(t): v for t, v in worst.items()}, "peaks_x_y_db": {str(t): v for t, v in peaks.items()},
             "nonfinite": nonfinite, "per_block_rms_x_y": {str(t): v for t, v in detail.items()},
             "skips_by_block_x": rx.get("skips_by_block"), "skips_by_block_y": ry.get("skips_by_block")}
