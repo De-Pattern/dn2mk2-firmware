@@ -292,13 +292,24 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.ldi(13, 0, 4, "its last cost")
 
                 def struck_now():               # its last cost says nothing of the new note
-                    p.lsh(12, 13, -1)
-                    p.iop(13, 13, "+", 12)     # x 1.5
+                    # audit proposal (F3): x 2.125, not x 1.5. A voice struck while it still rings runs
+                    # the old note and the new one for a block (measured: 32,700 against 16,400 steady),
+                    # so x 1.5 and the floor (30,000) fell short, and with PERC no longer left out for
+                    # nothing the fourth voice of a chord ran out of frame
+                    p.lsh(12, 13, 1)
+                    p.lsh(13, 13, -3)
+                    p.iop(13, 12, "+", 13)     # x 2.125
                     p.iconst(12, SMP_FLOOR)    # v0.91: a sample voice's floor
 
                 def ringing():                  # v0.91: steady, so its last cost x 1.25
                     p.lsh(12, 13, -2)
                     p.iop(13, 13, "+", 12)
+                    # audit proposal (F3): at most SMP_FLOOR. A voice struck while it still rang costs
+                    # about twice its steady cost for that one block (the old note and the new one
+                    # crossfading); x 1.25 of that held 163,554 for four voices the block after, when
+                    # they were back to 20,000 each, and PERC was left out a second block
+                    p.iconst(12, SMP_FLOOR)
+                    p.iop(13, 13, "MIN", 12)
                     p.iconst(12, SMP_IDLE_FLOOR)
                 p.ifz(10, "NE", struck_now, ringing)
                 p.iop(13, 13, "MAX", 12)
