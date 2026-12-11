@@ -1,0 +1,79 @@
+{
+  "about": "Words meant to be shared between owners (stock and our objects), each with why. scripts/sharc_memmap.py reports any overlap outside these as a clash. Reviewed 2026-12-10 from the first pass (rec, mainrec, pvmix, plate). Every entry names the owners allowed; a different owner on the same words is still a clash. Second pass (voice, guard, mnm, smp, chords, 2026-12-10): no overlap with stock outside the entries above; the rest are our objects' designed shares, named here.",
+  "shared": [
+    {
+      "lo": "0x268438",
+      "hi": "0x268538",
+      "name": "the main mix (sampler.machines.MIX_BUF): the preview adds to it, stock's master mix makes and reads it",
+      "owners": [
+        "pvmix",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x2c08e8",
+      "hi": "0x2c18e8",
+      "name": "the fast link's transmit ring (sampler.machines.TDM_TX, v0.16): ours writes slots 14..15 of each frame, stock's link reads the ring",
+      "owners": [
+        "smp",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x804acf90",
+      "hi": "0x804ad790",
+      "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them",
+      "owners": [
+        "perc",
+        "smp",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x800587f8",
+      "hi": "0x800588f8",
+      "name": "the stock FX function's mix-stage input (docs/plate-reverb.md): the plate writes the 64 samples in the stock reverb core's place",
+      "owners": [
+        "plate",
+        "stock"
+      ]
+    },
+    {
+      "lo": "0x2de000",
+      "hi": "0x2de140",
+      "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock)",
+      "owners": [
+        "perc",
+        "smp",
+        "block_count"
+      ]
+    },
+    {
+      "lo": "0x2dde00",
+      "hi": "0x2dde70",
+      "name": "the save area (perc.program.SAVE): PERC saves the registers there, the shared tail (ping.asm, wr_ping since v0.45) restores them",
+      "owners": [
+        "perc",
+        "ping"
+      ]
+    },
+    {
+      "lo": "0x2def00",
+      "hi": "0x2df700",
+      "name": "the sample voices' state, 16 x 128 bytes (dsp.SMP_STATE_DM): the sample machines keep it, PERC reads each slot's first word (the reserve against PERC's time, v0.91)",
+      "owners": [
+        "perc",
+        "smp"
+      ]
+    },
+    {
+      "lo": "0x200a4000",
+      "hi": "0x200a8000",
+      "name": "the Monomachine scratch, keys, costs and voice order (dsp.MNM_SCRATCH_L2): PERC keeps it, the sample machines read the costs (v0.91's reserve)",
+      "owners": [
+        "perc",
+        "smp"
+      ]
+    }
+  ]
+}
