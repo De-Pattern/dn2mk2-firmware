@@ -105,3 +105,14 @@ To undo anything here: `git revert <commit>` on `audit/stability`; `main` is unt
 - So: the stuck state exists and nothing detects it; ordinary controls moved fast drive a P-I voice to the
   +18 dBFS clamp with no load at all; a natural route from the second to the first is not shown yet.
 - 15:00: a sweep started, five P-I machines x six seeds, 24 abuse blocks, 64 blocks a run.
+
+### 15:00 to 16:05, the abuse sweep
+- `scripts/audit_runaway.py --abuse 24 --seeds 1..6` on PI-HH, PI-RS, PI-SD, PI-BD, PI-RC (30 runs of 64
+  blocks). Output: `docs/qa/data/runaway-abuse-sweep-2026-12-11.txt`.
+- No run ended stuck, no wipe, nothing non-finite. Bursts well over the machines' normal level are the rule:
+  PI-RS to the 8.0 clamp, PI-HH 7.85, PI-BD 6.97. After the abuse the level settles to 0.9 to 1.4 x clean.
+- So the natural way into the stuck state of F6 is still not found. What is found: with nothing else
+  playing, moving a P-I voice's knobs while it retriggers sends up to +18 dBFS into the stock chain.
+- Reading while it ran: PERC's track effects are applied after a silenced block too (F13, new in the report).
+- 16:05: the block-by-block cost of the 28 PERC machines not yet measured started (defaults, and with the
+  track effects on).

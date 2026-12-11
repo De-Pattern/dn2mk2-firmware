@@ -32,12 +32,13 @@ output in `docs/qa/data/`. None is a gate step.
 | **F1** consistent | the same | On the model's clock LIMIT is 197,000 after MARK0 and we enter at 18,000: a window of about 180,000 (27 % of a frame), near the 164,000 derived from the unit. |
 | **F5** partly answered | `audit_state_diff.py`, 4 PERC machines | TRX-BD and EFM-RS: the probe note is sample-identical after a first note has died away, so their trig re-initialises what they use. The track effects' filter words and `amph` do differ but did not change the sound. **PI-RS keeps its delay lines across notes** (1,536 of 2,048 words differ, the note differs by about 7 % of its peak). TRX-CH is noise and cannot be judged sample for sample. |
 | **F6** demonstrated | `audit_runaway.py`, PI-HH, delay lines set to 1e6 | **Never wiped, never recovers.** No non-finite sample, no wipe recorded, and the output sits at a peak of 1.4 (the machine's own limiter) through two new notes, where a clean voice peaks at 0.3 to 1.0. Under the guard's "2 or more" test too, so nothing detects it. Only a machine change or a reboot clears those words. |
-| new, Q-D-17 | `audit_runaway.py --abuse`: one voice, a note every block for 14 blocks with knobs moving at random, **no load** | **PI-RS reaches the +-8 clamp (+18 dBFS)** and PI-HH 3.4. Both come most of the way back within about 10 blocks of normal play. A seed sweep over five P-I machines is running. |
+| new, Q-D-17 | `audit_runaway.py --abuse`: one voice, a note every block for 14 blocks with knobs moving at random, **no load** | **PI-RS reaches the +-8 clamp (+18 dBFS)** and PI-HH 3.4. Both come most of the way back within about 10 blocks of normal play. |
+| the same, swept | five P-I machines x six seeds, 24 abuse blocks | **In 30 runs none stayed stuck and none was wiped.** Highest peaks: PI-RS 8.0 (the clamp), PI-HH 7.85, PI-BD 6.97, PI-SD 3.56, PI-RC 2.89, against clean peaks of about 1.4. Afterwards the last ten blocks are within 0.9 to 1.4 x the clean run's level. |
 
 **What this changes for Q-D-17.** There is now a second suspect beside F4, and this one is demonstrated in
 part: a P-I voice has a state that sounds distorted, passes every check, survives notes, and by the code
 survives a reload onto the same machine (F5). What is not shown is a natural way into it: knob-and-retrigger
-abuse drives the same voices to the clamp but they came back in the two seeds first tried. The tester
+abuse drives the same voices to the clamp, but they came back in all 30 runs of the sweep. The tester
 post's step 2 (change the machine and back) separates the two suspects: it cures this one and not F4.
 
 ## Summary
@@ -354,6 +355,21 @@ on a unit too. Only if it does not switch is the hunt for a stray writer the rig
 - **Stock machines beside ours under load.** Stock identity is checked on quiet buffers.
 - **Controls moving during a note** on the memory clock: the dirty-words path runs the host function again
   (`voice.py:193-202`).
+
+### F13. PERC's track effects run on a silent voice
+
+**Severity:** cosmetic for the sound; costs budget.
+
+**Evidence [read, measured].** `fx()` is called after the render or the silence alike
+(`src/dnfw/perc/program.py:451-456`), so the effects filter a block of zeros on a voice that is resting,
+left out by the Monomachine budget, or has never played. Measured: about 5,300 cycles a block
+(`docs/qa/data/cost-blocks-2026-12-11.txt`, blocks 0 and 1 of each "fx" row). Eight such tracks are 6 % of
+a frame.
+
+**Suggested fix.** Skip `fx()` when the block was silenced, once the filters' own states have run out
+(or simply when the voice has no machine yet and when it is resting).
+
+**RIFT:** only if it has PERC's track effects.
 
 ## Verdict on the plan
 
