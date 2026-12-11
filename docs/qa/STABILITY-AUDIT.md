@@ -1,0 +1,430 @@
+# DN2 mk2 stability audit
+
+**Auditor:** the DN2 mk2 Stability Auditor (independent of the build session, QA and RIFT's auditor).
+**Written:** 2026-12-11 14:30Z (09:30 New York). **Tree:** `main` at `5a0ecbc` (v0.96 RECCLEAR), with
+`pr6-port` (`729ca2f`) for `docs/memmap.json` and `step_costsweep`, and `usbmulti-t9` for the two test-line bugs.
+**Plan audited:** project doc `claude/PLAN-dn2mk2-december-stability-2026-12-10.md`.
+
+Nothing here is an instruction. Each finding gives its evidence so the build session can take, defer or
+decline it.
+
+## How to read the evidence
+
+- **[read]** I read it in the source at the line given.
+- **[derived]** arithmetic of mine on numbers the repository already holds. Check the arithmetic.
+- **[hypothesis]** fits the evidence; not proven. Each has a test that would settle it.
+
+**I ran nothing.** This was a reading audit: the SHARC runner and the ColdFire emulator need the stock and
+Machinedrum images and the digikit checkouts, which this session does not have (`ship_gate.py --list` stops at
+`md163/md_uw_os1.63.bin`). Every number below comes from the repository's own measurements. The list of what
+I could not check is at the end, and it is long.
+
+## Summary
+
+1. The plan's direction (a fixed budget, the guard dormant) is right. **Its numbers are not.** The room for
+   our voices on a unit is about a quarter of a frame, not 38 %, and the cost table it would budget with is an
+   8-block average, not a worst block (F1, F2).
+2. Two mechanisms in the guard explain most of the "drops beside samples" reports by arithmetic alone,
+   without any memory fault (F1, F3).
+3. For Q-D-17's distortion that lasts until a reboot I have a leading suspect the plan does not list: a
+   latching change in how long **stock's own** work takes before our code runs, measured on a unit in
+   October and never explained (F4). It can be confirmed or ruled out on the reporter's unit with the
+   firmware he already has.
+4. The `persist` step does not test a reload. Its "reload" is a machine change, which is the one thing that
+   resets a voice (F5).
+5. Q-D-16 and T9-JUMP each have a candidate cause from reading the test line (F10, F11).
+
+## Findings, worst first
+
+None of these could harm a unit. The gate's safety steps are not in question here.
+
+### F1. The budget is about 25 % of a frame, and the guard can use under half of that
+
+**Severity:** changes how a note plays. This is the plan's central number.
+
+**Evidence.**
+
+- The unit's frame, measured 2026-10-01 (`docs/sharc-load.md:152-158`): the handler up to the call 0.5 %,
+  **stock from the routine's entry to our splice 33.3 %**, the splice to the end 29.2 %. Stock is about 63 %
+  whatever plays (`docs/sharc-load.md:124`).
+- The guard's deadline counts from the frame's start, `MARK0` (`src/dnfw/perc/guard.py:28`, `:338-343`), so
+  stock's 33 % before our entry is already spent when our first voice asks.
+- LIMIT = min(0.6 P, P - TAIL - P/8) (`guard.py:128-179`). With TAIL about 0.29 P that is 0.58 P, about
+  389,000 cycles after `MARK0`. We enter at about 225,000. **[derived]** Our window is about 164,000 cycles,
+  a quarter of the frame.
+- Our dispatch takes about 30,000 of it before any voice (`src/dnfw/sampler/guardrail.py:26`; v0.95 may have
+  lowered this, I have no newer figure).
+- A voice starts only if its expected cost, **at least FLOOR = 60,000**, still fits (`guard.py:66`,
+  `:350-357`). The costliest voice measured is about 30,600 and the cheapest about 1,300 (bench
+  `notes/2026-12-10-machine-costs.md`). **[derived]** So the last 60,000 cycles of the window can never start
+  a voice, and voices can start only in the first 74,000 or so: four voices of 20,000, or three of 30,000.
+- The repository's own model agrees. `docs/guard-cushion.md:15-18`: with a unit-like tail the guard left out
+  738 voice-blocks in 96 blocks of 8 voices (passage A) while the mean load was 0.75 P.
+- The v0.69 guardrail's limit was derived without the tail. `guardrail.py:25-27`: LIMIT_GUARD = 401,040 is
+  0.6 P "measured on the SHARC runner", where TAIL stays 0 (`guard.py:132-133`). MACHINE SEL therefore accepts
+  kits up to 320,000 cycles of weight where the unit's window is about 164,000. **[derived]** Every kit
+  between the two is accepted and then rescued by the guard, which is what testers report.
+- The emulator's cushion model puts stock's time elsewhere: `docs/guard-cushion.md:20` has the tail at 0.57 P,
+  the unit had 0.29 P after the splice and 0.33 P before it. The totals agree; the split does not, and TAIL,
+  the 3/4 cap (F3) and the P/4 floor all depend on the split.
+
+**Suggested fix.** Budget from the unit's numbers: P less stock at its highest (F4), less our dispatch, less a
+margin. That is roughly 160,000 to 215,000 cycles for voices. Drop FLOOR to the machine's own worst block
+(F2) as soon as a table exists. Count the dispatch's cost as its own line and treat cutting it as budget
+found. Recompute `guardrail.py`'s LIMIT and its stale weights (ONESHOT is 28,913 there and 10,320 in the
+December table).
+
+**RIFT:** yes, if it kept the `MARK0` deadline, FLOOR and the runner-derived limit. It must use its own numbers.
+
+### F2. The cost table is an 8-block average with two idle blocks in it
+
+**Severity:** changes how a note plays (the budget would be set too generous).
+
+**Evidence [read].** `step_cost` and `step_costsweep` run 8 blocks with the note at block 1 and report
+`sum // 8` (`scripts/sharc_waverider_m5.py:2004-2007`; `pr6-port:scripts/sharc_waverider_m5.py:2068-2096`).
+Of those 8 blocks:
+
+- block 0 has no note;
+- block 1 does not render: a fresh voice's read position is 32.4 after block 0, under START = 35, so the
+  note waits a block (`src/dnfw/md/voice.py:41`, `:311-312`);
+- block 2 is the note's block: the host's scale function (4,666 instructions, and a second pass after a
+  machine change, `voice.py:206-211`), the machine's init and trig, then the render;
+- blocks 3 to 7 render.
+
+**[derived]** Six blocks carry the whole sum. A steady block costs about 8/6 of the table (TRX-CY: about
+40,000, not 30,600), and the note's block more, perhaps 50,000. A frame has to fit its worst block, and on
+step 1 of a bar every track's note lands in the same block.
+
+The clock behind the table has one fitted number: MEM_SCALE 0.9 from the silent frame, which is mostly stock's
+DDR accesses (`sharc_waverider_m5.py:1288-1292`). The cost of our own code (instructions and L2, run from L2
+through the instruction cache) was never compared with a unit.
+
+**Suggested fix.** Report each machine's **highest single block**, separately for the note's block and a
+sounding block, and a block where a voice changes machine (`voice.py:144-177` clears up to 2,048 DDR words).
+Then measure chords and sixteen notes in one block rather than summing single voices. Calibrate on a unit as
+in "Measuring without a spare unit" below.
+
+**RIFT:** yes if it measures with the same step.
+
+### F3. Three sample notes in one block silence every PERC and Monomachine voice
+
+**Severity:** changes how a note plays. This is Q-D-10 and the first half of Q-D-17.
+
+**Evidence.** `perc_limit` reserves each sample voice's expected cost and gives PERC what is left:
+LIMIT_PERC = LIMIT - min(RESERVE, 3/4 LIMIT) (`guard.py:308-317`). A voice struck this block reserves at least
+SMP_FLOOR = 30,000; one ringing on at least 12,000 (`guard.py:74`, `:80`, `:291-301`).
+
+LIMIT counts from the frame's start, so 3/4 of it is not 3/4 of our time. **[derived]** With the unit's
+numbers a PERC voice can start only if RESERVE is under about 74,000 (389,000 - 225,000 entry - 30,000
+dispatch - 60,000 FLOOR). Three sample notes struck together reserve 90,000. About six ringing sample voices
+reserve the same. In those blocks no PERC or Monomachine voice runs at all, whatever it costs. Each gets a
+strike and a fade out (`guard.py:543-572`), then a fade in (`:454-498`): a dip on every such voice at every
+chord. At the cap, LIMIT_PERC is about 97,000, less than the time already gone at our entry.
+
+v0.91 lowered the floors. The cap's reference is the fault.
+
+**Suggested fix.** Until the guard goes dormant: take the cap from the time left at entry, not from LIMIT, and
+reserve a sample voice's measured worst block instead of a floor three times its cost.
+
+**RIFT:** yes if it has `perc_limit`'s reserve.
+
+### F4. Stock's own time before our entry has two states, 150,000 cycles apart
+
+**Severity:** changes how a note plays. My leading suspect for Q-D-17's "until a reboot". **[hypothesis]**
+
+**Evidence.** `docs/sharc-load.md:118-166`: on a unit, stock's work between the routine's entry and our
+splice took 33.3 % of a frame in one state and 10.6 % in the other, for the same instructions. The low state
+"stays down across machine changes until something resets it". The cause was put down to memory stalls and
+parked on 2026-10-01. Nothing since has explained it.
+
+A guard whose deadline counts from `MARK0` turns that hidden state straight into behaviour. In the cheap state
+our voices have about 150,000 cycles more, roughly double. In the dear state the same kit is over the limit on
+every block, and the voices that give way are exactly PERC's and the Monomachine's: sample voices are reserved
+for (F3) and stock machines are not guarded. A voice faded out and back in block after block sounds like grit
+on those tracks only. A project reload does not change it, because it is not our state and not project data.
+
+That matches each part of Q-D-17, and it explains why the runner cannot reproduce it and why the memory map is
+clean: the emulator has no memory stalls. It also explains reports that come and go with no change to the
+pattern.
+
+**What I do not know:** which state today's builds sit in after power-on, and what flips it. In October a
+note of ours lowered it and a reboot raised it, the opposite direction to "a reboot cures it". So this may be
+wrong, or the trigger may differ now.
+
+**The test, with no new firmware.** When the distortion is present, hold FUNC on a PERC page
+(`docs/SAFETY.md:25`, the load meter): if a light pattern shows a high load or CPU that the same pattern does
+not show after a reboot, this is it. Two more questions separate the other suspects:
+
+- does changing the track's machine to FM TONE and back cure it without a reboot? Then it is voice state (F5, F6);
+- is it still there with every send at 0? If not, it is the stock delay or the reverb path.
+
+**Suggested fix.** Publish the entry time (`MARK` - `MARK0`), TAIL and LIMIT on the FUNC line and in DIAG, so
+one reading from one tester answers this. Budget for the dear state. Un-park the October question
+(`docs/ideas-backlog.md` §29): if the cheap state can be held, it is worth more than every optimisation of
+ours together.
+
+**RIFT:** yes. It is stock's behaviour, under both firmwares.
+
+### F5. `persist` does not test a reload, and its measure can pass distortion
+
+**Severity:** changes how a note plays (a false "not reproduced").
+
+**Evidence [read].**
+
+- The step's reload is "every track to MIDI for 8 blocks and back" (`sharc_waverider_m5.py:1570-1582`). A
+  slot that is not ours has its `on` word cleared (`src/dnfw/perc/program.py:826-835`), and the next block of
+  ours resets the whole voice (`program.py:364-371`). A project reloaded onto the same machines may never
+  pass through another type. Whether stock's reload does is not established anywhere I found.
+- A voice that keeps its machine is never cleared: `fresh` runs only when `on` is 0, and the Machinedrum's
+  words are cleared only on a machine change (`voice.py:144-177`). The track effects' filter states sit in
+  the PERC state block and are cleared only at power-on and by the non-finite wipe. So state that survives
+  notes and reloads is the design, and the step's own comment says what it checks is "state a machine change
+  does not reset" (`:1577-1578`).
+- The load is 24 blocks (16 ms). The comparison is RMS and peak within 1 dB (`:1645-1672`). Distortion can
+  sit inside 1 dB. One difference was put down to a free-running phase without a check (bench
+  `notes/2026-12-10-q-d-17-persist.md`), and one probe was silent in both runs.
+- The step is not in the gate (`scripts/gate_sharc.py:37-45`).
+
+**Suggested fix.** A state-diff scene: load, then quiet, then one note on a deterministic machine, against the
+same note on a fresh voice, **with the machine types never changing**. Compare the audio sample for sample and
+diff every word of the voice (its 32 state words, 256 Machinedrum words, its delay lines) a few blocks after
+the note. Every word that differs is a named piece of state that outlasts a note. Decide for each whether the
+note or the kit load should reset it.
+
+**RIFT:** yes for its own machines.
+
+### F6. The output guard catches NaN but not a runaway
+
+**Severity:** changes how a note plays.
+
+**Evidence [read].** `out_guard` wipes a voice only when a sample's exponent is all ones; anything else is
+clamped to +-8 and passed on (`program.py:478-493`). A voice whose state has run away to a large finite value
+puts a +18 dBFS rail into the stock chain every block and is never reset (F5). The fade path already has the
+right test, "2 or more in size starts from 0" (`guard.py:565-569`).
+
+**Suggested fix.** Count the blocks a voice sits at the clamp; after a few in a row, treat it as blown: wipe,
+record it in the existing BLOWN words. Same for a non-finite or out-of-range read position.
+
+**RIFT:** yes if its output guard is the same.
+
+### F7. A voice that is inaudible for 43 ms is put to rest until its next note
+
+**Severity:** changes how a note plays. This is the old "Monomachine voices go silent" family.
+
+**Evidence [read].** The rest is decided on the track's buffer **after stock's filter and amp**
+(`program.py:69-74`, `:210-235`): 64 blocks under -96 dB and the voice costs nothing and plays nothing until a
+trigger (`:417-419`, `:425-436`). A held note behind a closed filter, an amp volume locked or modulated to
+zero, a PERFORM macro at zero: each is silent after the chain while the machine is still sounding. Opening the
+filter afterwards gives silence. The Machinedrum voice has its own rest on its own output
+(`voice.py:246-267`), which is the sound test; the post-chain one is the unsafe one.
+
+**Suggested fix.** Rest on the machine's own output only. Under a fixed budget a sounding voice is paid for
+anyway, so the post-chain rest buys nothing.
+
+**RIFT:** check; it applies if RIFT kept the v0.29 QUIET rest.
+
+### F8. The pitch table is read in place inside the sample pool, with no gap either side
+
+**Severity:** cosmetic today; a near-miss in the memory layout.
+
+**Evidence [read].** The Machinedrum's host pitch table is never copied out of where the ColdFire ships it:
+pool offset TABLE_AREA (`src/dnfw/perc/live.py:37`, `src/dnfw/md/core.py:79-83`), read on every note by
+`gnd.py:37`, `pi_rc.py:198`, `trx1.py:541`. It sits in the recordings' area: the bank pages end exactly where
+it starts and the slice area starts exactly where it ends (`src/dnfw/sampler/machines.py:139-157`). The
+loader refuses frames over it (`csrc/sampler/link.c:1108`). I did not prove the same for every run-time
+writer of the pool (the recorder, the RAM probe, bank and slice saves). It is sent once, at power-on, so a
+single stray write would detune PERC until a reboot and survive every reload.
+
+**Suggested fix.** Copy it beside the decoded tables once, with the rest of `table_fill`. Add a checksum of
+the decoded tables to DIAG, so a tester's unit can say whether tables are intact after a fault.
+
+**RIFT:** only if it ships tables the same way.
+
+### F9. What the memory map can and cannot say
+
+**Severity:** cosmetic (a limit of the method, no clash found).
+
+My own list of the DSP addresses, from the constants in `src/dnfw/waverider/dsp.py`, `perc/guard.py`,
+`perc/program.py` and `sampler/machines.py`: **no span of ours overlaps another, and the reviewed shares are
+the real interfaces.** Two things run edge to edge: F8, and the sample code's span ending exactly at the
+64 KB line below the non-cacheable window (`dsp.py:109-110`, `:450`).
+
+Is the method sound? For what it traces, yes. What it cannot see:
+
+- **Paths no scene runs.** It is a trace. Stock's footprint is only what the runner's scenes make stock do:
+  no long delay times, no Overbridge, no external input, no USB audio.
+- **Writes that are not instructions.** DMA with a computed start, and the pointer `docs/timing-model.md:85-88`
+  already names. Neither is excluded.
+- **The real stacks.** The runner's own stack is exempt (`scripts/sharc_memmap.py:42`), and on a unit the
+  engine task's stack is in stock's heap, which ends 0x550 bytes under our region
+  (`docs/HANDOFF-second-firmware.md:143`, `dsp.py:66`). The trace cannot show a deep stack.
+- **Time.** Words are a union over the run. "We wrote, stock overwrote, we read" looks the same as a clean
+  share.
+- **Inside a share.** Once a range is listed, any access in it by a listed owner passes. The track buffers
+  are shared as one range: a fade written into another track's buffer would not show.
+- **Stock writing what we only read** is not a clash by `clash()`'s rule (`sharc_memmap.py:193-201`).
+- **Everything outside the DSP.** ColdFire RAM, the +Drive and the link's packets are not traced at all.
+
+**Is any intended share unsafe?** The guard's words are shared by PERC, the sample code and `block_count`,
+and nothing checks that only one writes each word. Otherwise none that I could fault.
+
+**RIFT:** the limits are the tool's, so they hold there too.
+
+### F10. Q-D-16: a stereo slot is never given back when its note ends
+
+**Severity:** changes how a note plays (test line only). **[hypothesis]** for the report, **[read]** for the code.
+
+**Evidence** (`usbmulti-t9:src/dnfw/sampler/program.py`, `_assign`, `_free`, `stereo_voice`). There are four
+slots. A voice takes one on its first stereo note. `_free` is called in one place only: when that voice next
+plays a **mono** sample. A note ending, a voice stolen, a voice stopped by the guard: none frees it. So the
+first four voices to play a stereo sample hold the slots until a reboot or a mono sample, and every other
+voice plays the mono mix ("past the cap: the mix it read stands").
+
+That gives a mono that depends on the project and on nothing saved: a project whose stereo samples reach more
+than four voices is mostly mono on every stereo build, and a new project with one or two tracks is stereo. It
+also fits "when choked": a stolen note lands on a voice with no slot. It may be the same thing as the
+long-standing voices 9 to 16 report.
+
+**The question for the reporter:** how many tracks in that project play stereo samples, and are they set to
+more than one voice?
+
+**Suggested fix.** Free the slot when the voice stops sounding, or let `_assign` take the slot of a holder
+that is not sounding.
+
+**RIFT:** only if it takes the stereo line.
+
+### F11. T9-JUMP: the bad frame points at the harness before it points at memory corruption
+
+**Severity:** unknown until checked; possibly no fault of the firmware's. **[hypothesis]**
+
+**Evidence [read].** The resumed PC, 0x400d987a, is not code a task was in the middle of. It is the first
+instruction of the sequencer's timer interrupt (`docs/jump.md:40`). Nothing returns to a handler's first
+instruction, so this was never a saved context that got overwritten. The harness enters that handler itself:
+`isr()` writes a made-up exception frame at one fixed address, `STACK_TOP - 0x100`, runs to a sentinel within
+3,000,000 instructions, then puts back D0-A7 and the PC (`scripts/emu_jump.py:193-204`). It does not put back
+SR or anything the RTOS keeps. `guest()` uses the same address.
+
+So if t9's code, inside that handler, makes the RTOS switch tasks or runs past the bound, the harness forces
+the old registers back while the RTOS believes another task is running, and the next switch saves a context
+that belongs to nobody. v0.94 passing and t9 failing would then mean: something on t9's tick path now blocks,
+yields or takes much longer.
+
+**Check first:** in the rapid/pp run, log every trap #0 and every change of the current task between
+`isr()`'s entry and its return, and whether the bound was hit, on v0.94 and on t9. If t9 switches there, the
+next question is whether its code calls a task-level routine from interrupt context, which would be a fault
+on a unit too. Only if it does not switch is the hunt for a stray writer the right next step.
+
+**RIFT:** no.
+
+### F12. What no gate step exercises
+
+**Severity:** changes how a note plays (untested behaviour).
+
+- **A frame that overruns.** The runner's clock is fed: each block starts at a clean multiple of P whatever
+  the last one cost (`sharc_waverider_m5.py:1616-1630`). What a late frame does to the next one on a unit has
+  never been run anywhere.
+- **Both processors together in time.** The runner has no ColdFire; the ColdFire steps talk to a Python DSP.
+- **More than a few dozen blocks.** `persist`'s load is 16 ms; the cushion passages are 64 ms.
+- **A real reload, a project switch, CLEAR, a machine change on a sounding track** (F5).
+- **Stock's state after our load:** the delay's and the reverb input's feedback after a +18 dBFS burst (F6).
+- **Stock machines beside ours under load.** Stock identity is checked on quiet buffers.
+- **Controls moving during a note** on the memory clock: the dirty-words path runs the host function again
+  (`voice.py:193-202`).
+
+## Verdict on the plan
+
+**Keep:** the freeze, the diagnosis, the fixed budget, the guard as a net, taking RIFT's tools.
+
+**Change:**
+
+1. **Measure on a unit before choosing limits, in week 1, not week 3.** Everything in F1 to F4 turns on four
+   numbers only a unit has: the time at our entry, the tail, each machine's real cost, and which state stock
+   is in. The guard already measures all of them every block (`guard.py:26-48`). They need publishing, not
+   new measurement. This is diagnostics, not a feature.
+2. **Fix the cost table before using it** (F2). A budget built on averages will be wrong in the direction
+   that drops notes.
+3. **Say the real polyphony out loud now.** With stock at 63 % and a margin, our voices have roughly
+   160,000 to 215,000 cycles: three to six heavy voices, or ten to fifteen light ones, for the whole kit.
+   "About 8" holds only for mid-weight machines with no margin, no dispatch cost and no chords. The owner
+   accepted strict limits; he should see this number before week 2 is built on it.
+4. **Add F4 to week 1.** If stock's dear state is the cause of Q-D-17, no rework of ours fixes it; only
+   budgeting for it, or holding the cheap state, does.
+5. **Cheap fixes that do not wait for the rework:** the reserve's cap (F3), FLOOR per machine (F1), the
+   post-chain rest (F7), the runaway wipe (F6). Each is a few lines in one place and removes a reported
+   behaviour while the guard is still live. One per test build.
+6. **Do not remove the strike, steal and fade layers until zero skips is shown on a unit**, not in the
+   runner. The runner's clock is the thing in doubt.
+
+**Is 31 December realistic?** For "no kit the firmware accepts ever drops, glitches or stays wrong": yes, if
+the limits are as strict as point 3 and a tester's readings arrive by about the 18th. For the full list
+(budget, kit layer, note-on admission, guard layers removed, every inventory bug fixed, each change gated on
+its own): no. A gate is over an hour, each step is its own build, and week 3 is the holidays. A plan that
+fits: by the 31st, the cheap fixes, the corrected table, strict kit limits and the guard still in place but
+idle on every accepted kit. Admission at note-on and the guard's removal follow in January, behind the
+switch the draft already describes.
+
+## Measuring without a spare unit
+
+The tester procedure (bench `notes/2026-12-10-tester-load-procedure.md`) will work, with three weaknesses:
+
+- one voice is about 3 % of a frame and the meter reads whole percents, so lines 3 to 5 carry an error of a
+  third. Use four tracks of the same machine and divide;
+- once the guard acts the meter stops rising, so lines 6 and 7 measure the guard, not the cost;
+- it cannot see where in the frame the time goes, which is what F1, F3 and F4 need.
+
+Better, and already in the firmware: each slot's last cost in cycles (`COST_PERC`, `COST_SMP`), the frame's
+length, TAIL, LIMIT, the skip count and both marks are words at 0x2DE000 to 0x2DE140. `tools/dn2diag.py`'s
+SCAN already reads a memory range from a unit. One dump while each test kit plays gives real cycles per
+voice, the real tail and the real entry time. A peak-hold per machine type (the draft's step (a)) makes it
+a single reading.
+
+## Scenes the torture suite, the soak and the replay harness should hold
+
+1. **State diff** (F5): every machine, load then quiet then note, against a fresh voice, types constant.
+2. **Reload as stock does it:** first record what the frame's type words do across a real project load in
+   the coupled emulator, then replay exactly that.
+3. **Chord beside PERC** (F3): a four-note ONESHOT chord every step beside four PERC and two Monomachine
+   voices. Pass: no PERC block left out.
+4. **Step 1 of the bar:** sixteen notes in one block, every machine family, on the memory clock. Report the
+   worst block.
+5. **Entry-time sweep** (F4): the same kit with the clock's entry time set to 10 %, 20 % and 33 % of a frame.
+   Pass: the accepted kit plays with no skip at 33 %.
+6. **Overrun:** make one block run to 1.2 P and carry the lateness into the next. Pass: one late frame,
+   then the same output as a clean run.
+7. **Closed filter** (F7): a held Monomachine note, the chain silent for 100 blocks, then opened. Pass: it
+   sounds.
+8. **Runaway** (F6): a voice's filter state poked to 1e20. Pass: wiped within a few blocks and recorded.
+9. **Tables intact:** checksum the decoded tables and the pitch table before and after every other scene.
+10. **Stock FX after a burst:** a +18 dBFS block into the sends, then silence. Pass: the delay and reverb
+    returns decay as a clean run's do, nothing non-finite.
+11. **Controls moving mid-note** at 150 BPM and above, with chords, on the memory clock.
+12. **Soak:** minutes are out of the emulator's reach, so this one is a tester's: a fixed project at the
+    kit limit for ten minutes, then the DIAG dump. Pass: skip count 0, BLOWN count 0.
+13. **Stereo, when it rebases:** more than four voices of stereo samples (F10).
+14. **Machine change on a sounding track, CLEAR, and a project switch mid-pattern,** each followed by scene 1's
+    comparison.
+
+## What I could not check, and why
+
+Each of these is an open risk, not a pass.
+
+- **Any run at all.** No emulator inputs in this session. Every [derived] number rests on the October unit
+  readings, taken on a much earlier build, and on the December runner tables.
+- **Stock's buffers:** circular buffers set through index, base and length registers, and DMA. That needs
+  the stock image disassembled. I relied on `docs/timing-model.md` and the boot-stream checks in `dsp.py`.
+- **ColdFire RAM and the +Drive.** I did not derive our writes there. The ColdFire side got a reading only
+  where the two test-line bugs led.
+- **Each machine's own note-on.** Twenty-two thousand lines of machines; I did not read which words each
+  trig resets. Scene 1 finds them mechanically.
+- **The sample machines' and FLEX's paths, the recorder, the main tap.** Read only for their guard use and
+  fixed addresses.
+- **The plate.** Its input guard and loop gain only (`src/dnfw/plate/live.py:87`, `:122-125`, `:207`). Its
+  state is never reset after power-on; with a loop gain under 0.97 it decays, so I did not pursue it.
+- **Stock's delay and reverb feedback as Q-D-17's cause.** Not excluded. Since v0.33 nothing non-finite
+  leaves our voices, so it would need stock's own filters to hold a finite burst. Scene 10 tests it.
+- **Overbridge, USB audio, PERFORM, slides, p-lock storms** as budget breakers: not measured by anyone yet.
+- **How much v0.95 cut the dispatch cost,** and whether the 30,000 figure still holds.
+- **Stereo's cost**, and whether F10 is the reporter's case.
+- **Whether a frame overrun re-enters the block routine.** If it can, our fixed save area
+  (`program.py:22`) would be overwritten and stock's registers restored wrong. I found no evidence either
+  way; scene 6 cannot answer it, only the stock handler's code can.
