@@ -103,18 +103,20 @@ WORST_HIGH = {0x08, 0x1C, 0xC0, 0xD4, *(0x40 + 4 * t for t in range(16)), *(0x80
 WORST_LOW = {0x00, 0xD8}                         # LIMIT, LIMIT_PERC: their worst is their lowest
 
 
-def guard_words(link: Link) -> tuple[dict[int, int], int]:
-    """v0.97: the guard's 80 words as last heard -> ({offset: value}, the oldest window's age in periods)"""
-    words, oldest = {}, 0
+def guard_words(link: Link) -> tuple[dict[int, int], int, dict[int, int]]:
+    """v0.97: the guard's 80 words as last heard -> ({offset: value}, the oldest window's age in periods,
+    {window: its age in periods})"""
+    words, oldest, ages = {}, 0, {}
     for w in range(5):
         p = link.call(GUARDW, bytes([w]))
         v = u32s(p)
         if not v or v[0] == 0xFFFFFFFF:
             raise SystemExit("the DSP has sent no guard words yet (is a v0.97 build running, and the link up?)")
         oldest = max(oldest, v[0])
+        ages[w] = v[0]
         for k, x in enumerate(v[1:17]):
             words[64 * w + 4 * k] = x
-    return words, oldest
+    return words, oldest, ages
 
 
 def say_guard(words: dict[int, int], worst: dict[int, int] | None = None) -> None:
@@ -189,37 +191,61 @@ def main(argv=None) -> int:
             if proto < 11:
                 raise SystemExit("GUARDW needs a v0.97 build")
             secs = float(args[1]) if len(args) > 1 else 0.0
-            # the audit's pass 2 (2026-12-11): pairs from one frame share a window (MARK, MARK0 in window 4; PREV,
-            # OURS_END in window 0), so their differences are computed per sample; a clock stamp's raw maximum
-            # means nothing; LIMIT's worst is its lowest; the entry time is printed as a series (F4: two states)
+            # the audit's passes 2 and 3 (2026-12-11, F4, F14): pairs from one frame share a window (MARK, MARK0 in
+            # window 4; PREV, OURS_END and PERIOD in window 0). The idle packet is packed before this frame's end
+            # mark, so PREV is this frame's start and OURS_END the last frame's end: our voices' end within their
+            # frame is OURS_END - PREV + PERIOD. A value outside 0..PERIOD is dropped (and counted), as is a sample
+            # whose window is older than the sampling interval. Sampled ten times a second, printed once a second.
+            # A clock stamp's raw maximum means nothing; LIMIT's worst is its lowest
+            STEP = 0.1                                   # seconds between samples
+            stale_after = int(STEP * 1500) + 1           # periods (1,500 a second)
             worst: dict[int, int] = {}
             entry, ours = [], []
+            dropped = {"stale": 0, "entry out of range": 0, "end out of range": 0}
             end = time.time() + secs
+            last_print = 0.0
             while True:
-                words, age = guard_words(link)
+                words, age, ages = guard_words(link)
                 for off, x in words.items():
                     if off in WORST_HIGH:
                         worst[off] = max(worst.get(off, 0), x)
                     elif off in WORST_LOW:
                         worst[off] = min(worst.get(off, 0xFFFFFFFF), x)
-                e = (words[0x124] - words[0x13C]) & 0xFFFFFFFF          # MARK - MARK0: this frame's entry time
-                o = (words[0x28] - words[0x04]) & 0xFFFFFFFF            # OURS_END - PREV: where our voices ended
-                entry.append(e)
-                ours.append(o)
-                if secs:
-                    print(f"  {time.strftime('%H:%M:%S')}  entry {e:>9,}  ours ended {o:>9,}  LIMIT {words[0x00]:>9,}"
-                          f"  TAIL {words[0x1C]:>9,}", flush=True)
+                period = words[0x10]
+                if secs and (ages[0] > stale_after or ages[4] > stale_after):
+                    dropped["stale"] += 1
+                else:
+                    e = (words[0x124] - words[0x13C]) & 0xFFFFFFFF          # MARK - MARK0: this frame's entry time
+                    o = (words[0x28] - words[0x04] + period) & 0xFFFFFFFF   # the last frame's end within its frame
+                    if period and e <= period:
+                        entry.append(e)
+                    else:
+                        dropped["entry out of range"] += 1
+                    if period and o <= period:
+                        ours.append(o)
+                    else:
+                        dropped["end out of range"] += 1
+                    now = time.time()
+                    if secs and now - last_print >= 1.0 and entry and ours:
+                        last_print = now
+                        print(f"  {time.strftime('%H:%M:%S')}  entry {entry[-1]:>9,}  ours ended {ours[-1]:>9,}  "
+                              f"PERIOD {period:>9,}  LIMIT {words[0x00]:>9,}  TAIL {words[0x1C]:>9,}", flush=True)
                 if time.time() >= end:
                     break
-                time.sleep(1.0)
+                time.sleep(STEP)
             print(f"the DSP's guard words (oldest window {age / 1500:.2f} s old):")
             say_guard(words, worst if secs else None)
-            for name, xs in (("entry time (MARK - MARK0)", entry), ("our voices' end (OURS_END - PREV)", ours)):
+            for name, xs in (("entry time (MARK - MARK0)", entry), ("our voices' end in their frame", ours)):
+                if not xs:
+                    print(f"  {name}: no sample in range")
+                    continue
                 lo, hi = min(xs), max(xs)
                 third = (hi - lo) / 3 or 1
                 bins = [sum(1 for x in xs if lo + k * third <= x < lo + (k + 1) * third + (1 if k == 2 else 0))
                         for k in range(3)]
                 print(f"  {name}: lowest {lo:,}, highest {hi:,}, {len(xs)} samples; by thirds of the range {bins}")
+            if any(dropped.values()):
+                print(f"  dropped: {dropped}")
         elif cmd == "watch":
             end = time.time() + (float(args[1]) if len(args) > 1 else 60.0)
             while time.time() < end:
