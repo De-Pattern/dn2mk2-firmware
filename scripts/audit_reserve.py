@@ -90,10 +90,11 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
     for sw, reg in sites:
         hooks[sw] = (lambda f0, f1: lambda r: (f0(r), f1(r)))(hooks[sw], clock(reg)) if sw in hooks else clock(reg)
     state, rows = init, []
-    for b in range(blocks):
+    i7 = m2.word_reg(init, "I7")             # every block on the same stack top (the runner's 0x120-a-block leak
+    for b in range(blocks):                   # otherwise stops a run near block 357: QA's 2026-12-09 reply)
         blk["b"] = b
         f = R.fixups(hooks)
-        r = m4.unpack_call(state, fb(b))
+        r = m4.unpack_call(state, fb(b), i7=i7)
         for k in ("L1", "L2", "DDR"):
             counts[k] = 0
         counts["on"] = True
@@ -103,7 +104,7 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
         res = fx.run(r, 8_000_000, f)
         counts["on"] = False
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
-            raise SystemExit(f"block {b}: the run stopped")
+            raise SystemExit(f"block {b}: the run stopped: {res[0]} pc_sw={getattr(res[1], 'pc_sw', None)} {res[2:] if len(res) > 2 else ''}")
         end = int(res[2] + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + extra
 
         def w(a):
