@@ -1619,8 +1619,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
             f.param(14, slot, w)
         light = os.environ.get("DNFW_PERSIST_LIGHT")    # one note on each track at the start, no load: is
         if busy and b < heavy and (not light or b == 0):  # what differs the guard's, or any earlier note's?
-            for t in range(12):
-                f.trigger(t)
+            for t in range(1 if os.environ.get("DNFW_PERSIST_ONLYSTOCK") else 0, 12):   # F16: track 0 silent in
+                f.trigger(t)                                                             # the load, stock after it
             if b % 2 == 0 and not light:
                 f.trigger(12)
                 f.trigger(13)
