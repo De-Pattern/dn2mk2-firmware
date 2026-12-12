@@ -1586,14 +1586,16 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
         # the reload: every track to MIDI (4) for RELOAD blocks after the load, then back to its machine, so no
         # tail rings into the probe; what is left differing after that is state a machine change does not reset
         reloading = heavy <= b < heavy + RELOAD and not os.environ.get("DNFW_PERSIST_NORELOAD")
-        f = base_frame(sound, machines, t0=4 if reloading else 5, overrides=None if reloading else perc_words(hats[0]),
+        t0type = int(os.environ.get("DNFW_PERSIST_T0", "5"))   # Q-D-17b's control: track 0 on a stock machine
+        f = base_frame(sound, machines, t0=4 if reloading else t0type,
+                       overrides=None if (reloading or t0type != 5) else perc_words(hats[0]),
                        trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
         if reloading:
             return f.to_bytes()
         for t in list(range(1, 8)) + [14]:           # the PERC tracks get track 0's machine page (base_frame gives a
             f.sound(t, {**machines.get(1, {}), TUN1: TUN1_ZERO})   # type with no page none: its amp level 0, so
                                                      # the probes on tracks 1-3 and 14 never sounded, 2026-12-11)
-        for t in range(4):
+        for t in range(0 if t0type == 5 else 1, 4):
             k = hats[t]
             params = [rnd.random() for _ in range(8)] if (busy and b < heavy) else None
             for slot, w in perc_words(k, params=params).items():
