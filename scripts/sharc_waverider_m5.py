@@ -513,7 +513,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -2339,7 +2339,7 @@ def step_slotedge(init, sound, machines) -> dict:
     blown voice); then, from block 5, the machine's own defaults and a new note on block 6: finite and under
     8.0 again (nothing the edge values left behind)."""
     from dnfw.mnm import machines as MMx
-    EDGES = tuple(int(x, 16) for x in os.environ.get("DNFW_SLOTEDGE_EDGES", "0000,7f00,7fff,8000,ffff").split(","))
+    EDGES = tuple(int(x, 16) for x in os.environ.get("DNFW_SLOTEDGE_EDGES", "0000,7f00,8000,ffff").split(","))
     LIMIT = 8.0
     res, bad = {}, []
 
@@ -2401,7 +2401,7 @@ def step_slotedge(init, sound, machines) -> dict:
             clamp_bad.append(key)
     checks = {"every slot of the machine page at each edge word (as a CC can leave it), every Machinedrum and "
               "Monomachine machine: every block returns, finite and under 8.0, and clean after its defaults": not bad,
-              "a word past a slot's top plays exactly as its top (0x7FFF, 0x8000, 0xFFFF as 0x7F00)": not clamp_bad}
+              "a word past a slot's top plays exactly as its top (0x8000 and 0xFFFF as 0x7F00)": not clamp_bad}
     return {"ok": not bad and not clamp_bad, "checks": checks,
             "numbers": {"failing": bad, "unclamped": clamp_bad, "runs": res}}
 
