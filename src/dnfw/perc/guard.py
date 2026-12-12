@@ -433,6 +433,11 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.ld(12, key_word)
         p.sti(0, 5, 12)
         p.ldi(10, (peaks - keys) // 4, 5)
+        # v0.99 (audit F19): the peak falls by 1/1024 a block the voice runs (half in about 0.5 s), so a knob
+        # swept to its costly end and back, one block an interrupt landed in, or a reload with the same machine
+        # does not keep the slot's reserve up for the rest of the session
+        p.lsh(11, 10, -10)
+        p.iop(10, 10, "-", 11)
         p.iop(10, 10, "MAX", 8)
         # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's)
         p.if_(12, "NE", 13, lambda: p.iconst(10, 0), kind="i")
