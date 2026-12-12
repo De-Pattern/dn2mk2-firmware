@@ -498,7 +498,29 @@ def build(p: Prog, L: C.Layout) -> None:
     play). Clobbers R0-R13, I1, I2."""
     W = L.W
 
+    def sane():
+        """v0.98 (audit F15): the cursor lives in render scratch nothing clears at load, so on a unit it can start
+        as power-on garbage (the runner's `garbage` part: all-ones built wave -1, below the table). Only
+        0 <= w <= 32, 0 <= l <= 9, 0 <= j < 2048 and c in {0, 1} are a cursor; anything else restarts the build
+        from (0, 0, 0, 0), the DPRO tables' copy included."""
+        p.iconst(13, 0)
+
+        def bad():
+            p.iconst(13, 1)
+        for name, hi in (("w", 32), ("l", 9), ("j", 2047), ("c", 1)):
+            p.ld(1, L.DG[name])
+            p.ifz(1, "LT", bad)
+            p.iconst(12, hi)
+            p.if_(1, "GT", 12, bad, kind="i")
+
+        def reset():
+            p.iconst(1, 0)
+            for name in ("w", "l", "j", "c"):
+                p.st(L.DG[name], 1)
+        p.ifz(13, "NE", reset)
+
     def go():
+        sane()
         if L.DT_AT is not None:                 # v0.36: the DPRO tables to L2, once, first
             def copy():
                 p.iconst(1, L.DT_FROM)
@@ -532,7 +554,7 @@ def ready(p: Prog, L: C.Layout, then) -> None:
         p.loop(L.W["j"], 16, lambda: p.stpost(4, 1))
     p.ld(1, L.DG["w"])
     p.iconst(12, 32)
-    p.if_(1, "GE", 12, then, zeros, kind="i")
+    p.if_(1, "EQ", 12, then, zeros, kind="i")      # v0.98 (F15): exactly done; a garbage w past 32 is not
 
 
 _REF = None
