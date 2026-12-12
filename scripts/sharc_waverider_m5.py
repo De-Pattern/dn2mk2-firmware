@@ -2349,7 +2349,11 @@ def step_slotedge(init, sound, machines) -> dict:
             return float("inf")
         return max((abs(x) for x in xs), default=0.0)
 
+    digest = {}
+
     def judge(key, rr, tracks):
+        import hashlib
+        digest[key] = hashlib.sha256(repr([[blk[t] for t in tracks] for blk in rr["buffers"][:5]]).encode()).hexdigest()
         p_edge = max(peak(rr, t, 1, 5) for t in tracks)
         p_after = max(peak(rr, t, 6, 10) for t in tracks)
         ok = bool(rr["ok"]) and p_edge < LIMIT and p_after < LIMIT
@@ -2388,9 +2392,18 @@ def step_slotedge(init, sound, machines) -> dict:
             judge(f"{e:04x}_{name}", run_blocks(init, fb, 10), (0,))
         print(f"    slotedge {e:04x}: {len([k for k in res if k.startswith(f'{e:04x}')])} runs, "
               f"{len([k for k in bad if k.startswith(f'{e:04x}')])} failing", flush=True)
+    # past the top of a slot's range is the top: every word over 0x7F00 must play exactly as 0x7F00 (the
+    # parameters' clamp; a missing clamp, the step's negative control, plays them differently)
+    clamp_bad = []
+    for key, d in digest.items():
+        e, rest = key.split("_", 1)
+        if e in ("7fff", "8000", "ffff") and f"7f00_{rest}" in digest and d != digest[f"7f00_{rest}"]:
+            clamp_bad.append(key)
     checks = {"every slot of the machine page at each edge word (as a CC can leave it), every Machinedrum and "
-              "Monomachine machine: every block returns, finite and under 8.0, and clean after its defaults": not bad}
-    return {"ok": not bad, "checks": checks, "numbers": {"failing": bad, "runs": res}}
+              "Monomachine machine: every block returns, finite and under 8.0, and clean after its defaults": not bad,
+              "a word past a slot's top plays exactly as its top (0x7FFF, 0x8000, 0xFFFF as 0x7F00)": not clamp_bad}
+    return {"ok": not bad and not clamp_bad, "checks": checks,
+            "numbers": {"failing": bad, "unclamped": clamp_bad, "runs": res}}
 
 
 def step_wipe(init, sound, machines) -> dict:
