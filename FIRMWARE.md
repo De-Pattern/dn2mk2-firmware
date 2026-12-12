@@ -34,7 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
-| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense, as power-on memory can leave it, instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
+| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense (hardening: the DSP load zeroes it at power-on, so this guards against damage while running), instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
 | v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
 | v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
 | v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
@@ -151,7 +151,9 @@ Source: commit `165147fa` (branch `stab/f15`).
 
 **What changes** (v0.97 underneath):
 - The DIGIPRO machines build their wavetable bank in the background after power-on and keep their place (wave,
-  pass, sample, copy flag) in DSP scratch that nothing clears at load. A place outside wave 0..32, pass 0..9,
+  pass, sample, copy flag) in DSP scratch. **Correction (audit F18, 2026-12-12):** the DSP load writes that
+  scratch as zeros at every power-on, so on a unit the place starts clean and earlier versions did not write
+  outside the table at power-on; this release guards against a place damaged while running. A place outside wave 0..32, pass 0..9,
   sample 0..2047 or a copy flag other than 0/1 now restarts the build from the beginning, the DPRO tables' copy
   included; the machines play only at exactly "done" (wave 32). Found by the stability audit (F15).
 
