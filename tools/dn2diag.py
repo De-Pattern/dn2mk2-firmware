@@ -99,6 +99,10 @@ def say_scans(link: Link) -> None:
             print(f"  {name}: clean")
 
 
+WORST_HIGH = {0x08, 0x1C, 0xC0, 0xD4, *(0x40 + 4 * t for t in range(16)), *(0x80 + 4 * t for t in range(16))}
+WORST_LOW = {0x00, 0xD8}                         # LIMIT, LIMIT_PERC: their worst is their lowest
+
+
 def guard_words(link: Link) -> tuple[dict[int, int], int]:
     """v0.97: the guard's 80 words as last heard -> ({offset: value}, the oldest window's age in periods)"""
     words, oldest = {}, 0
@@ -185,17 +189,37 @@ def main(argv=None) -> int:
             if proto < 11:
                 raise SystemExit("GUARDW needs a v0.97 build")
             secs = float(args[1]) if len(args) > 1 else 0.0
+            # the audit's pass 2 (2026-12-11): pairs from one frame share a window (MARK, MARK0 in window 4; PREV,
+            # OURS_END in window 0), so their differences are computed per sample; a clock stamp's raw maximum
+            # means nothing; LIMIT's worst is its lowest; the entry time is printed as a series (F4: two states)
             worst: dict[int, int] = {}
+            entry, ours = [], []
             end = time.time() + secs
             while True:
                 words, age = guard_words(link)
                 for off, x in words.items():
-                    worst[off] = max(worst.get(off, 0), x)
+                    if off in WORST_HIGH:
+                        worst[off] = max(worst.get(off, 0), x)
+                    elif off in WORST_LOW:
+                        worst[off] = min(worst.get(off, 0xFFFFFFFF), x)
+                e = (words[0x124] - words[0x13C]) & 0xFFFFFFFF          # MARK - MARK0: this frame's entry time
+                o = (words[0x28] - words[0x04]) & 0xFFFFFFFF            # OURS_END - PREV: where our voices ended
+                entry.append(e)
+                ours.append(o)
+                if secs:
+                    print(f"  {time.strftime('%H:%M:%S')}  entry {e:>9,}  ours ended {o:>9,}  LIMIT {words[0x00]:>9,}"
+                          f"  TAIL {words[0x1C]:>9,}", flush=True)
                 if time.time() >= end:
                     break
                 time.sleep(1.0)
             print(f"the DSP's guard words (oldest window {age / 1500:.2f} s old):")
             say_guard(words, worst if secs else None)
+            for name, xs in (("entry time (MARK - MARK0)", entry), ("our voices' end (OURS_END - PREV)", ours)):
+                lo, hi = min(xs), max(xs)
+                third = (hi - lo) / 3 or 1
+                bins = [sum(1 for x in xs if lo + k * third <= x < lo + (k + 1) * third + (1 if k == 2 else 0))
+                        for k in range(3)]
+                print(f"  {name}: lowest {lo:,}, highest {hi:,}, {len(xs)} samples; by thirds of the range {bins}")
         elif cmd == "watch":
             end = time.time() + (float(args[1]) if len(args) > 1 else 60.0)
             while time.time() < end:
