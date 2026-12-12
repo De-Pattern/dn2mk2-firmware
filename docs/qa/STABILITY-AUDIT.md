@@ -1,6 +1,6 @@
 # DN2 mk2 stability audit
 
-**Auditor:** the DN2 mk2 Stability Auditor (independent of the build session, QA and RIFT's auditor).
+**Auditor:** the DN2 mk2 Stability Auditor (independent of the build session, QA and the sibling firmware's auditor).
 **Written:** 2026-12-11 14:30Z (09:30 New York). **Tree:** `main` at `5a0ecbc` (v0.96 RECCLEAR), with
 `pr6-port` (`729ca2f`) for `docs/memmap.json` and `step_costsweep`, and `usbmulti-t9` for the two test-line bugs.
 **Plan audited:** project doc `claude/PLAN-dn2mk2-december-stability-2026-12-10.md`.
@@ -198,7 +198,7 @@ margin. That is roughly 160,000 to 215,000 cycles for voices. Drop FLOOR to the 
 found. Recompute `guardrail.py`'s LIMIT and its stale weights (ONESHOT is 28,913 there and 10,320 in the
 December table).
 
-**RIFT:** yes, if it kept the `MARK0` deadline, FLOOR and the runner-derived limit. It must use its own numbers.
+**the sibling firmware:** yes, if it kept the `MARK0` deadline, FLOOR and the runner-derived limit. It must use its own numbers.
 
 ### F2. The cost table is an 8-block average with two idle blocks in it
 
@@ -229,7 +229,7 @@ sounding block, and a block where a voice changes machine (`voice.py:144-177` cl
 Then measure chords and sixteen notes in one block rather than summing single voices. Calibrate on a unit as
 in "Measuring without a spare unit" below.
 
-**RIFT:** yes if it measures with the same step.
+**the sibling firmware:** yes if it measures with the same step.
 
 ### F3. Three sample notes in one block silence every PERC and Monomachine voice
 
@@ -253,7 +253,7 @@ reserve a sample voice's measured worst block instead of a floor three times its
 retrigger block's cost set the next block's reserve; and give a PERC voice that is not struck this block
 its last cost with a margin instead of the 60,000 floor, as v0.91 did for sample voices.
 
-**RIFT:** yes if it has `perc_limit`'s reserve.
+**the sibling firmware:** yes if it has `perc_limit`'s reserve.
 
 ### F4. Stock's own time before our entry has two states, 150,000 cycles apart
 
@@ -290,7 +290,7 @@ one reading from one tester answers this. Budget for the dear state. Un-park the
 (`docs/ideas-backlog.md` §29): if the cheap state can be held, it is worth more than every optimisation of
 ours together.
 
-**RIFT:** yes. It is stock's behaviour, under both firmwares.
+**the sibling firmware:** yes. It is stock's behaviour, under both firmwares.
 
 ### F5. `persist` does not test a reload, and its measure can pass distortion
 
@@ -318,7 +318,7 @@ diff every word of the voice (its 32 state words, 256 Machinedrum words, its del
 the note. Every word that differs is a named piece of state that outlasts a note. Decide for each whether the
 note or the kit load should reset it.
 
-**RIFT:** yes for its own machines.
+**the sibling firmware:** yes for its own machines.
 
 ### F6. The output guard catches NaN but not a runaway
 
@@ -332,7 +332,7 @@ right test, "2 or more in size starts from 0" (`guard.py:565-569`).
 **Suggested fix.** Count the blocks a voice sits at the clamp; after a few in a row, treat it as blown: wipe,
 record it in the existing BLOWN words. Same for a non-finite or out-of-range read position.
 
-**RIFT:** yes if its output guard is the same.
+**the sibling firmware:** yes if its output guard is the same.
 
 ### F7. A voice that is inaudible for 43 ms is put to rest until its next note
 
@@ -348,7 +348,7 @@ filter afterwards gives silence. The Machinedrum voice has its own rest on its o
 **Suggested fix.** Rest on the machine's own output only. Under a fixed budget a sounding voice is paid for
 anyway, so the post-chain rest buys nothing.
 
-**RIFT:** check; it applies if RIFT kept the v0.29 QUIET rest.
+**the sibling firmware:** check; it applies if the sibling firmware kept the v0.29 QUIET rest.
 
 ### F8. The pitch table is read in place inside the sample pool, with no gap either side
 
@@ -365,7 +365,7 @@ single stray write would detune PERC until a reboot and survive every reload.
 **Suggested fix.** Copy it beside the decoded tables once, with the rest of `table_fill`. Add a checksum of
 the decoded tables to DIAG, so a tester's unit can say whether tables are intact after a fault.
 
-**RIFT:** only if it ships tables the same way.
+**the sibling firmware:** only if it ships tables the same way.
 
 ### F9. What the memory map can and cannot say
 
@@ -395,7 +395,7 @@ Is the method sound? For what it traces, yes. What it cannot see:
 **Is any intended share unsafe?** The guard's words are shared by PERC, the sample code and `block_count`,
 and nothing checks that only one writes each word. Otherwise none that I could fault.
 
-**RIFT:** the limits are the tool's, so they hold there too.
+**the sibling firmware:** the limits are the tool's, so they hold there too.
 
 ### F10. Q-D-16: a stereo slot is never given back when its note ends
 
@@ -425,7 +425,7 @@ finding; no ST is the format byte.
 **Suggested fix.** Free the slot when the voice stops sounding, or let `_assign` take the slot of a holder
 that is not sounding.
 
-**RIFT:** only if it takes the stereo line.
+**the sibling firmware:** only if it takes the stereo line.
 
 ### F11. T9-JUMP: the bad frame points at the harness before it points at memory corruption
 
@@ -460,7 +460,7 @@ harness alone. The check below tells which.
 next question is whether its code calls a task-level routine from interrupt context, which would be a fault
 on a unit too. Only if it does not switch is the hunt for a stray writer the right next step.
 
-**RIFT:** no.
+**the sibling firmware:** no.
 
 ### F12. What no gate step exercises
 
@@ -490,11 +490,11 @@ a frame.
 **Suggested fix.** Skip `fx()` when the block was silenced, once the filters' own states have run out
 (or simply when the voice has no machine yet and when it is resting).
 
-**RIFT:** only if it has PERC's track effects.
+**the sibling firmware:** only if it has PERC's track effects.
 
 ## Verdict on the plan
 
-**Keep:** the freeze, the diagnosis, the fixed budget, the guard as a net, taking RIFT's tools.
+**Keep:** the freeze, the diagnosis, the fixed budget, the guard as a net, taking the sibling firmware's tools.
 
 **Change:**
 
@@ -589,3 +589,118 @@ Each of these is an open risk, not a pass.
 - **Whether a frame overrun re-enters the block routine.** If it can, our fixed save area
   (`program.py:22`) would be overwritten and stock's registers restored wrong. I found no evidence either
   way; scene 6 cannot answer it, only the stock handler's code can.
+
+
+### Pass of 2026-12-11, 22:47 to 23:05 New York (reading only; nothing run)
+
+**Status of the findings after the build session's reply of 22:15:**
+
+| finding | decision |
+|---|---|
+| F1, F5, F6, F7, F12 | taken |
+| F8 | taken for week 3 |
+| F9 | noted; its two additions and a single-writer check taken for week 2 |
+| F2, F13, F11 | taken earlier |
+| F3 and its two commits | week 2's review |
+| F4 | open; waits for the guard words from a unit |
+| F10 | withdrawn as Q-D-16's cause |
+| F14, F15, F16 (below) | new, no decision; three, under the limit of eight |
+
+#### F14. `dn2diag.py guard`: "our voices' end" is taken across two frames and prints about 4.29 billion
+
+Severity: low (the computer-side tool only; no unit build changes). It should be fixed before the tester
+steps are posted, or testers will post a meaningless column. **The error is mine:** pass 2 said PREV and
+OURS_END share a window, so their difference is one frame's. They share a window, but not a frame.
+
+Evidence, from the source:
+- `guard.entry` runs once a frame at PERC's entry and stores this frame's MARK0 in PREV
+  (`src/dnfw/perc/guard.py`, `p.st(PREV, 8)`).
+- The idle packet is packed in `tdm_tx`, at the front of the sample program
+  (`src/dnfw/sampler/program.py`, `program()`: `tdm_rx, verify_step, recorder, probe, tdm_tx`, then the 16
+  slots, then `G.end_mark`). PERC's tail enters the sample program, so the packing runs after PERC's entry and
+  before this frame's `end_mark`.
+- So in every packet PREV is **this** frame's MARK0 and OURS_END is the **last** frame's end.
+  `OURS_END - PREV` is minus (the frame's length less where our voices ended), which modulo 2^32 is a number
+  just under 4,294,967,296.
+
+`MARK - MARK0` is right as it is: both are written before PERC's voices in the same frame.
+
+Suggested fix (tool only): `ours = (OURS_END - PREV + PERIOD) mod 2^32`. PERIOD (0x10) is in window 0 too and
+is this frame's MARK0 less the last one's, so the sum is where our voices ended the frame before, counted from
+that frame's MARK0. PERIOD only moves when the frame's length is between 300,000 and 3,000,000 cycles, so:
+drop any sample whose result is not between 0 and PERIOD, and print how many were dropped.
+
+Three smaller points on the same loop, none blocking:
+- It sleeps a whole second between samples, so `guard 60` gives 60 samples. Each window is refreshed about
+  300 times a second. Sampling about ten times a second and printing the series once a second gives 600
+  samples for the same minute, which is what the thirds count needs to show two states.
+- A sample is not checked for being new. Each window comes with its age; a sample whose window 0 or window 4
+  is older than the sampling interval is a repeat and should not be counted.
+- One wild value (the first sample after power-on, MARK0 still 0) sets the lowest or highest and empties two
+  of the three thirds. The same 0..PERIOD test on the entry time fixes it.
+
+Applies to the sibling firmware if its tool derives the same pair.
+
+#### F15. MM-1 explained: the DIGIPRO build ran with its cursor at −1, and nothing bounds the cursor
+
+Severity: medium as a hardening gap (a wild DDR write if the cursor ever holds a bad value); no evidence it
+happens on a unit. This answers the build session's request for a second pair of eyes on MM-1.
+
+The stray spans are not an index error in the build's arithmetic. They are the build doing its normal work
+for **wave −1**, with all four cursor words (`L.DG`: w, l, j, c) reading 0xFFFFFFFF for six blocks. Every
+recorded address follows from that:
+- `cb = DIGI + (w << 13)` with w = −1 is 0x8207e000, one wave below the table.
+- l = −1 is not 0 and is under 9, so each output takes the level path: N = 1024, reads at `cb` (level 0's
+  place), writes at `cb + 4 (2048 − N)` = 0x8207f000 for even j.
+- j starts at −1: the seven taps read words 1020..1023 first (0x8207eff0, the span's exact start).
+- Six blocks of 8 outputs are j = −1..46: 24 even values of j give the 24 words written
+  (0x8207f000..0x8207f060), and the taps reach word 49 (0x8207e000..0x8207e0c8). Both span ends match the
+  baseline in `docs/memmap-footprint.json` to the word.
+
+What it shows:
+1. `build()` only tests `w < 32`, signed. Any negative w builds below the table: w = −7 would write at
+   0x82073000, inside the Machinedrum tables (they end at 0x820749a8). Any w of 32 or more makes `ready()`
+   pass with nothing built.
+2. With c = −1 the copy of the DPRO tables to L2 is skipped (`ifz(c)`), so that run also played from
+   whatever L2 held.
+3. The cursor lives in the Monomachine render scratch, which other code shares (the memory map lists it as
+   read by the sample machines). I could not find from the source alone where it is zeroed.
+
+Questions for the build session: which gate part holds the cursor at all-ones for six blocks (a part that
+fills state with a non-finite pattern would do it), and what zeroes the cursor at load on a unit?
+
+Suggested fix: treat the cursor as valid only when 0 ≤ w ≤ 32, 0 ≤ l ≤ 9, 0 ≤ j < N and c is 0 or 1;
+anything else resets it to (0, 0, 0, 0) and rebuilds. Zero it explicitly at load. Then the baseline's two
+stray spans go, and the gate fails if they come back.
+
+Applies to the sibling firmware if it carries the same DIGIPRO build.
+
+#### F16. Q-D-17b: the stock control changed track 0 only; our machines stayed on the other tracks
+
+Severity: low (nothing blocks on it; `persist` passes at the voices' own outputs).
+
+The control (`f978960c`, `DNFW_PERSIST_T0`) puts a stock machine on track 0 and finds track 0's buffer at the
+probe block identical to six digits to the PERC run's. That rules out track 0's own voice. It does not yet
+show the signal is stock's: in both runs the heavy load and tracks 1–7 and 14 are still our machines, so
+something of ours that reaches track 0's buffer would give the same result. There is a second reading of
+"identical with the same ratio": the clean run's block is then identical in both runs too, so even the clean
+block in that buffer is not track 0's voice.
+
+Suggested check, when convenient: the same run with no machine of ours on any track in the probe phase (and,
+if the scene allows, a stock-only heavy load). If the block is still there, it is stock's and the closure
+stands as written. Until then "not track 0's voice" is what was shown.
+
+#### Reviewed and fine
+
+- `4ce4f787` otherwise does what pass 2 asked: worst kept high for the costs, TAIL, SKIPS, RESERVE and the
+  wipes, low for LIMIT and LIMIT_PERC, none for clock stamps; the thirds count is right at its edges.
+- `68ff9510`: v0.97's own spans (the guard words read by the sample program, LINK's `dwin`) match what
+  `cd448d08` does: reads of the guard's 80 words and one new LINK word, nothing of the guard's written.
+- `cd448d08`'s window pick: `dwin` masked to 0..7 and held under 5, so an unset word picks window 0.
+
+#### What I could not check, and why
+
+Nothing was run. F14 is from the order of the code, not from a clock that moves (the runner's EMUCLK is
+still); F15's match is arithmetic against the recorded spans, not a replay.
+
+*(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-3-not-pushed-2026-12-11.md`, unchanged; the scheduled run could not push.)*

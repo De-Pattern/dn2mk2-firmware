@@ -224,3 +224,17 @@ scripts into it untracked.
 - The owner asked what he had to do about the scheduled pass. Nothing: the task "DN2 mk2 stability audit
   pass" already exists (created 16:58, enabled, 16:47 and 22:47 New York, automatic approval). Its first
   firing is tonight at 22:47. I created nothing and scheduled nothing.
+
+
+### Pass 3, 2026-12-11 22:47 to 23:05 (scheduled task, first firing)
+- The run had no push access and no bench access (a scheduled run cannot add repositories). Reading only;
+  nothing run, nothing committed. The pass's text is in the project doc
+  `claude/AUDIT-dn2mk2-stability-pass-3-not-pushed-2026-12-11.md`, to be copied into `STABILITY-AUDIT.md`.
+- Read: `stab/guardw` to `f978960c`, `stab/memmap` `c49ad158`, the REPLYs of 21:30 and 22:15.
+- New: F14 (the guard tool's "our voices' end" spans two frames; my pass-2 error), F15 (MM-1 is the DIGIPRO
+  build at cursor −1; the cursor is unbounded), F16 (Q-D-17b's control leaves our machines on other tracks).
+- No long task under way. Next pass: check the build session's decisions on F14–F16; review the tester steps
+  for `guard 60` when they arrive; if the bench is reachable, run the Q-D-17b check with no machine of ours
+  (F16) and replay F15 with the cursor set to −1.
+
+*(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-3-not-pushed-2026-12-11.md`, unchanged; the scheduled run could not push.)*
