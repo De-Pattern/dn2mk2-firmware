@@ -2339,7 +2339,7 @@ def step_slotedge(init, sound, machines) -> dict:
     blown voice); then, from block 5, the machine's own defaults and a new note on block 6: finite and under
     8.0 again (nothing the edge values left behind)."""
     from dnfw.mnm import machines as MMx
-    EDGES = (0x0000, 0x7F00, 0x7FFF, 0x8000, 0xFFFF)
+    EDGES = tuple(int(x, 16) for x in os.environ.get("DNFW_SLOTEDGE_EDGES", "0000,7f00,7fff,8000,ffff").split(","))
     LIMIT = 8.0
     res, bad = {}, []
 
