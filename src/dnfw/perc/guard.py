@@ -401,7 +401,10 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                         p.iop(10, 10, "MAX", 13)
                     p.ifz(13, "GT", known)
                 p.if_(12, "EQ", 13, same, kind="i")
-            p.ifz(11, "NE", struck_floor, lambda: p.iconst(10, idle_floor))
+            # v0.99: a voice not struck this block is expected the same way, never under the most its machine
+            # has cost in this slot (x 1.25): last x 1.5 alone let a P-I voice that grew mid-note eat a sample
+            # voice's reserved time (stress G, 2026-12-12). Its peak still unknown: FLOOR, as before
+            struck_floor()
         else:
             p.ifz(11, "EQ", lambda: p.iconst(10, idle_floor))
     p.iop(9, 9, "MAX", 10)
