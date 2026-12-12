@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
 | v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
 | v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
 | v0.94 | 2026-12-09 | **FadeIn** (a PERC voice left out for a block by the frame guard fades back in on its next block instead of starting with a click; a note struck there keeps its attack) | `builds/v0.94-FADEIN/` | yes |
@@ -136,6 +137,38 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.97 — GUARDW (a read-only load readout; the DSP memory check)
+
+`DN2mod_v0.97_GUARDW_OS1.11.syx` (on `builds` under `v0.97-GUARDW/`)
+sha256 `0548ba57df2b44f33558d09e3ef1389d29cb1e1ad11d19ab3589248cf744edb9`
+Gate: CLEARED TO FLASH, 2026-12-12 on the laptop runner (run 48916941061, every step). New step: `memmap` (every
+SHARC part of the gate runs under a recorder of DSP data accesses; the build fails if our code shares memory with
+stock outside `docs/memmap.json`'s reviewed list, or touches memory outside its own spans in
+`docs/memmap-footprint.json`; its control, one reviewed span removed, fails). The SHARC runner's `tdm` checks the
+new readout window by window (its control, the windows read four bytes off, fails). Source: commit `68ff9510`
+(branch `stab/guardw`).
+
+**What changes** (v0.96 underneath; nothing you can hear changes):
+- **Guard readout.** The DSP sends its frame guard's 80 words (the time limit, the stock engine's entry time, our
+  voices' end, each track's cost, the per-track misses) to the ColdFire in five windows of 16, in the idle packet's
+  unused units. The ColdFire keeps the latest copy and answers SysEx command 37 with it. Nothing on the unit is
+  written. `tools/dn2diag.py guard [SECONDS]` reads it from a computer and prints the numbers, with the worst seen
+  over the run.
+- **The memory check** above, in every gate run from now on.
+
+**Tests**
+1. FM Tone, FM Drum, WaveTone, Swarmer, PERC, a Monomachine machine, a sample track and a MIDI track play as on
+   v0.96; SAVE PROJECT, power off and on, reload.
+2. Overbridge / USB audio and the +DRIVE sample transfers as before (the readout uses the same link).
+3. Optional, with a computer: `python tools/dn2diag.py guard 60` while a busy pattern plays prints the guard's
+   numbers; the unit plays on unchanged.
+
+**Not proven by the gate**
+- Everything on hardware, including the readout's numbers on a real unit (the point of it).
+
+**Known issues**
+- Everything listed for v0.96.
 
 ## v0.96 — RECCLEAR (master tune for the Monomachine machines; lighter live recording)
 
