@@ -450,6 +450,19 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.place(skip)
     p.comment("no time left in this frame: the voice is silent this block (its state kept),")
     p.comment("and its expected cost eased by a quarter, so it is tried again")
+    if keys is not None:
+        # v0.99 (audit F19, measured 2026-12-12): the slot's peak eases by a quarter too. A voice left out does
+        # not run, so the 1/1024 fall above never came: a peak forced to 200,000 kept all six slots out for
+        # 1,560 blocks (every block of the run), each new note stolen again at its first block
+        p.ld(9, t_word)
+        p.lsh(9, 9, 2)
+        p.iconst(10, keys)
+        p.iop(9, 10, "+", 9)
+        p.seti(4, 9)
+        p.ldi(10, (peaks - keys) // 4, 4)
+        p.lsh(9, 10, -2)
+        p.iop(10, 10, "-", 9)
+        p.sti((peaks - keys) // 4, 4, 10)
     if rests is not None:
         def steal():
             p.ld(9, t_word)
