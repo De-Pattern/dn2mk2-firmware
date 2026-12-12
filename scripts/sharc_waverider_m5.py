@@ -1592,6 +1592,12 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                        trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
         if reloading:
             return f.to_bytes()
+        if os.environ.get("DNFW_PERSIST_ONLYSTOCK") and b >= heavy:   # audit F16: after the load, no machine of
+            f = base_frame(sound, machines, t0=t0type, overrides=None, trigger=False,   # ours on any track: track 0
+                           others={t: 4 for t in range(1, 16)})                         # stock, the rest MIDI
+            if b - PROBE in (0, 4, 8, 12):
+                f.trigger(0)
+            return f.to_bytes()
         for t in list(range(1, 8)) + [14]:           # the PERC tracks get track 0's machine page (base_frame gives a
             f.sound(t, {**machines.get(1, {}), TUN1: TUN1_ZERO})   # type with no page none: its amp level 0, so
                                                      # the probes on tracks 1-3 and 14 never sounded, 2026-12-11)
