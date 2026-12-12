@@ -170,8 +170,12 @@ def main(argv=None) -> int:
         k = args.index("--port")
         port_name = args[k + 1]
         del args[k:k + 2]
-    import winmidi  # noqa: PLC0415
-    port = winmidi.Port(port_name)
+    if sys.platform == "win32":
+        import winmidi  # noqa: PLC0415
+        port = winmidi.Port(port_name)
+    else:                                        # macOS, Linux: mido + python-rtmidi (tools/anymidi.py)
+        import anymidi  # noqa: PLC0415
+        port = anymidi.Port(port_name)
     try:
         link = Link(port)
         proto = struct.unpack(">H", link.call(HELLO)[:2])[0]
