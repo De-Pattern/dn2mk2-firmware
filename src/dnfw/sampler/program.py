@@ -2824,13 +2824,47 @@ def tdm_tx(p: Prog, L: Layout) -> None:
         p.ld(6, G.BLOWN_COUNT)
         p.iop(6, 6, "AND", 12)
         p.st(SM.LINK_BUF + 4 * 22, 6)
-        p.iconst(1, SM.LINK_BUF + 4 * 23)      # units 23..62: zeros
+        # v0.97 (December stability plan): units 23..55, a window of the guard's words, read only
+        # (machines.GUARD_WIN_WORDS): unit 23 the window w, then GUARD + 64 w's 16 words, each low
+        # half then high half. w is LINK's dwin masked and held under GUARD_WINS, so a word never
+        # set (the link's scratch is not cleared at load) can only pick window 0
+        p.ld(4, K["dwin"])
+        p.iconst(12, 7)
+        p.iop(4, 4, "AND", 12)
+        p.iconst(12, SM.GUARD_WINS)
+
+        def first():
+            p.iconst(4, 0)
+        p.if_(4, "GE", 12, first, kind="i")
+        p.st(SM.LINK_BUF + 4 * 23, 4)
+        p.lsh(5, 4, 6)                         # 16 words x 4 bytes a window
+        p.iconst(12, G.GUARD)
+        p.iop(5, 12, "+", 5)
+        p.seti(2, 5)
+        p.iconst(1, SM.LINK_BUF + 4 * 24)
         p.seti(1, 1)
-        p.iconst(6, 0)
+        p.iconst(7, 0xFFFF)
+
+        def gword():
+            p.ldpost(6, 2)
+            p.iop(3, 6, "AND", 7)
+            p.stpost(1, 3)
+            p.lsh(3, 6, -16)
+            p.stpost(1, 3)
+        p.loop_r(9, SM.GUARD_WIN_WORDS, gword, one=12)
+        p.iconst(12, 1)
+        p.iop(4, 12, "+", 4)
+        p.iconst(12, SM.GUARD_WINS)
+
+        def wrap():
+            p.iconst(4, 0)
+        p.if_(4, "GE", 12, wrap, kind="i")
+        p.st(K["dwin"], 4)
+        p.iconst(6, 0)                         # units 56..62: zeros
 
         def zero():
             p.stpost(1, 6)
-        p.loop_r(9, SM.TX_UNITS - 1 - 23, zero, one=12)
+        p.loop_r(9, SM.TX_UNITS - 1 - 24 - 2 * SM.GUARD_WIN_WORDS, zero, one=12)
         _tx_out(p, K)
 
     def busy():

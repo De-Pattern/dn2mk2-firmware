@@ -82,7 +82,8 @@ def compile_page(header: str, *, base: int) -> tuple[bytes, dict[str, int], int]
             defines[name] = hex(getattr(SM, name)) + "u"
         for name in ("REC_FIRST", "REC_SLOTS", "REC_SLOT_SHIFT", "CMD_SEND", "CMD_VERIFY", "CMD_PROBE", "CMD_PREVIEW", "CMD_SCAN",
                      "RX_WORDS", "TX_WORDS", "CMD_WORDS",
-                     "BUF_N", "BUF_HALVES", "BUF_ENTRY", "BUF_DIR", "BUF_SLOT0", "BOUNCE_TYPE", "BANK_N"):   # v0.44 BOUNCE; v0.65
+                     "BUF_N", "BUF_HALVES", "BUF_ENTRY", "BUF_DIR", "BUF_SLOT0", "BOUNCE_TYPE", "BANK_N",
+                     "GUARD_WIN_WORDS", "GUARD_WINS"):   # v0.44 BOUNCE; v0.65
             defines[name] = int(getattr(SM, name))
         import os
         if os.environ.get("DNFW_SMP_STORE_TEST"):

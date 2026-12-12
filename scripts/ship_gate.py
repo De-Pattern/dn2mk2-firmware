@@ -281,7 +281,8 @@ def sharc_ids() -> dict[str, list[str]]:
 
 def all_ids() -> list[tuple[str, str]]:
     return ([*FIRST] + [(i, n) for i, n in EMU]
-            + [(i, "SHARC runner: " + ",".join(p)) for i, p in sharc_ids().items()])
+            + [(i, "SHARC runner: " + ",".join(p)) for i, p in sharc_ids().items()]
+            + [("memmap", "DSP memory map: every SHARC part's record merged (December stability plan; docs/memmap.json)")])
 
 
 def resolve_only(spec: str) -> set[str]:
@@ -3858,6 +3859,19 @@ def main() -> int:
                     ok, d = sharc_box[k] if k < len(sharc_box) else (False, "did not run: an earlier part failed")
                     gate(f"SHARC runner: {','.join(steps)}", ok, d)
                     ran.add("sharc:" + "+".join(steps))
+            # December stability plan (2026-12-11): the DSP's memory, from every part's record (scripts/sharc_memmap.py):
+            # no word of ours shared outside docs/memmap.json's reviewed shares, and no object touching memory outside
+            # its reviewed footprint (docs/memmap-footprint.json). After the parts: they made the records
+            if wanted("memmap") and sharc_box and all(ok for ok, _ in sharc_box):
+                have, missing = gate_sharc.memmap_files()
+                if missing:
+                    gate("DSP memory map", False, f"no record for the parts {missing}: run them again (out/memmap/)")
+                else:
+                    rc_m, out_m = run("memmap", [a.sharc_py or sys.executable, "scripts/sharc_memmap.py", "--merge",
+                                                 *map(str, have), "--out", work / "memmap.json"], logs)
+                    gate("DSP memory map", rc_m == 0, "every shared word reviewed, every object inside its footprint"
+                         if rc_m == 0 else out_m.strip()[-800:])
+                ran.add("memmap")
 
     except Stop as s:
         for proc in list(LIVE):                 # the SHARC runner, if it is still going

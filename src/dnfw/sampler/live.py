@@ -307,6 +307,20 @@ def pos_decode(word_at) -> list[int] | None:
     return u[1:17]
 
 
+def guard_window(word_at) -> tuple[int, list[int]] | None:
+    """v0.97: the idle packet's window of the guard's words (machines.GUARD_WIN_WORDS), checked:
+    (window, words), or None (not an idle packet, or no window in it)"""
+    u = []
+    for i in range(SM.TX_UNITS):
+        w = word_at(64 * (i >> 1) + 4 * (i & 1))
+        if w >> 24 != SM.TDM_TAG:
+            return None
+        u.append((w >> 8) & 0xFFFF)
+    if u[0] != SM.POS_MAGIC or u[63] != (SM.LINK_SEED + sum(u[:63])) & 0xFFFF or u[23] >= SM.GUARD_WINS:
+        return None
+    return u[23], [u[24 + 2 * k] | u[25 + 2 * k] << 16 for k in range(SM.GUARD_WIN_WORDS)]
+
+
 def tx_decode(word_at) -> list[int] | None:
     """the DSP's packet from its transmit page (WORD_AT(byte offset from slot 14 of frame
     0) -> word), checked: [offset, seq, words...] or None"""

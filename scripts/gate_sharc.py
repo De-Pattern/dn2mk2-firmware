@@ -59,7 +59,11 @@ def parts() -> list[list[str]]:
 def command(stock: str, digikit_sharc: str, steps: list[str] | None = None, tag: str = "",
             python: str | None = None) -> list:
     """PYTHON: the interpreter (2026-11-12: the gate passes PyPy; scripts/gate_crosscheck.py CPython)."""
-    cmd = [python or sys.executable, "scripts/sharc_waverider_m5.py", "--image", stock, "--digikit", digikit_sharc]
+    # December stability plan (2026-12-11): each part runs under scripts/sharc_memmap.py, which records who touches
+    # which DSP word (MEMMAP_DIR/TAG.json) and exits with the runner's own code; ship_gate's step "memmap" merges them
+    cmd = [python or sys.executable, "scripts/sharc_memmap.py", "--runner-rc",
+           "--out", str(MEMMAP_DIR / f"{tag or 'part'}.json"),
+           "--image", stock, "--digikit", digikit_sharc]
     if steps is not None:
         cmd += ["--steps", ",".join(steps), "--tag", tag or "part"]
     return cmd
@@ -70,3 +74,13 @@ def verdict(rc: int, out: str) -> tuple[bool, str]:
 
 
 OWN = (HERE / "gate_sharc.py",)
+MEMMAP_DIR = HERE.parent / "out" / "memmap"
+
+
+def memmap_files() -> tuple[list[pathlib.Path], list[str]]:
+    """each current part's record, and the parts that have none (a part never run under the recorder)"""
+    have, missing = [], []
+    for g in parts():
+        f = MEMMAP_DIR / ("part_" + "_".join(g) + ".json")
+        (have if f.exists() else missing).append(f if f.exists() else ",".join(g))
+    return have, missing
