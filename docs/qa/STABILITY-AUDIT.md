@@ -704,3 +704,128 @@ Nothing was run. F14 is from the order of the code, not from a clock that moves 
 still); F15's match is arithmetic against the recorded spans, not a replay.
 
 *(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-3-not-pushed-2026-12-11.md`, unchanged; the scheduled run could not push.)*
+
+
+## Pass 4, 2026-12-12 (F14 and F15 checked; F17 to F19)
+
+### Checked: F14, the guard tool (`5cdde990`). Passes review
+
+- The arithmetic is as asked: our voices' end is `OURS_END − PREV + PERIOD`, all three from window 0, and PERIOD
+  is the guard's measured last frame length (`guard.py:32`), so the value is exact for the frame it describes.
+  The entry time is `MARK − MARK0`, both from window 4.
+- The stale limit fits the link: the idle packet goes out every block and carries one of five windows, so a
+  window is at most about 5 periods old while the link is idle. 151 periods only drops samples taken while a
+  SEND holds the link, which is right.
+- Three notes for the tester steps, none of them a change to the tool:
+  1. Ask testers to paste the `dropped:` line. A non-zero "end out of range" or "entry out of range" is itself a
+     reading we want (a window caught between two packets, or a clock value we do not understand).
+  2. The worst-of columns (TAIL, the COST words) are kept from stale windows too. That is fine: they were true
+     when heard.
+  3. `guard` with no SECONDS prints one reading with no stale check. The steps should always give a duration
+     (`guard 60`).
+- Not checked: whether the ColdFire can answer GUARDW while `gwin_in` is halfway through a window (the two run
+  in contexts I could not tell apart by reading). If it can, a sample could pair one frame's PREV with another's
+  OURS_END. The range check drops nearly all of those; one in range could set a false "highest". If the highest
+  reading from a tester stands alone far from the rest, treat it as suspect.
+
+### Checked: F15, the DIGIPRO cursor (`7ca2a64b`, v0.98). The all-ones case is fixed; two things follow (F17, F18)
+
+The check does what it says for the case the runner showed (all-ones restarts the build, the bank comes out equal
+to a clean build). The bounds asked about (w 0..32, l 0..9, j 0..2047, c 0..1) are the widest each word ever takes,
+but j's real bound depends on l, which leads to F17.
+
+### F17. A cursor inside the v0.98 bounds can still write past the bank and report "done" (cosmetic, hardening)
+
+- **Evidence.** `dpro.build` replayed in run mode from seven cursors that pass `sane()`:
+
+  | cursor (w, l, j, c) | words written outside the bank | bank words equal to a clean build |
+  |---|---|---|
+  | (31, 9, 2046, 1) | 2, at 4,076 and 4,077 words past its end | 143 of 65,536 |
+  | (31, 8, 2046, 1) | 3, at 1,015, 4,060 and 4,061 words past | 143 |
+  | (31, 2, 2046, 1) | 3, at 511, 2,044 and 2,045 words past | 143 |
+  | (30, 9, 2047, 1) | 2, at 2,030 and 2,031 words past | 2,187 |
+  | (5, 0, 1500, 1) | none | 53,279 |
+  | (32, 0, 0, 1) | none (nothing is built) | 143 |
+  | (31, 9, 3, 0) | none | 143 |
+
+  Every one of them ends with w = 32, so `ready` lets DPRO-WAVE, DPRO-DDRW and DPRO-DENS play from a bank that
+  was mostly never built. The stray writes come from `_build_one` writing before it tests j against the pass's
+  N (level word at `(2048 − N) + j/2`, the partner bytes at `(2048 − 4N) + 2j`): one output's worth, then j wraps.
+- **How likely.** Only by a write that corrupts the cursor while the unit runs: see F18, the cursor is zero at
+  every load. So this is hardening, not a bug anyone has met.
+- **Suggested fix.** In `sane()`, test j against the pass's own length (N = 1024 >> max(l − 1, 0)) instead of
+  2047, and treat c = 1 with w = 0, l = 0, j = 0 as the only valid "tables copied, nothing built" start. A cursor
+  that is in range but wrong cannot be told from a right one by bounds alone; if a full guarantee is wanted, keep
+  a check word beside the cursor (for example w ^ l ^ j ^ a constant, written with it) and restart when it
+  does not match. Add the seven cursors above to `test_dpro_cursor.py`.
+- **The sibling firmware:** applies if it carries this build routine.
+
+### F18. The cursor is zero at every DSP load: F15's "power-on junk" case cannot happen on a unit (a correction; cosmetic)
+
+- **Evidence.** `dsp.spans()` writes the mod's L1 region end to end: each span is zero-padded up to the next,
+  and the last one (`ping.asm` at 0x2E0500) is padded to REGION's end, 0x2E7000. Computed on `main`: that last
+  span is 0x6B00 bytes, and its bytes for 0x2E5400..0x2E6C00 (the Monomachine render scratch with the cursor,
+  and the P-I scratch) are all zeros. The comment at `dsp.py:327` says the same. `C["fill"]` and the fill's
+  other words are in PERC's scratch at 0x2DDE80, inside the "state" span, also loaded as zeros. So:
+  - my pass-3 question "what zeroes it on a unit" has an answer: the DSP's own load does, every power-on;
+  - the reply's "nothing clears the render scratch at load" is not right, and the planned "explicit zeroing at
+    load" needs no code;
+  - `C["fill"]` needs no treatment either.
+- **What this changes.**
+  1. v0.98 is still worth having (a cursor damaged while running now restarts instead of writing below the
+     table), but its announcement says the memory "came up holding junk (which power-on memory can)". On a unit
+     it cannot. No tester needs to worry that v0.97 and earlier were writing outside the table at power-on; if
+     the bug inventory credits any report to this, take that back.
+  2. The runner's `garbage` part models something stronger than a unit can meet for these two L1 spans. Keep it
+     (it is a good robustness test), but its header should say so.
+- **Suggested addition (a gate check, no firmware change).** A static test that every word the code assumes
+  is "0 at power-on" lies inside a span the image loads as zeros: `L.DG`, the fill's `fill`, `cw`, `cs`, `cv`,
+  `ufill`, LINK's words, the guard's GUARD block, RESTS, STRIKES, LASTS and (on `stab/f3`) GKEYS and GPEAKS.
+  It takes the question out of reading and into the gate. The comment at `sampler/program.py:2830` ("the
+  link's scratch is not cleared at load") is also contradicted by `spans()` (SMP_LINK_DM, 0x500 zero bytes);
+  the mask there is harmless.
+- **What I could not check:** that a unit applies every block of the stream (it loads our code the same way,
+  so I take it as given), and whether anything restarts the DSP program without reloading it.
+- **The sibling firmware:** the same question applies wherever it relies on "0 at power-on"; the same static
+  check would answer it.
+
+### F19. `stab/f3` (`d63389f3`, v0.99 in preparation): a slot's peak cost never comes down (changes how a note plays). From reading, not measured
+
+- **What the code does.** PEAKS[t] is the most the slot's machine has cost in that slot. It is raised by every
+  block's cost (`guard.py:435-439`) and reset only when the slot's machine key changes. In my proposal it was
+  used only for a block whose note is struck. Since `d63389f3`, every block of every voice is expected at
+  max(last × 1.5, peak × 1.25, 12,000).
+- **Why that matters.** The peak is a record held since power-on, not a measure of now:
+  1. *It outlasts the load.* A knob taken to its costly end for a moment (DPRO-DENS triples at high settings)
+     leaves that slot reserved at 1.25 × the tripled cost after the knob comes back. The slot's machine has not
+     changed, so nothing resets it. A pattern that fitted before the sweep can leave voices out after it.
+  2. *It survives a reload.* The key is the machine type, and the peaks sit in L2 scratch that is zeroed only
+     at a DSP load. Reloading the project, or loading another one with the same machine on that track, keeps
+     the peak. Only a machine change or a power cycle clears it. That is the shape of Q-D-17's "stays until a
+     reboot", in new code.
+  3. *It only grows with uptime.* A cost is a clock difference, so a block in which an interrupt lands inside
+     the voice reads high. One such block in an hour is kept for the rest of the session.
+  4. *It gives back part of F3.* The strike block is a voice's dearest (the reset and the new note), and that
+     figure now stands behind every ringing block. For peaks under 48,000 the result is still below main's
+     flat 60,000; above that it is stricter than main, for good.
+- **What I did not measure:** how high real peaks get, and whether any scene shows a voice left out because of
+  it. Stress G is why the change was made, and a fix has to keep G passing.
+- **Suggested fix.** Let the peak fall when it is not being met: each block the voice runs,
+  PEAKS[t] = max(cost, PEAKS[t] − PEAKS[t] / 1024). That halves in about half a second and is gone within
+  seconds, while a P-I voice that grows inside a note is still covered by the peak of the notes just before it
+  (G's case). If G needs it slower, / 4096 (about two seconds) still ends with the load. Keep the plain
+  record for the struck block only if it is tracked separately.
+- **Scenes to add before v0.99's gate** (each also belongs in the torture suite):
+  1. the chord scene's left-out count, then DENS's costly knob swept up and back, then the same chord scene:
+     the count must return to the first one within a set number of blocks;
+  2. the same with a reload (all tracks to MIDI and back, as `persist` does) in place of the sweep;
+  3. one block's cost forced high in a slot (a poke of PEAKS, standing in for an interrupt), then the count
+     must recover.
+- **The sibling firmware:** applies if it takes this variant of F3.
+
+### Where the findings stand
+
+F14, F15, F16 closed. F5 answered (no reset; accepted). F3 taken on `stab/f3`, F19 open against it. F4 still
+waits for readings from a unit. New and undecided: F17, F18, F19.
+
+*(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-4-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*

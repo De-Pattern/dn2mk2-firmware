@@ -238,3 +238,20 @@ scripts into it untracked.
   (F16) and replay F15 with the cursor set to −1.
 
 *(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-3-not-pushed-2026-12-11.md`, unchanged; the scheduled run could not push.)*
+
+
+### Pass 4, 2026-12-12 16:49 to 17:40 (scheduled task)
+- No push access and no bench access again. The pass's text is in the project doc
+  `claude/AUDIT-dn2mk2-stability-pass-4-not-pushed-2026-12-12.md`, to be copied into `STABILITY-AUDIT.md`.
+- Read: `main` to `98dc9248` (v0.97 and v0.98 merged, `slotedge`, the F16 runner options), `stab/f3` to
+  `9eb2094e`, the REPLYs of 2026-12-12 (pass 3, the F5 sweep, F16 closed) and the v0.97 handoff.
+- Ran (host Python only, `main`): `dsp.spans()` for the zero-loaded spans; `dpro.build` in run mode from seven
+  in-range cursors. No SHARC runner, nothing on `stab/f3`.
+- F14's tool reviewed: passes. F15's check reviewed: the all-ones case holds.
+- New: F17 (in-range cursors still write past the bank and report done), F18 (the cursor is zero at every DSP
+  load, so F15's power-on case cannot happen; a static zero-at-load check proposed), F19 (`stab/f3`: a slot's
+  peak cost never falls, so it outlasts the load and a reload).
+- No long task under way. Next pass: the decisions on F17 to F19; the tester steps for `guard 60` when they
+  arrive; if the bench is reachable, measure F19 (the chord scene before and after a DENS sweep on `stab/f3`).
+
+*(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-4-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
