@@ -41,6 +41,7 @@ SCENES = {"quiet-samples": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else set(
           "chord": lambda b: set(PERC_T + MNM_T + SMP_T) if b % 8 == 1 else set(),
           "chord-offset": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else (set(SMP_T) if b % 8 == 5 else set())}
 STRIKES = dsp.MNM_SCRATCH_L2 + PP.STRIKES_OFF
+POKE = None          # (block, value): audit F19, the slots' peaks forced to VALUE before BLOCK
 
 
 def frames(sound, machines, struck_of):
@@ -96,6 +97,9 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
         for k in ("L1", "L2", "DDR"):
             counts[k] = 0
         counts["on"] = True
+        if POKE and b == POKE[0]:              # audit F19's scene: one block's cost forced high in every slot
+            for t in PERC_T + MNM_T:
+                m2.poke(r.state, dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t, POKE[1])
         res = fx.run(r, 8_000_000, f)
         counts["on"] = False
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
@@ -124,7 +128,11 @@ def main() -> None:
     ap.add_argument("--entry-extra", type=int, default=0)
     ap.add_argument("--scenes", default=",".join(SCENES))
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--poke", help="BLOCK,VALUE: every PERC/MNM slot's peak set to VALUE before BLOCK (audit F19)")
     a = ap.parse_args()
+    global POKE
+    if a.poke:
+        POKE = tuple(int(x) for x in a.poke.split(","))
     dk = m1.Digikit(a.digikit)
     fx.bind(str(a.digikit / "tools"))
     m4.IMAGE = a.image
