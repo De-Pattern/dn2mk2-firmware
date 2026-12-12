@@ -513,7 +513,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -607,6 +607,11 @@ def main(argv=None):
             print("\nstep 3g: voice state and scratch full of garbage (v0.33)")
             results["3g_garbage"] = step_garbage(warm(), sound, machines)
             show(results["3g_garbage"])
+            gc.collect()
+        if "slotedge" in steps:
+            print("\nstep 3e: every machine-page slot at its edge words, as MIDI CCs can leave them (v0.99, Q-D-17)")
+            results["3e_slotedge"] = step_slotedge(warm(), sound, machines)
+            show(results["3e_slotedge"])
             gc.collect()
         if "wipe" in steps:
             print("\nstep 3w: the output guard's wipe, a poisoned P-I voice (v0.34)")
@@ -1592,6 +1597,12 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
                        trigger=False, others={t: 4 for t in range(1, 16)} if reloading else types)
         if reloading:
             return f.to_bytes()
+        if os.environ.get("DNFW_PERSIST_ONLYSTOCK") and b >= heavy:   # audit F16: after the load, no machine of
+            f = base_frame(sound, machines, t0=t0type, overrides=None, trigger=False,   # ours on any track: track 0
+                           others={t: 4 for t in range(1, 16)})                         # stock, the rest MIDI
+            if b - PROBE in (0, 4, 8, 12):
+                f.trigger(0)
+            return f.to_bytes()
         for t in list(range(1, 8)) + [14]:           # the PERC tracks get track 0's machine page (base_frame gives a
             f.sound(t, {**machines.get(1, {}), TUN1: TUN1_ZERO})   # type with no page none: its amp level 0, so
                                                      # the probes on tracks 1-3 and 14 never sounded, 2026-12-11)
@@ -1613,8 +1624,8 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
             f.param(14, slot, w)
         light = os.environ.get("DNFW_PERSIST_LIGHT")    # one note on each track at the start, no load: is
         if busy and b < heavy and (not light or b == 0):  # what differs the guard's, or any earlier note's?
-            for t in range(12):
-                f.trigger(t)
+            for t in range(1 if os.environ.get("DNFW_PERSIST_ONLYSTOCK") else 0, 12):   # F16: track 0 silent in
+                f.trigger(t)                                                             # the load, stock after it
             if b % 2 == 0 and not light:
                 f.trigger(12)
                 f.trigger(13)
@@ -2317,6 +2328,82 @@ def step_garbage(init, sound, machines) -> dict:
     checks = {"every Machinedrum and Monomachine machine, started on NaN or random voice state and "
               "scratch: every block returns, its track finite, PERC bit-exact": not bad}
     return {"ok": not bad, "checks": checks, "numbers": {"failing": bad, "runs": res}}
+
+
+def step_slotedge(init, sound, machines) -> dict:
+    """v0.99 (Q-D-17's MIDI lead, 2026-12-12: distortion that survives a reboot and only comes with heavy CC
+    traffic). Our machines read WaveTone's records in the machine page's slots 25..64; a CC or NRPN reaching any
+    of them writes it with no UI in the way, and the value is saved with the project. Every slot of the page is
+    set to each edge word a 16-bit slot can hold (0, 0x7F00, 0x7FFF, 0x8000, 0xFFFF) for every Machinedrum and
+    Monomachine machine, a note on block 1: every block must return, the track stay finite and under 8.0 (no
+    blown voice); then, from block 5, the machine's own defaults and a new note on block 6: finite and under
+    8.0 again (nothing the edge values left behind)."""
+    from dnfw.mnm import machines as MMx
+    EDGES = tuple(int(x, 16) for x in os.environ.get("DNFW_SLOTEDGE_EDGES", "0000,7f00,8000,ffff").split(","))
+    LIMIT = 8.0
+    res, bad = {}, []
+
+    def peak(rr, t, b0, b1):
+        xs = [x for blk in rr["buffers"][b0:b1] for x in blk[t]]
+        if not all(math.isfinite(x) for x in xs):
+            return float("inf")
+        return max((abs(x) for x in xs), default=0.0)
+
+    digest = {}
+
+    def judge(key, rr, tracks):
+        import hashlib
+        digest[key] = hashlib.sha256(repr([[blk[t] for t in tracks] for blk in rr["buffers"][:5]]).encode()).hexdigest()
+        p_edge = max(peak(rr, t, 1, 5) for t in tracks)
+        p_after = max(peak(rr, t, 6, 10) for t in tracks)
+        ok = bool(rr["ok"]) and p_edge < LIMIT and p_after < LIMIT
+        res[key] = {"ok": ok, "halt": rr.get("halt"), "peak_edge": round(p_edge, 3), "peak_after": round(p_after, 3)}
+        if not ok:
+            bad.append(key)
+
+    for e in EDGES:
+        for g in range((PM.N + 7) // 8):        # the Machinedrum machines, eight tracks a run
+            n_g = min(8, PM.N - 8 * g)
+
+            def fb(b, g=g, n_g=n_g, e=e):
+                edge = b < 5
+                f = base_frame(sound, machines, overrides=perc_words(8 * g), trigger=b in (1, 6),
+                               others={t: 5 for t in range(1, n_g)}, trigger_others=True)
+                for t in range(n_g):
+                    words = perc_words(8 * g + t)
+                    for slot in range(25, 65):
+                        if edge and slot != PERC_TYPE_SLOT:
+                            f.param(t, slot, e)
+                        elif slot in words:
+                            f.param(t, slot, words[slot])
+                return f.to_bytes()
+            judge(f"{e:04x}_md{g}", run_blocks(init, fb, 10), range(n_g))
+        for k, name in enumerate(MMx.NAMES):     # each Monomachine machine on track 0
+            def fb(b, k=k, e=e):
+                edge = b < 5
+                f = base_frame(sound, machines, t0=MMx.TYPES[k], trigger=b in (1, 6))
+                words = mnm_words(k)
+                for slot in range(25, 65):
+                    if edge:
+                        f.param(0, slot, e)
+                    elif slot in words:
+                        f.param(0, slot, words[slot])
+                return f.to_bytes()
+            judge(f"{e:04x}_{name}", run_blocks(init, fb, 10), (0,))
+        print(f"    slotedge {e:04x}: {len([k for k in res if k.startswith(f'{e:04x}')])} runs, "
+              f"{len([k for k in bad if k.startswith(f'{e:04x}')])} failing", flush=True)
+    # past the top of a slot's range is the top: every word over 0x7F00 must play exactly as 0x7F00 (the
+    # parameters' clamp; a missing clamp, the step's negative control, plays them differently)
+    clamp_bad = []
+    for key, d in digest.items():
+        e, rest = key.split("_", 1)
+        if e in ("7fff", "8000", "ffff") and f"7f00_{rest}" in digest and d != digest[f"7f00_{rest}"]:
+            clamp_bad.append(key)
+    checks = {"every slot of the machine page at each edge word (as a CC can leave it), every Machinedrum and "
+              "Monomachine machine: every block returns, finite and under 8.0, and clean after its defaults": not bad,
+              "a word past a slot's top plays exactly as its top (0x8000 and 0xFFFF as 0x7F00)": not clamp_bad}
+    return {"ok": not bad and not clamp_bad, "checks": checks,
+            "numbers": {"failing": bad, "unclamped": clamp_bad, "runs": res}}
 
 
 def step_wipe(init, sound, machines) -> dict:
