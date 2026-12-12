@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense, as power-on memory can leave it, instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
 | v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
 | v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
 | v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
@@ -137,6 +138,34 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v0.98 — CURSOR (the DIGIPRO build's place checked)
+
+`DN2mod_v0.98_CURSOR_OS1.11.syx` (on `builds` under `v0.98-CURSOR/`)
+sha256 `aca63f5183f2553e059a8c4218566d777e4f3ebbd1d8d6dd2b0e9c298dff6594`
+Gate: CLEARED TO FLASH, 2026-12-12 on the laptop runner (run 48962273899, every step). The unit step runs the new
+`test/test_dpro_cursor.py` (a cursor of all ones rebuilds inside the bank, to the same words; the code before the fix
+fails it: it writes from 0x444000 on and never finishes). The DSP memory check's footprint no longer holds the two
+spans below the bank the old build wrote in the runner's power-on-garbage part, so the gate fails if they return.
+Source: commit `165147fa` (branch `stab/f15`).
+
+**What changes** (v0.97 underneath):
+- The DIGIPRO machines build their wavetable bank in the background after power-on and keep their place (wave,
+  pass, sample, copy flag) in DSP scratch that nothing clears at load. A place outside wave 0..32, pass 0..9,
+  sample 0..2047 or a copy flag other than 0/1 now restarts the build from the beginning, the DPRO tables' copy
+  included; the machines play only at exactly "done" (wave 32). Found by the stability audit (F15).
+
+**Tests**
+1. DPRO-WAVE, DPRO-DDRW and DPRO-DENS right after power-on: silent for a moment while the bank builds, as before,
+   then as on v0.97.
+2. FM Tone, FM Drum, WaveTone, Swarmer, PERC, the other Monomachine machines, a sample track and a MIDI track play
+   as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Everything listed for v0.97.
 
 ## v0.97 — GUARDW (a read-only load readout; the DSP memory check)
 
