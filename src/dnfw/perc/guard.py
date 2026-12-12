@@ -78,6 +78,9 @@ SMP_FLOOR = 30_000
 # only a voice struck this block (whose last cost says nothing of the new note) reserves
 # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
 SMP_IDLE_FLOOR = 12_000
+# audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
+# higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
+PERC_IDLE_FLOOR = 12_000
 # v0.91 (a tester's report: a PERC track muted while a ONESHOT track played chords; QA's items 3 and 4):
 # a PERC voice left out by the guard fades from its last sample to 0 over that block, instead of a step
 # to 0 (a click), and is stolen only at its third strike in a note, not its second; its strikes are
@@ -289,13 +292,24 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.ldi(13, 0, 4, "its last cost")
 
                 def struck_now():               # its last cost says nothing of the new note
-                    p.lsh(12, 13, -1)
-                    p.iop(13, 13, "+", 12)     # x 1.5
+                    # audit proposal (F3): x 2.125, not x 1.5. A voice struck while it still rings runs
+                    # the old note and the new one for a block (measured: 32,700 against 16,400 steady),
+                    # so x 1.5 and the floor (30,000) fell short, and with PERC no longer left out for
+                    # nothing the fourth voice of a chord ran out of frame
+                    p.lsh(12, 13, 1)
+                    p.lsh(13, 13, -3)
+                    p.iop(13, 12, "+", 13)     # x 2.125
                     p.iconst(12, SMP_FLOOR)    # v0.91: a sample voice's floor
 
                 def ringing():                  # v0.91: steady, so its last cost x 1.25
                     p.lsh(12, 13, -2)
                     p.iop(13, 13, "+", 12)
+                    # audit proposal (F3): at most SMP_FLOOR. A voice struck while it still rang costs
+                    # about twice its steady cost for that one block (the old note and the new one
+                    # crossfading); x 1.25 of that held 163,554 for four voices the block after, when
+                    # they were back to 20,000 each, and PERC was left out a second block
+                    p.iconst(12, SMP_FLOOR)
+                    p.iop(13, 13, "MIN", 12)
                     p.iconst(12, SMP_IDLE_FLOOR)
                 p.ifz(10, "NE", struck_now, ringing)
                 p.iop(13, 13, "MAX", 12)
@@ -320,7 +334,8 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
-           lasts: int | None = None, trig: int | None = None) -> None:
+           lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
+           keys: int | None = None, peaks: int | None = None, key_word: int | None = None) -> None:
     """VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
     buffers' pointers (0x254a60). v0.36: RESTS (the slots' rest counters) given, a voice
@@ -350,6 +365,45 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.lsh(10, 9, -1)
     p.iop(9, 9, "+", 10)                       # x 1.5
     p.iconst(10, floor)                        # v0.91: FLOOR, or a sample voice's SMP_FLOOR
+    if idle_floor is not None and trig is not None:
+        # audit proposal (docs/qa/STABILITY-AUDIT.md, F3): a voice whose note is not struck this block
+        # (bit 16 + t of TRIG clear) is expected at its last cost x 1.5, at least IDLE_FLOOR, not FLOOR:
+        # FLOOR stands for a note that may bring another machine, and only a note can
+        p.ld(11, trig)
+        p.lsh(11, 11, -16)
+        p.ld(12, t_word)
+        p.iconst(13, 1)
+        p.e("R13 = LSHIFT R13 BY R12;")
+        if p.run:
+            p.setR(13, 1 << (p.r[12] & 31))
+        p.iop(11, 11, "AND", 13)
+        if keys is not None:
+            # audit proposal (F3): and a struck voice whose machine is the one it last ran (KEYS[t] is
+            # KEY_WORD's key: the frame's machine type and PERC's TYPE) is expected at the most that
+            # machine has cost in this slot (PEAKS[t]) x 1.25, at least IDLE_FLOOR. Only a note that
+            # brings another machine keeps FLOOR: nothing is known of its cost
+            def struck_floor():
+                p.ld(12, t_word)
+                p.lsh(12, 12, 2)
+                p.iconst(13, keys)
+                p.iop(12, 13, "+", 12)
+                p.seti(5, 12)
+                p.ldi(13, 0, 5, "the machine it last ran")
+                p.ld(12, key_word)
+
+                def same():
+                    p.ldi(13, (peaks - keys) // 4, 5, "its highest cost here (0: not yet known)")
+
+                    def known():
+                        p.lsh(10, 13, -2)
+                        p.iop(10, 13, "+", 10)     # x 1.25
+                        p.iconst(13, idle_floor)
+                        p.iop(10, 10, "MAX", 13)
+                    p.ifz(13, "GT", known)
+                p.if_(12, "EQ", 13, same, kind="i")
+            p.ifz(11, "NE", struck_floor, lambda: p.iconst(10, idle_floor))
+        else:
+            p.ifz(11, "EQ", lambda: p.iconst(10, idle_floor))
     p.iop(9, 9, "MAX", 10)
     p.iop(8, 8, "+", 9)
     p.ld(10, limit)
@@ -365,6 +419,21 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.iop(9, 10, "+", 9)
     p.seti(5, 9)
     p.sti(0, 5, 8)
+    if keys is not None:
+        p.comment("audit proposal (F3): the slot's machine and the most it has cost here")
+        p.ld(12, t_word)
+        p.lsh(12, 12, 2)
+        p.iconst(13, keys)
+        p.iop(12, 13, "+", 12)
+        p.seti(5, 12)
+        p.ldi(13, 0, 5)
+        p.ld(12, key_word)
+        p.sti(0, 5, 12)
+        p.ldi(10, (peaks - keys) // 4, 5)
+        p.iop(10, 10, "MAX", 8)
+        # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's)
+        p.if_(12, "NE", 13, lambda: p.iconst(10, 0), kind="i")
+        p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
         if trig is not None:
             _fade_in(p, t_word, buffers, lasts, trig)

@@ -1,0 +1,163 @@
+"""Stability audit (docs/qa/STABILITY-AUDIT.md, F1 and F3): does a sample chord leave PERC and
+Monomachine voices out, and where in the frame does the guard's limit sit?
+
+It runs on scripts/emu_cushion.py's clock (the memory clock, the stock's tail handed to the guard
+as idle_load would measure it), so TAIL and LIMIT behave as on the instrument's model. Per block
+it records our entry time (MARK - MARK0), LIMIT, TAIL, the samples' RESERVE, LIMIT_PERC and each
+PERC / Monomachine slot's strikes (a strike = one block left out for time).
+
+Scenes (tracks 0-3 TRX-BD, the cheapest PERC voice; 4-5 SID 6581; 6-9 ONESHOT):
+  quiet-samples   PERC and SID struck every 8 blocks; the samples never struck
+  chord           the same, and the four ONESHOT voices struck together with them
+  chord-offset    the samples struck four blocks after PERC (the chord meets ringing voices)
+
+    pypy scripts/audit_reserve.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
+        [--blocks 40] [--entry-extra CYCLES] [--json out.json]
+
+--entry-extra adds CYCLES to the clock from our entry on: the stock's time before our code as the
+unit measured it (docs/sharc-load.md: 33.3 % of a frame) where the model has less.
+A measurement, not a gate step.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import emu_cushion as EC                            # noqa: E402
+import sharc_waverider_m5 as R                      # noqa: E402
+from sharc_waverider_m5 import dsp, fx, m1, m2, m4, FR, PP, SM   # noqa: E402
+from dnfw.perc import guard as G                    # noqa: E402
+
+P = EC.P
+PERC_T, MNM_T, SMP_T = (0, 1, 2, 3), (4, 5), (6, 7, 8, 9)
+TRACKS = {**{t: EC.perc("TRX-BD") for t in PERC_T}, **{t: EC.mnm("SID 6581") for t in MNM_T},
+          **{t: EC.smp("ONESHOT") for t in SMP_T}}
+SCENES = {"quiet-samples": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else set(),
+          "chord": lambda b: set(PERC_T + MNM_T + SMP_T) if b % 8 == 1 else set(),
+          "chord-offset": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else (set(SMP_T) if b % 8 == 5 else set())}
+STRIKES = dsp.MNM_SCRATCH_L2 + PP.STRIKES_OFF
+
+
+def frames(sound, machines, struck_of):
+    def fb(b):
+        struck = struck_of(b)
+        t0, w0 = EC.words_of(TRACKS[0])
+        f = R.base_frame(sound, machines, t0=t0, overrides=w0, trigger=0 in struck)
+        for t in range(1, 16):
+            typ, w = EC.words_of(TRACKS[t]) if t in TRACKS else (4, {})
+            f.header(FR.MACHINE, t, typ)
+            f.sound(t, machines.get(typ, {}) if typ in machines else {})
+            for slot, x in w.items():
+                f.param(t, slot, x)
+        for i, t in enumerate(sorted(TRACKS)):
+            f.header(FR.NOTE, t, EC.NOTES[i % 4])
+            if t in struck and t != 0:
+                f.trigger(t)
+        return f.to_bytes()
+    return fb
+
+
+def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
+    """emu_cushion.run's clock, with more of the guard's words read each block."""
+    sites = EC.clock_sites()
+    blk = {"b": 0}
+    after_total = [0]
+    seen = {}
+
+    def cycles(r):
+        return int(getattr(r, "steps_n", 0) + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + extra
+
+    def base():
+        return (blk["b"] + 1) * P
+
+    def clock(reg):
+        def at(r):
+            r.state.uregs[fx.UREG_CODES[reg]] = fx.Const((base() + cycles(r)) & 0xFFFFFFFF)
+        return at
+
+    def at_perc(r):
+        m2.poke(r.state, G.MARK0, base() & 0xFFFFFFFF)
+        m2.poke(r.state, G.AFTER, after_total[0] & 0xFFFFFFFF)
+        seen["entry"] = cycles(r)
+
+    hooks = {dsp.PERC_SW: at_perc}
+    for sw, reg in sites:
+        hooks[sw] = (lambda f0, f1: lambda r: (f0(r), f1(r)))(hooks[sw], clock(reg)) if sw in hooks else clock(reg)
+    state, rows = init, []
+    for b in range(blocks):
+        blk["b"] = b
+        f = R.fixups(hooks)
+        r = m4.unpack_call(state, fb(b))
+        for k in ("L1", "L2", "DDR"):
+            counts[k] = 0
+        counts["on"] = True
+        res = fx.run(r, 8_000_000, f)
+        counts["on"] = False
+        if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
+            raise SystemExit(f"block {b}: the run stopped")
+        end = int(res[2] + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + extra
+
+        def w(a):
+            return m2.word(r.state, a) or 0
+        mark = (w(G.MARK) - base()) & 0xFFFFFFFF
+        after_total[0] += max(0, end - mark)
+        rows.append({"b": b, "entry": seen.get("entry"), "load": round(end / P, 3), "limit": w(G.LIMIT),
+                     "tail": w(G.TAIL), "reserve": w(G.RESERVE), "limit_perc": w(G.LIMIT_PERC),
+                     "skips": w(G.SKIPS), "ours_end": (w(G.OURS_END) - base()) & 0xFFFFFFFF,
+                     "strikes": [w(STRIKES + 4 * t) for t in PERC_T + MNM_T],
+                     "peaks": ([w(dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t) for t in PERC_T + MNM_T]
+                               if hasattr(PP, "GPEAKS_OFF") else None)})
+        state = r
+    return rows
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--image", type=pathlib.Path, required=True)
+    ap.add_argument("--digikit", type=pathlib.Path, required=True)
+    ap.add_argument("--blocks", type=int, default=40)
+    ap.add_argument("--entry-extra", type=int, default=0)
+    ap.add_argument("--scenes", default=",".join(SCENES))
+    ap.add_argument("--json", type=pathlib.Path)
+    a = ap.parse_args()
+    dk = m1.Digikit(a.digikit)
+    fx.bind(str(a.digikit / "tools"))
+    m4.IMAGE = a.image
+    stock = m1.dn2_section7(a.image)
+    sound, machines = m4.init_sound(a.image)
+    img = R.Image(dk, dsp.section7(stock))
+    R.OUT.mkdir(parents=True, exist_ok=True)
+    counts, undo = R._count_memory()
+    out = {}
+    try:
+        with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
+            snap, m2mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
+            init = R.init_on(snap, m2mach, img, warm=True)
+            for name in a.scenes.split(","):
+                rows = run(init, frames(sound, machines, SCENES[name]), a.blocks, counts, a.entry_extra)
+                out[name] = rows
+                print(f"== {name} (entry-extra {a.entry_extra})")
+                prev = 0
+                for x in rows:
+                    left = x["skips"] - prev
+                    prev = x["skips"]
+                    if x["b"] % 8 in (1, 2, 5, 6) or left:
+                        print(f"  b{x['b']:3d} entry {x['entry']:7d} limit {x['limit']:7d} tail {x['tail']:7d} reserve "
+                              f"{x['reserve']:7d} limit_perc {x['limit_perc']:7d} ours_end {x['ours_end']:7d} "
+                              f"load {x['load']:.3f} left out {left:2d} strikes {x['strikes']}"
+                              + (f" peaks {x['peaks']}" if x["peaks"] else ""))
+                print(f"  total left out: {rows[-1]['skips']}; peak load {max(x['load'] for x in rows)}")
+                sys.stdout.flush()
+    finally:
+        undo()
+    if a.json:
+        a.json.write_text(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    main()

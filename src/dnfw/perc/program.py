@@ -80,6 +80,8 @@ STRIKES_OFF = 0x3140
 # v0.91 (a tester's report, QA's items 3 and 4): the third strike, not the second, and only within
 # FORGIVE blocks run in a row (perc.guard); each block left out fades from the voice's last sample
 STEAL_STRIKES = 3
+GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
+#                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
@@ -816,12 +818,27 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.iconst(12, MDK.Z_N)                     # ColdFire at power-on) are decoded
     p.e("COMP(R0, R12);")
     p.jump("LT", other)
+    # audit proposal (F3): this slot's machine as a key, the frame's type word and PERC's TYPE
+    p.ld(9, L.C["t"])
+    raw_type(p, 8)
+    p.lsh(8, 8, 8)
+    p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
+    p.ld(9, L.C["t"])
+    t146(p, 10, 9)
+    half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
+    p.lsh(4, 4, -8)
+    p.ld(8, L.md.mnm.scratch + GKEY_NOW_OFF)
+    p.iop(8, 8, "+", 4)
+    p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
              rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
              limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
              lasts=L.md.mnm.scratch + LASTS_OFF,                                    # v0.91: a left-out block fades
-             trig=TRIG_WORD)                                                        # v0.94: and fades back in
+             trig=TRIG_WORD,                                                        # v0.94: and fades back in
+             idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
+             keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
+             key_word=L.md.mnm.scratch + GKEY_NOW_OFF)
     p.jump("", nxt)
     # not PERC: its voice is silenced, so a track that comes back to PERC starts clean
     # (v0.12: v0.11 resumed what it had left ringing)
