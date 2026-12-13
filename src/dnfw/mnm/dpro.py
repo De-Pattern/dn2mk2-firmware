@@ -512,6 +512,20 @@ def build(p: Prog, L: C.Layout) -> None:
             p.ifz(1, "LT", bad)
             p.iconst(12, hi)
             p.if_(1, "GT", 12, bad, kind="i")
+        # v1.00 (audit F17): j is bounded by its own pass's length, N = 1024 >> max(l - 1, 0), not by 2047:
+        # an in-range (31, 9, 2046, 1) wrote two words 4,076 past the bank and reported done
+        p.ld(1, L.DG["l"])
+        p.iconst(12, -1)
+        p.iop(2, 12, "+", 1)
+        p.iconst(12, 0)
+        p.iop(2, 2, "MAX", 12)
+        p.iconst(12, 0)
+        p.iop(2, 12, "-", 2)
+        p.iconst(3, 1024)
+        p.float_(3, 3, 2)
+        p.trunc(3, 3)                           # N (0 for a wild l, already bad)
+        p.ld(1, L.DG["j"])
+        p.if_(1, "GE", 3, bad, kind="i")
 
         def reset():
             p.iconst(1, 0)
