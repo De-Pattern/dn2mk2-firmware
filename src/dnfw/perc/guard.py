@@ -335,8 +335,14 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
-           keys: int | None = None, peaks: int | None = None, key_word: int | None = None) -> None:
+           keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
+           owed: int | None = None) -> None:
     """
+    v1.02 (audit F21): OWED given (with TRIG, the block's effective trigger word), a voice left out on a block
+    its trigger is set keeps the note owed: OWED's bit 16 + t is set, and the next block's TRIG has it again
+    (perc.program builds TRIG = the frame's trigger word | OWED at PERC's entry, then clears OWED). Before, the
+    trigger was in that one frame only, so a note whose strike block was left out never sounded.
+
     A call with `keys` must also give `rests` or `struck` (audit pass 5): the skip path leaves I5 on the cost
     word only through those; with neither it would ease KEYS[t] in place of the cost. No call does that today.VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
@@ -452,6 +458,21 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.place(skip)
     p.comment("no time left in this frame: the voice is silent this block (its state kept),")
     p.comment("and its expected cost eased by a quarter, so it is tried again")
+    if owed is not None and trig is not None:
+        p.comment("v1.02 (audit F21): a note struck this block and left out is owed to the next")
+        p.ld(9, t_word)
+        p.iconst(10, 1 << 16)
+        p.e("R10 = LSHIFT R10 BY R9;")
+        if p.run:
+            p.setR(10, (1 << 16) << (p.r[9] & 31) & 0xFFFFFFFF)
+        p.ld(8, trig)
+        p.iop(11, 8, "AND", 10)
+
+        def owe():
+            p.ld(8, owed)
+            p.iop(8, 8, "OR", 10)
+            p.st(owed, 8)
+        p.ifz(11, "NE", owe)
     if keys is not None:
         # v0.99 (audit F19, measured 2026-12-12): the slot's peak eases by a quarter too. A voice left out does
         # not run, so the 1/1024 fall above never came: a peak forced to 200,000 kept all six slots out for

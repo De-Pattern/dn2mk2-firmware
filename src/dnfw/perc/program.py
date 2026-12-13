@@ -82,6 +82,8 @@ STRIKES_OFF = 0x3140
 STEAL_STRIKES = 3
 GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
 #                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
+TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
+#                                              the notes left out on their strike block (bit 16 + t), owed to the next
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
@@ -310,8 +312,8 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
     p.iop(12, 11, "+", 12)
     p.seti(2, 12, "this slot's state")
     p.st(C["sbase"], 12)
-    # the trigger
-    p.ld(0, TRIG_WORD)
+    # the trigger (v1.02, audit F21: and a note owed from a block it was left out on)
+    p.ld(0, MNM_SCRATCH + TRIG_EFF_OFF)
     p.lsh(0, 0, -16)
     p.iconst(1, 1)
     p.ld(9, C["t"])
@@ -783,6 +785,12 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     mnm_ages(p, L)                             # v0.29: the newest Monomachine voices first
     from . import guard as G
     G.entry(p)                                 # v0.27: the frame's length and the time our voices have
+    p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
+    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block
+    p.iop(0, 0, "OR", 1)
+    p.st(L.md.mnm.scratch + TRIG_EFF_OFF, 0)
+    p.iconst(1, 0)
+    p.st(L.md.mnm.scratch + OWED_OFF, 1)
     from ..sampler import machines as SMx2
     from ..sampler.program import V as SV
     from ..waverider import dsp as DSPx
@@ -835,7 +843,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
              limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
              lasts=L.md.mnm.scratch + LASTS_OFF,                                    # v0.91: a left-out block fades
-             trig=TRIG_WORD,                                                        # v0.94: and fades back in
+             trig=L.md.mnm.scratch + TRIG_EFF_OFF,                                  # v0.94: and fades back in
+             owed=L.md.mnm.scratch + OWED_OFF,                                      # v1.02 (audit F21): a note left out is owed
              idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
              keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
              key_word=L.md.mnm.scratch + GKEY_NOW_OFF)
