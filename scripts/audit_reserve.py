@@ -39,7 +39,14 @@ TRACKS = {**{t: EC.perc("TRX-BD") for t in PERC_T}, **{t: EC.mnm("SID 6581") for
           **{t: EC.smp("ONESHOT") for t in SMP_T}}
 SCENES = {"quiet-samples": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else set(),
           "chord": lambda b: set(PERC_T + MNM_T + SMP_T) if b % 8 == 1 else set(),
-          "chord-offset": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else (set(SMP_T) if b % 8 == 5 else set())}
+          "chord-offset": lambda b: set(PERC_T + MNM_T) if b % 8 == 1 else (set(SMP_T) if b % 8 == 5 else set()),
+          # F12 torture: every voice struck every 4 blocks for the first STORM blocks, then nothing:
+          # the guard must stop leaving voices out once the storm's tails have rung down
+          "storm": lambda b: set(PERC_T + MNM_T + SMP_T) if b < STORM and b % 4 == 1 else set()}
+STORM = 200
+# --tracks heavy (F12): the costliest of each family (docs/qa cost table): TRX-CY, VO-6, ONESHOT
+HEAVY = {**{t: ("perc", "TRX-CY") for t in PERC_T}, **{t: ("mnm", "VO-6") for t in MNM_T},
+         **{t: ("smp", "ONESHOT") for t in SMP_T}}
 STRIKES = dsp.MNM_SCRATCH_L2 + PP.STRIKES_OFF
 POKE = None          # (block, value): audit F19, the slots' peaks forced to VALUE before BLOCK
 
@@ -129,9 +136,15 @@ def main() -> None:
     ap.add_argument("--entry-extra", type=int, default=0)
     ap.add_argument("--scenes", default=",".join(SCENES))
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--tracks", choices=("cheap", "heavy"), default="cheap")
+    ap.add_argument("--storm", type=int, default=200, help="the storm scene's struck blocks")
     ap.add_argument("--poke", help="BLOCK,VALUE: every PERC/MNM slot's peak set to VALUE before BLOCK (audit F19)")
     a = ap.parse_args()
-    global POKE
+    global POKE, STORM
+    STORM = a.storm
+    if a.tracks == "heavy":
+        for t, (k, n) in HEAVY.items():
+            TRACKS[t] = {"perc": EC.perc, "mnm": EC.mnm, "smp": EC.smp}[k](n)
     if a.poke:
         POKE = tuple(int(x) for x in a.poke.split(","))
     dk = m1.Digikit(a.digikit)
@@ -161,6 +174,10 @@ def main() -> None:
                               f"load {x['load']:.3f} left out {left:2d} strikes {x['strikes']}"
                               + (f" peaks {x['peaks']}" if x["peaks"] else ""))
                 print(f"  total left out: {rows[-1]['skips']}; peak load {max(x['load'] for x in rows)}")
+                over = [x["b"] for x in rows if x["load"] >= 1.0]
+                outs = [x["b"] for i, x in enumerate(rows) if i and x["skips"] != rows[i - 1]["skips"]]
+                print(f"  overruns (load >= 1.0): {len(over)} {over[:12]}; last block a voice was left out: "
+                      f"{outs[-1] if outs else None}")
                 sys.stdout.flush()
     finally:
         undo()
