@@ -112,6 +112,7 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
         if POKE and b == POKE[0]:              # audit F19's scene: one block's cost forced high in every slot
             for t in PERC_T + MNM_T:
                 m2.poke(r.state, dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t, POKE[1])
+        m2.poke(r.state, G.SKIPMASK, 0)          # (measurement only: this block's left-out slots alone)
         res = fx.run(r, 8_000_000, f)
         counts["on"] = False
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
@@ -126,6 +127,8 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
                      "tail": w(G.TAIL), "reserve": w(G.RESERVE), "limit_perc": w(G.LIMIT_PERC),
                      "skips": w(G.SKIPS), "ours_end": (w(G.OURS_END) - base()) & 0xFFFFFFFF,
                      "strikes": [w(STRIKES + 4 * t) for t in PERC_T + MNM_T],
+                     "skipmask": w(G.SKIPMASK),
+                     "owed": w(dsp.MNM_SCRATCH_L2 + PP.OWED_OFF) if hasattr(PP, "OWED_OFF") else None,
                      "peaks": ([w(dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t) for t in PERC_T + MNM_T]
                                if hasattr(PP, "GPEAKS_OFF") else None)})
         state = r
@@ -186,6 +189,17 @@ def main() -> None:
                 outs = [x["b"] for i, x in enumerate(rows) if i and x["skips"] != rows[i - 1]["skips"]]
                 print(f"  overruns (load >= 1.0): {len(over)} {over[:12]}; last block a voice was left out: "
                       f"{outs[-1] if outs else None}")
+                # audit F21: a PERC/Monomachine note is lost if its slot is left out on every block from its
+                # strike to the next strike (or the run's end)
+                struck = [b for b in range(len(rows)) if SCENES[name](b) & set(PERC_T + MNM_T)]
+                notes = lost = 0
+                for i, b in enumerate(struck):
+                    end = struck[i + 1] if i + 1 < len(struck) else len(rows)
+                    for t in SCENES[name](b) & set(PERC_T + MNM_T):
+                        notes += 1
+                        if all(rows[k]["skipmask"] >> t & 1 for k in range(b, end)):
+                            lost += 1
+                print(f"  notes struck (PERC/Monomachine): {notes}; never sounded: {lost}")
                 sys.stdout.flush()
     finally:
         undo()
