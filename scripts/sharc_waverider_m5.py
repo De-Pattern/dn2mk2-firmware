@@ -226,6 +226,10 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
             from dnfw.mnm import dpro as MNP           # v0.26: and the Digibank stand-in's build
             MNP.build(fp, PERC_L.md.mnm)
             filled.put(PERC_L.C["mcost"], 0)           # and the Monomachine voices' cost, carried slot to slot
+            if hasattr(PP, "TRIG_EFF_OFF"):            # v1.02 (audit F21): PERC's entry builds this block's
+                sc = PERC_L.md.mnm.scratch               # triggers | the notes owed, then clears OWED
+                filled.put(sc + PP.TRIG_EFF_OFF, filled.get(TRIG_WORD) | filled.get(sc + PP.OWED_OFF))
+                filled.put(sc + PP.OWED_OFF, 0)
             PP.mnm_ages(fp, PERC_L)                    # v0.29: and their ages (the newest first)
             for t in range(16):
                 rec = V.track_record(t)
