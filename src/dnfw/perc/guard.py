@@ -336,7 +336,9 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None) -> None:
-    """VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
+    """
+    A call with `keys` must also give `rests` or `struck` (audit pass 5): the skip path leaves I5 on the cost
+    word only through those; with neither it would ease KEYS[t] in place of the cost. No call does that today.VOICE() if it fits, else the slot's buffer zeroed and the skip counted. T_WORD:
     the scratch word holding the slot; COST: the slots' cost words; BUFFERS: the track
     buffers' pointers (0x254a60). v0.36: RESTS (the slots' rest counters) given, a voice
     left out (with STRIKES, the slots' strike counters: left out STEAL_AT times in one note) is stolen: its counter set to REST_BLOCKS, so it rests (silent, free) until
