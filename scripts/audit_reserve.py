@@ -189,17 +189,30 @@ def main() -> None:
                 outs = [x["b"] for i, x in enumerate(rows) if i and x["skips"] != rows[i - 1]["skips"]]
                 print(f"  overruns (load >= 1.0): {len(over)} {over[:12]}; last block a voice was left out: "
                       f"{outs[-1] if outs else None}")
-                # audit F21: a PERC/Monomachine note is lost if its slot is left out on every block from its
-                # strike to the next strike (or the run's end)
+                # audit F21: a PERC/Monomachine note struck at block b is left out on its strike block when the
+                # slot's strikes (zeroed by the note) end that block at 1 or more. Before v1.02 that note is lost.
+                # From v1.02 it is owed (OWED's bit 16 + t at the block's end) until a block the voice runs: lost
+                # only if it is still owed at the next strike or the run's end
                 struck = [b for b in range(len(rows)) if SCENES[name](b) & set(PERC_T + MNM_T)]
-                notes = lost = 0
+                notes = lost = late = 0
                 for i, b in enumerate(struck):
                     end = struck[i + 1] if i + 1 < len(struck) else len(rows)
-                    for t in SCENES[name](b) & set(PERC_T + MNM_T):
+                    for t in sorted(SCENES[name](b) & set(PERC_T + MNM_T)):
                         notes += 1
-                        if all(rows[k]["skipmask"] >> t & 1 for k in range(b, end)):
+                        j = (PERC_T + MNM_T).index(t)
+                        if rows[b]["strikes"][j] < 1:
+                            continue
+                        if rows[b]["owed"] is None:
                             lost += 1
-                print(f"  notes struck (PERC/Monomachine): {notes}; never sounded: {lost}")
+                            continue
+                        k = b
+                        while k < end and rows[k]["owed"] >> (16 + t) & 1:
+                            k += 1
+                        if k >= end:
+                            lost += 1
+                        else:
+                            late += 1
+                print(f"  notes struck (PERC/Monomachine): {notes}; never sounded: {lost}; played a block or more late: {late}")
                 sys.stdout.flush()
     finally:
         undo()
