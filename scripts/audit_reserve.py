@@ -48,6 +48,7 @@ STORM = 200
 HEAVY = {**{t: ("perc", "TRX-CY") for t in PERC_T}, **{t: ("mnm", "VO-6") for t in MNM_T},
          **{t: ("smp", "ONESHOT") for t in SMP_T}}
 STRIKES = dsp.MNM_SCRATCH_L2 + PP.STRIKES_OFF
+SWEEP = False        # --tracks sweep (F12): the Monomachine voices are DPRO-DENS, every knob swept 0..127..0 over 64 blocks
 POKE = None          # (block, value): audit F19, the slots' peaks forced to VALUE before BLOCK
 
 
@@ -58,6 +59,9 @@ def frames(sound, machines, struck_of):
         f = R.base_frame(sound, machines, t0=t0, overrides=w0, trigger=0 in struck)
         for t in range(1, 16):
             typ, w = EC.words_of(TRACKS[t]) if t in TRACKS else (4, {})
+            if SWEEP and t in MNM_T:
+                v = (2 * b) % 128 if (b // 64) % 2 == 0 else 127 - (2 * b) % 128
+                w = R.mnm_words(TRACKS[t][1], knobs=[v] * 8)
             f.header(FR.MACHINE, t, typ)
             f.sound(t, machines.get(typ, {}) if typ in machines else {})
             for slot, x in w.items():
@@ -136,12 +140,16 @@ def main() -> None:
     ap.add_argument("--entry-extra", type=int, default=0)
     ap.add_argument("--scenes", default=",".join(SCENES))
     ap.add_argument("--json", type=pathlib.Path)
-    ap.add_argument("--tracks", choices=("cheap", "heavy"), default="cheap")
+    ap.add_argument("--tracks", choices=("cheap", "heavy", "sweep"), default="cheap")
     ap.add_argument("--storm", type=int, default=200, help="the storm scene's struck blocks")
     ap.add_argument("--poke", help="BLOCK,VALUE: every PERC/MNM slot's peak set to VALUE before BLOCK (audit F19)")
     a = ap.parse_args()
-    global POKE, STORM
+    global POKE, STORM, SWEEP
     STORM = a.storm
+    if a.tracks == "sweep":
+        SWEEP = True
+        for t in MNM_T:
+            TRACKS[t] = EC.mnm("DPRO-DENS")
     if a.tracks == "heavy":
         for t, (k, n) in HEAVY.items():
             TRACKS[t] = {"perc": EC.perc, "mnm": EC.mnm, "smp": EC.smp}[k](n)
