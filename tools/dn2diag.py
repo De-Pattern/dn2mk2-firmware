@@ -108,8 +108,13 @@ def guard_words(link: Link) -> tuple[dict[int, int], int, dict[int, int]]:
     {window: its age in periods})"""
     words, oldest, ages = {}, 0, {}
     for w in range(5):
-        p = link.call(GUARDW, bytes([w]))
-        v = u32s(p)
+        # audit F22: v0.97..v1.01 report a window heard in the very period it is read as age 0xFFFFFFFF
+        # (periods - (periods | 1)), the same as "never heard": ask again a few times before giving up
+        for _ in range(8):
+            p = link.call(GUARDW, bytes([w]))
+            v = u32s(p)
+            if v and v[0] != 0xFFFFFFFF:
+                break
         if not v or v[0] == 0xFFFFFFFF:
             raise SystemExit("the DSP has sent no guard words yet (is a v0.97 build running, and the link up?)")
         oldest = max(oldest, v[0])
