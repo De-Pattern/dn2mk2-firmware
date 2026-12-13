@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.00 | 2026-12-13 | **Hardening** (the DIGIPRO build restarts from a cursor that looks valid but would write past its table; a gate check that every DSP word the firmware assumes starts at zero is loaded as zero) | `builds/v1.00-HARDENING/` | yes |
 | v0.99 | 2026-12-13 | **Chords** (fewer PERC/Monomachine voices left out beside sample chords: each voice planned at what its machine has cost in that slot, each sample voice at what it costs; a slot's peak falls back by itself; every machine-page setting at its MIDI extremes checked in every gate) | `builds/v0.99-CHORDS/` | yes |
 | v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense (hardening: the DSP load zeroes it at power-on, so this guards against damage while running), instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
 | v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
@@ -139,6 +140,35 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.00 — HARDENING (the DIGIPRO cursor bound and the zero-at-load check)
+
+`DN2mod_v1.00_HARDENING_OS1.11.syx` (on `builds` under `v1.00-HARDENING/`)
+sha256 `e4f543da30c3fd19281a255b3d23e1ce1117db95475655225134038789721f0d`
+Gate: CLEARED TO FLASH, 2026-12-13 on the laptop runner (run 49119215385, every step). New unit tests in the gate:
+`test_dpro_cursor.py`'s in-range sweep (stability audit F17) and `test_zero_at_load.py` (audit F18: every DSP word
+the firmware assumes is zero at power-on is loaded as zero: the DIGIPRO cursor, the table fill, the guard's words,
+the slots' rests/strikes/fades/peaks, the fast link's packet; its controls, a word outside the loaded region and a
+word of code, fail). Source: commit `e16353c7` (branch `stab/f17`).
+
+**What changes** (v0.99 underneath):
+- **DPRO-WAVE, DPRO-DDRW and DPRO-DENS** (audit F17): a wavetable-build cursor whose pass index is inside the
+  range check but past its own pass's length now restarts the build, so the build can never write outside its
+  table. Bit-exact to v0.99 from a clean start.
+- Nothing else plays differently.
+
+**Tests**
+1. Power on, load a project with DPRO-WAVE, DPRO-DDRW and DPRO-DENS tracks: they sound as on v0.99 from the first
+   note.
+2. The regression check above.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Very heavy kits can still drop voices; strict DSP limits come with unit readings.
+- The PERFORM macro-setup crash reported on v0.96 hasn't reproduced in the emulator with any custom machine.
+- Everything listed for v0.99.
 
 ## v0.99 — CHORDS (the guard plans each voice at its own cost)
 
