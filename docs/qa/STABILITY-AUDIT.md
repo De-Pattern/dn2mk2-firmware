@@ -924,3 +924,124 @@ Open question with the build session, from pass 4: can GUARDW be answered while 
 window.
 
 *(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-5-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
+
+
+## Pass 6, 2026-12-13 (F17, F18, the GUARDW fix and Q-D-23's fix checked; F21 to F23)
+
+### F21. A voice left out on the block its note is struck never plays that note (changes how a note plays). Measured on the host model for PERC; by reading for the rest
+
+- **What the code does.** The note trigger is a one-block event: bit 16 + t of the frame's trigger word, set in
+  the frame of the note only (`docs/mute-research.md`: "Mask 34 bit0 on block 1 only"). A voice reads it only in
+  a block it runs (`perc/program.py:314`, `sampler/program.py:207`). The guard's skip path (`guard.py`, `gskip`)
+  counts the strike, eases the cost and the peak, and fades the buffer. Nothing there or anywhere else remembers
+  that a trigger came. The next block the voice runs, its trigger is 0.
+- **So a left-out strike block is a lost note, not a late one.** The stock chain behind the voice still gets
+  the trigger and opens its amp envelope, on whatever our voice's old state is still putting out.
+- **Measured** (host model, `dnfw.perc.live.Harness`, the voice program in run mode; a note at block 1, a second
+  at block 81; "left out" = the voice is not run at block 81, its state kept; peak over blocks 82 to 160):
+
+  | voice | second note run on its strike block | left out on its strike block | no second note at all |
+  |---|---|---|---|
+  | PERC TRX-BD | 1.400 | 0.384 | 0.357 |
+  | PERC TRX-SD | 1.316 | 0.160 | 0.160 |
+  | PERC TRX-CY | 0.384 | 0.177 | 0.177 |
+
+  The hit is absent; what plays is the first note's tail.
+- **Where it bites most.** The strike block is where a voice is most likely to be left out: it is expected at
+  its peak x 1.25 there, and chords land their strikes in the same block. So the scenes' "left out per 8
+  blocks" counts are mostly lost notes, not one-block dips. v0.99's 0.44 per 8 blocks (six voices struck every
+  8 blocks) would be about 7 % of notes missing if every one fell on a strike block.
+- **Which voices.** Every PERC machine (its sound is its own decay from the trigger). The Monomachine machines
+  go through the same call; one that free-runs between notes (SID at default knobs: 1.029 in all three columns)
+  only misses its reset, one with its own envelope or triggered state loses the note. Sample voices: the same
+  path (`around(..., struck=STRUCK)`), rarer because their time is reserved first.
+- **This fits the open reports**: voices that "drop" under load (Q-D-10, Q-D-11, the first half of Q-D-17).
+  The v0.91 fade and the v0.94 fade-in smooth a voice left out mid-note; nothing covers the note that never starts.
+- **Asked for (no new run, the rows are in `audit_reserve.py`'s JSON):** in the 400-block chord runs on `main`
+  and v0.99, how many rows with `b % 8 == 1` have a slot's `strikes` at 1 or more at the end of the block (the
+  trigger zeroes the count in `mnm_ages`, so a 1 there is a strike-block skip). That is the lost-note count.
+- **Suggested fix.** Remember the trigger: on the skip path, if this block's trigger bit for the slot is set,
+  set the slot's bit in a new "owed" word; the voice's trigger is the frame's bit OR the owed bit, cleared when
+  the voice runs. The guard's "struck this block" tests (the expectation, `_fade_in`) and the sample reserve
+  must read the same OR, so the late strike is expected at strike cost and keeps its attack. The note then
+  starts one or two blocks late (0.7 to 1.3 ms) instead of never. At the steal the owed bit is dropped, as the
+  note is today. I name no address for the word: pick it against the newest branches.
+- **A gate scene:** per note struck, did its track's buffer rise within 3 blocks. Count "notes that never
+  sounded" beside "left out" and "overruns" in the torture suite.
+- **The sibling firmware:** applies wherever its guard or budget can leave a voice out on its strike block
+  without ending another voice to make room. Its "oldest voice ends, the new note plays" rule is the fuller
+  answer; until that rule covers every case, the same latch is needed there.
+
+### F22. GUARDW reports a window heard this very period as "never heard", and the tool then quits (cosmetic for a unit; it blocks F4's readings). From reading
+
+- **Evidence.** `link.c:380` stamps a window `periods | 1`. The reply (`link.c:3327`, unchanged by `a650147a`)
+  sends `periods - at0`. A window heard in an even period and read before the next period gives
+  P − (P + 1) = 0xFFFFFFFF, the "never" code. The same file already guards this for the wipe stamp
+  (`link.c:3501`, "(int)(periods - smp_blown_at) < 0 ? 0u") and with signed compares at lines 345, 386, 391.
+  `dn2diag.py:113` treats 0xFFFFFFFF in any window as "the DSP has sent no guard words yet" and exits.
+- **How often.** With the link idle each window is refreshed every 5 periods, half of those in an even period,
+  and the SysEx task runs in whatever the audio interrupt leaves of every period: about 1 window read in 10.
+  A sample reads 5 windows, so about 4 samples in 10 quit the tool. `guard 60` (600 samples) should not survive
+  its first second on a unit. If a tester has run it to the end, my reading of the timing is wrong somewhere
+  and I would like to know where.
+- **Fix, firmware (with `stab/gwin`):** `u32 age = periods - at0; if ((int)age < 0) age = 0;`.
+  **Fix, tool, for v0.97 to v1.00 units:** on 0xFFFFFFFF read the window again (up to 3 times, a period apart)
+  before giving up. The tool is host-side, so this can go out without a build.
+- **A check that would have caught it:** in the coupled emulator, GUARDW every period for 10 periods; no age may
+  be 0xFFFFFFFF once a window has been heard.
+- **The sibling firmware:** only if it carries GUARDW.
+
+### F23. A re-latch block costs a strike but is not announced to the reserve (low). From reading
+
+- A re-latch sets the sample voice's trigger itself (`relatch`, `again()`), after the guard has already sized
+  the samples' reserve from the frame's trigger word (`perc_limit`, "triggered this block"). The block is a
+  struck-while-ringing block (the code's own numbers: 32,700 against 16,400 steady), reserved as ringing
+  (last x 1.25, at most 30,000).
+- With v1.01's fix this is at most the 24 blocks after a note, and only while SLCE or the note moves. Four
+  sliced voices under an LFO: about 49,000 cycles of a frame not reserved, inside LIMIT's P/8 margin. Before
+  v1.01 it was every block for as long as the LFO ran, which is a load nobody budgeted.
+- **Suggested:** no code now. One torture scene: SLICE or GRID chord with an LFO on SLCE beside PERC, overruns
+  counted.
+
+### Checked: F17, the cursor's j bound (`438577d8`, v1.00). Passes, by a full sweep
+
+Host model, `dpro.build` in run mode, one call from every cursor: all 3,068 (l, j) with j inside its pass, on
+waves 0 and 31 (6,212 runs with c both ways on a sample): no write outside the bank, and each cursor moves on
+exactly 8 outputs. 192 cursors with j at or past its pass's length (N, N + 1, 2N − 1, 2046, 2047; waves 0, 17,
+31, 32): every one restarts the build, no stray write. `test_dpro_cursor.py` passes here (2 tests).
+One slip in the same commit: the new first lines of `guard.around`'s docstring run into the old text
+("...does that today.VOICE() if it fits"); a newline is missing.
+
+### Checked: F18's gate test (`2e74f95b`). Read, not run here; sound
+
+The test reads the spans' own bytes only, so a word in the padding between spans reports "not loaded": the
+safe direction. Its list of words is kept by hand; a zero-assumed word added later is covered only if someone
+adds it (F21's owed word would be one).
+
+### Checked: the GUARDW interleave fix (`a650147a`). The retry is right; F22 is beside it
+
+The audio interrupt cannot be interrupted by the task, the stamp is written last, and one window recurs no
+sooner than 5 periods, so an unchanged stamp before and after the copy means one frame's words. After 4
+failed tries the reply goes out unmarked; rare enough to leave.
+
+### Checked: Q-D-23's fix (`2bf1c4e9`, v1.01). It explains both halves of the report
+
+Before: each re-latch restarted the 24-block window, so an LFO on SLCE re-struck the note every block it moved
+the value, and the first time the value stood still for 24 blocks (the LFO's turning point, sooner at low
+depth) the window closed and the slice stayed there: "sticks at an extreme and does not come back". After: the
+slice is taken at the note plus 16 ms and then held, so a turn or an LFO afterwards changes the display only.
+That is the report's first half, now the consistent behaviour; the release note should say it is by design.
+Left over: up to 24 re-strikes in a note's first 16 ms while an LFO moves SLCE (F23).
+
+### Seen, not checked
+
+`3922e652`, `2a859dc5` (the F12 scenes in `audit_reserve.py`: heavy tracks, the storm, the DENS sweep). Their
+results are not in the public repo; a REPLY with the left-out, overrun and (F21) lost-note counts would let me
+check them.
+
+### Where the findings stand
+
+Closed: F14 to F19 (F17 and F18 in v1.00, checked above). F20 a note, numbers accepted. F4 waits for unit
+readings, which F22 stands in the way of. New and undecided: F21, F22, F23 (three; the limit is eight).
+
+*(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-6-not-pushed-2026-12-13.md`.)*

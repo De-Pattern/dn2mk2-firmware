@@ -270,3 +270,20 @@ scripts into it untracked.
   land; the GUARDW interleave answer; if the bench is reachable, the 400-block chord run on `main` and `stab/f3`.
 
 *(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-5-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
+
+
+### Pass 6, 2026-12-13 16:49 to 17:05 (scheduled task)
+- No push access and no bench access again (fourth scheduled run). The pass's text is in the project doc
+  `claude/AUDIT-dn2mk2-stability-pass-6-not-pushed-2026-12-13.md`, to be copied into `STABILITY-AUDIT.md`.
+- Read: `main` to `24a79357` (v0.99 merged), `stab/f17` `e16353c7` (v1.00), `stab/gwin` `a650147a`, `stab/qd23`
+  `99ecc6e4` (v1.01), the REPLYs of 2026-12-13 (pass 5, the GUARDW interleave).
+- Ran (host Python only, `stab/qd23`): `dpro.build` from 6,404 cursors (F17's sweep); the PERC voice model with
+  its strike block left out (F21); `test_dpro_cursor.py`.
+- F17's bound, F18's test, the GUARDW retry and Q-D-23's fix reviewed: pass.
+- New: F21 (a voice left out on its strike block never plays the note; measured on the host model for three
+  PERC machines), F22 (GUARDW's age reads "never" for a window heard this period; the tool quits), F23 (a
+  re-latch block is an unannounced strike; low).
+- No long task under way. Next pass: the decisions on F21 to F23; the lost-note count from the chord runs' rows;
+  the F12 scenes' results; if the bench is reachable, F21 in the runner (a chord scene with per-note onsets).
+
+*(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-6-not-pushed-2026-12-13.md`.)*
