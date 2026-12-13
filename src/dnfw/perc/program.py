@@ -186,7 +186,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
     from ..sampler import machines as SMx
     keys = L.md.mnm.scratch + MNM_KEYS_OFF
     costs = L.md.mnm.scratch + MNM_COSTS_OFF
-    p.ld(3, TRIG_WORD)
+    p.ld(3, L.md.mnm.scratch + TRIG_EFF_OFF)   # v1.02 (audit F21): the frame's triggers and the notes owed
     p.lsh(3, 3, -16)                           # the slots' note triggers
     for u in range(16):
         p.iconst(10, 2 * u)
@@ -782,15 +782,15 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     MNP.build(p, L.md.mnm)                     # v0.26: then DENS's and DDRW's Digibank stand-in, 8 words a block
     p.iconst(0, 0)
     p.st(L.C["mcost"], 0)                      # v0.26: no Monomachine voice rendered yet this block
-    mnm_ages(p, L)                             # v0.29: the newest Monomachine voices first
-    from . import guard as G
-    G.entry(p)                                 # v0.27: the frame's length and the time our voices have
     p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
-    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block
-    p.iop(0, 0, "OR", 1)
+    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block: a note to the
+    p.iop(0, 0, "OR", 1)                       # ages (a new note: no strikes, not resting) and to the voice
     p.st(L.md.mnm.scratch + TRIG_EFF_OFF, 0)
     p.iconst(1, 0)
     p.st(L.md.mnm.scratch + OWED_OFF, 1)
+    mnm_ages(p, L)                             # v0.29: the newest Monomachine voices first
+    from . import guard as G
+    G.entry(p)                                 # v0.27: the frame's length and the time our voices have
     from ..sampler import machines as SMx2
     from ..sampler.program import V as SV
     from ..waverider import dsp as DSPx
