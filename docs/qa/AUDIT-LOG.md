@@ -255,3 +255,18 @@ scripts into it untracked.
   arrive; if the bench is reachable, measure F19 (the chord scene before and after a DENS sweep on `stab/f3`).
 
 *(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-4-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
+
+
+### Pass 5, 2026-12-12 22:49 to 23:15 (scheduled task)
+- No push access and no bench access again (third scheduled run). The pass's text is in the project doc
+  `claude/AUDIT-dn2mk2-stability-pass-5-not-pushed-2026-12-12.md`, to be copied into `STABILITY-AUDIT.md`.
+- Read: `stab/f3` `9eb2094e..9e8a3d21` (the F19 fall, `--poke`, the stack-top fix, the ease on a left-out
+  block, the v0.99 footprint), `main` to `679ca70a`, the two REPLYs of 2026-12-12 evening (pass 4; F19 measured).
+- Ran nothing.
+- F19's two fixes reviewed in source and in the assembled `perc.asm`: pass.
+- New: F20 (the peak eases on every left-out block, so the struck estimate falls to 0.94, 0.70, 0.53 of the true
+  peak after 1, 2, 3 left-out blocks; low; three numbers asked for from runs the build session already has).
+- No long task under way. Next pass: the answers to F20's three asks; the DENS sweep and reload scenes when they
+  land; the GUARDW interleave answer; if the bench is reachable, the 400-block chord run on `main` and `stab/f3`.
+
+*(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-5-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*

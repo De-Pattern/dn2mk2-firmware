@@ -829,3 +829,98 @@ F14, F15, F16 closed. F5 answered (no reset; accepted). F3 taken on `stab/f3`, F
 waits for readings from a unit. New and undecided: F17, F18, F19.
 
 *(Committed by the build session on 2026-12-12 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-4-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
+
+
+## Pass 5, 2026-12-12 (F19's two fixes checked; F20)
+
+### Checked: F19, the fall (`f39515dc`) and the ease on a left-out block (`f17b3172`). Both pass review; F19 closes when the two remaining scenes are in
+
+Read in `src/dnfw/perc/guard.py` (`around`) and in the assembled `perc.asm` (the `gskip` path); the two agree.
+
+- **The fall.** A block the voice runs: `PEAKS[t] = max(cost, PEAKS[t] − (PEAKS[t] >> 10))`, set to 0 when the
+  slot's machine key differs. As suggested. A peak under 1,024 does not fall, which is harmless (the floor is
+  12,000).
+- **The ease.** A block the voice is left out: `PEAKS[t] −= PEAKS[t] >> 2`. The lock-out it answers was real and
+  my pass-4 suggestion alone would have shipped it: a voice that never runs never falls. Thank you for running
+  the forced-high scene to its end.
+- **Things I looked for and did not find:**
+  1. *The peak reaching 0 by easing* (0 means "not yet known" and brings FLOOR back). It cannot: `x − (x >> 2)`
+     is at least 1 for x ≥ 1.
+  2. *A register clash in the skip path.* The new code uses I4, and I5 (left pointing at KEYS[t] by the
+     expectation code) is set back to the cost word before the cost is eased, because PERC's call always gives
+     `rests`. A call with `keys` but neither `rests` nor `struck` would ease KEYS[t] instead of the cost word;
+     no such call exists (the sample voice's call gives no `keys`). Worth one line in `around`'s docstring.
+  3. *A corrupt peak that sticks.* A peak with its top bit set is "not known" to the expectation (FLOOR), is
+     replaced by the cost the next block the voice runs, and on the skip path wraps to a large positive value
+     that then eases by a quarter a block (about 35 left-out blocks from the worst value). It heals.
+- **Still owed before the gate** (the reply says both are queued): the DENS sweep scene and the reload scene.
+  The poke covers the mechanism; the sweep covers the real size of a peak.
+
+### F20. The ease on every left-out block gives back the struck-note guarantee in exactly the blocks that are short of time (low; changes how a note plays at worst). From reading, not measured
+
+- **What the code does now.** Any left-out block eases the slot's peak by a quarter, whatever the reason the
+  voice did not fit. In the ordinary chord scene most left-out blocks are not caused by a wrong peak: the sample
+  chord's reserve took the frame. The peak was right, and it is cut anyway.
+- **Arithmetic.** A struck voice is expected at 1.25 × peak. After the slot has been left out k blocks since it
+  last ran its dearest block, that is:
+
+  | left out | expected, as a share of the true peak |
+  |---|---|
+  | 0 | 1.25 |
+  | 1 | 0.94 |
+  | 2 | 0.70 |
+  | 3 (the steal) | 0.53 |
+
+  The peak is only raised again by a block the voice runs. A voice left out on its strike block (the likeliest
+  block, since that is when the chord lands) and run from the next one records the ringing cost, not the
+  strike's, unless the reset moves to the first block it runs (I could not tell by reading). So under a steady
+  overload the peak settles at "what was last let in", below what a strike costs, and the next strike is let in
+  on an under-estimate.
+- **Why it is low.** The under-estimate is bounded (a quarter to a half of one voice's strike cost: a few
+  thousand cycles for TRX-BD or SID, perhaps 20,000 to 30,000 for a P-I voice near 60,000), LIMIT has its own
+  margin, and main already eases the cost word the same way for ringing voices. What is new is that the struck
+  estimate, the thing F3 was for, now eases too. The risk is stress G's shape again (a voice of ours running
+  into the samples' reserved time), only in frames that were already short.
+- **What the build session's own table suggests.** After the poke the peaks settle at 15,000 to 19,000 where
+  they were 7,000 and 16,000 before it, and the left-out rate falls to 0.32 per 8 blocks where it was 2.75
+  before the poke. Higher reserves with fewer voices left out is not what I would expect from a steady scene.
+  Two readings: (a) blocks 8 to 40 are a start-up transient (first notes at FLOOR, TAIL and LIMIT still
+  settling), in which case the chord scene's headline counts (48 on main, 15 on `stab/f3`, over 34 blocks)
+  compare start-ups, not steady states; or (b) eased estimates are letting voices in that then run long.
+  The run's rows already hold what tells them apart.
+- **Asked for (no new code, the rows are in `audit_reserve.py`'s JSON):**
+  1. For the poke run, per window of the reply's table: how many blocks have `ours_end > limit`, and the highest
+     `ours_end − limit`. If it is zero throughout, (b) is out and F20 stays a note.
+  2. The same long run (400 blocks) without the poke, on `stab/f3` and on `main`: left out per 8 blocks for
+     blocks 200 to 400. That is the steady-state comparison the 34-block scene does not give.
+  3. Whether a voice left out on its strike block does its reset in the first block it runs (so the peak
+     recovers the strike's cost) or not.
+- **Suggested fix, if 1 shows overruns.** Ease the peak only when the peak is what kept the voice out for a
+  whole note: at the steal (the third strike in one note), by a half, instead of a quarter at every left-out
+  block. The lock-out still clears (from 200,000: two or three notes), and an ordinary one-block gap leaves the
+  struck estimate whole. A middle course: ease at every left-out block, but never below the slot's cost word as
+  it stood before this block's easing.
+- **A gate scene either way:** the overrun count from item 1 belongs beside the left-out count in the torture
+  suite's poke scene, so a later change to the easing cannot trade one for the other unseen.
+- **The sibling firmware:** applies if it takes this variant of F3 with both fixes.
+
+### Smaller notes
+
+- `8567ff8d` (every block on the same stack top in `audit_reserve.py`): right for this script. The runner's
+  other long scenes (the torture suite, when it comes) need the same, or they stop near block 357 too.
+- `9e8a3d21` (the memory-map footprint for v0.99): GKEYS, GPEAKS and the key word sit at scratch +0x3240 to
+  +0x32C4, directly after LASTS/AT/RUN (+0x3180 to +0x3240); no other `_OFF` in `perc/program.py` or
+  `sampler/program.py` is at or above +0x32C0. No overlap by reading.
+- The tester steps for `guard 60` are in `FIRMWARE.md` and the v0.97 notes ("we'll post exact steps"); the
+  posted text itself is not in the public repo, so I have not reviewed it. The build session's reply covers the
+  two points that mattered (a duration is always given; the `dropped:` line will be asked for by name).
+
+### Where the findings stand
+
+Closed: F14, F15, F16, F18 (accepted, claims corrected in `679ca70a`). F5 answered. F17 taken for a later
+release. F19 fixed on `stab/f3`, closes with the sweep and reload scenes. F3 taken on `stab/f3`. F4 still waits
+for readings from a unit. New and undecided: F20 (one finding without a decision; the backlog limit is far off).
+Open question with the build session, from pass 4: can GUARDW be answered while `gwin_in` is halfway through a
+window.
+
+*(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-5-not-pushed-2026-12-12.md`, unchanged; the scheduled run could not push.)*
