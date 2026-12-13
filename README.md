@@ -34,7 +34,8 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
-| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense, as power-on memory can leave it, instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
+| v0.99 | 2026-12-13 | **Chords** (fewer PERC/Monomachine voices left out beside sample chords: each voice planned at what its machine has cost in that slot, each sample voice at what it costs; a slot's peak falls back by itself; every machine-page setting at its MIDI extremes checked in every gate) | `builds/v0.99-CHORDS/` | yes |
+| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense (hardening: the DSP load zeroes it at power-on, so this guards against damage while running), instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
 | v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
 | v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
 | v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
@@ -139,6 +140,43 @@ Every flash, every version:
 
 ---
 
+## v0.99 — CHORDS (the guard plans each voice at its own cost)
+
+`DN2mod_v0.99_CHORDS_OS1.11.syx` (on `builds` under `v0.99-CHORDS/`)
+sha256 `e816672c04a88b568a11f0839284baf79e65b11ceeb67cc34b524aa3696fec8d`
+Gate: CLEARED TO FLASH, 2026-12-13 on the laptop runner (run 49051700341, every step). New SHARC part:
+`slotedge` (every slot 25..64 of our machines' page at 0, 0x7F00, 0x8000 and 0xFFFF, as MIDI CCs/NRPNs can leave
+it, for every Machinedrum and Monomachine machine: finite, under 8.0, clean after the defaults, and every word past
+a slot's top plays exactly as the top; its control, PERC's parameter clamp removed, fails the last check). The DSP
+memory check's footprint adds the guard's new per-slot words and the drum tables' reads now that more voices play.
+Source: commit `9e8a3d21` (branch `stab/f3`).
+
+**What changes** (v0.98 underneath):
+- **The frame guard's expectations** (stability audit F3, F19). A PERC or Monomachine voice is expected at the most
+  its machine has cost in that slot x 1.25 (or its last block x 1.5, at least 12,000; FLOOR while the slot's peak
+  is unknown or a note brings another machine), not a flat 60,000. A sample voice reserves its last cost x 1.25
+  while ringing (at most SMP_FLOOR) and x 2.125 on its strike block (at least SMP_FLOOR). The slot's peak falls by
+  1/1024 a block the voice runs and by a quarter a block it is left out, so a costly moment (a knob swept and back,
+  one slow block, a reload) doesn't hold the reserve up.
+- In the emulator's chord scene (ONESHOT chords beside PERC and Monomachine voices), voices left out per 8 blocks
+  over blocks 200 to 400: 0.44, against 7.92 on v0.98. Sample voices are still never left out for PERC (stress G).
+  Every slot's peak forced to 200,000: back to normal in about 16 blocks, nothing past the guard's limit.
+
+**Tests**
+1. A busy pattern with ONESHOT chords beside PERC (hats) and a Monomachine track: fewer dropouts and clicks than
+   v0.98.
+2. A costly knob on a PERC or DPRO-DENS track swept to its end and back while a busy pattern plays: it settles back
+   within about a second.
+3. FM Tone, FM Drum, WaveTone, Swarmer, PERC, the Monomachine machines, a sample track and a MIDI track play as
+   before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware, including the unit's slower stock state (the strict kit limits wait for unit readings).
+
+**Known issues**
+- Very heavy kits can still drop voices; strict DSP limits come with unit readings.
+- Everything listed for v0.98.
+
 ## v0.98 — CURSOR (the DIGIPRO build's place checked)
 
 `DN2mod_v0.98_CURSOR_OS1.11.syx` (on `builds` under `v0.98-CURSOR/`)
@@ -151,7 +189,9 @@ Source: commit `165147fa` (branch `stab/f15`).
 
 **What changes** (v0.97 underneath):
 - The DIGIPRO machines build their wavetable bank in the background after power-on and keep their place (wave,
-  pass, sample, copy flag) in DSP scratch that nothing clears at load. A place outside wave 0..32, pass 0..9,
+  pass, sample, copy flag) in DSP scratch. **Correction (audit F18, 2026-12-12):** the DSP load writes that
+  scratch as zeros at every power-on, so on a unit the place starts clean and earlier versions did not write
+  outside the table at power-on; this release guards against a place damaged while running. A place outside wave 0..32, pass 0..9,
   sample 0..2047 or a copy flag other than 0/1 now restarts the build from the beginning, the DPRO tables' copy
   included; the machines play only at exactly "done" (wave 32). Found by the stability audit (F15).
 
