@@ -1115,3 +1115,54 @@ def test_v044_a_bounce_take_plays_from_the_buffer_directory_for_its_steps_at_the
     # (the first block fades the note before out, as the DT2's retrigger does)
     assert all(x == 0.0 for x in play(120, SM.BUF_SAMP0 + SM.BUF_HALVES)[0][32:])      # past the halves
     assert all(x == 0.0 for x in play(120, SM.BUF_SAMP0 + 5)[0][32:])                  # never recorded
+
+
+def _pv_entry(h, page, slot, base, frames, fmt=1):
+    import struct
+    at = h.L.pool + page + 8 + 16 * slot
+    h.mem.put(at, base)
+    h.mem.put(at + 4, frames)
+    h.mem.put(at + 8, struct.unpack("<I", struct.pack("<f", 1.0))[0])
+    h.mem.put(at + 12, fmt)
+
+
+def test_v104_preview_reads_the_slots_own_bank_and_checks_its_entry():
+    # Q-D-28 / audit F26: a slot of bank B..D (bank x 128 + slot) previewed bank A's slot 127,
+    # and the entry went to the mixer unchecked. Now its own bank's page, magic checked, and
+    # entry_check: a bad entry previews nothing
+    C = None
+    good = SM.DATA_OFFSET + 0x10000
+    pageB = SM.BANK_AREA
+    # bank B, slot 3: plays its own frames
+    h = SL.Harness(0)
+    h.defaults()
+    C = h.L.C
+    h.mem.put(h.L.pool + pageB, SM.BANK_MAGIC)
+    _pv_entry(h, pageB, 3, h.L.pool + good, 4800)
+    _pv_entry(h, 0, 127, h.L.pool + good + 0x40000, 999)          # bank A's 127: must not be read
+    h.link(SM.CMD_PREVIEW, 128 + 3, 0, 4800)
+    h.recorder()
+    assert h.mem.get(C["pvl0"]) == h.L.pool + good
+    assert h.mem.get(C["pvln"]) & 0xFFFF == 4800 // 2
+    # bank B with no page (no magic): nothing
+    h = SL.Harness(0)
+    h.defaults()
+    _pv_entry(h, pageB, 3, h.L.pool + good, 4800)
+    h.link(SM.CMD_PREVIEW, 128 + 3, 0, 4800)
+    h.recorder()
+    assert h.mem.get(C["pvln"]) & 0xFFFF == 0
+    # bank A, a garbage entry (its frames' address outside the pool, or past its end): nothing
+    for base, frames in ((0x1234, 4800), (h.L.pool + SM.POOL_BYTES - 100, 4800), (h.L.pool + good, 0x7FFFFFFF)):
+        h = SL.Harness(0)
+        h.defaults()
+        _pv_entry(h, 0, 5, base, frames)
+        h.link(SM.CMD_PREVIEW, 5, 0, 4800)
+        h.recorder()
+        assert h.mem.get(C["pvln"]) & 0xFFFF == 0, (hex(base), frames)
+    # bank A, a good entry: as before
+    h = SL.Harness(0)
+    h.defaults()
+    _pv_entry(h, 0, 5, h.L.pool + good, 4800)
+    h.link(SM.CMD_PREVIEW, 5, 0, 4800)
+    h.recorder()
+    assert h.mem.get(C["pvl0"]) == h.L.pool + good and h.mem.get(C["pvln"]) & 0xFFFF == 2400

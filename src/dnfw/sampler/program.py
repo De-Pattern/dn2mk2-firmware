@@ -2197,17 +2197,58 @@ def recorder(p: Prog, L: Layout) -> None:
             p.ld(5, cmd + 8)
 
             def of_slot():
+                # v1.04 (Q-D-28, audit F26): the ColdFire sends a slot of any bank (bank x 128 + slot:
+                # fb_preview, the slice editor). v0.65..v1.03 clamped it to 127 and read bank A's
+                # page, so banks B..D previewed bank A's slot 127, and the entry went to the mixer
+                # unchecked. Now the slot's own bank page (its magic checked, as bank_count does)
+                # and entry_check: a stale, half-written or garbage entry previews nothing instead
+                # of reading DDR at an arbitrary address
                 p.iconst(12, 0)
                 p.iop(5, 5, "MAX", 12)
-                p.iconst(12, SM.POOL_SLOTS - 1)
+                p.iconst(12, 4 * SM.POOL_SLOTS - 1)
                 p.iop(5, 5, "MIN", 12)
+                p.lsh(4, 5, -7)               # the bank, 0..3
+                p.iconst(12, SM.POOL_SLOTS - 1)
+                p.iop(5, 5, "AND", 12)        # the slot in it
                 p.lsh(5, 5, 4)
-                p.iconst(13, L.pool + 8)
+                p.iconst(12, 0)
+                p.st(C["tmp"], 12)            # the page's offset into the pool: 0, bank A's
+
+                def other_bank():
+                    p.iconst(12, -1)
+                    p.iop(4, 12, "+", 4)
+                    p.lsh(4, 4, 17)           # x 128 KB (SM.BANK_PAGE)
+                    p.iconst(12, SM.BANK_AREA)
+                    p.iop(4, 12, "+", 4)
+                    p.st(C["tmp"], 4)
+                p.ifz(4, "NE", other_bank)
+                p.ld(4, C["tmp"])
+                p.iconst(13, L.pool)
+                p.iop(13, 13, "+", 4)
+                p.seti(1, 13)
+                p.ldi(12, 0, 1)               # the page's first word: banks B..D, their magic
+                p.iconst(4, SM.BANK_MAGIC)
+                p.iop(12, 12, "-", 4)
+                p.st(C["pvpos"], 12)          # (pvpos as scratch: it is set to 0 below)
                 p.iop(5, 13, "+", 5)
+                p.iconst(12, 8)
+                p.iop(5, 12, "+", 5)          # the entry: pool + page + 8 + 16 x slot
                 p.seti(1, 5)
-                p.ldi(6, 0, 1)                # the frames' address
-                p.ldi(7, 1, 1)                # their count
                 p.ldi(12, 2, 1)               # v0.85: its rate (rate / 48000, a float, as ONESHOT reads it)
+                p.st(C["pvstep"], 12)
+                p.ldi(8, 3, 1)                # its format word
+                p.ldi(6, 1, 1)                # its frames
+                p.ldi(5, 0, 1)                # their address
+                p.ld(4, C["tmp"])
+
+                def other_magic():
+                    p.ld(12, C["pvpos"])
+                    p.ifz(12, "NE", lambda: p.iconst(6, 0))   # no page: no frames (entry_check: bad)
+                p.ifz(4, "NE", other_magic)
+                entry_check(p, L)             # bad: base, frames and format all 0
+                p.ipass(7, 6)                 # their count (0 when the entry is not trusted)
+                p.ipass(6, 5)                 # their address
+                p.ld(12, C["pvstep"])
                 p.iconst(13, 16)
                 p.fix_by(12, 12, 13)          # 16.16
                 p.st(C["pvstep"], 12)
