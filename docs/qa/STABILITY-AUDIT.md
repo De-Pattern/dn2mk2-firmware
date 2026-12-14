@@ -1045,3 +1045,115 @@ Closed: F14 to F19 (F17 and F18 in v1.00, checked above). F20 a note, numbers ac
 readings, which F22 stands in the way of. New and undecided: F21, F22, F23 (three; the limit is eight).
 
 *(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-6-not-pushed-2026-12-13.md`.)*
+
+
+## Pass 7, 2026-12-13 (F21's and F22's fixes checked on `stab/f21`; PERFORM off read; F24, F25)
+
+### Checked: F21, the owed note (`2e0d50ef`, `53b10184`, objects `eccaa56f`, model `27efc7f9`). Passes; two things follow from it (F24, F25)
+
+- **Read, source and assembled listing agree.** `perc.asm` 543 to 549: `TRIG_EFF = frame word | OWED`, `OWED = 0`,
+  then the ages read `TRIG_EFF`. Line 4360: the voice's trigger is `TRIG_EFF`. Lines 33353 to 33359: the skip
+  path sets `OWED`'s bit 16 + t when `TRIG_EFF` has it. The one read of the frame's word left in PERC (line
+  3975) is the samples' reserve and the STRUCK clear, as the reply says.
+- **Measured (host model, the voice in run mode, a note at block 1 and a second at block 81; peak after it):**
+
+  | voice | on time | frame word set, `TRIG_EFF` clear | owed 1 block | owed 3 blocks | no second note |
+  |---|---|---|---|---|---|
+  | TRX-BD | 1.400 | 0.357 | 1.400 | 1.400 | 0.357 |
+  | TRX-SD | 1.316 | 0.160 | 1.290 | 1.309 | 0.160 |
+  | TRX-CY | 0.384 | 0.177 | 0.386 | 0.390 | 0.177 |
+
+  The voice reads `TRIG_EFF` alone, and a note owed one or three blocks plays at its full level. The "on time"
+  and "no second note" columns equal pass 6's.
+- **No double note, no stray bit, by reading.** `OWED` is cleared at every entry and set again only by a skip of
+  a slot that is ours this block, so a slot that leaves PERC drops its bit that block. A frame trigger and an
+  owed one in the same block are one trigger. An owed slot is age 0 in the order, so it is tried first.
+- **The words.** `0x200a72d0` and `0x200a72d4` are inside the zero-loaded Monomachine scratch, and no branch
+  uses them for anything else (searched every remote branch). `docs/memmap-footprint.json` was last recorded
+  for v0.99: PERC's span there ends at `0x200a72c4`, so v1.02's memory-map step should report these two words
+  as new memory until the footprint is recorded again. That is the step working, not a fault.
+- **The lost-note counter** (`a66e8b5a`): the logic is right (strikes ≥ 1 at the end of the strike block is a
+  strike-block skip; lost only if still owed at the next strike or the run's end). It reads the mechanism's own
+  word, so it cannot see a voice that ran and stayed silent. A second count from the audio (the slot's block
+  peak rising within N blocks of the strike) would be independent of `OWED`.
+- **Left as it was, by the build session's decision: sample voices.** A sample voice left out on its strike
+  block still loses the note (`sampler/program.py:207` reads the frame's word; its `around` call has no
+  `owed`). See F25's second ask.
+
+### F24. An owed note has no age limit: after a long shut-out every held note strikes at once (changes how notes play; a load spike at the worst moment). From reading
+
+- **What the code does.** An owed trigger zeroes the slot's strike count in the ages every block
+  (`mnm_ages`, `struck()`), so the count never reaches the steal (3), and the skip path sets the bit again each
+  block. Nothing counts how long a note has been owed. It is kept for as long as the voice does not fit.
+- **When a voice does not fit for long.** The test is time so far + expectation against `LIMIT_PERC`.
+  `LIMIT_PERC` can fall to a quarter of `LIMIT` (the samples' reserve, capped at 3/4), and `LIMIT` itself to
+  P/4. The expectation eases by a quarter per skip, except a note that brings another machine: that one stays
+  at FLOOR (60,000) and does not ease. So with many sample voices ringing and a long stock tail, a PERC note
+  can stay owed for as long as the samples ring: tens or hundreds of blocks.
+- **Then.** When the load lifts, every owed slot is age 0 and struck in the same block: up to 16 strikes that
+  were never played together, each at its costliest block, and each sounding a note whose time has passed (a
+  hit 50 ms or half a second late is worse than a missing one; the stock amp envelope may also have closed, so
+  the strike is paid for and not heard).
+- **Evidence so far.** The build session's storm and chord rows show at most 3 blocks late, so those scenes do
+  not reach this. Its `--entry-extra 204000` scene ("every voice out forever") is exactly the shut-out: on
+  `stab/f21` those rows should show `owed` set from the first note to the run's end.
+- **Asked for:** one scene, shut out for N blocks then released (the extra removed at a block, or the sample
+  tracks stopped): how many notes strike in the release block, how late, and that block's load.
+- **Suggested fix.** Give an owed note a short life, about 8 blocks (5.3 ms): after that the bit is dropped and
+  the slot is stolen as before v1.02. The strike counter can carry it if the ages zero it on the frame's bit
+  only (not on an owed one) and the steal for an owed slot waits for that count; or a per-slot count beside
+  `OWED`. I name no address: pick it against the newest branches.
+- **The sibling firmware:** applies if it takes F21's latch.
+
+### F25. An owed strike is admitted on an eased expectation, so the time it overshoots comes out of the voices behind it (low until measured). From reading
+
+- Each skip eases the slot's cost and its peak by a quarter (F19's fix, F20's numbers: 0.94, 0.70, 0.53 of the
+  true peak x 1.25 after 1, 2, 3 skips). Before v1.02 the block after a skipped strike was a cheap one (the
+  note was gone), so the eased figure was safe. Now that block is the strike itself, the voice's costliest, and
+  the reply's rows say most owed notes wait 2 blocks: they are admitted expecting about 0.70 of what they cost.
+- An owed slot is first in the order, so the shortfall lands on the PERC voices after it and, past
+  `LIMIT_PERC`, on the samples' reserved time. A sample voice pushed out on its strike block loses its note
+  (not owed), and if its last note still rings, that one plays on under the new note's envelope.
+- **Evidence so far:** 0 overruns and the same peak (0.958, the start-up block) in both of the reply's scenes.
+  That bounds the frame, not who was left out.
+- **Asked for, from rows the build session has (storm and chord, v1.01 against `stab/f21`):**
+  1. the highest load after block 0, and the highest `ours_end` against `limit` on blocks where an owed note ran;
+  2. for the four ONESHOT tracks: how many strike blocks have the track's bit in `skipmask` (a lost sample note).
+- **Suggested, only if the numbers show it:** on a skip whose trigger bit is set, ease the cost but not the
+  peak (the peak is what a strike costs, and the strike is still to come). F19's stuck-high peak then recovers
+  through F24's limit: the note is dropped, the next skip is not a strike, and the peak eases.
+- **The sibling firmware:** with F24.
+
+### Checked: F22 (`e935788c` on `main`, `b0e3d483` on `stab/f21`). Both pass
+
+- Firmware: a negative age reads 0, the same form as the wipe stamp's. "Never" stays 0xFFFFFFFF only when the
+  stamp is 0.
+- Tool: up to 8 reads on 0xFFFFFFFF; each read is longer than a period, so one more read is enough in
+  practice. `stab/f21`'s copy of `tools/dn2diag.py` is the older one (the branch was cut before `e935788c`); a
+  test merge of `main` and `stab/f21` is clean and keeps the retry. Only a package made from the branch
+  before the merge would carry the old tool.
+
+### Read: PERFORM switched off (`a7f8f796`, `b13be370`, `3763ec83`). Sound; two notes
+
+- With `PF_ON` 0 nothing sets `pf_ui` (every setter is past `pf_pop`'s early return), nothing is drawn, and
+  `pf_publish` publishes an empty table, so the interrupt's path stays idle. Whichever of the two (the page or
+  the offsets) raised the reported EXCEPTION, neither runs now.
+- Note 1: `pf_poll` still writes a project's macro record in the cases it did before (a project saved to
+  another slot while macros are set; NEW over a slot that holds a record). No new write; a tester who never
+  used PERFORM gets none.
+- Note 2: a project saved with a macro left turned now sounds as with that macro at zero. The release note
+  should say so, and that the record is kept.
+
+### Answers to the reply's two remarks
+
+- Block 0 admitted at 0.6 P before TAIL is known: agreed for the budget design. On a unit the first block
+  after the DSP loads has no note, so this is a runner matter today.
+- `--entry-extra` double-counting: agreed, the 33 % figure waits for unit readings (F4), which F22's fixes
+  now allow.
+
+### Where the findings stand
+
+Closed: F14 to F19, F21 and F22 (in v1.02, checked above). F20 and F23 notes. F4 waits for unit readings. New
+and undecided: F24, F25 (two; the limit is eight).
+
+*(Committed by the build session on 2026-12-14 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-7-not-pushed-2026-12-13.md`.)*

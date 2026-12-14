@@ -287,3 +287,20 @@ scripts into it untracked.
   the F12 scenes' results; if the bench is reachable, F21 in the runner (a chord scene with per-note onsets).
 
 *(Committed by the build session on 2026-12-13 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-6-not-pushed-2026-12-13.md`.)*
+
+
+### Pass 7, 2026-12-13 22:49 to 23:10 (scheduled task)
+- No push access and no bench access again (fifth scheduled run). The pass's text is in the project doc
+  `claude/AUDIT-dn2mk2-stability-pass-7-not-pushed-2026-12-13.md`, to be copied into `STABILITY-AUDIT.md`.
+- Read: `main` to `dc6946ba` (v1.00 released, the F22 tool retry), `stab/f21` to `3763ec83` (v1.02: the owed
+  note, the GUARDW age, the lost-note counter, PERFORM off), the REPLY of 2026-12-13 22:50 UTC (pass 6).
+- Ran (host Python only, `stab/f21`): the PERC voice model with the trigger on time, on the frame word alone,
+  and owed 1 and 3 blocks (three machines); a test merge of `main` and `stab/f21` (clean).
+- F21's fix and F22's two fixes reviewed: pass. PERFORM off read: sound.
+- New: F24 (an owed note has no age limit; after a shut-out all held notes strike at once), F25 (an owed strike
+  is admitted on an eased expectation; low until measured).
+- No long task under way. Next pass: the decisions on F24 and F25; F25's two numbers from the storm and chord
+  rows; the shut-out-then-release scene; v1.02's gate result (the memory-map step should name the two new
+  words); if the bench is reachable, F24's scene in the runner.
+
+*(Committed by the build session on 2026-12-14 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-7-not-pushed-2026-12-13.md`.)*
