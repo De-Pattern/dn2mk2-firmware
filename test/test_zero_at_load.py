@@ -26,7 +26,8 @@ def _words() -> dict[str, int]:
     for name, lo, hi in (("RESTS", PP.RESTS_OFF, PP.STRIKES_OFF), ("STRIKES", PP.STRIKES_OFF, PP.LASTS_OFF),
                          ("LASTS/AT/RUN", PP.LASTS_OFF, PP.GKEYS_OFF), ("GKEYS", PP.GKEYS_OFF, PP.GPEAKS_OFF),
                          ("GPEAKS", PP.GPEAKS_OFF, PP.GKEY_NOW_OFF), ("GKEY_NOW", PP.GKEY_NOW_OFF, PP.GKEY_NOW_OFF + 4),
-                         ("TRIG_EFF/OWED", PP.TRIG_EFF_OFF, PP.OWED_OFF + 4)):   # v1.02 (audit F21)
+                         ("TRIG_EFF/OWED", PP.TRIG_EFF_OFF, PP.OWED_OFF + 4),
+                         ("OWED_AGES", PP.OWED_AGES_OFF, PP.OWED_AGES_OFF + 64)):   # v1.03 (audit F24)   # v1.02 (audit F21)
         for a in range(lo, hi, 4):
             w[f"{name}+{a - lo:#x}"] = dsp.MNM_SCRATCH_L2 + a
     for k in range(0x500 // 4):                                         # the fast link's scratch and packet

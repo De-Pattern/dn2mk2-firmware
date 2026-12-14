@@ -331,12 +331,14 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
     p.st(LIMIT_PERC, 8)
 
 
+OWED_LIFE = 8    # v1.03 (audit F24): blocks an owed note may wait (5 ms), then it is dropped as before v1.02
+
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
-           owed: int | None = None) -> None:
+           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None) -> None:
     """
     v1.02 (audit F21): OWED given (with TRIG, the block's effective trigger word), a voice left out on a block
     its trigger is set keeps the note owed: OWED's bit 16 + t is set, and the next block's TRIG has it again
@@ -460,6 +462,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.comment("no time left in this frame: the voice is silent this block (its state kept),")
     p.comment("and its expected cost eased by a quarter, so it is tried again")
     if owed is not None and trig is not None:
+        assert owed_ages is not None and frame_trig is not None
         p.comment("v1.02 (audit F21): a note struck this block and left out is owed to the next")
         p.ld(9, t_word)
         p.iconst(10, 1 << 16)
@@ -470,9 +473,35 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.iop(11, 8, "AND", 10)
 
         def owe():
-            p.ld(8, owed)
-            p.iop(8, 8, "OR", 10)
-            p.st(owed, 8)
+            # v1.03 (audit F24): an owed note lives OWED_LIFE blocks after its own, then is dropped as before
+            # v1.02 (its age, per slot, at OWED_AGES: 1 on the frame's own trigger, one more each block owed)
+            p.iconst(9, owed_ages)
+            p.ld(8, t_word)
+            p.lsh(8, 8, 2)
+            p.iop(9, 9, "+", 8)
+            p.seti(4, 9)
+            p.ldi(9, 0, 4)                       # the slot's age so far
+            p.iconst(8, 1)
+            p.iop(9, 9, "+", 8)                  # one block more
+            p.ld(8, frame_trig)
+            p.iop(8, 8, "AND", 10)
+
+            def fresh():
+                p.iconst(9, 1)                   # the frame's own trigger: a new note, age 1
+            p.ifz(8, "NE", fresh)
+            p.iconst(8, OWED_LIFE + 1)
+            p.iop(8, 9, "-", 8)
+
+            def keep():
+                p.sti(0, 4, 9)
+                p.ld(8, owed)
+                p.iop(8, 8, "OR", 10)
+                p.st(owed, 8)
+
+            def drop():
+                p.iconst(9, 0)
+                p.sti(0, 4, 9)
+            p.ifz(8, "LT", keep, drop)
         p.ifz(11, "NE", owe)
     if keys is not None:
         # v0.99 (audit F19, measured 2026-12-12): the slot's peak eases by a quarter too. A voice left out does

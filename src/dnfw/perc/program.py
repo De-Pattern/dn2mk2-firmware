@@ -82,6 +82,7 @@ STRIKES_OFF = 0x3140
 STEAL_STRIKES = 3
 GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
 #                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
+OWED_AGES_OFF = 0x32E0                       # v1.03 (audit F24): each slot's owed note's age (16 words, ..+0x3320)
 TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
 #                                              the notes left out on their strike block (bit 16 + t), owed to the next
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
@@ -845,6 +846,7 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
              lasts=L.md.mnm.scratch + LASTS_OFF,                                    # v0.91: a left-out block fades
              trig=L.md.mnm.scratch + TRIG_EFF_OFF,                                  # v0.94: and fades back in
              owed=L.md.mnm.scratch + OWED_OFF,                                      # v1.02 (audit F21): a note left out is owed
+             owed_ages=L.md.mnm.scratch + OWED_AGES_OFF, frame_trig=TRIG_WORD,      # v1.03 (audit F24): for OWED_LIFE blocks
              idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
              keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
              key_word=L.md.mnm.scratch + GKEY_NOW_OFF)
