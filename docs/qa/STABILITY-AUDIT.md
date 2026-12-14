@@ -1157,3 +1157,177 @@ Closed: F14 to F19, F21 and F22 (in v1.02, checked above). F20 and F23 notes. F4
 and undecided: F24, F25 (two; the limit is eight).
 
 *(Committed by the build session on 2026-12-14 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-7-not-pushed-2026-12-13.md`.)*
+
+
+## Pass 8, 2026-12-14 (F24's fix checked and measured on `stab/f24`; F25's decision taken in; F26 from Q-D-28; F27 measured)
+
+This pass had push access and the bench (the first scheduled pass that did). Runs: the SHARC runner on `stab/f24`
+`decfc194`, `scripts/audit_reserve.py` with a small patch (`docs/qa/data/audit_reserve-pass8.patch`: `--release BLOCK`
+stops `--entry-extra` at that block; each row also records every slot's `COST_PERC` word and `OWED_AGES`). Rows:
+`docs/qa/data/owed-release-2026-12-14.txt` and `docs/qa/data/first-note-peak-2026-12-14.txt`.
+
+### Checked: F24, the owed note's life (`dd5ab588`, objects `aef19a97` and `bd3fb7e6`, footprint `decfc194`). Passes, read and measured; one gap in the tests
+
+- **Read, source and listing agree** (`perc.asm` 33349 to 33385 on `stab/f24`). When the slot's bit is in `TRIG_EFF`,
+  its age is `OWED_AGES[t] + 1`, or 1 when the frame's own word (`0x25c4ac`) has the bit. An age of 8 or less is
+  stored and the `OWED` bit set; past 8 the age is zeroed and no bit set. A note plays at most 8 blocks (5.3 ms)
+  after its strike block, and a new note restarts the count.
+- **No stale age.** The "one more" branch runs only when the bit came from `OWED`, and only `keep` sets that bit,
+  after writing the age, the block before. An age left behind (the note played, the slot stolen or no longer
+  PERC's) is overwritten with 1 by the next note's first skip. The rows show it: the ages stay at 7 after the
+  release block, and the next note starts at 1.
+- **Registers.** I4 is already the skip path's scratch index (the peak's ease, the strike count); I5, the cost word
+  read at the path's end, is untouched; R10, the slot's bit, is intact into `keep`.
+- **The words.** `0x200a72e0..0x200a7320` lies inside the zero-loaded Monomachine scratch (`0x200A4000`, 16 KB). No
+  other remote branch names the address or the offset (searched `src/`, `scripts/` and `test/` on every branch).
+  `test_zero_at_load` covers the 16 words, and the footprint takes the span.
+- **After the drop** the trigger no longer zeroes the strike count, so the slot is stolen at its third left-out
+  block, as before v1.02.
+- **Measured: the release scene I asked for** (heavy tracks, chord every 8 blocks, 120,000 cycles added until the
+  release block, none from it; every PERC/MNM voice left out from block 1 until then):
+
+  | release at | notes owed | release block: load, `ours_end`, left out | next block: load, `ours_end − LIMIT_PERC` |
+  |---|---|---|---|
+  | block 10 | 6, 1 block late | 0.649, 74,052, none | 0.822, +11,794 |
+  | block 16 | 6, 7 blocks late | 0.644, 71,340, none | 0.757, +98,851 (a new chord) |
+  | block 48 | 6, 7 blocks late | 0.600, 71,327, none | 0.757, +95,876 (a new chord) |
+
+  All six owed notes strike in the release block and nothing is left out there. The release block is cheap
+  because each voice's first block from silence costs about 3,700 cycles. Its next block costs about 38,500,
+  and that block is where the frame is short (see F27).
+- **With notes every 8 blocks the life never runs out.** A slot's age reaches 8 at block 8 of the shut-out and a
+  new note resets it at block 9, so a shut-out that lasts longer than the life still plays every eighth note,
+  each up to 7 blocks late. That is F24's design; the drop shows only when strikes stop for more than 8 blocks,
+  as the build session's storm rows show.
+- **The gap.** No unit test or gate step exercises the latch (v1.02) or its life (v1.03). The only evidence is
+  `audit_reserve.py`'s rows, which are a measurement, not a gate step. A change that swapped `keep` and `drop`,
+  or lost the frame-word test, would still clear the gate. Suggested for the torture suite: in `step_guard`, a slot
+  shut out (the entry hook's extra cycles) for 12 blocks after a strike, with its `OWED` bit set at the end of
+  blocks 1 to 8 and clear from 9 and its age 1 to 8, and a release at block 5 that plays the note; with a control
+  (a life of 0 must fail).
+
+### F25: the decision taken in
+
+- Declined as measured: noted. The measured scenes (storm, chord) kept `ours_end − LIMIT` at 2,786 or less.
+- F27 below has a scene (fewer samples, so `LIMIT_PERC` is `LIMIT`) where a strike on an eased peak ends 14,985
+  cycles past `LIMIT` (block 9: VO-6's peak eased to 16,182 by mid-note skips, the strike cost 31,723). It is F20's
+  ease, not an owed strike; it is new evidence for the family F25 belongs to, offered for the same decision as F27.
+- The lost sample note count (ask 2): `skipmask` is zeroed by the harness before each block
+  (`audit_reserve.py` line 115) and, per the reply, by the samples' idle packet. A count that survives to the
+  block's end may be the samples' `STRUCK` word (bit t set by a sample voice's first left-out block in a note;
+  cleared by the note's trigger at PERC's entry): bit t set at the end of track t's strike block would be a lost
+  note. I have not checked the order of that clear against the samples' skip; for the torture suite.
+
+### Q-D-28, read (not reproduced): what a ONESHOT track's FUNC + YES reaches
+
+- **On the sample list** (SAMP turned) FUNC + YES opens the folder browser and plays nothing (`smp_page.c` 779; the
+  title bar's "FN+YES:D").
+- **In the browser**, FUNC + YES held (and AUTO-PREVIEW) previews the row (`rec.c` 2460 and 1759, `fb_preview` 1471):
+  - a sample in the project, or a +Drive sample already in the pool, goes by its slot (`CMD_PREVIEW`, slot, 0, its
+    frames up to ten seconds);
+  - any other +Drive sample goes through the loader into a free stretch of the pool, then plays from `PREVIEW_AT`.
+  - Both paths refuse a sample that is not int16, on the ColdFire side.
+- **The DSP's mixer** (`pvmix.asm`) only reads the pool. It adds at most ±0.25 a sample (int16 × 2⁻¹⁷) to the main
+  mix after the MAIN tap, and its conversion cannot make a NaN. It stops when its words run out (ten seconds at
+  most) or on the stop command. It restores every register it uses and makes stock's call with stock's own
+  instructions (runner step 3f). Nothing of it outlasts the preview.
+- **The input monitor** (the input added to the mix at unity, which would sound as the input's hiss) is set only by
+  the recorder's own setting commands (ARM to ARM_PLAY, `sampler/program.py` 1950 to 1955 and 1961 to 1966), never
+  by PREVIEW (v0.39).
+- **The +Drive path's writes** stay within `pool_room`'s bounds (slots, the meta block, the tables, the slice areas
+  and other projects' extents are excluded), go through the loader's VERIFY, and drop the span cache for what they
+  overwrite. I found no write outside those bounds.
+
+So, by reading, the preview writes nothing that every track reads, and nothing of it lasts past the preview. The
+report's second half ("every track hissing, 8-bit, afterwards") is not explained by the preview path. The first
+half ("no sound") has a candidate cause, F26.
+
+### F26. A sample in bank B, C or D previews nothing (changes what a preview plays; cosmetic for a unit). From reading
+
+- **The ColdFire sends a global slot** (bank × 128 + slot) with `CMD_PREVIEW`:
+  - the browser's PROJECT RAM rows are global (`rec.c` 2446 gives the same `slot` to `smp_set_samp_g`);
+  - `smp_lib_slot_of` returns a slot from any live bank (`link.c` 2535);
+  - the slice editor's `slot` comes from `smp_word_g` (`slice.c` 170, used at 881).
+  - `smp_command` passes the slot on unchanged.
+- **The DSP clamps it to 0..127 and reads bank A's page** (`sampler/program.py` 2199 to 2208: `MIN(slot, 127)`, then
+  `pool + 8 + 16 × slot`). So every bank B to D slot previews bank A's slot 127. Nothing I found fills that slot:
+  the recorder's slots are 123 to 126, and `smp_lib_slot_of` skips bank A from 123 on. Its entry is zero, so the
+  end becomes `MIN(end, 0)` and nothing plays.
+- **Effect.** FUNC + YES and AUTO-PREVIEW on any bank B to D sample are silent. The slice editor's preview of a
+  SLICE track whose sample is in bank B to D is silent too. If a host tool ever filled bank A's slot 127, that
+  sample would play instead. If the reporter's sample was in bank B, C or D, this is the "no sound".
+- **The hardening beside it.** The preview's slot path uses the entry's base and count without `entry_check`. v0.33
+  put that check on every voice, for "an entry half-written by the link, a stale one, garbage ... instead of
+  reading DDR at an arbitrary address".
+  - The preview's conversion cannot make a NaN, so v0.33's feedback case does not carry over.
+  - But an untrusted base still means up to ten seconds of reads at that address.
+  - The library path checks `smp_pl_busy()`; the slot path does not.
+- **Suggested fix.**
+  - Send the bank with the slot (or the entry's pool offset), and have the DSP read that bank's page
+    (`BANK_AREA + (bank − 1) × BANK_PAGE + 8 + 16 × slot`) through `entry_check`.
+  - Add a runner case with a bank B slot: the preview step's cases use bank A's `REC_FIRST` and `PREVIEW_AT` only.
+- **To ask the reporter** (the build session holds the thread):
+  - Was the sample in bank B, C or D?
+  - For the second half: while it hissed, did the hiss go on with the sequencer stopped and every track muted
+    (something added to the mix), or only under notes (the voices)?
+  - What did the CPU read-out show?
+  - Did another page, another project or a power cycle clear it?
+- **The sibling firmware:** only if it has this preview command with a slot index. Check whether its index can
+  pass its bank's slots.
+
+### F27. The first note after a load or a machine change teaches the guard a tenth of the voice's cost, and the next block ends up to 32,000 cycles past `LIMIT` (changes how notes play; a frame overrun is not shown). Measured
+
+- **What the guard does.** A struck slot, or one ringing, is expected at its peak × 1.25, at least `PERC_IDLE_FLOOR`
+  (12,000), once the peak is known (F3, F19). At a machine change the peak is 0 ("nothing known yet"), and FLOOR
+  (60,000) stands in. The peak is learned as `MAX(peak − peak/1024, cost)` on each block the slot runs.
+- **What the voices cost** (runner, heavy tracks, no added load; `first-note-peak-2026-12-14.txt`):
+  - At block 0 (the machines set up, no note) each voice costs about 35,500 and the peaks stay 0.
+  - **Block 1, the first note, struck on time:** each voice costs about 3,700 (TRX-CY 3,704, VO-6 3,786). Each peak
+    is learned as 3,700.
+  - **Block 2:** each voice is expected at 12,000 and costs 38,478. Five are admitted on 12,000 each, and our
+    code ends 32,281 cycles past `LIMIT` (load 0.881).
+  - **Block 3:** the sixth, VO-6 (peak 2,844), is admitted on 12,000 and costs 38,467: 16,691 past `LIMIT`.
+  - With the samples' reserve, the overshoot goes into the samples' time: at block 49 of the release scene, two
+    TRX-CY on a 3,700 peak end 95,876 past `LIMIT_PERC`, and one sample voice is left out on its strike block
+    (sample notes are not owed, so that note is lost).
+- **The same at heavier stock loads:**
+
+  | added load (cycles) | block 2: past `LIMIT` | load | worst later block past `LIMIT` |
+  |---|---|---|---|
+  | 0 | +32,281 | 0.881 | +16,691 (block 3), +14,985 (block 9, F20's eased peak) |
+  | 60,000 | +16,175 | 0.856 | +7,874 (block 3) |
+  | 90,000 | +8,114 | 0.844 | +4,524 (block 11) |
+  | 120,000 | (no voice ever fits: F1) | 0.773 | — |
+
+  No overrun (load ≥ 1.0) in these scenes. The runner's stock time after our code is the model's, though, and
+  the guard's cushion exists for the unit's. The reply's scenes for F25 reached 2,786 past `LIMIT` at most; these
+  reach 32,281.
+- **Why.** A voice's first block from silence does little work: 3,700 cycles, about a tenth of what it costs while
+  it rings (34,000 to 38,500). The peak is learned from that block, so "known" comes one block too early, and the
+  guard's floor (12,000) is a third of the real cost.
+  - The admission test uses the real time so far, so each block's overshoot is bounded by about one heavy voice's
+    shortfall (26,500 cycles, plus the code after PERC).
+  - It happens on the second block of every slot's first note after a project or kit load, a machine change, or a
+    reload. It also happens wherever F20's ease has taken a peak down.
+  - Cheap machines are safe: TRX-BD's worst block, 7,759, is under the floor. The machines over 12,000 a block are
+    exposed (most of the cost table's upper half: VO-6, DPRO-DENS, TRX-CY, TRX-CP, EFM-CY and others).
+- **Suggested fix**, either of:
+  - At a machine change, start the peak at FLOOR, not 0. `MAX(peak − peak/1024, cost)` then cannot drop it to a
+    silent block's cost, and it falls to the machine's real level at 1/1024 a block (about half a second).
+  - Better, per the plan's fixed budget: each machine's measured worst block from the cost table as the floor of
+    its peak. Then neither a silent first block nor F20's ease can take a slot's expectation below what that
+    machine is known to cost.
+  - A gate scene: the first chord after a load with heavy machines, and our code's end against `LIMIT` on its second
+    block.
+- **The sibling firmware:** applies if it took v0.99's peak (F3, F19; the build session's guard-lessons handoff of
+  2026-12-13).
+- **Is this the code or the harness?** The costs are the assembled voices' own, on the runner's clock. The cheap
+  first block is the same in all four families of rows here, for TRX-CY and VO-6 alike. Two things I have not
+  checked:
+  - why that block is cheap (most likely the voice has no envelope running until the trigger is taken);
+  - whether the note's sound starts in that block or the next.
+
+### Where the findings stand
+
+Closed: F14 to F19, F21, F22 and F24 (checked above). F20 and F23 are notes. F25 is declined (new evidence under
+F27). F4 waits for unit readings. New and undecided: F26 and F27 (two; the limit is eight).

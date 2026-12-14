@@ -1,0 +1,64 @@
+Audit pass 8 (2026-12-14): F24's release scene. SHARC runner, `stab/f24` decfc194, the pass-8 patch of
+audit_reserve.py. --tracks heavy --scenes chord (every voice struck every 8 blocks: 1, 9, 17, ...), --entry-extra 120000
+until the release block, none from it (every PERC/MNM voice is left out from block 1 until the release). Slots 0-3
+TRX-CY, 4-5 VO-6. cost = the slot's COST_PERC word (recorded from the 24-block runs on); peak = GPEAKS; age = OWED_AGES.
+
+== release at block 48 (the notes of block 41 owed 7 blocks), 64 blocks
+  b  1 load 0.817 limit 197281 limit_perc  77281 ours_end 184979 over  -12302 left 8 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [1, 1, 1, 1, 1, 1]
+  b  2 load 0.797 limit 197375 limit_perc 156414 ours_end 173291 over  -24084 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [2, 2, 2, 2, 2, 2]
+  b  8 load 0.792 limit 197939 limit_perc 177854 ours_end 170455 over  -27484 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [8, 8, 8, 8, 8, 8]
+  b  9 load 0.819 limit 198033 limit_perc  74080 ours_end 185424 over  -12609 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [1, 1, 1, 1, 1, 1]
+  b 40 load 0.750 limit 200919 limit_perc 180787 ours_end 171621 over  -29298 left 6 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [8, 8, 8, 8, 8, 8]
+  b 41 load 0.775 limit 201012 limit_perc  76868 ours_end 185423 over  -15589 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [1, 1, 1, 1, 1, 1]
+  b 46 load 0.750 limit 201477 limit_perc 181365 ours_end 171646 over  -29831 left 6 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [6, 6, 6, 6, 6, 6]
+  b 47 load 0.750 limit 201570 limit_perc 181438 ours_end 171646 over  -29924 left 6 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        peak [0, 0, 0, 0, 0, 0]  age [7, 7, 7, 7, 7, 7]
+  b 48 load 0.600 limit 201663 limit_perc 181531 ours_end  71327 over -130336 left 0 owed [] strikes [0, 0, 0, 0, 0, 0]
+        peak [3704, 3706, 3704, 3705, 3786, 3792]  age [7, 7, 7, 7, 7, 7]
+  b 49 load 0.757 limit 201756 limit_perc  77612 ours_end 173488 over  -28268 left 5 owed [2, 3, 4, 5] strikes [0, 0, 1, 1, 1, 1]
+        peak [38488, 38490, 2778, 2779, 2840, 2844]  age [7, 7, 1, 1, 1, 1]
+  b 50 load 0.770 limit 201849 limit_perc 130887 ours_end 183997 over  -17852 left 5 owed [5] strikes [1, 1, 0, 0, 0, 1]
+        peak [28866, 28868, 38488, 38489, 38460, 2133]  age [7, 7, 1, 1, 1, 2]
+  b 51 load 0.758 limit 201942 limit_perc 146633 ours_end 176217 over  -25725 left 5 owed [] strikes [1, 2, 0, 1, 1, 0]
+        peak [34829, 21651, 38451, 28867, 28845, 38450]  age [7, 7, 1, 1, 1, 2]
+== release at block 10 (the notes of block 9 owed 1 block), 24 blocks
+  b  8 load 0.792 limit 197939 limit_perc 177854 ours_end 170455 over  -27484 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        cost [3554, 3554, 3554, 3554, 3562, 3563]  peak [0, 0, 0, 0, 0, 0]  age [8, 8, 8, 8, 8, 8]
+  b  9 load 0.819 limit 198033 limit_perc  74080 ours_end 185424 over  -12609 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        cost [2666, 2666, 2666, 2666, 2672, 2673]  peak [0, 0, 0, 0, 0, 0]  age [1, 1, 1, 1, 1, 1]
+  b 10 load 0.649 limit 198127 limit_perc 168127 ours_end  74052 over -124075 left 0 owed [] strikes [0, 0, 0, 0, 0, 0]
+        cost [3704, 3706, 3704, 3705, 3786, 3792]  peak [3704, 3706, 3704, 3705, 3786, 3792]  age [1, 1, 1, 1, 1, 1]
+  b 11 load 0.822 limit 198221 limit_perc 178249 ours_end 190043 over   -8178 left 6 owed [] strikes [0, 0, 0, 0, 1, 1]
+        cost [38478, 38479, 38478, 38479, 2840, 2844]  peak [38478, 38479, 38478, 38479, 2840, 2844]  age [1, 1, 1, 1, 1, 1]
+  b 12 load 0.807 limit 198315 limit_perc 183335 ours_end 179837 over  -18478 left 6 owed [] strikes [0, 0, 0, 1, 1, 2]
+        cost [34829, 34830, 34829, 28860, 38461, 2133]  peak [38441, 38442, 38441, 28860, 38461, 2133]  age [1, 1, 1, 1, 1, 1]
+== release at block 16 (the notes of block 9 owed 7 blocks), 24 blocks
+  b  9 load 0.819 limit 198033 limit_perc  74080 ours_end 185424 over  -12609 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        cost [2666, 2666, 2666, 2666, 2672, 2673]  peak [0, 0, 0, 0, 0, 0]  age [1, 1, 1, 1, 1, 1]
+  b 15 load 0.792 limit 198594 limit_perc 178462 ours_end 170583 over  -28011 left 9 owed [0, 1, 2, 3, 4, 5] strikes [1, 1, 1, 1, 1, 1]
+        cost [475, 475, 475, 475, 477, 477]  peak [0, 0, 0, 0, 0, 0]  age [7, 7, 7, 7, 7, 7]
+  b 16 load 0.644 limit 198687 limit_perc 178555 ours_end  71340 over -127347 left 0 owed [] strikes [0, 0, 0, 0, 0, 0]
+        cost [3704, 3706, 3704, 3705, 3786, 3792]  peak [3704, 3706, 3704, 3705, 3786, 3792]  age [7, 7, 7, 7, 7, 7]
+  b 17 load 0.757 limit 198780 limit_perc  74636 ours_end 173487 over  -25293 left 5 owed [2, 3, 4, 5] strikes [0, 0, 1, 1, 1, 1]
+        cost [38488, 38490, 2778, 2779, 2840, 2844]  peak [38488, 38490, 2778, 2779, 2840, 2844]  age [7, 7, 1, 1, 1, 1]
+  b 18 load 0.770 limit 198873 limit_perc 127911 ours_end 183997 over  -14876 left 5 owed [5] strikes [1, 1, 0, 0, 0, 1]
+        cost [28866, 28868, 38488, 38489, 38460, 2133]  peak [28866, 28868, 38488, 38489, 38460, 2133]  age [7, 7, 1, 1, 1, 2]
+== release 48: the script's summary
+  total left out: 413; peak load 1.138
+  overruns (load >= 1.0): 1 [0]; last block a voice was left out: 62
+  notes struck (PERC/Monomachine): 48; never sounded: 30; played a block or more late: 15
+== release 10: the script's summary
+  total left out: 139; peak load 1.138
+  overruns (load >= 1.0): 1 [0]; last block a voice was left out: 23
+  notes struck (PERC/Monomachine): 18; never sounded: 6; played a block or more late: 11
+== release 16: the script's summary
+  total left out: 159; peak load 1.138
+  overruns (load >= 1.0): 1 [0]; last block a voice was left out: 23
+  notes struck (PERC/Monomachine): 18; never sounded: 6; played a block or more late: 10
