@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.02 | 2026-12-14 | **Owed** (a PERC/Monomachine note left out on its strike block is played a block later instead of lost; GUARDW age fix; PERFORM switched off) | `builds/v1.02-OWED/` | yes |
 | v1.01 | 2026-12-14 | **Relatch** (an LFO on SLICE SELECT no longer restarts the note; the guard readout copies one block's words) | `builds/v1.01-RELATCH/` | yes |
 | v1.00 | 2026-12-13 | **Hardening** (the DIGIPRO build restarts from a cursor that looks valid but would write past its table; a gate check that every DSP word the firmware assumes starts at zero is loaded as zero) | `builds/v1.00-HARDENING/` | yes |
 | v0.99 | 2026-12-13 | **Chords** (fewer PERC/Monomachine voices left out beside sample chords: each voice planned at what its machine has cost in that slot, each sample voice at what it costs; a slot's peak falls back by itself; every machine-page setting at its MIDI extremes checked in every gate) | `builds/v0.99-CHORDS/` | yes |
@@ -141,6 +142,43 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.02 — OWED (notes no longer lost under load; PERFORM switched off)
+
+`DN2mod_v1.02_OWED_OS1.11.syx` (on `builds` under `v1.02-OWED/`)
+sha256 `87d794ac544a84a13004af295ee799eace73f58a353355a871394c94039c2bb3`
+Gate: CLEARED TO FLASH, 2026-12-14 on the laptop runner (run 49217849330, every step). The DSP memory map was
+recorded on all 17 gate SHARC parts first: the only new memory is PERC's two words at MNM scratch +0x32D0/+0x32D4,
+reviewed into the footprint. Gate changes: the perform, performrec and fastpaths steps check PERFORM's off state
+(the fastpaths control: pf_publish publishing while off must fail the test). Source: commit `be5f6f37`
+(branch `stab/f21`).
+
+**What changes** (v1.01 underneath):
+- **Notes that never played** (stability audit F21): a PERC or Monomachine voice the guard left out on the block
+  its note started lost that note (the trigger is in one frame only). PERC's entry now builds this block's
+  triggers OR the notes owed; a voice left out on a struck block owes its note to the next block. In the
+  runner's heaviest scenes, 75-80 % of struck notes were lost on v1.01; on v1.02 none, played 1-3 blocks
+  (0.7-2 ms) late. No overruns; peak load unchanged.
+- **GUARDW** (audit F22): a window heard in the period it is read reports age 0, not "never".
+  `tools/dn2diag.py guard` also asks again (for v0.97-v1.01 units).
+- **PERFORM switched off** (owner, 2026-12-13): two EXCEPTION reports in MODULATION SETUP on v0.96 that the
+  emulator could not reproduce. [MOD] + [FX] opens nothing of ours; no macro offset is applied (a project saved
+  with a macro turned plays as with it at zero); each project's macros record is kept and comes back with PERFORM.
+
+**Tests**
+1. A busy PERC pattern beside sample chords: every hit sounds.
+2. Monomachine voices in a busy kit: every note starts.
+3. [MOD] + [FX]: nothing of ours opens; projects with macros load and play.
+4. `dn2diag.py guard 60` runs its full minute.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Very heavy kits still leave voice time out (now late notes, not lost ones); strict kit limits come next.
+- Under a long overload an owed note can wait as long as the overload lasts (fixed in v1.03).
+- Q-D-28 (a sample preview on v0.99 leaving every track hissing) and Q-D-17 (tracks distorted after heavy MIDI
+  CC traffic) are being investigated.
 
 ## v1.01 — RELATCH (the slice re-latch window; the guard readout's copy)
 
