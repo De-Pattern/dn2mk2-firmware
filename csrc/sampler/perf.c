@@ -89,6 +89,13 @@ struct pf_target { u8 trk, slot; s8 depth; } __attribute__((packed));
 struct pf_macro { char name[PF_NAME + 1]; u8 bip; s8 val; struct pf_target t[PF_T]; } __attribute__((packed));
 _Static_assert(sizeof(struct pf_macro) == 26, "a macro: 26 bytes (scripts/emu_perform.py, ship_gate.py perform)");
 struct pf_macro pf[PF_N] D;
+/* v1.02 (the owner, 2026-12-13: "take perform out if we have to ... no crashing or exception errors"): two
+ * testers hit an EXCEPTION in MODULATION SETUP on v0.96 that the emulator has not reproduced, so PERFORM is
+ * switched off: [MOD] + [FX] opens nothing of ours (stock's own keys, as before v0.69), no macro offset reaches
+ * a sound, and each project's macros record is still read and written as it was, so nothing is lost and
+ * PERFORM can come back by setting PF_ON. The gate's perform and performrec steps check the off state. */
+#define PF_ON 0
+u32 pf_off __attribute__((section(".data"), used)) = !PF_ON;   /* (the gate reads it) */
 int pf_mute D = 0;
 int pf_ui D = 0;                                /* 0 closed, 1 PERFORM, 2 MODULATION SETUP */
 int pf_sel D = 0;                               /* the macro last turned / being set up */
@@ -157,7 +164,7 @@ void pf_publish(void)
 {
     struct pf_pub *p = &pf_tab[pf_tsel ^ 1];
     int n = 0;
-    for (int m = 0; m < PF_N; m++)
+    for (int m = 0; PF_ON && m < PF_N; m++)
         for (int k = 0; k < PF_T; k++) {
             const struct pf_target *t = &pf[m].t[k];
             if (t->trk >= 16 || t->slot >= NSLOTS || !t->depth)
@@ -797,6 +804,10 @@ int pf_pop(u8 *it)                              /* 1: the item was ours */
         if (!down)
             eaten_hi &= ~(1u << (code - K_ENC_A));
         return 1;
+    }
+    if (!PF_ON) {                               /* v1.02: off; nothing of ours is ever up */
+        pf_ui = 0;
+        return 0;
     }
     /* [MOD] + [FX] (either held, the other pressed): PERFORM, or closed if it is up */
     if (it[0] == IT_KEY && (code == K_FX || code == K_MOD) && fresh && held_both(code)) {
