@@ -306,7 +306,7 @@ scripts into it untracked.
 *(Committed by the build session on 2026-12-14 from the auditor's project doc `claude/AUDIT-dn2mk2-stability-pass-7-not-pushed-2026-12-13.md`.)*
 
 
-### Pass 8, 2026-12-14 16:50 to 17:40 (scheduled task)
+### Pass 8, 2026-12-14 16:50 to 17:50 (scheduled task)
 - Push access and the bench, for the first scheduled run: the stock files from the project's files, `setup.sh`
   (0 problems), a runnable `stab/f24` worktree at `/home/claude/dn2/f24-run` (steps 4 and 5 above).
 - Read: `main` to `238a6692` (v1.01 and v1.02 published), `stab/f24` `decfc194` (v1.03 OWEDLIFE, gating), the REPLY of
@@ -317,9 +317,10 @@ scripts into it untracked.
 - F24's fix read and measured: passes (the release block takes all six owed notes, nothing left out); one gap, no
   test pins the latch or its life. F25's decision taken in, with new evidence under F27.
 - New: F26 (Q-D-28's "no sound": a bank B to D sample previews bank A's empty slot 127; and the preview's slot path has
-  no `entry_check`), F27 (a voice's first block from silence costs a tenth of its ringing cost; the peak learned from it
-  lets the next block end up to 32,281 cycles past `LIMIT`; measured, no overrun shown).
+  no `entry_check`), F27 (after a machine change a slot's peak is learned from a block that renders no chunk of the engine,
+  one block in twelve, a tenth of the cost; the next block ends up to 32,281 cycles past `LIMIT`; measured in the
+  runner, explained in the host model; no overrun shown).
 - Q-D-28's second half (every track hissing afterwards) is not explained by the preview path; questions for the
   reporter are in F26.
 - No long task under way. Next pass: the decisions on F26 and F27; if F27 is taken, its gate scene and a rerun of
-  quiet-samples heavy on the fix; why a voice's first block is cheap and whether its note sounds in that block.
+  quiet-samples heavy on the fix; the Monomachine machines' chunk schedule (VO-6 showed the same cheap block).

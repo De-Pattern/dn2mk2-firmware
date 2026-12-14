@@ -1193,8 +1193,8 @@ stops `--entry-extra` at that block; each row also records every slot's `COST_PE
   | block 48 | 6, 7 blocks late | 0.600, 71,327, none | 0.757, +95,876 (a new chord) |
 
   All six owed notes strike in the release block and nothing is left out there. The release block is cheap
-  because each voice's first block from silence costs about 3,700 cycles. Its next block costs about 38,500,
-  and that block is where the frame is short (see F27).
+  because the first block a voice runs after its set-up renders no chunk of its engine (about 3,700 cycles; F27).
+  Its next block costs about 38,500, and that block is where the frame is short (see F27).
 - **With notes every 8 blocks the life never runs out.** A slot's age reaches 8 at block 8 of the shut-out and a
   new note resets it at block 9, so a shut-out that lasts longer than the life still plays every eighth note,
   each up to 7 blocks late. That is F24's design; the drop shows only when strikes stop for more than 8 blocks,
@@ -1275,7 +1275,7 @@ half ("no sound") has a candidate cause, F26.
 - **The sibling firmware:** only if it has this preview command with a slot index. Check whether its index can
   pass its bank's slots.
 
-### F27. The first note after a load or a machine change teaches the guard a tenth of the voice's cost, and the next block ends up to 32,000 cycles past `LIMIT` (changes how notes play; a frame overrun is not shown). Measured
+### F27. After a load or a machine change a slot's peak is learned from a block that renders nothing, so the next block ends up to 32,000 cycles past `LIMIT` (changes how notes play; a frame overrun is not shown). Measured
 
 - **What the guard does.** A struck slot, or one ringing, is expected at its peak × 1.25, at least `PERC_IDLE_FLOOR`
   (12,000), once the peak is known (F3, F19). At a machine change the peak is 0 ("nothing known yet"), and FLOOR
@@ -1302,30 +1302,39 @@ half ("no sound") has a candidate cause, F26.
   No overrun (load ≥ 1.0) in these scenes. The runner's stock time after our code is the model's, though, and
   the guard's cushion exists for the unit's. The reply's scenes for F25 reached 2,786 past `LIMIT` at most; these
   reach 32,281.
-- **Why.** A voice's first block from silence does little work: 3,700 cycles, about a tenth of what it costs while
-  it rings (34,000 to 38,500). The peak is learned from that block, so "known" comes one block too early, and the
-  guard's floor (12,000) is a third of the real cost.
-  - The admission test uses the real time so far, so each block's overshoot is bounded by about one heavy voice's
-    shortfall (26,500 cycles, plus the code after PERC).
-  - It happens on the second block of every slot's first note after a project or kit load, a machine change, or a
-    reload. It also happens wherever F20's ease has taken a peak down.
+- **Why** (host model, `dnfw.perc.live.Harness`, the voice in run mode, instructions per block). The voice renders
+  the Machinedrum engine in chunks at its own rate, below 48 kHz, so about one block in twelve renders no chunk and
+  costs a tenth of the rest:
+  - TRX-CY (machine 9) with no note: 11,764 at the set-up block, then 2,153 at blocks 1, 13 and 25, 2,509 between;
+  - with a note at block 5: 20,121 at block 5, then about 17,900, and 2,153 at blocks 13 and 25;
+  - with a note at block 1: 2,156 at block 1, sound from block 2.
+
+  TRX-SD is the same, at 7,200. The block right after a voice's set-up is always a no-chunk block. A slot's peak
+  is 0 at a machine change and is learned on the slot's next run, so it is learned from that block: 3,700 in the
+  runner, where the ringing blocks cost 34,000 to 38,500. "Known" then comes from the one block in twelve that
+  says nothing of the machine's cost. The guard's floor (12,000) is a third of the real cost.
+  - Mid-note no-chunk blocks do no harm: the peak only falls by 1/1024 a block.
+  - The admission test uses the real time so far, so each block's overshoot is bounded by about one heavy
+    voice's shortfall (26,500 cycles, plus the code after PERC).
+  - It happens on the second block a slot runs after a machine change: after a project or kit load, a machine
+    change on a track, or a reload. It also happens wherever F20's ease has taken a peak down.
   - Cheap machines are safe: TRX-BD's worst block, 7,759, is under the floor. The machines over 12,000 a block are
     exposed (most of the cost table's upper half: VO-6, DPRO-DENS, TRX-CY, TRX-CP, EFM-CY and others).
+  - A side note, not a finding: a note struck on a no-chunk block starts one block later (0.67 ms), one note in
+    twelve.
 - **Suggested fix**, either of:
   - At a machine change, start the peak at FLOOR, not 0. `MAX(peak − peak/1024, cost)` then cannot drop it to a
-    silent block's cost, and it falls to the machine's real level at 1/1024 a block (about half a second).
+    no-chunk block's cost, and it falls to the machine's real level at 1/1024 a block (about half a second).
   - Better, per the plan's fixed budget: each machine's measured worst block from the cost table as the floor of
-    its peak. Then neither a silent first block nor F20's ease can take a slot's expectation below what that
+    its peak. Then neither a no-chunk block nor F20's ease can take a slot's expectation below what that
     machine is known to cost.
   - A gate scene: the first chord after a load with heavy machines, and our code's end against `LIMIT` on its second
     block.
 - **The sibling firmware:** applies if it took v0.99's peak (F3, F19; the build session's guard-lessons handoff of
   2026-12-13).
-- **Is this the code or the harness?** The costs are the assembled voices' own, on the runner's clock. The cheap
-  first block is the same in all four families of rows here, for TRX-CY and VO-6 alike. Two things I have not
-  checked:
-  - why that block is cheap (most likely the voice has no envelope running until the trigger is taken);
-  - whether the note's sound starts in that block or the next.
+- **Is this the code or the harness?** The code. The costs are the assembled voices' own on the runner's clock,
+  and the host model of the same program shows the same one-in-twelve block. Not checked: the Monomachine
+  machines' chunk schedule (VO-6 showed the same cheap block in the runner).
 
 ### Where the findings stand
 
