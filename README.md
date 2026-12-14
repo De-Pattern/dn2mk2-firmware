@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.01 | 2026-12-14 | **Relatch** (an LFO on SLICE SELECT no longer restarts the note; the guard readout copies one block's words) | `builds/v1.01-RELATCH/` | yes |
 | v1.00 | 2026-12-13 | **Hardening** (the DIGIPRO build restarts from a cursor that looks valid but would write past its table; a gate check that every DSP word the firmware assumes starts at zero is loaded as zero) | `builds/v1.00-HARDENING/` | yes |
 | v0.99 | 2026-12-13 | **Chords** (fewer PERC/Monomachine voices left out beside sample chords: each voice planned at what its machine has cost in that slot, each sample voice at what it costs; a slot's peak falls back by itself; every machine-page setting at its MIDI extremes checked in every gate) | `builds/v0.99-CHORDS/` | yes |
 | v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense (hardening: the DSP load zeroes it at power-on, so this guards against damage while running), instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
@@ -140,6 +141,35 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.01 — RELATCH (the slice re-latch window; the guard readout's copy)
+
+`DN2mod_v1.01_RELATCH_OS1.11.syx` (on `builds` under `v1.01-RELATCH/`)
+sha256 `cefb2fc1640e5c9661a65775c250ecf2fc8112fabfa47d9213fd574b7b9a7902`
+Gate: CLEARED TO FLASH, 2026-12-14 on the laptop runner (run 49196930286, every step; a first run was dropped
+by the runner mid-gate with no verdict). New unit test in the gate: `test_sampler_relatch.py`'s modulated-SLCE
+case (fails on v1.00). Source: commit `99ecc6e4` (branch `stab/qd23`).
+
+**What changes** (v1.00 underneath):
+- **GRID and SLICE**: a change of SLICE SELECT in a note's first 24 blocks still takes the note again (a step
+  lock arriving a block late plays the locked slice), but the window is now the note's own and isn't restarted
+  by each change. Before, an LFO on SLICE SELECT restarted the note every block for as long as it ran, and
+  stuck at whatever value held still for 24 blocks.
+- **GUARDW** (`dn2diag.py guard`): the reply copies the DSP's words again if they changed mid-copy, so one
+  reading can't mix two audio blocks.
+- By design, unchanged: turning SLICE SELECT mid-note changes the display, not the sound; the slice is chosen
+  at the note.
+
+**Tests**
+1. GRID or SLICE with an LFO on SLICE SELECT: each note plays its slice through; new notes follow the LFO.
+2. A step lock on SLICE SELECT on a fast pattern plays the locked slice.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Everything listed for v1.00. PERFORM's MODULATION SETUP exception (v0.96 reports) is still open here; PERFORM
+  is switched off from v1.02.
 
 ## v1.00 — HARDENING (the DIGIPRO cursor bound and the zero-at-load check)
 
