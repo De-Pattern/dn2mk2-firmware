@@ -66,7 +66,7 @@ def linked(tmp_path_factory):
                             # v0.93: the slides' per-voice state lives in the pool's mirror (slide.c)
                             defines={"SMP_MIRROR": hex(SM.MIRROR), "SMP_MIRROR_BYTES": hex(SM.MIRROR_BYTES)},
                             entries=["sl_build", "sl_apply", "sl_pre", "sl_smooth", "sl_lock_get",
-                                     "sl_ticks", "pf_apply", "pf_publish", "pf", "pf_mute", "pf_frames",
+                                     "sl_ticks", "pf_apply", "pf_publish", "pf", "pf_mute", "pf_frames", "pf_off",
                                      "tn_retune", "tn_publish", "tn_cur", "tn_root", "tn_mask", "tn_frames"])
     finally:
         cbuild.CToolchain.run = original
@@ -215,6 +215,11 @@ def test_perform_publication_retires_offsets_and_tracks_new_owners(m):
     m.call("pf_publish")
     for _ in range(100):
         m.call("pf_apply")
+    if m.get("pf_off") == 1:   # v1.02: PERFORM switched off: no offset is ever applied, and the idle path stays idle
+        assert m.get(cell(OUT), "H") == 1000
+        m.call("pf_apply")
+        assert m.instructions == idle_work
+        return
     assert m.get(cell(OUT), "H") == 2024
     m.put(OWNER, 1)
     m.call("pf_apply")

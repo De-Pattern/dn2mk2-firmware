@@ -3324,7 +3324,9 @@ static u32 __attribute__((noinline)) smp_rx_more(u8 cmd, const u8 *rq, u32 n, u3
     for (int tries = 0; tries < 4; tries++) {
         r = r0;
         at0 = smp_gwin_at[w];
-        put32(rp + r, at0 ? periods - at0 : 0xFFFFFFFFu); r += 4;
+        /* v1.02 (audit F22): a window heard in this very period is stamped periods | 1, one ahead of an even
+         * periods: its age is 0, not -1 (0xFFFFFFFF reads as "never heard", and dn2diag gave up on it) */
+        put32(rp + r, at0 ? ((int)(periods - at0) < 0 ? 0u : periods - at0) : 0xFFFFFFFFu); r += 4;
         const volatile u32 *g = smp_gwin + w * GUARD_WIN_WORDS;
         for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
             put32(rp + r, *g++); r += 4;

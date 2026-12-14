@@ -3349,7 +3349,40 @@ def main() -> int:
         # depth (+30); NO back to PERFORM, where A turned moves macro A; FUNC + YES twice: PERF MUTE on
         # and off; FUNC + A pushed: macro A back to 0; [MOD] + [FX] again: closed. Every screen drawn,
         # each its own
-        if "pf_poll" in lay:
+        if "pf_poll" in lay and "pf_off" in lay:
+            # v1.02 (the owner, 2026-12-13): PERFORM switched off (perf.c PF_ON 0). [FX] alone, [MOD] held + [FX],
+            # then A pushed and turned: nothing of ours ever comes up, PERFORM is never opened, pf_off reads 1
+            L = {n: lay[n] for n in ("pf_ui", "pf_opens", "pf_off")}
+            M = lambda n, k=4: f"mem:{L[n]:#x}:{k}"                       # noqa: E731
+            ps = ["wait:6", "tap:5", "wait:20", M("pf_ui"),
+                  "press:6", "wait:10", "tap:5", "wait:20", "release:6", "wait:10", M("pf_ui"), M("pf_opens"),
+                  "tap:41", "wait:20", "spin:0:20", "spin:5:2", "spin:6:2", "wait:10", M("pf_ui"), M("pf_off"), "png:off"]
+            pf_js = work / "perform.json"
+            pf_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", snap, "--steps", ",".join(ps), "--png-dir", work / "perform", "--json", pf_js]
+
+            def pf_body(tdir):
+                rc, out = run("PERFORM", pf_cmd, logs, env=EMU_ENV, trace=tdir)
+                if rc != 0 or not pf_js.exists():
+                    return False, out[-900:]
+                mem = json.loads(pf_js.read_text())["memory"]
+
+                def seq(addr):
+                    a_ = hex(addr)
+                    ks = sorted((k for k in mem if k == a_ or k.startswith(a_ + "@")),
+                                key=lambda k: int(k.split("@")[1]) if "@" in k else -1)
+                    return [struct.unpack(">i", bytes.fromhex(mem[k]))[0] for k in ks]
+                ui, opens, off = seq(L["pf_ui"]), seq(L["pf_opens"]), seq(L["pf_off"])
+                facts = {"pf_off reads 1": off == [1],
+                         "nothing of ours up after [FX], [MOD] + [FX], A pushed and turned": ui == [0, 0, 0],
+                         "PERFORM never opened": opens == [0]}
+                good = all(facts.values())
+                return good, ("PERFORM is off: [MOD] + [FX] opens nothing of ours, the knobs reach nothing of ours"
+                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" ui={ui} opens={opens} off={off}")
+            later("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
+                  "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
+                  [pf_cmd, sorted(EMU_ENV.items())], pf_body)
+        elif "pf_poll" in lay:
             L = {n: lay[n] for n in ("pf", "pf_ui", "pf_sel", "pf_mute", "pf_opens")}
             M = lambda n, k=4: f"mem:{L[n]:#x}:{k}"                       # noqa: E731
             ps = ["wait:6", "tap:5", "wait:20", M("pf_ui"), "png:fx_alone",
@@ -3422,6 +3455,13 @@ def main() -> int:
                 r = json.loads(res.read_text())
                 facts = r.get("facts", {})
                 good = bool(r.get("ok")) and len(facts) >= 10 and all(facts.values())
+                if "pf_off" in lay:                    # v1.02: PERFORM off (emu_perform.py's own facts say so)
+                    good = good and any(k.startswith("2off") for k in facts)
+                if "pf_off" in lay and good:
+                    return good, ("PERFORM off: no macro offset reaches a cell or a voice; each project's macros still "
+                                  "written after two seconds into their own sectors, read on LOAD and at power-on, reset "
+                                  "by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every write "
+                                  "in its region")
                 return good, ("the macros' offsets land on the mirror exactly and come off again; each project's "
                               "macros written after two seconds into their own sectors, read on LOAD and at power-on, "
                               "reset by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every "
@@ -3716,6 +3756,19 @@ def main() -> int:
             shutil.copytree(ROOT / "csrc", fpdir / "csrc")
             perf_ = fpdir / "csrc/sampler/perf.c"
             src_ = perf_.read_text()
+            if src_.count("#define PF_ON 0") == 1:
+                # v1.02: PERFORM off. The control lets pf_publish publish again while pf_off still says off, so
+                # an offset reaches the cell: the test's off check (no offset, an idle path) must fail
+                leak = "for (int m = 0; PF_ON && m < PF_N; m++)"
+                if src_.count(leak) != 1:
+                    return False, "the negative control's line is not in perf.c"
+                perf_.write_text(src_.replace(leak, "for (int m = 0; m < PF_N; m++)"))
+                rcb, outb = run("fastpaths --break", fp_py, logs, env={**env_, "FASTPATHS_CSRC": str(fpdir / "csrc")},
+                                trace=tdir)
+                if rcb == 0 or "test_perform_publication_retires_offsets" not in outb:
+                    return False, "the negative control (pf_publish publishing while PERFORM is off) did not fail: " + outb[-500:]
+                return True, (f"{last.split(' in ')[0]}, none skipped; PERFORM off: no offset applied, the idle path "
+                              f"idle; pf_publish publishing again fails it")
             if src_.count("if (pf_gen != seen_gen || nlive)") != 1:
                 return False, "the negative control's line is not in perf.c"
             perf_.write_text(src_.replace("if (pf_gen != seen_gen || nlive)", "if (nlive)"))
