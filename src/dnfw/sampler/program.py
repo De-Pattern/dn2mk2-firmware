@@ -172,10 +172,11 @@ def relatch(p: Prog, L: Layout) -> None:
                         p.r[1] = (p.r[1] - p.r[7]) & 0xFFFFFFFF
                     p.iop(0, 0, "OR", 1)
 
-                    def again():
-                        p.iconst(0, 1)
-                        p.st(C["trig"], 0)
-                        remember()
+                    def again():                 # v1.01 (Q-D-23): the note again, but its window stays
+                        p.iconst(0, 1)           # the first note's: an LFO on SLCE moved it every block and
+                        p.st(C["trig"], 0)       # each move restarted the window, so the note restarted
+                        p.sti(0, 5, 6)           # for as long as the LFO ran
+                        p.sti(1, 5, 7)
                     p.ifz(0, "NE", again)
                 p.ifz(0, "NE", on)
             p.ifz(1, "NE", sliced)

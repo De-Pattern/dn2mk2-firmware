@@ -364,14 +364,14 @@ volatile u32 smp_blown_at __attribute__((section(".data"))) = 0;      /* periods
 /* v0.97 (December stability plan): the guard's words (dnfw.perc.guard GUARD .. + 0x140), a window
  * of GUARD_WIN_WORDS from each idle packet (units 23..55), kept as last heard, for SysEx 37 GUARDW.
  * Read only: nothing here or on the DSP acts on them */
-static u32 smp_gwin[GUARD_WINS * GUARD_WIN_WORDS] __attribute__((section(".data")));
-static u32 smp_gwin_at[GUARD_WINS] __attribute__((section(".data")));   /* periods | 1 when heard; 0 never */
+static volatile u32 smp_gwin[GUARD_WINS * GUARD_WIN_WORDS] __attribute__((section(".data")));
+static volatile u32 smp_gwin_at[GUARD_WINS] __attribute__((section(".data")));   /* periods | 1 when heard; 0 never */
 
 /* (through explicit pointers: indexing the units by 2 k let the compiler pick a 68020 scaled
  * index the ColdFire cannot execute) */
 static void __attribute__((noinline)) gwin_in(u32 w, const u16 *u)
 {
-    u32 *g = smp_gwin + w * GUARD_WIN_WORDS;
+    volatile u32 *g = smp_gwin + w * GUARD_WIN_WORDS;
     for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
         u32 lo = *u++;
         u32 hi = *u++;
@@ -3316,9 +3316,21 @@ static u32 __attribute__((noinline)) smp_rx_more(u8 cmd, const u8 *rq, u32 n, u3
         rp[3] = 1;
         return r;
     }
-    put32(rp + r, smp_gwin_at[w] ? periods - smp_gwin_at[w] : 0xFFFFFFFFu); r += 4;
-    for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
-        put32(rp + r, smp_gwin[w * GUARD_WIN_WORDS + k]); r += 4;
+    /* v1.01 (audit pass 4's question): gwin_in runs in the audio ISR and this in the SysEx task, so the
+     * ISR can refresh window w halfway through the copy. Copy, then check the window's stamp did not move;
+     * else copy again (at most 4 tries; a fifth would take 4 audio periods of the ISR landing in a 16-word copy) */
+    u32 at0 = 0;
+    u32 r0 = r;
+    for (int tries = 0; tries < 4; tries++) {
+        r = r0;
+        at0 = smp_gwin_at[w];
+        put32(rp + r, at0 ? periods - at0 : 0xFFFFFFFFu); r += 4;
+        const volatile u32 *g = smp_gwin + w * GUARD_WIN_WORDS;
+        for (u32 k = 0; k < GUARD_WIN_WORDS; k++) {
+            put32(rp + r, *g++); r += 4;
+        }
+        if (smp_gwin_at[w] == at0)
+            break;
     }
     return r;
 }
