@@ -3457,6 +3457,11 @@ def main() -> int:
                 good = bool(r.get("ok")) and len(facts) >= 10 and all(facts.values())
                 if "pf_off" in lay:                    # v1.02: PERFORM off (emu_perform.py's own facts say so)
                     good = good and any(k.startswith("2off") for k in facts)
+                if "pf_off" in lay and good:
+                    return good, ("PERFORM off: no macro offset reaches a cell or a voice; each project's macros still "
+                                  "written after two seconds into their own sectors, read on LOAD and at power-on, reset "
+                                  "by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every write "
+                                  "in its region")
                 return good, ("the macros' offsets land on the mirror exactly and come off again; each project's "
                               "macros written after two seconds into their own sectors, read on LOAD and at power-on, "
                               "reset by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every "
@@ -3751,6 +3756,19 @@ def main() -> int:
             shutil.copytree(ROOT / "csrc", fpdir / "csrc")
             perf_ = fpdir / "csrc/sampler/perf.c"
             src_ = perf_.read_text()
+            if src_.count("#define PF_ON 0") == 1:
+                # v1.02: PERFORM off. The control lets pf_publish publish again while pf_off still says off, so
+                # an offset reaches the cell: the test's off check (no offset, an idle path) must fail
+                leak = "for (int m = 0; PF_ON && m < PF_N; m++)"
+                if src_.count(leak) != 1:
+                    return False, "the negative control's line is not in perf.c"
+                perf_.write_text(src_.replace(leak, "for (int m = 0; m < PF_N; m++)"))
+                rcb, outb = run("fastpaths --break", fp_py, logs, env={**env_, "FASTPATHS_CSRC": str(fpdir / "csrc")},
+                                trace=tdir)
+                if rcb == 0 or "test_perform_publication_retires_offsets" not in outb:
+                    return False, "the negative control (pf_publish publishing while PERFORM is off) did not fail: " + outb[-500:]
+                return True, (f"{last.split(' in ')[0]}, none skipped; PERFORM off: no offset applied, the idle path "
+                              f"idle; pf_publish publishing again fails it")
             if src_.count("if (pf_gen != seen_gen || nlive)") != 1:
                 return False, "the negative control's line is not in perf.c"
             perf_.write_text(src_.replace("if (pf_gen != seen_gen || nlive)", "if (nlive)"))
