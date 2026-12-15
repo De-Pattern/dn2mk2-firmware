@@ -4,6 +4,7 @@ L2 spans the same way, so this is what "0 at power-on" means on a unit; a word o
 whatever was there before."""
 from dnfw.perc import live
 from dnfw.perc import program as PP
+from dnfw.perc import guard as G
 from dnfw.waverider import dsp
 
 
@@ -27,7 +28,8 @@ def _words() -> dict[str, int]:
                          ("LASTS/AT/RUN", PP.LASTS_OFF, PP.GKEYS_OFF), ("GKEYS", PP.GKEYS_OFF, PP.GPEAKS_OFF),
                          ("GPEAKS", PP.GPEAKS_OFF, PP.GKEY_NOW_OFF), ("GKEY_NOW", PP.GKEY_NOW_OFF, PP.GKEY_NOW_OFF + 4),
                          ("TRIG_EFF/OWED", PP.TRIG_EFF_OFF, PP.OWED_OFF + 4),
-                         ("OWED_AGES", PP.OWED_AGES_OFF, PP.OWED_AGES_OFF + 64)):   # v1.03 (audit F24)   # v1.02 (audit F21)
+                         ("OWED_AGES", PP.OWED_AGES_OFF, PP.OWED_AGES_OFF + 64),
+                         ("GRECS", PP.GKEYS_OFF + G.RECS_OFF, PP.GKEYS_OFF + G.RECS_OFF + 64)):   # v1.06b (audit F31)   # v1.03 (audit F24)   # v1.02 (audit F21)
         for a in range(lo, hi, 4):
             w[f"{name}+{a - lo:#x}"] = dsp.MNM_SCRATCH_L2 + a
     for k in range(0x500 // 4):                                         # the fast link's scratch and packet
