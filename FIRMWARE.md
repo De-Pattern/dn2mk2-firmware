@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.03 | 2026-12-15 | **Owedlife** (a note carried past a left-out block waits at most 8 blocks, so no burst of old hits after a long overload) | `builds/v1.03-OWEDLIFE/` | yes |
 | v1.02 | 2026-12-14 | **Owed** (a PERC/Monomachine note left out on its strike block is played a block later instead of lost; GUARDW age fix; PERFORM switched off) | `builds/v1.02-OWED/` | yes |
 | v1.01 | 2026-12-14 | **Relatch** (an LFO on SLICE SELECT no longer restarts the note; the guard readout copies one block's words) | `builds/v1.01-RELATCH/` | yes |
 | v1.00 | 2026-12-13 | **Hardening** (the DIGIPRO build restarts from a cursor that looks valid but would write past its table; a gate check that every DSP word the firmware assumes starts at zero is loaded as zero) | `builds/v1.00-HARDENING/` | yes |
@@ -142,6 +143,29 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.03 — OWEDLIFE (a carried note waits at most 8 blocks)
+
+`DN2mod_v1.03_OWEDLIFE_OS1.11.syx` (on `builds` under `v1.03-OWEDLIFE/`)
+sha256 `e261c372d15794a84f2724a761e2c1c79ca2192ee2d0deb1c42c3c81bb957c7e`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49237326810, every step). Source: commit `decfc194`
+(branch `stab/f24`).
+
+**What changes** (v1.02 underneath):
+- **A late note can't arrive long after its time** (stability audit F24): v1.02 carries a note the guard left out
+  on its strike block to the next block. Under a long overload such a note could wait as long as the overload
+  lasted, and every waiting note then sounded together. Each owed note now has an age (OWED_AGES, MNM scratch
+  +0x32E0..); past 8 blocks (about 5 ms) it is dropped, as before v1.02. In busy patterns notes wait 1-3 blocks.
+
+**Tests**
+1. A busy PERC pattern beside sample chords: every hit sounds.
+2. Push a kit past its limit, then thin it out: no burst of old hits when the load drops.
+
+**Known issues**
+- Everything listed for v1.02.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.02 — OWED (notes no longer lost under load; PERFORM switched off)
 
