@@ -1692,3 +1692,59 @@ left ringing. Blocks each track ran of the last 26, out of 34 (the frame is at 0
   `LIMIT` is 197,000 to 200,000. A unit's was worked out at about 164,000, so four or five samples may be enough.
 - The figure counts the margin twice, too: the table already holds the heaviest block of the heaviest setting, then
   x 1.25 goes on top (49,067 for TRX-CY, 51,127 for VO-6).
+
+**The sibling's exact scene** (`heavy-light`: one DPRO-DENS track, every knob at its top for the first note, then notes at its
+defaults, no samples, stock's time set so that the light note fits and worst x 1.25 does not):
+
+| our code starts at | v1.06: notes that played, of 7 | trial B (below) |
+|---|---|---|
+| 0.22 of the frame | **2** (nothing until block 44; it came back only because `LIMIT` creeps up) | 7 |
+| 0.24 of the frame | **0** | not run |
+
+**Suggested fix: the floor should be the slot's own record, with the table only as the first guess.** I made two
+trials as real DSP code in scratch trees (`perc.asm` regenerated and assembled for the runner only; no image was built):
+
+- **A**: take `worst` out of `same()`. A changed machine's peak still starts at the table's figure, as `around` does today.
+- **B**: A, and one more word a slot, `RECS[t]`: the most the slot has cost with this machine, falling by 1/64 a block, 0 when
+  the machine changes. A voice is never expected under it. 66 bytes; `docs/qa/data/guard-trial-B-own-record.patch`. (I put
+  it at `MNM_SCRATCH` + 0x3340 for the trial; nothing on the stab branches names that range, but it is not in the footprint.)
+
+| scene | v1.05 | v1.06 | A | B |
+|---|---|---|---|---|
+| one DPRO-DENS, VO-6, TRX-CY beside six samples: blocks of 26 | 26, 17, 16 | 0, 0, 0 | 26, 17, 16 | 26, 17, 16 |
+| four DPRO-DENS beside four samples | 26 each | 25, 26, 11, 22 | 26 each | 26 each |
+| heavy kit, quiet samples, 40 blocks: blocks past `LIMIT`, the worst | 9, 32,281 | 0 | 9, 16,913 | **2, 22,034** |
+| the same: voice-blocks left out | 176 | 183 | 178 | 173 |
+| cheap kit, sample chord: left out / late notes of 30 | 25 / 14 | 25 / 13 | 25 / 13 | 25 / 13 |
+
+B keeps what v1.06 was for and has no lock-out. Its two blocks past `LIMIT` are blocks 4 and 9 after a load, before the
+record is known; they stay inside the eighth of a frame `LIMIT` keeps free. The v1.05 row for the heavy kit is pass 10's.
+
+**For the gate**: `lockout` should also run with a machine whose figure is heavy (VO-6 or TRX-CY at four samples, DPRO-DENS at
+its defaults at six).
+
+### F32. A machine change is charged to the wrong block, so ringing voices are cut when TYPE changes and the new machine's first note lasts one block (changes how notes play: notes lost; v1.05 and v1.06). Measured
+
+**What the voice does**: it keeps playing its old machine until a **note** comes (`md/voice.py`: `want` is written on a note,
+`change_if_new` runs when one waits). **What the guard does**: its key is the frame's TYPE, so it sees the change at once. In a
+pattern or kit change the two are some blocks apart, nearly always. Three things follow.
+
+1. **At the change, a voice that is still ringing is expected at worst x 1.25 + 36,000, for a reset that does not happen.**
+   Four TRX-BD tracks ringing beside six samples (7,000 cycles each, all running), the machine set to TRX-SD at block 12
+   with no note: they are left out for 1, 2, 3 and 3 blocks. The last two reach three strikes and are stolen, so the old
+   drums' tails stop dead.
+2. **At the note, the reset does happen and nobody expects it.** By then the key has been learned, so `same()` answers.
+   Four PI-BD tracks to TRX-CY beside four samples, the note at block 17:
+
+   | | expected | cost |
+   |---|---|---|
+   | TRX-CY's first note after PI-BD | 49,067 | **69,172** |
+   | TRX-SD's first note after TRX-BD | 16,137 | 14,143 |
+
+   **My own figure was wrong here**: "about 35,500 for any machine" (pass 10) was a slot that had just become ours. Between
+   two of our machines it is about 2,300, unless the machine it leaves keeps delay lines (the nine P-I machines and
+   VO-6): then 2,048 DDR words are cleared, about 33,000. `RESET_COST` came from my figure.
+3. **The reset is then learned, so the new note is shut out after one block.** The cost word and the peak both read 69,172;
+   the next block expects 103,758. Left out at blocks 18, 19 and 20: the third strike steals it. All four tracks do the same one
+   block apart: each TRX-CY note is one block long (0.67 ms, a click), at a load of 0.75.
+
