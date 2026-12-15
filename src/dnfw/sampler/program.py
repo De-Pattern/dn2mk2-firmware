@@ -3390,7 +3390,7 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.seti(2, 12)
         p.iconst(0, 0)
         vs(p, "on", 0)
-    G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (stereo_voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded (L; R: int/stereo-usb TODO)
+    G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (stereo_voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded (L here, R in stereo_voice: r_guard)
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
@@ -4038,6 +4038,41 @@ def stereo_free_t(p: Prog, L: Layout) -> None:
     p.ifz(0, "GE", lambda: _free(p))
 
 
+def r_guard(p: Prog) -> None:
+    """int/stereo-usb (the stereo line on v1.05): the R block a stereo voice just rendered (RBLK[STSL]) held to
+    +-OUT_LIMIT, as out_guard holds the voice's own (L) block; a non-finite sample zeroes the whole R block. A clean
+    block is unchanged, bit for bit. Uses R0, R5..R7, R9, R11, R12, R14, R15, F0, I4."""
+    p.ld(9, ST.STSL)
+    p.lsh(12, 9, 7)
+    p.iconst(11, ST.RBLK)
+    p.iop(12, 11, "+", 12)
+    p.seti(4, 12)
+    p.iconst(7, 0xFF)
+    p.fconst(5, PP.OUT_LIMIT)
+    p.fconst(6, -PP.OUT_LIMIT)
+    p.iconst(14, 0)
+
+    def sample():
+        p.ldi(0, 0, 4)
+        p.lsh(12, 0, -23)
+        p.iop(12, 12, "AND", 7)
+        p.iop(14, 14, "MAX", 12)
+        p.fop(0, 0, "MIN", 5)
+        p.fop(0, 0, "MAX", 6)
+        p.stpost(4, 0)
+    p.loop_r(15, 32, sample)
+
+    def blown():
+        p.ld(9, ST.STSL)
+        p.lsh(12, 9, 7)
+        p.iconst(11, ST.RBLK)
+        p.iop(12, 11, "+", 12)
+        p.seti(4, 12)
+        p.iconst(0, 0)
+        p.loop_r(15, 32, lambda: p.stpost(4, 0))
+    p.if_(14, "EQ", 7, blown, kind="i")
+
+
 def stereo_voice(p: Prog, L: Layout) -> None:
     """voice(), and for a stereo sample (format 2) with a slot (at most ST.SLOTS): L from the
     left channel into the voice's block, then R from the right into RBLK[slot], from the same
@@ -4124,6 +4159,7 @@ def stereo_voice(p: Prog, L: Layout) -> None:
         p.if_(0, "EQ", 12, stereo, mono, kind="i")
 
     def r_done():                                 # pass 2 (R) ran
+        r_guard(p)                                # v1.05 on the stereo line: R's block guarded as L's is
         state_i2()
         _dec_with(p, L, True)                     # R's decimator kept
         _own(p, L, ST.SNAP_POST, back=True)       # the voice as L's run left it
