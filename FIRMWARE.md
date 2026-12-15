@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.05 | 2026-12-15 | **PageFlip** (a skipped block moves the output to the right buffer, so a late block can no longer leave every track distorted until a power cycle; every sample voice gets the output guard; the load guard ignores a late block's timing; less overload after a machine change) | `builds/v1.05-PAGEFLIP/` | yes |
 | v1.04 | 2026-12-15 | **Preview** (FUNC + YES on a sample in bank B, C or D previews its own slot; a slot entry that does not check out previews nothing) | `builds/v1.04-PREVIEW/` | yes |
 | v1.03 | 2026-12-15 | **Owedlife** (a note carried past a left-out block waits at most 8 blocks, so no burst of old hits after a long overload) | `builds/v1.03-OWEDLIFE/` | yes |
 | v1.02 | 2026-12-14 | **Owed** (a PERC/Monomachine note left out on its strike block is played a block later instead of lost; GUARDW age fix; PERFORM switched off) | `builds/v1.02-OWED/` | yes |
@@ -144,6 +145,40 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.05 — PAGEFLIP (a skipped block flips the output page; sample voices guarded)
+
+`DN2mod_v1.05_PAGEFLIP_OS1.11.syx` (on `builds` under `v1.05-PAGEFLIP/`)
+sha256 `d96eebb7dd8f7e3bc33e928da04f98ca6837a694cd51e9cabcb7479929ae1a1a`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49474026240, every step). Source: commit `e542d8e7`
+(branch `stab/pirun`).
+
+**What changes** (v1.04 underneath):
+- **A late block can no longer leave the whole output damaged** (stability audit F28, Q-D-28): the audio engine plays
+  from two alternating output pages; when the DSP fell a whole block behind, stock's audio task skipped the block
+  without flipping the page, and from then on every block was written into the page being played: every track,
+  stock machines included, torn and distorted until a power cycle. A small patch at the skip (`page_slip.asm`,
+  counted in guard word SLIPS) now flips the page as a block that ran would. New gate part `pageslip`: stock slips
+  under 1.10 and 2.2 frames, the build never does.
+- **Every sample voice has an output guard**: samples clamped to +-8.0, and a block with a non-finite sample
+  silenced, as PERC and Monomachine voices have had since v0.33.
+- **The load guard ignores a block length outside 600,000..733,000 cycles** (audit F30): a late block no longer
+  raises its limit.
+- **A machine change starts its cost estimate high** (audit F27 seed): less overload on a changed track's first block.
+
+**Tests**
+1. Your usual kits, sample kits included: everything sounds as on v1.04.
+2. Push a heavy kit until the load shows CPU, then stop it: every track sounds clean again straight away.
+3. Preview samples in each bank, then play: every track still sounds clean.
+4. Change a track's machine while a busy pattern plays: no burst of dropouts on its first notes.
+
+**Known issues**
+- Everything listed for v1.04.
+- A PERC or Monomachine track whose machine changes while six or more ONESHOT voices ring can stay silent until
+  they stop (audit F29; fixed in v1.06).
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.04 — PREVIEW (sample preview reads its own bank and checks the entry)
 
