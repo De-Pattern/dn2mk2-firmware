@@ -1340,3 +1340,74 @@ half ("no sound") has a candidate cause, F26.
 
 Closed: F14 to F19, F21, F22 and F24 (checked above). F20 and F23 are notes. F25 is declined (new evidence under
 F27). F4 waits for unit readings. New and undecided: F26 and F27 (two; the limit is eight).
+
+## Pass 9, 2026-12-14 evening (the owner's crossing handoff; F6 corrected by a longer run)
+
+Triggered by the owner in the auditor's own chat. The ask: carry proven fixes between this firmware and its
+sibling, both ways. Checking the first candidate (the sibling's output sanitizer, for F6's stuck P-I voice)
+showed that **F6's headline claim was wrong**, so that comes first. Run on this branch's DSP program in the
+SHARC runner; rows in `docs/qa/data/runaway-decay-2026-12-14.txt`.
+
+### F6 corrected: the P-I voice is not stuck. It decays, at about 16 blocks for each halving
+
+**What I claimed on 2026-12-11:** PI-HH with its delay lines set to 1e6 "never recovers; only a machine change
+or a reboot clears it". That run was 40 blocks (27 ms). It was too short to say "never", and I said it.
+
+**What longer runs show** (220 blocks, 340 for 1e4; the same scene, the value changed):
+
+| value written | back to the clean run from block | blocks after the write |
+|---|---|---|
+| 1 | 117 | 111 |
+| 8 | 118 | 112 |
+| 64 | 164 | 158 |
+| 10,000 | 283 | 277 |
+| 1,000,000 | not within 220 blocks | (by the trend, about block 390) |
+
+"Back" means ten blocks in a row within 0.02 of the clean run's peak; at 1 and 8 the note's own tail hides
+anything shorter. From 8 to 64 the recovery takes 46 blocks longer, from 64 to 10,000 another 119: about 15
+to 16 blocks (10 ms) for each doubling of the value. So the lines lose half their level about every 10 ms, a
+million takes about a quarter of a second, and the largest finite float about 1.3 seconds. While it decays the
+machine's own limiter holds the output at about 1.4, which is why 40 blocks looked like a latch.
+
+**What this changes.**
+
+- **Nothing finite stays in a P-I voice.** No reset on a note, a reload or a machine change is needed for it,
+  and no range check on the delay lines. The build session's item "the stuck P-I delay-line state that only a
+  machine change or reboot clears" can be closed as not real. The fault is mine.
+- **F6 is withdrawn as a suspect for Q-D-17's "until a reboot".** A state that clears itself in a second does
+  not survive a reload. F4 (stock's time before our code) is the one suspect left from this audit, and the
+  guard readings from units are what bear on it.
+- **What stands from F6:** the output guard resets a voice only on a non-finite sample, and a P-I voice whose
+  knobs move while it retriggers sends up to +18 dBFS into the stock chain (2026-12-11's sweep, 30 runs, all
+  recovered). That is a level question for the stock delay and reverb, not a stuck state.
+- **Not measured:** the other P-I machines, VO-6 (it uses the same delay area), and a write into the machine's
+  state words (`--where md`) or the track effects' filter words (`--where state`). The decay above is PI-HH's
+  delay lines only. One long run each would settle them; the scene is one command.
+
+### The sibling's sanitizer, read (for the crossing ask)
+
+It tests the block each voice wrote: any sample not finite **or 64 and over** zeroes the block, starts the
+voice afresh as on a machine change, and counts a wipe. Its reverb has the same test on its own output.
+
+- It would not have caught F6's state even had that been real: the output sat at 1.4.
+- Here a sample over 8 is clamped and the voice goes on. With the decay measured above that is safe: the
+  state behind it clears itself. So I see no reason to bring the sibling's rule across for the P-I machines.
+- Where it would earn its place here is any recursive state that does **not** decay. The plate's tank
+  (loop gain under 0.97, so it does) and the track effects' filters (stable by construction, F5's reading) are
+  the two I know of, and neither needs it.
+
+### Crossing candidates found this pass
+
+| from | to | what | why |
+|---|---|---|---|
+| the sibling | here | Its learned strike cost is taken **only on a strike block**, is tagged with the machine type and a hash of the knobs that move cost, and is held **between half the type's table value and the table value**. | That is F27's fix and the answer to the F3 proposal's weak point (a machine whose cost follows its knobs) in one rule. This firmware's peak is learned on any block, has no knob tag, and has no floor from the cost table. |
+| here | the sibling | F21 and F24 (v1.02, v1.03): a voice left out on the block its note is struck never played the note; the fix keeps the note owed, with an age limit. | Any guard that leaves a struck voice out has the same hole. Whether the sibling's does is for its own auditor to check; the lesson is not in the 12-13 handoff. |
+| here | the sibling | F27: a learned cost must not come from the first block after a voice's set-up. | Its strike-only learning looks immune by construction. One line to confirm. |
+| here | the sibling | F6's correction above. | If the sibling built anything on "a P-I voice can stick", it should know. |
+
+The 12-13 handoff to the sibling (v0.99's guard lessons) reads as enough to act on for what it covers. It
+predates v1.01 to v1.03, so the three rows above are what it lacks.
+
+### S1 and S2
+
+Nothing has landed in either tree, so there is nothing to compare yet. I will compare when a branch exists.

@@ -324,3 +324,16 @@ scripts into it untracked.
   reporter are in F26.
 - No long task under way. Next pass: the decisions on F26 and F27; if F27 is taken, its gate scene and a rerun of
   quiet-samples heavy on the fix; the Monomachine machines' chunk schedule (VO-6 showed the same cheap block).
+
+### Pass 9, 2026-12-14 19:25 to 21:10 (the owner's crossing handoff, in the auditor's first chat)
+- Synced this chat's worktree to the branch (passes 3 to 8 had come from scheduled sessions).
+- Read the sibling firmware's sanitizer and its learned strike cost (its public repository, read only).
+- **F6 corrected.** `scripts/audit_runaway.py --where delay` on PI-HH at 1, 8, 64, 1e4 and 1e6 over 220 to
+  340 blocks: the voice comes back by itself (about 16 blocks for each halving). The 2026-12-11 claim "never
+  recovers" rested on a 40-block run. Rows: `docs/qa/data/runaway-decay-2026-12-14.txt`.
+- Handoffs: one to the build session, one to the sibling's build session (project docs).
+- The worktree's DSP objects are this branch's (the F3 proposal's line), as before.
+- No long task under way. **Next pass:** the same long scene with `--where md` and `--where state`, and on
+  PI-RS and VO-6, to close "not measured" under F6; then the Monomachine machines' chunk schedule (pass 8's item).
+  Runs over about 350 blocks need the first block's I7 passed to `unpack_call` (the runner's stack leak);
+  `audit_runaway.py` does not do that yet.
