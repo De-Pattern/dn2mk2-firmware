@@ -1302,3 +1302,46 @@ def test_v105_a_sample_voice_never_puts_a_nonfinite_or_runaway_sample_out():
 
 
 from dnfw.perc.program import OUT_LIMIT as PP_OUT_LIMIT  # noqa: E402
+
+
+def test_int_stereo_r_guard_clamps_and_wipes_the_r_block(monkeypatch):
+    """int/stereo-usb: r_guard holds a stereo voice's R block (RBLK[slot]) as v1.05's out_guard holds L: every sample to
+    +-OUT_LIMIT, the whole block zeroed when one is not finite; a clean block bit for bit. Poisoned values are put in R's
+    block right before r_guard runs. The control: without r_guard they reach the mix."""
+    from dnfw.sampler import stereo as ST
+    n = 6000
+    pairs = [(((k * 37) % 4001 - 2000) * 7, -(((k * 11) % 3001) - 1500) * 9) for k in range(n)]
+    st = [(l / 32768, r / 32768) for l, r in pairs]
+    real = P.r_guard
+    f2i = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]          # noqa: E731
+    i2f = lambda w: struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]   # noqa: E731
+
+    def run(poison, guard=True):
+        def wrapped(p):
+            if p.run and poison is not None:
+                sl = p.mem.get(ST.STSL)
+                for k, x in poison.items():
+                    p.mem.put(ST.RBLK + 128 * sl + 4 * k, x)
+            if guard:
+                real(p)
+        monkeypatch.setattr(P, "r_guard", wrapped)
+        h = SL.Harness(0, samples=[st], rates=[1.0], fmts=[SM.FMT_I16S])
+        h.stereo = True
+        h.defaults()
+        _tempo(h, 120)
+        rb = []
+        for b in range(6):
+            h.block(SM.TYPE_OF["ONESHOT"], 60.0, b == 0)
+            rb.append([h.mem.get(ST.RBLK + 4 * k) for k in range(32)])
+        monkeypatch.setattr(P, "r_guard", real)
+        return rb
+    clean = run(None)
+    assert any(any(w for w in blk) for blk in clean)
+    assert run({}) == clean                                        # a clean block: bit for bit
+    loud = run({3: f2i(1e6), 9: f2i(-1e6)})
+    assert all(abs(i2f(w)) <= P.PP.OUT_LIMIT for blk in loud for w in blk)
+    nan = run({5: 0x7FC00000})
+    assert any(all(w == 0 for w in blk) for blk in nan[1:])
+    assert all(i2f(w) == i2f(w) for blk in nan for w in blk)        # no NaN left
+    ctrl = run({5: 0x7FC00000}, guard=False)                       # the control: the NaN stays
+    assert any(w == 0x7FC00000 for blk in ctrl for w in blk)
