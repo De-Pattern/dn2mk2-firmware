@@ -337,3 +337,23 @@ scripts into it untracked.
   PI-RS and VO-6, to close "not measured" under F6; then the Monomachine machines' chunk schedule (pass 8's item).
   Runs over about 350 blocks need the first block's I7 passed to `unpack_call` (the runner's stack leak);
   `audit_runaway.py` does not do that yet.
+
+### Pass 10, 2026-12-14 22:47 to 2026-12-15 01:10 (scheduled task)
+- Push access and the bench. Stock files from the project's files, `setup.sh` (0 problems). Worktrees (gone with the
+  container): `/home/claude/dn2/smpg-wt` at `stab/smpguard` `fc8470ed`, `/home/claude/dn2/pirun-wt` at `stab/pirun` `15f143f9`.
+- Read: `main` to `12909417` (v1.03), `stab/q28` (v1.04, gating), `stab/smpguard` (v1.05), `stab/pirun` (v1.06's seed, the F6
+  scan out), the REPLYs of 12-15 (passes 8 and 9), the bench's STATE, DECISIONS and the replay plan.
+- **New: F28** (stock's audio task run in the runner: a lost block leaves the output one page out, which fits Q-D-28's
+  "every track 8-bit"; that a unit gets that late is not shown), **F29** (a changed machine locked out by six ringing
+  samples), **F30** (the guard raises `LIMIT` after a late block).
+- Checked: F26's fix and v1.05's guard pass. STRETCH alone lets a NaN in float32 data through without v1.05. F27's seed
+  measured against a table floor: the floor is better in every scene.
+- Closed: F6's remaining cases; the Monomachine machines' chunk schedule.
+- New scripts: `audit_page_slip.py`, `audit_slip_check.py` (host only; a recording or a unit), `audit_locked_out.py`,
+  `audit_table_floor.py`, `audit_late_guard.py`, `audit_chunk_schedule.py`, `audit_voice_recovery.py`. `audit_runaway.py` runs past 350
+  blocks now and takes the Monomachine machines. The runner scripts need a tree whose `audit_reserve.py` has the pass
+  8 patch (`git apply` it on a `stab/*` worktree).
+- A trap for the next pass: a `while pgrep -f NAME` loop in the same command line matches itself and never ends.
+- **No long task under way. Next pass:** the decisions on F27 to F30; if the jump at `0x1c9ff1` is patched, `audit_page_slip.py`
+  on the build's section 7 (its `--image` path runs stock's); any recording or `lost 60` read-out from a unit; if none of
+  these, the search for a real route to a late block: time a preview and a kit load on `audit_late_guard.py`'s clock.

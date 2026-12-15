@@ -1630,3 +1630,30 @@ cost for the other 40, but those two need the table.
 - Worth knowing for `guard 60` read-outs: a `PERIOD` far from 666,667 in a reading means that frame was late. It is
   the sign to look for, and it is in window 0 already.
 - **The sibling firmware:** yes if its guard measures the frame the same way.
+
+### F6, the cases pass 9 left open: closed. No machine stays stuck from anything a player can do
+
+Pass 9 measured PI-HH's delay lines only. The rest, in the runner and then in the host model
+(`scripts/audit_voice_recovery.py`, 100 blocks a second, so a run can last seconds; `docs/qa/data/voice-recovery-2026-12-15.txt`).
+Notes are 100 ms apart.
+
+| | PI-HH | PI-RS | VO-6 |
+|---|---|---|---|
+| delay lines at 10,000 | right from note 3 | note 2 | note 4 (its first notes 31, 16 and 3 dB low) |
+| the track effects' 31 words at 1,000,000 | no change at all | no change | no change |
+| the machine's 96 state words at 64 | 6 dB low for all 16 notes | right from note 4 | **silent for all 16 notes** |
+| struck every block for 48 blocks, random knobs (4 seeds) | right from note 1 | note 1 | note 3, 29 and 14 dB low before |
+
+- The last row is the one that matters: nothing is poked there. The same storm on eight P-I machines besides PI-HH
+  and on all eight Monomachine machines leaves every one right by the third note.
+- The third row needs something to overwrite a voice's state, which nothing is known to do. Two voices would not get
+  over it by themselves. In VO-6 it is the word `pi`, the whole samples left to the next pulse: an integer that no note
+  resets, so a wild value is a wait of hours. Holding it to the longest period on a note would close it, if you
+  are ever in that file; it is not worth a release.
+- VO-6's low notes after a storm are its own level follower, which the Monomachine has too (`vo6.py`). A note after a
+  loud consonant (CONS 127) is 15 dB down, the next 3 dB. Worth knowing when a tester says VO-6 "loses notes".
+
+### Where the findings stand
+
+Closed: F6 (all cases), F14 to F19, F21, F22, F24, F26. F20 and F23 are notes. F25 is declined. F4 waits for unit readings.
+**Waiting for a decision: F27 (the seed or the table floor), F28, F29, F30** (four; the limit is eight).
