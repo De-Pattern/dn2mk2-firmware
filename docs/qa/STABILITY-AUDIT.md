@@ -1579,8 +1579,8 @@ cost for the other 40, but those two need the table.
   | 6 | **0, 0, 0, 0** | **0, 0, 0, 0** | 32, 31, 15, 28 |
   | 8 | **0, 0, 0, 0** | **0, 0, 0, 0** | 4, 4, 11, 15 |
 
-  The frame is at 0.70 (six samples) and 0.75 (eight) while this happens. TRX-SD costs about 14,000 of the 170,000
-  cycles left idle.
+  The frame is at 0.70 (six samples) and 0.75 (eight) while this happens: 165,000 to 200,000 cycles idle, and a
+  TRX-SD voice costs about 14,000.
 - **Why.** A slot whose key is not the machine's is expected at FLOOR, 60,000. The samples' share leaves `LIMIT_PERC` at
   71,000 to 76,000 with six ringing, and we enter at 17,800: 60,000 never fits. The key is written only by a block
   the voice **runs**, and the ease after a left-out block works on the old machine's peak, which the test does not
@@ -1589,9 +1589,44 @@ cost for the other 40, but those two need the table.
   loops or long samples. PERC's TYPE locked per step is the same thing on every step. On a unit, where the limit
   worked out at about 164,000 against the model's 197,000, five samples may be enough.
 - **Not new in v1.05.** Any build with v0.91's `FLOOR` behaves so; v0.99 left "another machine" at FLOOR on purpose
-  (my F3 proposal's fourth part; I did not see this case).
+  (my F3 proposal kept it there; I did not see this case).
 - **Suggested fix.** The table floor covers it: the expectation comes from the machine, so it needs no first run. If
   the table waits, write the key and the seed on the left-out path too, so the ease can bring the expectation
   down: the voice would start after three or four blocks, inside `OWED_LIFE`.
 - A gate scene: `audit_locked_out.py --samples 6`; a PERC track must run within 8 blocks of the change.
 - **The sibling firmware:** yes if a voice with no known cost is expected at a fixed figure that only a run can replace.
+
+### F30. When a block runs late the guard gives our voices more time, not less, so one long block makes two or three more (changes how notes play; it lowers the bar for F28). Measured
+
+- **What the code does.** `guard.entry` takes the frame's length as `MARK0` less the last `MARK0`, anything from 300,000 to
+  3,000,000 cycles (`PERIOD_MIN`, `PERIOD_MAX`), and works `LIMIT` out from it. `MARK0` is stamped when a block
+  **starts**. While the DSP keeps up, that is one frame after the last. When a block overruns, the next one starts as
+  it ends, so the difference is the long block's own length. A block of 1.5 frames tells the guard that frames are
+  now 1.5 times as long, and `LIMIT` goes up, in the one moment it should go down.
+- **Measured** (`scripts/audit_late_guard.py`: the runner's clock with real start times, sixteen TRX-CY voices struck
+  every 4 blocks, so the guard is always leaving some out; one block made long once;
+  `docs/qa/data/late-guard-2026-12-14.txt`):
+
+  | block | as built: late by, takes, `LIMIT` | frame length held at the true one |
+  |---|---|---|
+  | the long one | 0, **1.50**, 198,315 | 0, 1.50, 198,315 |
+  | next | 0.50, **1.26**, **490,074** | 0.50, 0.88, 198,408 |
+  | next | 0.76, **1.04**, 350,411 | 0.38, 0.83, 198,501 |
+  | next | 0.80, 0.87, 219,885 | 0.20, 0.88, 198,594 |
+  | on time again after | 7 blocks | 5 blocks |
+
+  | one block of | as built | true frame length |
+  |---|---|---|
+  | 1.2 frames | no harm | no harm |
+  | 1.5 | 2 more blocks over a frame, late by 0.80 at worst | none, late by 0.50 |
+  | 1.6, 1.7, 1.9 | **a frame lost: F28's slip** | none lost |
+
+  So with a full kit, a single block of 1.6 frames is enough for F28's lasting damage. Without this it takes 2.0.
+- **A unit has to overrun first**, and I have not shown that one does (F28). This is what happens next if it does.
+- **Suggested fix, two constants.** The frame's length does not vary: 1 GHz over 1,500. With `PERIOD_MIN` at 600,000 and
+  `PERIOD_MAX` at 733,000, a stretched reading is not taken and the last good `LIMIT` stands (the code's own `gkeep`
+  path). Better still, take the lateness off: a block that starts late has that much less time before its page is
+  due. A gate step: a long block injected in `step_guard`, `LIMIT` on the next block not above the one before.
+- Worth knowing for `guard 60` read-outs: a `PERIOD` far from 666,667 in a reading means that frame was late. It is
+  the sign to look for, and it is in window 0 already.
+- **The sibling firmware:** yes if its guard measures the frame the same way.

@@ -1,0 +1,221 @@
+Pass 10, F30: one late block and the guard (scripts/audit_late_guard.py, v1.05's program, SHARC runner).
+== one block of 1.2 frames at block 12; the guard's frame length as built
+  b 10 starts  0.00 frames late, takes 0.826; PERIOD 1.000 LIMIT  198127; left out 12; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.822; PERIOD 1.000 LIMIT  198221; left out 12; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.200; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.20 frames late, takes 0.985; PERIOD 1.200 LIMIT  315074; left out  9; frames lost 0
+  b 14 starts  0.19 frames late, takes 0.827; PERIOD 0.985 LIMIT  189805; left out 12; frames lost 0
+  b 15 starts  0.01 frames late, takes 0.768; PERIOD 0.827 LIMIT  137822; left out 13; frames lost 0
+  b 16 starts  0.00 frames late, takes 0.819; PERIOD 0.988 LIMIT  191672; left out 12; frames lost 0
+  b 17 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.20; blocks over a frame after the long one 0; frames lost 0
+== one block of 1.2 frames at block 12; the guard's frame length held at the true one
+  b 10 starts  0.00 frames late, takes 0.881; PERIOD 1.000 LIMIT  198127; left out 11; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198221; left out 11; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.200; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.20 frames late, takes 0.875; PERIOD 1.000 LIMIT  198408; left out 11; frames lost 0
+  b 14 starts  0.08 frames late, takes 0.826; PERIOD 1.000 LIMIT  198501; left out 12; frames lost 0
+  b 15 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198594; left out 11; frames lost 0
+  b 16 starts  0.00 frames late, takes 0.818; PERIOD 1.000 LIMIT  198687; left out 12; frames lost 0
+  b 17 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.20; blocks over a frame after the long one 0; frames lost 0
+== one block of 1.5 frames at block 12; the guard's frame length as built
+  b 10 starts  0.00 frames late, takes 0.826; PERIOD 1.000 LIMIT  198127; left out 12; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.822; PERIOD 1.000 LIMIT  198221; left out 12; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.500; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.50 frames late, takes 1.260; PERIOD 1.500 LIMIT  490074; left out  4; frames lost 0
+  b 14 starts  0.76 frames late, takes 1.036; PERIOD 1.260 LIMIT  350411; left out  8; frames lost 0
+  b 15 starts  0.80 frames late, takes 0.865; PERIOD 1.036 LIMIT  219885; left out 11; frames lost 0
+  b 16 starts  0.66 frames late, takes 0.762; PERIOD 0.865 LIMIT  144236; left out 13; frames lost 0
+  b 17 starts  0.42 frames late, takes 0.721; PERIOD 0.762 LIMIT  127066; left out 13; frames lost 0
+  b 18 starts  0.15 frames late, takes 0.670; PERIOD 0.721 LIMIT  120244; left out 14; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.720; PERIOD 0.854 LIMIT  142300; left out 13; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199059; left out 11; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.837; PERIOD 1.000 LIMIT  199245; left out 11; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.834; PERIOD 1.000 LIMIT  199338; left out 11; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.772; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.833; PERIOD 1.000 LIMIT  199710; left out 11; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.775; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.80; blocks over a frame after the long one 2; frames lost 0
+== one block of 1.5 frames at block 12; the guard's frame length held at the true one
+  b 10 starts  0.00 frames late, takes 0.881; PERIOD 1.000 LIMIT  198127; left out 11; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198221; left out 11; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.500; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.50 frames late, takes 0.875; PERIOD 1.000 LIMIT  198408; left out 11; frames lost 0
+  b 14 starts  0.38 frames late, takes 0.826; PERIOD 1.000 LIMIT  198501; left out 12; frames lost 0
+  b 15 starts  0.20 frames late, takes 0.877; PERIOD 1.000 LIMIT  198594; left out 11; frames lost 0
+  b 16 starts  0.08 frames late, takes 0.818; PERIOD 1.000 LIMIT  198687; left out 12; frames lost 0
+  b 17 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.50; blocks over a frame after the long one 0; frames lost 0
+== one block of 1.6 frames at block 12; the guard's frame length as built
+  b 10 starts  0.00 frames late, takes 0.826; PERIOD 1.000 LIMIT  198127; left out 12; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.822; PERIOD 1.000 LIMIT  198221; left out 12; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.600; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.60 frames late, takes 1.315; PERIOD 1.600 LIMIT  548408; left out  3; frames lost 0
+  b 14 starts  0.92 frames late, takes 1.085; PERIOD 1.315 LIMIT  382472; left out  7; frames lost 0
+  b 15 starts  0.00 frames late, takes 0.864; PERIOD 1.085 LIMIT  248410; left out 11; frames lost 1
+  b 16 starts  0.00 frames late, takes 0.813; PERIOD 0.999 LIMIT  198235; left out 12; frames lost 1
+  b 17 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 1
+  b 18 starts  0.00 frames late, takes 0.837; PERIOD 1.000 LIMIT  198873; left out 11; frames lost 1
+  b 19 starts  0.00 frames late, takes 0.779; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 1
+  b 20 starts  0.00 frames late, takes 0.775; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 1
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 1
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 1
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 1
+  b 24 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 1
+  b 25 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 1
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 1
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 1
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 1
+  b 29 starts  0.00 frames late, takes 0.781; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 1
+  worst lateness 0.92; blocks over a frame after the long one 2; frames lost 1: the output page has slipped
+== one block of 1.6 frames at block 12; the guard's frame length held at the true one
+  b 10 starts  0.00 frames late, takes 0.881; PERIOD 1.000 LIMIT  198127; left out 11; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198221; left out 11; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.600; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.60 frames late, takes 0.875; PERIOD 1.000 LIMIT  198408; left out 11; frames lost 0
+  b 14 starts  0.48 frames late, takes 0.826; PERIOD 1.000 LIMIT  198501; left out 12; frames lost 0
+  b 15 starts  0.30 frames late, takes 0.877; PERIOD 1.000 LIMIT  198594; left out 11; frames lost 0
+  b 16 starts  0.18 frames late, takes 0.818; PERIOD 1.000 LIMIT  198687; left out 12; frames lost 0
+  b 17 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.60; blocks over a frame after the long one 0; frames lost 0
+== one block of 1.7 frames at block 12; the guard's frame length as built
+  b 10 starts  0.00 frames late, takes 0.826; PERIOD 1.000 LIMIT  198127; left out 12; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.822; PERIOD 1.000 LIMIT  198221; left out 12; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.700; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.70 frames late, takes 1.425; PERIOD 1.700 LIMIT  606741; left out  1; frames lost 0
+  b 14 starts  0.13 frames late, takes 1.183; PERIOD 1.425 LIMIT  446593; left out  5; frames lost 1
+  b 15 starts  0.31 frames late, takes 0.967; PERIOD 1.183 LIMIT  305294; left out  9; frames lost 1
+  b 16 starts  0.28 frames late, takes 0.814; PERIOD 0.967 LIMIT  179605; left out 12; frames lost 1
+  b 17 starts  0.09 frames late, takes 0.721; PERIOD 0.814 LIMIT  135673; left out 13; frames lost 1
+  b 18 starts  0.00 frames late, takes 0.725; PERIOD 0.910 LIMIT  151743; left out 13; frames lost 1
+  b 19 starts  0.00 frames late, takes 0.831; PERIOD 1.000 LIMIT  198966; left out 11; frames lost 1
+  b 20 starts  0.00 frames late, takes 0.780; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 1
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 1
+  b 22 starts  0.00 frames late, takes 0.837; PERIOD 1.000 LIMIT  199245; left out 11; frames lost 1
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 1
+  b 24 starts  0.00 frames late, takes 0.775; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 1
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 1
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 1
+  b 27 starts  0.00 frames late, takes 0.833; PERIOD 1.000 LIMIT  199710; left out 11; frames lost 1
+  b 28 starts  0.00 frames late, takes 0.775; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 1
+  b 29 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 1
+  worst lateness 0.70; blocks over a frame after the long one 2; frames lost 1: the output page has slipped
+== one block of 1.7 frames at block 12; the guard's frame length held at the true one
+  b 10 starts  0.00 frames late, takes 0.881; PERIOD 1.000 LIMIT  198127; left out 11; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198221; left out 11; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.700; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.70 frames late, takes 0.875; PERIOD 1.000 LIMIT  198408; left out 11; frames lost 0
+  b 14 starts  0.58 frames late, takes 0.826; PERIOD 1.000 LIMIT  198501; left out 12; frames lost 0
+  b 15 starts  0.40 frames late, takes 0.877; PERIOD 1.000 LIMIT  198594; left out 11; frames lost 0
+  b 16 starts  0.28 frames late, takes 0.818; PERIOD 1.000 LIMIT  198687; left out 12; frames lost 0
+  b 17 starts  0.10 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.70; blocks over a frame after the long one 0; frames lost 0
+== one block of 1.9 frames at block 12; the guard's frame length as built
+  b 10 starts  0.00 frames late, takes 0.826; PERIOD 1.000 LIMIT  198127; left out 12; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.822; PERIOD 1.000 LIMIT  198221; left out 12; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.900; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.90 frames late, takes 1.480; PERIOD 1.900 LIMIT  723408; left out  0; frames lost 0
+  b 14 starts  0.38 frames late, takes 1.232; PERIOD 1.480 LIMIT  478654; left out  4; frames lost 1
+  b 15 starts  0.61 frames late, takes 1.019; PERIOD 1.232 LIMIT  333900; left out  8; frames lost 1
+  b 16 starts  0.63 frames late, takes 0.866; PERIOD 1.019 LIMIT  209727; left out 11; frames lost 1
+  b 17 starts  0.50 frames late, takes 0.721; PERIOD 0.866 LIMIT  144295; left out 13; frames lost 1
+  b 18 starts  0.22 frames late, takes 0.670; PERIOD 0.721 LIMIT  120226; left out 14; frames lost 1
+  b 19 starts  0.00 frames late, takes 0.720; PERIOD 0.782 LIMIT  130288; left out 13; frames lost 1
+  b 20 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199059; left out 11; frames lost 1
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 1
+  b 22 starts  0.00 frames late, takes 0.837; PERIOD 1.000 LIMIT  199245; left out 11; frames lost 1
+  b 23 starts  0.00 frames late, takes 0.834; PERIOD 1.000 LIMIT  199338; left out 11; frames lost 1
+  b 24 starts  0.00 frames late, takes 0.772; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 1
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 1
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 1
+  b 27 starts  0.00 frames late, takes 0.833; PERIOD 1.000 LIMIT  199710; left out 11; frames lost 1
+  b 28 starts  0.00 frames late, takes 0.775; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 1
+  b 29 starts  0.00 frames late, takes 0.781; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 1
+  worst lateness 0.90; blocks over a frame after the long one 3; frames lost 1: the output page has slipped
+== one block of 1.9 frames at block 12; the guard's frame length held at the true one
+  b 10 starts  0.00 frames late, takes 0.881; PERIOD 1.000 LIMIT  198127; left out 11; frames lost 0
+  b 11 starts  0.00 frames late, takes 0.877; PERIOD 1.000 LIMIT  198221; left out 11; frames lost 0
+  b 12 starts  0.00 frames late, takes 1.900; PERIOD 1.000 LIMIT  198315; left out 12; frames lost 0
+  b 13 starts  0.90 frames late, takes 0.875; PERIOD 1.000 LIMIT  198408; left out 11; frames lost 0
+  b 14 starts  0.78 frames late, takes 0.826; PERIOD 1.000 LIMIT  198501; left out 12; frames lost 0
+  b 15 starts  0.60 frames late, takes 0.877; PERIOD 1.000 LIMIT  198594; left out 11; frames lost 0
+  b 16 starts  0.48 frames late, takes 0.818; PERIOD 1.000 LIMIT  198687; left out 12; frames lost 0
+  b 17 starts  0.30 frames late, takes 0.831; PERIOD 1.000 LIMIT  198780; left out 11; frames lost 0
+  b 18 starts  0.13 frames late, takes 0.782; PERIOD 1.000 LIMIT  198873; left out 12; frames lost 0
+  b 19 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  198966; left out 12; frames lost 0
+  b 20 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199059; left out 12; frames lost 0
+  b 21 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199152; left out 11; frames lost 0
+  b 22 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199245; left out 12; frames lost 0
+  b 23 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199338; left out 12; frames lost 0
+  b 24 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199431; left out 12; frames lost 0
+  b 25 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199524; left out 11; frames lost 0
+  b 26 starts  0.00 frames late, takes 0.782; PERIOD 1.000 LIMIT  199617; left out 12; frames lost 0
+  b 27 starts  0.00 frames late, takes 0.778; PERIOD 1.000 LIMIT  199710; left out 12; frames lost 0
+  b 28 starts  0.00 frames late, takes 0.777; PERIOD 1.000 LIMIT  199803; left out 12; frames lost 0
+  b 29 starts  0.00 frames late, takes 0.832; PERIOD 1.000 LIMIT  199896; left out 11; frames lost 0
+  worst lateness 0.90; blocks over a frame after the long one 0; frames lost 0
