@@ -59,10 +59,11 @@ def run(init, fb, blocks: int, poke_at: int | None, addrs: list[int], value: flo
         buf = m2.word(r.state, PP.BUFFERS) or 0
         tap["out"] = [V.bits_f32(m2.word(r.state, buf + 4 * i) or 0) for i in range(32)]
     state = init
+    i7 = m2.word_reg(init, "I7")             # every block on the same stack top: a run past about 350 blocks needs it
     for b in range(blocks):
         blk["b"] = b
         f = R.fixups({dsp.PERC_SW: at_perc, dsp.PING_SW: at_ping})
-        r = m4.unpack_call(state, fb(b))
+        r = m4.unpack_call(state, fb(b), i7=i7)
         res = fx.run(r, 8_000_000, f)
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
             raise SystemExit(f"block {b}: the run stopped")
@@ -103,9 +104,14 @@ def main() -> None:
         snap, m2mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
         init = R.init_on(snap, m2mach, img, warm=True)
         for name in a.machines.split(","):
-            k = PM.NAMES.index(name)
+            from dnfw.mnm import machines as MM           # noqa: PLC0415
+            k = PM.NAMES.index(name) if name in PM.NAMES else None
+            typ = None if k is not None else next(t for t, j in PP.MNM_TYPES.items() if MM.NAMES[j] == name)
 
-            def fb(b, k=k):
+            def fb(b, k=k, typ=typ):
+                if typ is not None:                       # a Monomachine machine (VO-6 uses the P-I delay area too)
+                    return R.base_frame(sound, machines, t0=typ, overrides=R.mnm_words(PP.MNM_TYPES[typ]),
+                                        trigger=b in NOTES_AT).to_bytes()
                 return R.base_frame(sound, machines, overrides=R.perc_words(k), trigger=b in NOTES_AT).to_bytes()
             clean = run(init, fb, a.blocks, None, [], 0.0)
             if a.abuse:
@@ -142,6 +148,10 @@ def main() -> None:
             def show(rows):
                 return " ".join("NaN" if x["peak"] is None else f"{x['peak']:.3g}" for x in rows)
             print(f"== {name}: {a.where} words set to {a.value:g} at block {a.poke}; notes at {NOTES_AT}")
+            back = next((b for b in range(a.poke, a.blocks - 9)
+                         if all(x["peak"] is not None and abs(x["peak"] - y["peak"]) <= 0.02
+                                for x, y in zip(hit[b:b + 10], clean[b:b + 10]))), None)
+            print(f"   back to the clean run (ten blocks within 0.02 of its peaks) from block {back}")
             print(f"   clean peaks: {show(clean)}")
             print(f"   poked peaks: {show(hit)}")
             print(f"   wipes recorded: {hit[-1]['blown']} (clean {clean[-1]['blown']}); blocks at the +-8 clamp: "

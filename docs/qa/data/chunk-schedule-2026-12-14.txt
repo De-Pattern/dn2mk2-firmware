@@ -1,0 +1,44 @@
+Pass 10: which blocks render no chunk (scripts/audit_chunk_schedule.py, host model, stab/pirun 15f143f9; instructions a block).
+TRX-BD      median    6100  most   6100  first four  11752   2156   3420   3777  cheap at 1 13 25 37 50 62 74
+TRX-B2      median    6487  most   6708  first four  11755   2156   6708   6463  cheap at 1 13 25 37 50 62 74
+TRX-SD      median    7218  most   7509  first four  11764   2156   7509   7185  cheap at 1 13 25 37 50 62 74
+TRX-XT      median    4197  most   4197  first four  11761   2156   3061   3046  cheap at none
+TRX-CP      median   21466  most  22779  first four  11770   2156  22779  21464  cheap at 1 13 25 37 50 62 74
+TRX-RS      median    7242  most   7338  first four  11752   2156   7338   7250  cheap at 1 13 25 37 50 62 74
+TRX-CB      median   10579  most  10586  first four  11761   2156   4186   2820  cheap at 1 2 3 4 13 25 37 40 41 42 50 62 74  TWO IN A ROW at [1, 2, 3, 40, 41]
+TRX-CH      median   12108  most  12988  first four  11761   2156  12988  12153  cheap at 1 13 25 37 50 62 74
+TRX-OH      median   12108  most  13020  first four  11761   2156  13020  12153  cheap at 1 13 25 37 50 62 74
+TRX-CY      median   17879  most  20118  first four  11764   2156  20118  17915  cheap at 1 13 25 37 50 62 74
+TRX-MA      median   14831  most  15499  first four  11764   2156  15499  14202  cheap at 1 13 25 37 50 62 74
+TRX-CL      median    6279  most   6279  first four  11758   2156   6165   5930  cheap at 1 13 25 37 50 62 74
+TRX-XC      median    4197  most   4197  first four  11758   2156   3061   2821  cheap at none
+TRX-S2      median   15372  most  15382  first four  11758   2156   6013  15366  cheap at 1 2 13 25 37 40 50 62 74  TWO IN A ROW at [1]
+EFM-BD      median   12312  most  12543  first four  11770   2156  12543  12312  cheap at 1 13 25 37 50 62 74
+EFM-SD      median   13400  most  13647  first four  11770   2156  13647  13400  cheap at 1 13 25 37 50 62 74
+EFM-XT      median   13894  most  14120  first four  11770   2156  14120  13894  cheap at 1 13 25 37 50 62 74
+EFM-CP      median   14430  most  14674  first four  11770   2156  14674  14430  cheap at 1 13 25 37 50 62 74
+EFM-RS      median   15657  most  15919  first four  11770   2156  15919  15657  cheap at 1 13 25 37 50 62 74
+EFM-CB      median   16136  most  16390  first four  11767   2156  16390  16136  cheap at 1 13 25 37 50 62 74
+EFM-HH      median   12107  most  12357  first four  11764   2156  12357  12107  cheap at 1 13 25 37 50 62 74
+EFM-CY      median   18319  most  18688  first four  11767   2156  18688  18319  cheap at 1 13 25 37 50 62 74
+GND-SN      median    3547  most   3652  first four  11752   2156   3652   3547  cheap at none
+GND-NS      median    3387  most   3433  first four  11749   2156   3433   3387  cheap at none
+GND-IM      median    2940  most   3121  first four  11755   2156   3121   3003  cheap at none
+PI-BD       median   16841  most  17021  first four  11764   2156  17021  16841  cheap at 1 13 25 37 50 62 74
+PI-SD       median   21187  most  21412  first four  11764   2156  21412  21187  cheap at 1 13 25 37 50 62 74
+PI-MT       median   19495  most  19701  first four  11770   2156  19701  19495  cheap at 1 13 25 37 50 62 74
+PI-ML       median   19508  most  19845  first four  11755   2156  19845  19456  cheap at 1 13 25 37 50 62 74
+PI-MA       median   11197  most  11465  first four  11758   2156  11465  11197  cheap at 1 13 25 37 50 62 74
+PI-RS       median   20813  most  21020  first four  11764   2156  21020  20813  cheap at 1 13 25 37 50 62 74
+PI-RC       median   12177  most  13066  first four  11770   2156  13066  12167  cheap at 1 13 25 37 50 62 74
+PI-CC       median   12210  most  13831  first four  11770   2156  13831  12722  cheap at 1 13 25 37 50 62 74
+PI-HH       median   10687  most  12198  first four  11770   2156  12198  11188  cheap at 1 13 25 37 50 62 74
+SID 6581    median   12396  most  12511  first four  11752   2147  12511  12396  cheap at 1 13 25 37 50 62 74
+DPRO-WAVE   median   16185  most  16298  first four  11743   2147  16298  16185  cheap at 1 13 25 37 50 62 74
+DPRO-DDRW   median   15869  most  16230  first four  11743   2147  16230  15851  cheap at 1 13 25 37 50 62 74
+DPRO-DENS   median    9360  most   9564  first four  11749   2147   9564   9355  cheap at 1 13 25 37 50 62 74
+VO-6        median   24680  most  28941  first four  11755   2147  28941  24678  cheap at 1 13 25 37 50 62 74
+FM+STAT     median   10554  most  10674  first four  11759   2145  10674  10556  cheap at 1 13 25 37 50 62 74
+FM+PAR      median   14484  most  14614  first four  11759   2145  14614  14484  cheap at 1 13 25 37 50 62 74
+FM+DYN      median   10610  most  10756  first four  11759   2145  10756  10614  cheap at 1 13 25 37 50 62 74
+

@@ -1,0 +1,188 @@
+Pass 10, F29: PERC tracks beside ringing samples (scripts/audit_locked_out.py). Rules as in reserve-after-change-2026-12-14.txt.
+
+######## A (v1.05)
+== 4 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.688 entry  17833 reserve  120000 limit_perc   77281 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b  2 load 0.709 entry  19914 reserve   86316 limit_perc  111059 PERC tracks left out none peaks [3704, 3705, 3704, 3705]
+  b  9 load 0.721 entry  17800 reserve   84621 limit_perc  113412 PERC tracks left out none peaks [6977, 6978, 6977, 6978]
+  b 10 load 0.730 entry  18797 reserve   84599 limit_perc  113528 PERC tracks left out none peaks [6983, 6984, 6983, 6984]
+  b 11 load 0.729 entry  17672 reserve   84606 limit_perc  113615 PERC tracks left out none peaks [6983, 6984, 6983, 6984]
+  b 12 load 0.730 entry  17672 reserve   84521 limit_perc  113794 PERC tracks left out none peaks [0, 0, 0, 0]
+  b 13 load 0.728 entry  17672 reserve   84440 limit_perc  113968 PERC tracks left out none peaks [6979, 6980, 6979, 6980]
+  b 17 load 0.727 entry  17800 reserve   84646 limit_perc  114134 PERC tracks left out none peaks [14115, 14116, 14115, 14116]
+  b 18 load 0.714 entry  18797 reserve   84761 limit_perc  114112 PERC tracks left out none peaks [14102, 14103, 14102, 14103]
+  b 25 load 0.713 entry  17800 reserve   84727 limit_perc  114797 PERC tracks left out none peaks [14011, 14012, 14011, 14012]
+  b 26 load 0.667 entry  18797 reserve   84602 limit_perc  115015 PERC tracks left out none peaks [13998, 13999, 13998, 13999]
+  b 33 load 0.713 entry  17800 reserve   84696 limit_perc  115572 PERC tracks left out none peaks [13907, 13908, 13907, 13908]
+  b 34 load 0.714 entry  18797 reserve   84697 limit_perc  115664 PERC tracks left out none peaks [13894, 13895, 13894, 13895]
+  b 41 load 0.713 entry  17800 reserve   84374 limit_perc  116638 PERC tracks left out none peaks [13803, 13804, 13803, 13804]
+  b 42 load 0.714 entry  18797 reserve   84554 limit_perc  116551 PERC tracks left out none peaks [13790, 13791, 13790, 13791]
+  track 1: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 2: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 3: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 4: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+== 6 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.740 entry  17875 reserve  180000 limit_perc   49320 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b  2 load 0.743 entry  20473 reserve  129474 limit_perc   67900 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b  9 load 0.741 entry  17801 reserve  127079 limit_perc   70953 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 10 load 0.741 entry  18798 reserve  126903 limit_perc   71223 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 11 load 0.739 entry  17673 reserve  126909 limit_perc   71311 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 12 load 0.739 entry  17673 reserve  126669 limit_perc   71645 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 13 load 0.738 entry  17673 reserve  126588 limit_perc   71819 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 17 load 0.698 entry  17801 reserve  126989 limit_perc   71790 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 18 load 0.697 entry  18798 reserve  127227 limit_perc   71645 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 25 load 0.697 entry  17801 reserve  127034 limit_perc   72489 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 26 load 0.697 entry  18798 reserve  126909 limit_perc   72707 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 33 load 0.697 entry  17801 reserve  126973 limit_perc   73294 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 34 load 0.697 entry  18798 reserve  126975 limit_perc   73385 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 41 load 0.697 entry  17801 reserve  126651 limit_perc   74360 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 42 load 0.697 entry  18798 reserve  126830 limit_perc   74274 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  track 1: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 2: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 3: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 4: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+== 8 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.793 entry  17917 reserve  240000 limit_perc   49320 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b  2 load 0.797 entry  21032 reserve  172632 limit_perc   49344 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b  9 load 0.793 entry  17802 reserve  169242 limit_perc   49508 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 10 load 0.793 entry  18799 reserve  169206 limit_perc   49532 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 11 load 0.791 entry  17674 reserve  169212 limit_perc   49555 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 12 load 0.791 entry  17674 reserve  169042 limit_perc   49579 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 13 load 0.791 entry  17674 reserve  168880 limit_perc   49603 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 17 load 0.750 entry  17802 reserve  169284 limit_perc   49696 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 18 load 0.750 entry  18799 reserve  169522 limit_perc   49718 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 25 load 0.750 entry  17802 reserve  169454 limit_perc   49882 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 26 load 0.750 entry  18799 reserve  169204 limit_perc   49904 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 33 load 0.750 entry  17802 reserve  169392 limit_perc   50068 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 34 load 0.750 entry  18799 reserve  169394 limit_perc   50090 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 41 load 0.750 entry  17802 reserve  168748 limit_perc   50254 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  b 42 load 0.750 entry  18799 reserve  169108 limit_perc   50276 PERC tracks left out [1, 2, 3, 4] peaks [0, 0, 0, 0]
+  track 1: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 2: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 3: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 4: ran 1 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+
+######## B (v1.06 candidate)
+== 4 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.688 entry  17833 reserve  120000 limit_perc   77281 PERC tracks left out [1, 2, 3, 4] peaks [45000, 45000, 45000, 45000]
+  b  2 load 0.709 entry  19914 reserve   86316 limit_perc  111059 PERC tracks left out none peaks [44957, 44957, 44957, 44957]
+  b  9 load 0.721 entry  17800 reserve   84621 limit_perc  113412 PERC tracks left out none peaks [44656, 44656, 44656, 44656]
+  b 10 load 0.730 entry  18797 reserve   84599 limit_perc  113528 PERC tracks left out none peaks [44613, 44613, 44613, 44613]
+  b 11 load 0.729 entry  17672 reserve   84606 limit_perc  113615 PERC tracks left out none peaks [44570, 44570, 44570, 44570]
+  b 12 load 0.730 entry  17672 reserve   84521 limit_perc  113794 PERC tracks left out none peaks [60000, 60000, 60000, 60000]
+  b 13 load 0.709 entry  17672 reserve   84440 limit_perc  113968 PERC tracks left out [3, 4] peaks [59942, 59942, 45000, 45000]
+  b 17 load 0.706 entry  17800 reserve   84646 limit_perc  114134 PERC tracks left out [4] peaks [59710, 59710, 44828, 33654]
+  b 18 load 0.684 entry  18797 reserve   84761 limit_perc  114112 PERC tracks left out [1, 2] peaks [44783, 44783, 44785, 33622]
+  b 25 load 0.713 entry  17800 reserve   84727 limit_perc  114797 PERC tracks left out none peaks [44482, 44482, 33397, 33398]
+  b 26 load 0.714 entry  18797 reserve   84602 limit_perc  115015 PERC tracks left out none peaks [44439, 44439, 33365, 33366]
+  b 33 load 0.713 entry  17800 reserve   84696 limit_perc  115572 PERC tracks left out none peaks [44138, 44138, 33141, 33142]
+  b 34 load 0.714 entry  18797 reserve   84697 limit_perc  115664 PERC tracks left out none peaks [44095, 44095, 33109, 33110]
+  b 41 load 0.713 entry  17800 reserve   84381 limit_perc  116631 PERC tracks left out none peaks [43799, 43799, 32885, 32886]
+  b 42 load 0.714 entry  18797 reserve   84554 limit_perc  116551 PERC tracks left out none peaks [43757, 43757, 32853, 32854]
+  track 1: ran 11 of 12 blocks before the change, 31 of 32 after, first at block 12
+  track 2: ran 11 of 12 blocks before the change, 31 of 32 after, first at block 12
+  track 3: ran 11 of 12 blocks before the change, 30 of 32 after, first at block 12
+  track 4: ran 11 of 12 blocks before the change, 30 of 32 after, first at block 12
+== 6 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.740 entry  17875 reserve  180000 limit_perc   49320 PERC tracks left out [1, 2, 3, 4] peaks [45000, 45000, 45000, 45000]
+  b  2 load 0.743 entry  20473 reserve  129474 limit_perc   67900 PERC tracks left out [1, 2, 3, 4] peaks [33750, 33750, 33750, 33750]
+  b  9 load 0.775 entry  17801 reserve  127079 limit_perc   70953 PERC tracks left out none peaks [14187, 25169, 25169, 18895]
+  b 10 load 0.773 entry  18798 reserve  126903 limit_perc   71223 PERC tracks left out [3] peaks [14174, 25145, 18877, 18877]
+  b 11 load 0.772 entry  17673 reserve  126909 limit_perc   71311 PERC tracks left out [4] peaks [14161, 25121, 18859, 14158]
+  b 12 load 0.742 entry  17673 reserve  126669 limit_perc   71645 PERC tracks left out [1, 2, 3, 4] peaks [10621, 18841, 14145, 10619]
+  b 13 load 0.741 entry  17673 reserve  126588 limit_perc   71819 PERC tracks left out [1, 2, 3, 4] peaks [7966, 14131, 10609, 7965]
+  b 17 load 0.698 entry  17801 reserve  126989 limit_perc   71790 PERC tracks left out [1, 2, 3, 4] peaks [2522, 4473, 3357, 2521]
+  b 18 load 0.697 entry  18798 reserve  127227 limit_perc   71645 PERC tracks left out [1, 2, 3, 4] peaks [1892, 3355, 2518, 1891]
+  b 25 load 0.697 entry  17801 reserve  127034 limit_perc   72489 PERC tracks left out [1, 2, 3, 4] peaks [254, 449, 338, 254]
+  b 26 load 0.697 entry  18798 reserve  126909 limit_perc   72707 PERC tracks left out [1, 2, 3, 4] peaks [191, 337, 254, 191]
+  b 33 load 0.697 entry  17801 reserve  126973 limit_perc   73294 PERC tracks left out [1, 2, 3, 4] peaks [27, 46, 35, 27]
+  b 34 load 0.697 entry  18798 reserve  126975 limit_perc   73385 PERC tracks left out [1, 2, 3, 4] peaks [21, 35, 27, 21]
+  b 41 load 0.697 entry  17801 reserve  126651 limit_perc   74360 PERC tracks left out [1, 2, 3, 4] peaks [4, 6, 5, 4]
+  b 42 load 0.697 entry  18798 reserve  126830 limit_perc   74274 PERC tracks left out [1, 2, 3, 4] peaks [3, 5, 4, 3]
+  track 1: ran 7 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 2: ran 9 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 3: ran 8 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 4: ran 7 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+== 8 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.793 entry  17917 reserve  240000 limit_perc   49320 PERC tracks left out [1, 2, 3, 4] peaks [45000, 45000, 45000, 45000]
+  b  2 load 0.797 entry  21032 reserve  172632 limit_perc   49344 PERC tracks left out [1, 2, 3, 4] peaks [33750, 33750, 33750, 33750]
+  b  9 load 0.811 entry  17802 reserve  169242 limit_perc   49508 PERC tracks left out [3, 4] peaks [7996, 7996, 7995, 7995]
+  b 10 load 0.811 entry  18799 reserve  169206 limit_perc   49532 PERC tracks left out [1, 2] peaks [5997, 5997, 7988, 7988]
+  b 11 load 0.814 entry  17674 reserve  169212 limit_perc   49555 PERC tracks left out [1, 2] peaks [4498, 4498, 7981, 7981]
+  b 12 load 0.794 entry  17674 reserve  169042 limit_perc   49579 PERC tracks left out [1, 2, 3, 4] peaks [3374, 3374, 5986, 5986]
+  b 13 load 0.794 entry  17674 reserve  168890 limit_perc   49603 PERC tracks left out [1, 2, 3, 4] peaks [2531, 2531, 4490, 4490]
+  b 17 load 0.750 entry  17802 reserve  169292 limit_perc   49696 PERC tracks left out [1, 2, 3, 4] peaks [802, 802, 1422, 1422]
+  b 18 load 0.750 entry  18799 reserve  169522 limit_perc   49718 PERC tracks left out [1, 2, 3, 4] peaks [602, 602, 1067, 1067]
+  b 25 load 0.750 entry  17802 reserve  169454 limit_perc   49882 PERC tracks left out [1, 2, 3, 4] peaks [81, 81, 144, 144]
+  b 26 load 0.750 entry  18799 reserve  169204 limit_perc   49904 PERC tracks left out [1, 2, 3, 4] peaks [61, 61, 108, 108]
+  b 33 load 0.750 entry  17802 reserve  169392 limit_perc   50068 PERC tracks left out [1, 2, 3, 4] peaks [9, 9, 16, 16]
+  b 34 load 0.750 entry  18799 reserve  169394 limit_perc   50090 PERC tracks left out [1, 2, 3, 4] peaks [7, 7, 12, 12]
+  b 41 load 0.750 entry  17802 reserve  168748 limit_perc   50254 PERC tracks left out [1, 2, 3, 4] peaks [3, 3, 3, 3]
+  b 42 load 0.750 entry  18799 reserve  169108 limit_perc   50276 PERC tracks left out [1, 2, 3, 4] peaks [3, 3, 3, 3]
+  track 1: ran 3 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 2: ran 3 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 3: ran 5 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+  track 4: ran 5 of 12 blocks before the change, 0 of 32 after: NEVER RAN AGAIN
+
+######## C (the table floor)
+== 4 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.693 entry  17833 reserve  120000 limit_perc   77281 PERC tracks left out [2, 3, 4] peaks [7752, 5820, 5820, 5820]
+  b  2 load 0.714 entry  19914 reserve   86316 limit_perc  111059 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b  9 load 0.721 entry  17800 reserve   84621 limit_perc  113412 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 10 load 0.730 entry  18797 reserve   84599 limit_perc  113528 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 11 load 0.729 entry  17672 reserve   84606 limit_perc  113615 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 12 load 0.731 entry  17672 reserve   84521 limit_perc  113794 PERC tracks left out none peaks [12898, 12898, 12898, 12898]
+  b 13 load 0.723 entry  17672 reserve   84445 limit_perc  113963 PERC tracks left out none peaks [12898, 12898, 12898, 12898]
+  b 17 load 0.727 entry  17800 reserve   84646 limit_perc  114134 PERC tracks left out none peaks [14115, 14116, 14115, 14116]
+  b 18 load 0.714 entry  18797 reserve   84761 limit_perc  114112 PERC tracks left out none peaks [14102, 14103, 14102, 14103]
+  b 25 load 0.701 entry  17800 reserve   84727 limit_perc  114797 PERC tracks left out none peaks [14011, 14012, 14011, 14012]
+  b 26 load 0.679 entry  18797 reserve   84606 limit_perc  115011 PERC tracks left out none peaks [13998, 13999, 13998, 13999]
+  b 33 load 0.713 entry  17800 reserve   84696 limit_perc  115572 PERC tracks left out none peaks [13907, 13908, 13907, 13908]
+  b 34 load 0.714 entry  18797 reserve   84697 limit_perc  115664 PERC tracks left out none peaks [13894, 13895, 13894, 13895]
+  b 41 load 0.713 entry  17800 reserve   84374 limit_perc  116638 PERC tracks left out none peaks [13803, 13804, 13803, 13804]
+  b 42 load 0.714 entry  18797 reserve   84554 limit_perc  116551 PERC tracks left out none peaks [13790, 13791, 13790, 13791]
+  track 1: ran 12 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 2: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 3: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 4: ran 11 of 12 blocks before the change, 32 of 32 after, first at block 12
+== 6 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.740 entry  17875 reserve  180000 limit_perc   49321 PERC tracks left out [1, 2, 3, 4] peaks [5820, 5820, 5820, 5820]
+  b  2 load 0.743 entry  20473 reserve  129474 limit_perc   67901 PERC tracks left out [1, 2, 3, 4] peaks [5820, 5820, 5820, 5820]
+  b  9 load 0.774 entry  17801 reserve  127079 limit_perc   70954 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 10 load 0.783 entry  18798 reserve  126903 limit_perc   71224 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 11 load 0.781 entry  17673 reserve  126909 limit_perc   71312 PERC tracks left out none peaks [7752, 7752, 7752, 7752]
+  b 12 load 0.783 entry  17673 reserve  126669 limit_perc   71646 PERC tracks left out none peaks [12898, 12898, 12898, 12898]
+  b 13 load 0.781 entry  17673 reserve  126581 limit_perc   71827 PERC tracks left out none peaks [12898, 12898, 12898, 12898]
+  b 17 load 0.759 entry  17801 reserve  126989 limit_perc   71791 PERC tracks left out [4] peaks [14116, 14117, 14116, 9683]
+  b 18 load 0.737 entry  18798 reserve  127227 limit_perc   71646 PERC tracks left out [2, 3] peaks [14103, 10588, 10587, 14116]
+  b 25 load 0.748 entry  17801 reserve  127034 limit_perc   72490 PERC tracks left out [4] peaks [14012, 12898, 12898, 10529]
+  b 26 load 0.749 entry  18798 reserve  126903 limit_perc   72714 PERC tracks left out [3] peaks [13999, 12898, 9683, 12898]
+  b 33 load 0.749 entry  17801 reserve  126973 limit_perc   73295 PERC tracks left out [4] peaks [13908, 12898, 12898, 9683]
+  b 34 load 0.750 entry  18798 reserve  126966 limit_perc   73395 PERC tracks left out [3] peaks [13895, 12898, 9683, 12898]
+  b 41 load 0.748 entry  17801 reserve  126651 limit_perc   74361 PERC tracks left out [4] peaks [13804, 12898, 12898, 9683]
+  b 42 load 0.749 entry  18798 reserve  126822 limit_perc   74283 PERC tracks left out [3] peaks [13791, 12898, 9683, 12898]
+  track 1: ran 10 of 12 blocks before the change, 32 of 32 after, first at block 12
+  track 2: ran 10 of 12 blocks before the change, 31 of 32 after, first at block 12
+  track 3: ran 10 of 12 blocks before the change, 15 of 32 after, first at block 12
+  track 4: ran 10 of 12 blocks before the change, 28 of 32 after, first at block 12
+== 8 samples ringing; PERC tracks TRX-BD, TRX-SD from block 12
+  b  1 load 0.793 entry  17917 reserve  240000 limit_perc   49321 PERC tracks left out [1, 2, 3, 4] peaks [5820, 5820, 5820, 5820]
+  b  2 load 0.797 entry  21032 reserve  172632 limit_perc   49345 PERC tracks left out [1, 2, 3, 4] peaks [5820, 5820, 5820, 5820]
+  b  9 load 0.810 entry  17802 reserve  169242 limit_perc   49509 PERC tracks left out [3, 4] peaks [7752, 7752, 5820, 5820]
+  b 10 load 0.812 entry  18799 reserve  169198 limit_perc   49533 PERC tracks left out [1, 2] peaks [5820, 5820, 7752, 7752]
+  b 11 load 0.814 entry  17674 reserve  169204 limit_perc   49556 PERC tracks left out [1, 2] peaks [5820, 5820, 7752, 7752]
+  b 12 load 0.805 entry  17674 reserve  169042 limit_perc   49580 PERC tracks left out [1, 2, 4] peaks [9683, 9683, 12898, 9683]
+  b 13 load 0.804 entry  17674 reserve  168890 limit_perc   49602 PERC tracks left out [1, 2, 4] peaks [9683, 9683, 12898, 9683]
+  b 17 load 0.771 entry  17802 reserve  169292 limit_perc   49695 PERC tracks left out [2, 3, 4] peaks [14166, 9683, 9683, 9683]
+  b 18 load 0.771 entry  18799 reserve  169530 limit_perc   49719 PERC tracks left out [1, 3, 4] peaks [10625, 14168, 9683, 9683]
+  b 25 load 0.767 entry  17802 reserve  169454 limit_perc   49881 PERC tracks left out [2, 3, 4] peaks [12898, 9683, 9683, 9683]
+  b 26 load 0.767 entry  18799 reserve  169204 limit_perc   49905 PERC tracks left out [1, 3, 4] peaks [9683, 12898, 9683, 9683]
+  b 33 load 0.767 entry  17802 reserve  169392 limit_perc   50067 PERC tracks left out [2, 3, 4] peaks [12898, 9683, 9683, 9683]
+  b 34 load 0.768 entry  18799 reserve  169394 limit_perc   50091 PERC tracks left out [1, 3, 4] peaks [9683, 12898, 9683, 9683]
+  b 41 load 0.767 entry  17802 reserve  168748 limit_perc   50253 PERC tracks left out [2, 3, 4] peaks [12898, 9683, 9683, 9683]
+  b 42 load 0.767 entry  18799 reserve  169108 limit_perc   50277 PERC tracks left out [1, 3, 4] peaks [9683, 12898, 9683, 9683]
+  track 1: ran 4 of 12 blocks before the change, 4 of 32 after, first at block 17
+  track 2: ran 6 of 12 blocks before the change, 4 of 32 after, first at block 18
+  track 3: ran 4 of 12 blocks before the change, 11 of 32 after, first at block 12
+  track 4: ran 6 of 12 blocks before the change, 15 of 32 after, first at block 20
+  (the rule set a slot's machine 24 times: ['TRX-BD', 'TRX-SD'])

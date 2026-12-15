@@ -1493,3 +1493,105 @@ A skipped block also loses that frame's triggers (the block reads only the newes
 note struck in it never sounds. The counter would show that too.
 
 **The sibling firmware:** yes. It is stock's loop, under both.
+
+### Checked: F26, the preview's own bank (`9940a4e0`, v1.04). Passes, read and its test run
+
+- The bank is the slot's top bits (0 to 3), its page is found as a voice finds it, banks B to D must show their
+  magic, and the entry goes through `entry_check` before the mixer sees it. `pvpos` and `pvstep` hold scratch values
+  for a moment; the mixer runs later in the same task, after both are set.
+- Every sender was checked: the browser and the slice editor send global slots, TRIM sends 0 to 126, the +Drive
+  path its own word. None sends a FLEX buffer's slot (128 and up), which now would read as bank B.
+- Left as it was: the check accepts a float32 entry, and the mixer reads every entry as int16. The ColdFire refuses
+  float32 in the browser (`rec.c` 1479) but not in TRIM or the slice editor. At worst that is noise at a quarter of
+  full level, never a NaN.
+
+### Checked: the sample voices' output guard (`614e81c5`, v1.05). Passes; it closes more than its commit says
+
+**The question: does NaN in float32 sample data never reach the output? Not for STRETCH.** The reply's reading is
+right for every sample machine but one. I fed each of them quiet int16 audio read as float32 (what a wrong format
+word gives; 985 of 24,000 words are not finite, because any upper half from −128 to −1 is a NaN's bits). Host
+model, 12 blocks, the guard taken out (`docs/qa/data/wrong-format-readers-2026-12-14.txt`):
+
+| machine | samples not finite | highest finite sample |
+|---|---|---|
+| ONESHOT, WERP, REPITCH, GRID, SLICE, FLEX | 0 | about 176,000 |
+| **STRETCH** | **44 of 384** | **3 × 10³⁸** |
+
+- **Why.** Six of the seven read through `tick`, which ends in a `TRUNC` to 16 bits: the manual gives all ones for a
+  NaN whatever the mode (PRM pages 20-11 to 20-14, as the sibling toolkit quotes them; I could not open those pages
+  myself), so a NaN becomes −1/32,768. STRETCH's reader (`read2`) has no such step. It multiplies the raw words by the
+  gains and writes them out.
+- **So v1.04 and every earlier build can put a NaN into stock's delay and reverb from a STRETCH track** whose slot
+  has the wrong format word, and a NaN there stays until a power cycle. That gives silence or noise on everything,
+  the signature v0.33's guard was made for. With v1.05 the same run is clean: one wipe, the voice ended.
+- The 176,000 depends on `MODE1.ALUSAT`. With it clear, `TRUNC` gives all ones on overflow and those samples come
+  out as silence; values up to 65,536 before the gain pass either way. The guard holds them to ±8 in both cases.
+- The guard itself, read against PERC's: the same clamp, the same exponent test, the block zeroed, `on` cleared by the
+  same words `stop()` uses. The readers' other state needs no wipe: a note clears the decimator.
+- Two small notes. A WERP voice that is wiped starts again at its next segment (`walive` is not cleared); it is
+  wiped again, so nothing gets out, but the wipe count climbs. And `dn2diag.py diag` will say "not its delay lines
+  (its own state, its input or the effects)" for a sample voice: a line for `0x4000` would name it.
+- The model disagrees with the core here: its `trunc` gives 0 for a NaN or an infinity, the core all ones. It
+  changes nothing above, but it is the kind of gap v0.34 closed for MIN and MAX.
+
+### Checked: F27's seed (`257282e8`, for v1.06). It fixes the block it was made for and costs cheap kits; the table floor does better on every scene
+
+You asked to hear if the FLOOR seed leaves a case that the table floor would catch. It does, three ways. All in the
+runner, 40 blocks, rows in `docs/qa/data/reserve-after-change-2026-12-14.txt`. "Table floor" is each machine's worst block
+(`COST-TABLE-worst-block.md`, the "heaviest" column) as the start and the floor of its slot's peak, applied from
+outside the program by `scripts/audit_table_floor.py`; no DSP code was written for it.
+
+| scene | | v1.05 (starts at 0) | v1.06 (starts at FLOOR) | table floor |
+|---|---|---|---|---|
+| heavy kit, samples quiet | blocks past `LIMIT` | 9 | 4 | **0** |
+| | worst, cycles past | 32,281 | 12,854 | **none** |
+| | voice-blocks left out | 176 | 173 | 182 |
+| cheap kit, sample chord every 8 blocks | voice-blocks left out | 25 | **35** | 25 |
+| | notes a block or more late, of 30 | 14 | **24** | 13 |
+
+1. **The overshoot is still there later in the run.** Block 2 is fixed, but each left-out block eases the peak by a
+   quarter (F20), so by blocks 29 and 33 a heavy voice is expected at far less than it costs: 11,367 and 12,854
+   past `LIMIT`. The reply's 6,226 was the worst of the first 16 blocks.
+2. **A cheap kit pays for the seed.** TRX-BD costs 7,000 and is expected at 75,000 until the peak has come down. Beside
+   a sample chord that does not fit, so the second chord after a load leaves out all six voices (v1.05: two) and
+   three of them again on the next block. The notes are owed, so they play, one or two blocks late. It lasts for
+   about four chords after each load or machine change.
+3. F29, below.
+
+**So: the table floor first, as you offered.** One thing to keep from today's code: do not learn from the block that
+resets the voice (about 35,500 for any machine). When I let the rule learn from it, the cheap kit went back to 31.
+
+**Pass 8's open item, the Monomachine machines' chunks: closed.** All eight follow the same schedule as the
+Machinedrum's (`scripts/audit_chunk_schedule.py`, host model, 42 machines): the first block after the set-up renders
+no chunk, then about one block in twelve, at the same blocks for every machine. Two low blocks in a row come
+only from TRX-CB and TRX-S2, whose notes start cheap. So "wait for the second block" would be enough to learn a
+cost for the other 40, but those two need the table.
+
+### F29. A PERC or Monomachine track whose machine changes while six or more samples ring never plays until they stop (changes how notes play: notes lost). Measured, v1.05 and v1.06
+
+- **The scene** (`scripts/audit_locked_out.py`): N ONESHOT voices struck once and left ringing, four PERC tracks struck
+  every 8 blocks, their machine changed from TRX-BD to TRX-SD at block 12. Blocks each PERC track ran of the 32 after
+  the change (`docs/qa/data/locked-out-2026-12-14.txt`):
+
+  | samples ringing | v1.05 | v1.06 | table floor |
+  |---|---|---|---|
+  | 4 | 32, 32, 32, 32 | 31, 31, 30, 30 | 32, 32, 32, 32 |
+  | 6 | **0, 0, 0, 0** | **0, 0, 0, 0** | 32, 31, 15, 28 |
+  | 8 | **0, 0, 0, 0** | **0, 0, 0, 0** | 4, 4, 11, 15 |
+
+  The frame is at 0.70 (six samples) and 0.75 (eight) while this happens. TRX-SD costs about 14,000 of the 170,000
+  cycles left idle.
+- **Why.** A slot whose key is not the machine's is expected at FLOOR, 60,000. The samples' share leaves `LIMIT_PERC` at
+  71,000 to 76,000 with six ringing, and we enter at 17,800: 60,000 never fits. The key is written only by a block
+  the voice **runs**, and the ease after a left-out block works on the old machine's peak, which the test does not
+  read while the keys differ. So nothing ever changes, and every note is dropped when its 8 owed blocks are up.
+- **Where it would be met.** A pattern or kit change that gives a track another PERC or Monomachine machine under held
+  loops or long samples. PERC's TYPE locked per step is the same thing on every step. On a unit, where the limit
+  worked out at about 164,000 against the model's 197,000, five samples may be enough.
+- **Not new in v1.05.** Any build with v0.91's `FLOOR` behaves so; v0.99 left "another machine" at FLOOR on purpose
+  (my F3 proposal's fourth part; I did not see this case).
+- **Suggested fix.** The table floor covers it: the expectation comes from the machine, so it needs no first run. If
+  the table waits, write the key and the seed on the left-out path too, so the ease can bring the expectation
+  down: the voice would start after three or four blocks, inside `OWED_LIFE`.
+- A gate scene: `audit_locked_out.py --samples 6`; a PERC track must run within 8 blocks of the change.
+- **The sibling firmware:** yes if a voice with no known cost is expected at a fixed figure that only a run can replace.

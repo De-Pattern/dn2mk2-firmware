@@ -1,0 +1,49 @@
+Pass 10: int16 audio read as float32, each sample machine, 12 blocks, without and with v1.05's out_guard (host model; TRUNC as the model has it, saturating, and all-ones on overflow).
+== TRUNC: model
+of 24000 words: 985 not finite, 11021 finite and over 8
+none  ONESHOT   not finite    0 of 384  finite peak        0.000  wipes 0
+none  WERP      not finite    0 of 384  finite peak        0.000  wipes 0
+none  STRETCH   not finite   44 of 384  finite peak 316353646565971106685621391151306113024.000  wipes 0
+none  REPITCH   not finite    0 of 384  finite peak        0.000  wipes 0
+none  GRID      not finite    0 of 384  finite peak        0.000  wipes 0
+none  SLICE     not finite    0 of 384  finite peak        0.000  wipes 0
+none  FLEX      not finite    0 of 384  finite peak        0.000  wipes 0
+guard ONESHOT   not finite    0 of 384  finite peak        0.000  wipes 0
+guard WERP      not finite    0 of 384  finite peak        0.000  wipes 0
+guard STRETCH   not finite    0 of 384  finite peak        0.000  wipes 1
+guard REPITCH   not finite    0 of 384  finite peak        0.000  wipes 0
+guard GRID      not finite    0 of 384  finite peak        0.000  wipes 0
+guard SLICE     not finite    0 of 384  finite peak        0.000  wipes 0
+guard FLEX      not finite    0 of 384  finite peak        0.000  wipes 0
+== TRUNC: sat
+of 24000 words: 985 not finite, 11021 finite and over 8
+none  ONESHOT   not finite    0 of 384  finite peak   176367.391  wipes 0
+none  WERP      not finite    0 of 384  finite peak   176367.391  wipes 0
+none  STRETCH   not finite   44 of 384  finite peak 316353646565971106685621391151306113024.000  wipes 0
+none  REPITCH   not finite    0 of 384  finite peak   176367.391  wipes 0
+none  GRID      not finite    0 of 384  finite peak   176367.391  wipes 0
+none  SLICE     not finite    0 of 384  finite peak   176367.391  wipes 0
+none  FLEX      not finite    0 of 384  finite peak   176367.391  wipes 0
+guard ONESHOT   not finite    0 of 384  finite peak        8.000  wipes 0
+guard WERP      not finite    0 of 384  finite peak        8.000  wipes 0
+guard STRETCH   not finite    0 of 384  finite peak        0.000  wipes 1
+guard REPITCH   not finite    0 of 384  finite peak        8.000  wipes 0
+guard GRID      not finite    0 of 384  finite peak        8.000  wipes 0
+guard SLICE     not finite    0 of 384  finite peak        8.000  wipes 0
+guard FLEX      not finite    0 of 384  finite peak        8.000  wipes 0
+== TRUNC: wrap
+of 24000 words: 985 not finite, 11021 finite and over 8
+none  ONESHOT   not finite    0 of 384  finite peak        0.000  wipes 0
+none  WERP      not finite    0 of 384  finite peak        0.000  wipes 0
+none  STRETCH   not finite   44 of 384  finite peak 316353646565971106685621391151306113024.000  wipes 0
+none  REPITCH   not finite    0 of 384  finite peak        0.000  wipes 0
+none  GRID      not finite    0 of 384  finite peak        0.000  wipes 0
+none  SLICE     not finite    0 of 384  finite peak        0.000  wipes 0
+none  FLEX      not finite    0 of 384  finite peak        0.000  wipes 0
+guard ONESHOT   not finite    0 of 384  finite peak        0.000  wipes 0
+guard WERP      not finite    0 of 384  finite peak        0.000  wipes 0
+guard STRETCH   not finite    0 of 384  finite peak        0.000  wipes 1
+guard REPITCH   not finite    0 of 384  finite peak        0.000  wipes 0
+guard GRID      not finite    0 of 384  finite peak        0.000  wipes 0
+guard SLICE     not finite    0 of 384  finite peak        0.000  wipes 0
+guard FLEX      not finite    0 of 384  finite peak        0.000  wipes 0
