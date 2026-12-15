@@ -1657,3 +1657,38 @@ Notes are 100 ms apart.
 
 Closed: F6 (all cases), F14 to F19, F21, F22, F24, F26. F20 and F23 are notes. F25 is declined. F4 waits for unit readings.
 **Waiting for a decision: F27 (the seed or the table floor), F28, F29, F30** (four; the limit is eight).
+
+## Pass 11, 2026-12-15, 16:47 (v1.06's table floor checked: F31, a machine whose worst block does not fit is locked out for good)
+
+Runs: `stab/tablefloor` `59642e30` (v1.06, in its full gate while this was measured) and `main` `ac2dc55d` (v1.05) in the SHARC
+runner, on `audit_reserve.py`'s clock. New script: `scripts/audit_guard_scenes.py`. Rows: `docs/qa/data/guard-scenes-2026-12-15.txt`.
+
+### F31. v1.06's table floor has no way down: beside six ringing samples a DPRO-DENS, VO-6 or TRX-CY track never plays, where v1.05 played it (changes how notes play: notes lost; a regression in the release now gating). Measured
+
+**The scene**: COUNT tracks of one machine at its default knobs, a note every 8 blocks, beside N ONESHOT voices struck once and
+left ringing. Blocks each track ran of the last 26, out of 34 (the frame is at 0.70 to 0.79 throughout):
+
+| ours | samples ringing | v1.05 | v1.06 |
+|---|---|---|---|
+| one DPRO-DENS | 5 | 26 | 26 |
+| one DPRO-DENS | 6 | **26** | **0** |
+| one VO-6 | 6 | 17 | **0** |
+| one TRX-CY | 6 | 16 | **0** |
+| four DPRO-DENS | 4 | 26, 26, 26, 26 | 25, 26, 11, 22 |
+| four DPRO-DENS | 6 | 22, 18, 9, 21 | **0, 0, 0, 0** |
+| TRX-BD, TRX-SD, two DPRO-DENS | 6 | 25, 24, 9, 22 | 26, 26, **0, 0** |
+
+- **Why.** `same()` expects a voice at `max(worst, PEAKS[t])` x 1.25, on every block, struck or not. The ease on a left-out
+  block brings `PEAKS` and `COST` down, as before, but nothing brings `worst` down. So a slot that has less than worst x 1.25
+  left is refused on every block for as long as the samples ring, whatever the voice really costs. In the first row the
+  words read `cost 4, peak 5` by block 33, and the voice is still expected at 49,150.
+- **DPRO-DENS is the worst case**: its table figure (39,320) is with every knob at its top; at its defaults it costs
+  11,706. It is refused for 49,150 cycles it would never use, with 65,000 cycles between our end and `LIMIT`.
+- **This is the sibling firmware's lock-up** (a light note refused for good because the figure belongs to something
+  heavier) and F29 again, for the same machine instead of a changed one. Your handoff asked me to call it a finding if
+  any note stays refused past 8 blocks. It does.
+- **`lockout` does not see it**: its machine is TRX-SD, whose worst x 1.25 is 16,137.
+- **On a unit it should be met sooner**: the room left here is 49,000 cycles at six samples in the model, whose
+  `LIMIT` is 197,000 to 200,000. A unit's was worked out at about 164,000, so four or five samples may be enough.
+- The figure counts the margin twice, too: the table already holds the heaviest block of the heaviest setting, then
+  x 1.25 goes on top (49,067 for TRX-CY, 51,127 for VO-6).

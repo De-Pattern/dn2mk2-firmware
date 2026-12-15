@@ -1,0 +1,103 @@
+== steady count=1 samples=6 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-48432, 4), peak load 0.759, sample voice-blocks left out 0
+== steady count=1 samples=5 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-66146, 3), peak load 0.732, sample voice-blocks left out 0
+== steady samples=4 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-34483, 5), peak load 0.854, sample voice-blocks left out 0
+== steady count=2 samples=5 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-49133, 4), peak load 0.759, sample voice-blocks left out 0
+== steady after=VO-6 count=1 samples=6 (v105-wt)
+  track 1: ran 17, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-26231, 4), peak load 0.792, sample voice-blocks left out 0
+== steady after=VO-6 count=2 samples=4 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 25, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-28690, 13), peak load 0.79, sample voice-blocks left out 0
+== steady after=TRX-CY count=1 samples=6 (v105-wt)
+  track 1: ran 16, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-26196, 4), peak load 0.792, sample voice-blocks left out 0
+== kit samples=6 (v105-wt)
+  track 1: ran 25, of 26, notes heard 3, notes 3, first run 9
+  track 2: ran 24, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 9, of 26, notes heard 1, notes 3, first run 8
+  track 4: ran 22, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-24544, 11), peak load 0.861, sample voice-blocks left out 0
+== kit samples=4 (v105-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-46749, 4), peak load 0.854, sample voice-blocks left out 0
+== steady count=1 samples=6 (floor-wt)
+  track 1: ran 0, of 26, notes heard 0, notes 3, first run None
+  blocks 34, worst past LIMIT (-62754, 2), peak load 0.737, sample voice-blocks left out 0
+== steady count=1 samples=5 (floor-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-66121, 3), peak load 0.732, sample voice-blocks left out 0
+== steady samples=4 (floor-wt)
+  track 1: ran 25, of 26, notes heard 3, notes 3, first run 9
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 11, of 26, notes heard 2, notes 3, first run 8
+  track 4: ran 22, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-48346, 3), peak load 0.855, sample voice-blocks left out 0
+== steady count=2 samples=5 (floor-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-49115, 3), peak load 0.759, sample voice-blocks left out 0
+== steady after=VO-6 count=1 samples=6 (floor-wt)
+  track 1: ran 0, of 26, notes heard 0, notes 3, first run None
+  blocks 34, worst past LIMIT (-62753, 2), peak load 0.737, sample voice-blocks left out 0
+== steady after=VO-6 count=2 samples=4 (floor-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-32585, 7), peak load 0.783, sample voice-blocks left out 0
+== steady after=TRX-CY count=1 samples=6 (floor-wt)
+  track 1: ran 0, of 26, notes heard 0, notes 3, first run None
+  blocks 34, worst past LIMIT (-62755, 2), peak load 0.737, sample voice-blocks left out 0
+== kit samples=6 (floor-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 0, of 26, notes heard 0, notes 3, first run None
+  track 4: ran 0, of 26, notes heard 0, notes 3, first run None
+  blocks 34, worst past LIMIT (-43467, 10), peak load 0.861, sample voice-blocks left out 0
+== kit samples=4 (floor-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-45899, 3), peak load 0.855, sample voice-blocks left out 0
+
+-- four DPRO-DENS, six samples --
+== steady samples=6, samples 6 entry-extra 0 (v105-wt)
+  track 1: {'ran': 22, 'of': 26, 'notes heard': 2, 'notes': 3, 'first run': 9}
+  track 2: {'ran': 18, 'of': 26, 'notes heard': 3, 'notes': 3, 'first run': 8}
+  track 3: {'ran': 9, 'of': 26, 'notes heard': 1, 'notes': 3, 'first run': 8}
+  track 4: {'ran': 21, 'of': 26, 'notes heard': 3, 'notes': 3, 'first run': 10}
+  blocks 34, worst past LIMIT (-16482, 20), peak load 0.861, sample voice-blocks left out 0
+== steady samples=6, samples 6 entry-extra 0 (floor-wt)
+  track 1: {'ran': 0, 'of': 26, 'notes heard': 0, 'notes': 3, 'first run': None}
+  track 2: {'ran': 0, 'of': 26, 'notes heard': 0, 'notes': 3, 'first run': None}
+  track 3: {'ran': 0, 'of': 26, 'notes heard': 0, 'notes': 3, 'first run': None}
+  track 4: {'ran': 0, 'of': 26, 'notes heard': 0, 'notes': 3, 'first run': None}
+  blocks 34, worst past LIMIT (-59969, 2), peak load 0.861, sample voice-blocks left out 0
+
+-- four DPRO-DENS, six samples, v1.06, block by block (first and last) --
+  b  0  load 0.861 entry  20180 limit 401040 for ours 401040 our end 188142 (-212898) left out - samples out - cost [35594, 35601, 35606, 35612] peak [39320, 39320, 39320, 39320]
+  b  1* load 0.741 entry  17887 limit 197281 for ours  49321 our end 133986 ( -63295) left out [1, 2, 3, 4] samples out - cost [26696, 26701, 26705, 26709] peak [29490, 29490, 29490, 29490]
+  b  2  load 0.744 entry  20473 limit 197375 for ours  67910 our end 137406 ( -59969) left out [1, 2, 3, 4] samples out - cost [20022, 20026, 20029, 20032] peak [22118, 22118, 22118, 22118]
+  b  3  load 0.739 entry  17670 limit 197469 for ours  71046 our end 134700 ( -62769) left out [1, 2, 3, 4] samples out - cost [15017, 15020, 15022, 15024] peak [16589, 16589, 16589, 16589]
+  b  4  load 0.740 entry  17673 limit 197563 for ours  71027 our end 134930 ( -62633) left out [1, 2, 3, 4] samples out - cost [11263, 11265, 11267, 11268] peak [12442, 12442, 12442, 12442]
+  b  5  load 0.739 entry  17673 limit 197657 for ours  70838 our end 135209 ( -62448) left out [1, 2, 3, 4] samples out - cost [8448, 8449, 8451, 8451] peak [9332, 9332, 9332, 9332]
+  b 29  load 0.695 entry  17673 limit 199896 for ours  73243 our end 134747 ( -65149) left out [1, 2, 3, 4] samples out - cost [9, 9, 9, 9] peak [11, 11, 11, 11]
+  b 30  load 0.695 entry  17673 limit 199989 for ours  73399 our end 134923 ( -65066) left out [1, 2, 3, 4] samples out - cost [7, 7, 7, 7] peak [9, 9, 9, 9]
+  b 31  load 0.695 entry  17673 limit 200082 for ours  73269 our end 135009 ( -65073) left out [1, 2, 3, 4] samples out - cost [6, 6, 6, 6] peak [7, 7, 7, 7]
+  b 32  load 0.696 entry  17673 limit 200175 for ours  73256 our end 135051 ( -65124) left out [1, 2, 3, 4] samples out - cost [5, 5, 5, 5] peak [6, 6, 6, 6]
+  b 33* load 0.698 entry  17813 limit 200268 for ours  73295 our end 135197 ( -65071) left out [1, 2, 3, 4] samples out - cost [4, 4, 4, 4] peak [5, 5, 5, 5]
