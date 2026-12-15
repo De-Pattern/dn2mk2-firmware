@@ -41,11 +41,12 @@
   {
    "lo": "0x2de000",
    "hi": "0x2de140",
-   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock)",
+   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock); page_slip keeps SLIPS (+0x34, v1.06), which smp's GUARDW window reads",
    "owners": [
+    "block_count",
+    "page_slip",
     "perc",
-    "smp",
-    "block_count"
+    "smp"
    ]
   },
   {
@@ -114,9 +115,10 @@
   {
    "lo": "0x268a38",
    "hi": "0x268a3c",
-   "name": "stock's output page word DM(0x268a38) (v1.06, audit F28): page_slip.asm flips it on a skipped pass of the audio task's loop, as a block that ran would; stock's block flips and reads it",
+   "name": "stock's output page word DM(0x268a38) (v1.06, audit F28): page_slip.asm flips it on a skipped pass of the audio task's loop, as a block that ran would; stock's block flips and reads it; the sample machines read it to find the page they write",
    "owners": [
     "page_slip",
+    "smp",
     "stock"
    ]
   }
