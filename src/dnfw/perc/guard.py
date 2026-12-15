@@ -92,7 +92,11 @@ PERC_IDLE_FLOOR = 12_000
 BLOCKS = 0x2DE118                 # block_count.asm: the blocks counted, at our entry
 FORGIVE = 64                      # 43 ms
 AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
-PERIOD_MIN, PERIOD_MAX = 300_000, 3_000_000
+# audit F30 (pass 10): MARK0 is stamped when a block STARTS, so after a late block the difference is that
+# block's own length, and LIMIT went UP just when it should go down (one 1.5-frame block took LIMIT from
+# 198,315 to 490,074 and made two more blocks run over). The frame does not vary (1 GHz / 1,500 = 666,667):
+# a reading outside 0.9..1.1 of it is a late frame, not a new frame length, and the last LIMIT stands (gkeep)
+PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
 
 
 def entry(p) -> None:
