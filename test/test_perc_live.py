@@ -411,3 +411,67 @@ def test_v106_every_machine_has_its_worst_block():
     known = set(range(128)) | {C.MNM_BASE + typ for typ in PP.MNM_TYPES}
     assert all(t[i] == C.UNKNOWN for i in range(C.WORDS) if i not in known)
     assert C.MNM_BASE + max(PP.MNM_TYPES) < C.WORDS
+
+
+def _rest_run(fx, blocks_on=40, blocks_rest=400):
+    """TRX-SD struck, its effects FX ringing; after BLOCKS_ON the slot is made to rest (its rests
+    count forced past MNM_QUIET_BLOCKS, as mnm_ages leaves it), so the voice's block is silenced and
+    only the effects' tails remain. -> (samples, steps of each resting block)"""
+    h = PL.Harness()
+    k = PM.NAMES.index("TRX-SD")
+    h.set_controls(k, PL.defaults("TRX-SD"), fx)
+    out, steps = [], []
+    rests = h.L.md.mnm.scratch + PP.RESTS_OFF + 4 * h.t
+    for b in range(blocks_on + blocks_rest):
+        if b >= blocks_on:
+            h.mem.put(rests, PP.MNM_QUIET_BLOCKS)
+        s0 = h.steps
+        out += h.block(60.0, b == 0)
+        if b >= blocks_on:
+            steps.append(h.steps - s0)
+    return out, steps
+
+
+RINGING = (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.95)      # AM off; EQ boosted, band filter on, high Q
+
+
+def test_v107_a_resting_voice_keeps_its_effect_tails_and_skips_them_once_silent(monkeypatch):
+    """v1.07 (owner's M3): a resting PERC voice skips its track effects only once their tails are
+    under 2^-100 (they never reach exactly 0: they settle in the denormals). Its samples are those of
+    always running them to within 2^-100; once silent, a block costs less; and skipping without the
+    tail check (the control) cuts an audible tail, which this test sees."""
+    fx = (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.3)            # AM off; EQ boosted, band filter on
+    new, steps = _rest_run(fx, blocks_rest=800)
+    real = PP.idle_fx
+    monkeypatch.setattr(PP, "idle_fx", lambda p, L: PP.fx(p, L))
+    always, steps_always = _rest_run(fx, blocks_rest=800)
+    assert max(abs(a - b) for a, b in zip(new, always)) < 2.0 ** -100
+    assert max(abs(x) for x in new[40 * 32:41 * 32]) > 1e-3    # the tails did ring while resting
+    assert steps[0] >= steps_always[0]                  # still ringing: the effects ran (and the check)
+    assert steps[-1] < steps_always[-1] - 1000          # once silent, they are skipped
+
+    def no_tail_check(p, L):                            # the control: skip whenever resting
+        C = L.C
+        p.ld(0, C["mskip"])
+        p.ifz(0, "EQ", lambda: PP.fx(p, L))
+    monkeypatch.setattr(PP, "idle_fx", no_tail_check)
+    cut, _ = _rest_run(fx, blocks_rest=40)
+    assert max(abs(a - b) for a, b in zip(cut, always)) > 1e-3
+    monkeypatch.setattr(PP, "idle_fx", real)
+
+
+def test_v107_effects_off_skip_bit_for_bit(monkeypatch):
+    """A voice with its effects off (the records' defaults) never fills their states: resting, it
+    skips them from the first block, and its samples are exactly those of running them."""
+    new, steps = _rest_run(None, blocks_rest=20)
+    monkeypatch.setattr(PP, "idle_fx", lambda p, L: PP.fx(p, L))
+    always, steps_always = _rest_run(None, blocks_rest=20)
+    assert new == always
+    assert steps[0] < steps_always[0]
+
+
+def test_v107_am_on_never_skips():
+    """AM's phase moves every block it runs, so with AM on a resting voice keeps its effects running."""
+    fx = (0.6, 0.5, 0.5, 0.5, 0.0, 1.0, 0.0)
+    _, steps = _rest_run(fx, blocks_rest=200)
+    assert min(steps) > steps[-1] - 50                 # no drop: never skipped

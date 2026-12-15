@@ -461,13 +461,20 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
     out_guard(p, L)
 
 
+FX_STATE = ("f3a", "f3b", "f4a", "f4b", "f5a", "f5b")   # the EQ's, high pass's and low pass's integrators
+TAIL_EXP = 27                                  # exponent field 27: 2^-100; below it a tail has ended
+
+
 def idle_fx(p: Prog, L: M.Layout) -> None:
     """v1.07 (audit idle cost, owner's M3 2026-12-15): a resting PERC voice (its block silenced
     above) whose effects have no tail skips them. Resting, the input block is zeros; with AM's
     depth at 0 (AM off, so its phase never moves) and the three filters' six state words all
-    exactly 0.0, every effect would write zeros and leave its state at zero: skipping changes
-    no sample and no state word, only the cost (the coefficient set-up, about 5,000 cycles a
-    block). Anything else, a tail still ringing, AM on or the voice sounding: the effects run."""
+    under 2^-100 (-600 dB; a filter's tail in float never reaches exactly 0, it settles in the
+    denormals), the states are set to 0 and the effects skipped: every effect would then write
+    zeros and keep its state at zero, so nothing changes by more than 2^-100, only the cost (the
+    coefficient set-up, about 5,000 cycles a block). A voice never played or with its effects
+    off has them at 0 already: bit for bit. Anything else, a tail still ringing, AM on or the
+    voice sounding: the effects run."""
     C = L.C
     p.iconst(0, 1)
     p.st(C["tmp"], 0)                         # run the effects, unless...
@@ -477,11 +484,20 @@ def idle_fx(p: Prog, L: M.Layout) -> None:
         p.fconst(5, 0.0)
 
         def tails():
-            M.v(p, 0, "f3a")
-            for w in ("f3b", "f4a", "f4b", "f5a", "f5b"):
+            p.iconst(0, 0)
+            p.iconst(12, 0x7F800000)
+            for w in FX_STATE:
                 M.v(p, 1, w)
-                p.iop(0, 0, "OR", 1)           # raw bits: only +0.0 everywhere gives 0
-            p.st(C["tmp"], 0)
+                p.iop(1, 1, "AND", 12)
+                p.iop(0, 0, "MAX", 1)          # the largest exponent field of the six
+            p.iconst(12, TAIL_EXP << 23)
+
+            def silent():                      # every tail under 2^-100 (-600 dB): ended
+                p.iconst(1, 0)
+                for w in FX_STATE:
+                    M.vs(p, w, 1)
+                p.st(C["tmp"], 1)
+            p.if_(0, "LT", 12, silent, kind="i")
         p.if_(4, "LE", 5, tails)
     p.ld(0, C["mskip"])
     p.ifz(0, "NE", check)
