@@ -62,6 +62,7 @@ RES_I = GUARD + 0xE0             # perc_limit's loop counter
 END = GUARD + 0xE4
 WHERE_NONE = 0xFFFF              # the voice's delay lines held nothing non-finite (its state, input or effects did)
 WHERE_DELAY = 0x8000             # | the first non-finite delay-line word's index (0..2047)
+WHERE_SMP = 0x4000               # v1.05: a sample voice's block (it has no delay lines)
 LIMIT_DEFAULT = 400_000          # until a frame has been measured: 0.6 of 666,667 (1 GHz, 1,500 frames a second)
 FLOOR = 60_000                   # what a voice is expected to cost at least
 # v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
