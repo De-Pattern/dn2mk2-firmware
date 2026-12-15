@@ -5,8 +5,8 @@ slot's cost word, our end against LIMIT and the load.
 
     pypy scripts/audit_guard_scenes.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
         --cases "steady after=VO-6 count=1 samples=6; steady samples=4" [--blocks 48] [--quiet]
-(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; one start-up
-for all)
+(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; verify=WORDS: the
+loader's VERIFY of so many pool words asked at block CHANGE; one start-up for all)
 
   steady         COUNT tracks of --after (DPRO-DENS) at its default knobs, struck every 8 blocks, beside N ringing
                  ONESHOT voices
@@ -96,14 +96,19 @@ def frames(sound, machines, kinds, struck, same_note=False):
     return fb
 
 
-SMP_COSTS, real_call, HOOK = [], m4.unpack_call, None
+SMP_COSTS, real_call, HOOK, VERIFY = [], m4.unpack_call, None, None
 
 
 def keep_smp(state, frame, i7=None):
     """audit_reserve.run hands each block's end state to the next unpack: the sample slots' cost words are read there"""
     st = getattr(state, "state", state)
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
-    return real_call(state, frame, i7=i7)
+    r = real_call(state, frame, i7=i7)
+    if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
+        a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+        for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):
+            m2.poke(r.state, a + 4 * k, w)
+    return r
 
 
 def mark_left(rows, tr, ring) -> None:
@@ -144,7 +149,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -180,6 +185,7 @@ def main() -> None:
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
+                globals()["VERIFY"] = (c.change, c.verify) if c.verify else None
                 rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 print(f"== {c.text} ({HERE.parent.name})")
                 res = report(rows, tr, ring, struck, c)

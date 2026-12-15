@@ -101,3 +101,503 @@
   b 31  load 0.695 entry  17673 limit 200082 for ours  73269 our end 135009 ( -65073) left out [1, 2, 3, 4] samples out - cost [6, 6, 6, 6] peak [7, 7, 7, 7]
   b 32  load 0.696 entry  17673 limit 200175 for ours  73256 our end 135051 ( -65124) left out [1, 2, 3, 4] samples out - cost [5, 5, 5, 5] peak [6, 6, 6, 6]
   b 33* load 0.698 entry  17813 limit 200268 for ours  73295 our end 135197 ( -65071) left out [1, 2, 3, 4] samples out - cost [4, 4, 4, 4] peak [5, 5, 5, 5]
+
+Every case below: python scripts/audit_guard_scenes.py --cases "<the line after ==>"; the tree in brackets: floor-wt = v1.06 59642e30, pcm-wt = v1.07 53898a6a,
+v105-wt = v1.05 ac2dc55d, optB/optD = trials B and D on v1.06, optE/optF/optG = trials E, F and G on v1.07. 'left out' for a sample that has been ended can still count: read the reserve.
+
+-- steady_optA --
+== steady count=1 samples=6 (optA-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-48654, 3), peak load 0.758, sample voice-blocks left out 0
+== steady samples=6 (optA-wt)
+  track 1: ran 25, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 16, of 26, notes heard 2, notes 3, first run 8
+  track 3: ran 9, of 26, notes heard 0, notes 3, first run 9
+  track 4: ran 21, of 26, notes heard 3, notes 3, first run 10
+  blocks 34, worst past LIMIT (-16694, 9), peak load 0.861, sample voice-blocks left out 0
+== steady samples=4 (optA-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-35371, 4), peak load 0.855, sample voice-blocks left out 0
+== steady after=VO-6 count=1 samples=6 (optA-wt)
+  track 1: ran 17, of 26, notes heard 3, notes 3, first run 9
+  blocks 34, worst past LIMIT (-26452, 3), peak load 0.792, sample voice-blocks left out 0
+== steady after=TRX-CY count=1 samples=6 (optA-wt)
+  track 1: ran 16, of 26, notes heard 3, notes 3, first run 9
+  blocks 34, worst past LIMIT (-26416, 3), peak load 0.792, sample voice-blocks left out 0
+== kit samples=6 (optA-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 8, of 26, notes heard 1, notes 3, first run 8
+  track 4: ran 21, of 26, notes heard 3, notes 3, first run 10
+  blocks 34, worst past LIMIT (-25931, 27), peak load 0.861, sample voice-blocks left out 0
+
+-- steady_optB --
+== steady count=1 samples=6 (optB-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-48633, 3), peak load 0.759, sample voice-blocks left out 0
+== steady samples=6 (optB-wt)
+  track 1: ran 13, of 26, notes heard 1, notes 3, first run 8
+  track 2: ran 9, of 26, notes heard 1, notes 3, first run 8
+  track 3: ran 16, of 26, notes heard 2, notes 3, first run 9
+  track 4: ran 21, of 26, notes heard 3, notes 3, first run 10
+  blocks 34, worst past LIMIT (-16618, 9), peak load 0.862, sample voice-blocks left out 0
+== steady samples=4 (optB-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-35292, 4), peak load 0.855, sample voice-blocks left out 0
+== steady after=VO-6 count=1 samples=6 (optB-wt)
+  track 1: ran 17, of 26, notes heard 3, notes 3, first run 9
+  blocks 34, worst past LIMIT (-26433, 3), peak load 0.792, sample voice-blocks left out 0
+== steady after=TRX-CY count=1 samples=6 (optB-wt)
+  track 1: ran 16, of 26, notes heard 3, notes 3, first run 9
+  blocks 34, worst past LIMIT (-26395, 3), peak load 0.792, sample voice-blocks left out 0
+== kit samples=6 (optB-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 8, of 26, notes heard 1, notes 3, first run 8
+  track 4: ran 21, of 26, notes heard 3, notes 3, first run 10
+  blocks 34, worst past LIMIT (-25852, 27), peak load 0.861, sample voice-blocks left out 0
+
+-- steady_optD --
+== steady count=1 samples=6 (optD-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-48466, 3), peak load 0.759, sample voice-blocks left out 0
+== kit samples=6 (optD-wt)
+  track 1: ran 25, of 26, notes heard 3, notes 3, first run 9
+  track 2: ran 25, of 26, notes heard 3, notes 3, first run 9
+  track 3: ran 8, of 26, notes heard 0, notes 3, first run 8
+  track 4: ran 22, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-26257, 4), peak load 0.862, sample voice-blocks left out 0
+== steady samples=4 (optD-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-35033, 4), peak load 0.856, sample voice-blocks left out 0
+
+-- hl_floor-wt --
+== heavy-light samples=0 extra=130000 (floor-wt)
+  track 1: ran 19, of 60, notes heard 2, notes 7, first run 44
+  blocks 68, worst past LIMIT (-28255, 52), peak load 0.873, sample voice-blocks left out 0
+== heavy-light samples=0 extra=145000 (floor-wt)
+  track 1: ran 0, of 60, notes heard 0, notes 7, first run None
+  blocks 68, worst past LIMIT (-24126, 1), peak load 0.896, sample voice-blocks left out 0
+
+-- hl_optB --
+== heavy-light samples=0 extra=130000 (optB-wt)
+  track 1: ran 59, of 60, notes heard 7, notes 7, first run 9
+  blocks 68, worst past LIMIT (4636, 3), peak load 0.873, sample voice-blocks left out 0
+== heavy-light samples=0 extra=145000 (optB-wt)
+  track 1: ran 42, of 60, notes heard 5, notes 7, first run 26
+  blocks 68, worst past LIMIT (18932, 5), peak load 0.896, sample voice-blocks left out 0
+
+-- hl_v105-wt --
+== heavy-light samples=0 extra=130000 (v105-wt)
+  track 1: ran 58, of 60, notes heard 7, notes 7, first run 10
+  blocks 68, worst past LIMIT (3981, 4), peak load 0.873, sample voice-blocks left out 0
+== heavy-light samples=0 extra=145000 (v105-wt)
+  track 1: ran 58, of 60, notes heard 7, notes 7, first run 10
+  blocks 68, worst past LIMIT (18792, 6), peak load 0.896, sample voice-blocks left out 0
+
+-- ch_floor-wt --
+== change after=TRX-SD samples=6 (floor-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 13
+  track 2: ran 29, of 32, notes heard 3, notes 3, first run 14
+  track 3: ran 17, of 32, notes heard 2, notes 3, first run 15
+  track 4: ran 21, of 32, notes heard 3, notes 3, first run 15
+  blocks 44, worst past LIMIT (-22838, 18), peak load 0.861, sample voice-blocks left out 0
+== change after=VO-6 samples=6 (floor-wt)
+  track 1: ran 1, of 32, notes heard 0, notes 3, first run 15
+  track 2: ran 1, of 32, notes heard 0, notes 3, first run 15
+  track 3: ran 1, of 32, notes heard 0, notes 3, first run 15
+  track 4: ran 1, of 32, notes heard 0, notes 3, first run 16
+  blocks 44, worst past LIMIT (-33882, 10), peak load 0.861, sample voice-blocks left out 0
+== change after=TRX-CY samples=4 (floor-wt)
+  track 1: ran 14, of 32, notes heard 2, notes 3, first run 12
+  track 2: ran 8, of 32, notes heard 0, notes 3, first run 13
+  track 3: ran 25, of 32, notes heard 2, notes 3, first run 13
+  track 4: ran 22, of 32, notes heard 2, notes 3, first run 13
+  blocks 44, worst past LIMIT (-24354, 26), peak load 0.854, sample voice-blocks left out 0
+== change before=PI-BD after=TRX-CY samples=4 (floor-wt)
+  track 1: ran 14, of 32, notes heard 2, notes 3, first run 14
+  track 2: ran 6, of 32, notes heard 0, notes 3, first run 15
+  track 3: ran 21, of 32, notes heard 2, notes 3, first run 16
+  track 4: ran 22, of 32, notes heard 2, notes 3, first run 12
+  blocks 44, worst past LIMIT (-20753, 3), peak load 0.855, sample voice-blocks left out 0
+== change after=VO-6 samples=8 (floor-wt)
+  track 1: ran 1, of 32, notes heard 0, notes 3, first run 17
+  track 2: ran 1, of 32, notes heard 0, notes 3, first run 18
+  track 3: ran 1, of 32, notes heard 0, notes 3, first run 19
+  track 4: ran 1, of 32, notes heard 0, notes 3, first run 20
+  blocks 44, worst past LIMIT (-12826, 8), peak load 0.867, sample voice-blocks left out 8
+
+-- ch_optB --
+== change after=TRX-SD samples=6 (optB-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 13
+  track 2: ran 29, of 32, notes heard 3, notes 3, first run 14
+  track 3: ran 17, of 32, notes heard 2, notes 3, first run 15
+  track 4: ran 21, of 32, notes heard 3, notes 3, first run 15
+  blocks 44, worst past LIMIT (-22766, 18), peak load 0.861, sample voice-blocks left out 0
+== change after=VO-6 samples=6 (optB-wt)
+  track 1: ran 7, of 32, notes heard 0, notes 3, first run 15
+  track 2: ran 8, of 32, notes heard 0, notes 3, first run 15
+  track 3: ran 12, of 32, notes heard 0, notes 3, first run 15
+  track 4: ran 10, of 32, notes heard 0, notes 3, first run 16
+  blocks 44, worst past LIMIT (-22125, 18), peak load 0.861, sample voice-blocks left out 0
+== change after=TRX-CY samples=4 (optB-wt)
+  track 1: ran 14, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 15, of 32, notes heard 2, notes 3, first run 13
+  track 3: ran 21, of 32, notes heard 2, notes 3, first run 13
+  track 4: ran 23, of 32, notes heard 3, notes 3, first run 13
+  blocks 44, worst past LIMIT (-17243, 18), peak load 0.854, sample voice-blocks left out 0
+== change before=PI-BD after=TRX-CY samples=4 (optB-wt)
+  track 1: ran 10, of 32, notes heard 1, notes 3, first run 14
+  track 2: ran 5, of 32, notes heard 0, notes 3, first run 15
+  track 3: ran 14, of 32, notes heard 1, notes 3, first run 16
+  track 4: ran 20, of 32, notes heard 0, notes 3, first run 12
+  blocks 44, worst past LIMIT (-20681, 3), peak load 0.855, sample voice-blocks left out 0
+== change after=VO-6 samples=8 (optB-wt)
+  track 1: ran 6, of 32, notes heard 0, notes 3, first run 17
+  track 2: ran 7, of 32, notes heard 0, notes 3, first run 18
+  track 3: ran 11, of 32, notes heard 0, notes 3, first run 19
+  track 4: ran 8, of 32, notes heard 0, notes 3, first run 20
+  blocks 44, worst past LIMIT (-13203, 11), peak load 0.868, sample voice-blocks left out 26
+
+-- ch_optD --
+== change before=PI-BD after=TRX-CY samples=0 (optD-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 3: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 4: ran 31, of 32, notes heard 3, notes 3, first run 12
+  blocks 44, worst past LIMIT (-22663, 25), peak load 0.842, sample voice-blocks left out 0
+== change before=PI-BD after=TRX-CY samples=4 (optD-wt)
+  track 1: ran 16, of 32, notes heard 2, notes 3, first run 12
+  track 2: ran 11, of 32, notes heard 1, notes 3, first run 13
+  track 3: ran 25, of 32, notes heard 2, notes 3, first run 12
+  track 4: ran 23, of 32, notes heard 2, notes 3, first run 12
+  blocks 44, worst past LIMIT (-21228, 4), peak load 0.855, sample voice-blocks left out 2
+== change after=TRX-SD samples=6 (optD-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 25, of 32, notes heard 2, notes 3, first run 12
+  track 3: ran 19, of 32, notes heard 2, notes 3, first run 12
+  track 4: ran 28, of 32, notes heard 3, notes 3, first run 12
+  blocks 44, worst past LIMIT (-28035, 19), peak load 0.862, sample voice-blocks left out 0
+== change after=VO-6 samples=8 (optD-wt)
+  track 1: ran 7, of 32, notes heard 0, notes 3, first run 20
+  track 2: ran 7, of 32, notes heard 1, notes 3, first run 21
+  track 3: ran 14, of 32, notes heard 0, notes 3, first run 12
+  track 4: ran 13, of 32, notes heard 0, notes 3, first run 12
+  blocks 44, worst past LIMIT (-15447, 1), peak load 0.868, sample voice-blocks left out 33
+
+-- ch_v105-wt --
+== change before=PI-BD after=TRX-CY samples=0 (v105-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 30, of 32, notes heard 3, notes 3, first run 12
+  track 3: ran 30, of 32, notes heard 3, notes 3, first run 12
+  track 4: ran 30, of 32, notes heard 3, notes 3, first run 12
+  blocks 44, worst past LIMIT (-23772, 33), peak load 0.841, sample voice-blocks left out 0
+== change before=PI-BD after=TRX-CY samples=4 (v105-wt)
+  track 1: ran 14, of 32, notes heard 2, notes 3, first run 12
+  track 2: ran 13, of 32, notes heard 0, notes 3, first run 13
+  track 3: ran 20, of 32, notes heard 2, notes 3, first run 19
+  track 4: ran 23, of 32, notes heard 2, notes 3, first run 12
+  blocks 44, worst past LIMIT (-21622, 5), peak load 0.854, sample voice-blocks left out 0
+== change after=VO-6 samples=8 (v105-wt)
+  track 1: ran 0, of 32, notes heard 0, notes 3, first run None
+  track 2: ran 0, of 32, notes heard 0, notes 3, first run None
+  track 3: ran 0, of 32, notes heard 0, notes 3, first run None
+  track 4: ran 0, of 32, notes heard 0, notes 3, first run None
+  blocks 44, worst past LIMIT (-13427, 11), peak load 0.867, sample voice-blocks left out 0
+== change after=TRX-SD samples=4 (v105-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 3: ran 30, of 32, notes heard 3, notes 3, first run 12
+  track 4: ran 30, of 32, notes heard 3, notes 3, first run 12
+  blocks 44, worst past LIMIT (-52478, 20), peak load 0.854, sample voice-blocks left out 0
+
+-- ch0_floor-wt --
+== change before=PI-BD after=TRX-CY samples=0 (floor-wt)
+  track 1: ran 31, of 32, notes heard 3, notes 3, first run 12
+  track 2: ran 30, of 32, notes heard 3, notes 3, first run 12
+  track 3: ran 30, of 32, notes heard 3, notes 3, first run 12
+  track 4: ran 30, of 32, notes heard 3, notes 3, first run 12
+  blocks 44, worst past LIMIT (-23663, 33), peak load 0.841, sample voice-blocks left out 0
+
+-- one_floor-wt --
+== change count=1 before=PI-BD after=TRX-CY samples=4 (floor-wt)
+  track 1: ran 23, of 24, notes heard 2, notes 2, first run 12
+  blocks 36, worst past LIMIT (-32178, 17), peak load 0.742, sample voice-blocks left out 0
+== change count=1 before=PI-BD after=TRX-CY samples=6 (floor-wt)
+  track 1: ran 1, of 24, notes heard 0, notes 2, first run 15
+  blocks 36, worst past LIMIT (-39453, 3), peak load 0.772, sample voice-blocks left out 0
+== change count=2 before=PI-BD after=TRX-SD samples=5 (floor-wt)
+  track 1: ran 23, of 24, notes heard 2, notes 2, first run 12
+  track 2: ran 22, of 24, notes heard 2, notes 2, first run 13
+  blocks 36, worst past LIMIT (-30714, 3), peak load 0.786, sample voice-blocks left out 0
+
+-- one_optD-wt --
+== change count=1 before=PI-BD after=TRX-CY samples=4 (optD-wt)
+  track 1: ran 24, of 24, notes heard 2, notes 2, first run 12
+  blocks 36, worst past LIMIT (-31919, 17), peak load 0.742, sample voice-blocks left out 0
+== change count=1 before=PI-BD after=TRX-CY samples=6 (optD-wt)
+  track 1: ran 15, of 24, notes heard 1, notes 2, first run 12
+  blocks 36, worst past LIMIT (-13948, 20), peak load 0.773, sample voice-blocks left out 1
+== change count=2 before=PI-BD after=TRX-SD samples=5 (optD-wt)
+  track 1: ran 24, of 24, notes heard 2, notes 2, first run 12
+  track 2: ran 23, of 24, notes heard 2, notes 2, first run 12
+  blocks 36, worst past LIMIT (-28243, 18), peak load 0.787, sample voice-blocks left out 0
+
+-- one_v105-wt --
+== change count=1 before=PI-BD after=TRX-CY samples=4 (v105-wt)
+  track 1: ran 23, of 24, notes heard 2, notes 2, first run 12
+  blocks 36, worst past LIMIT (-32207, 17), peak load 0.742, sample voice-blocks left out 0
+== change count=1 before=PI-BD after=TRX-CY samples=6 (v105-wt)
+  track 1: ran 0, of 24, notes heard 0, notes 2, first run None
+  blocks 36, worst past LIMIT (-39234, 4), peak load 0.773, sample voice-blocks left out 0
+== change count=2 before=PI-BD after=TRX-SD samples=5 (v105-wt)
+  track 1: ran 22, of 24, notes heard 2, notes 2, first run 12
+  track 2: ran 20, of 24, notes heard 2, notes 2, first run 13
+  blocks 36, worst past LIMIT (-30563, 5), peak load 0.786, sample voice-blocks left out 0
+
+-- loops_v105-wt --
+== loops samples=8 count=4 after=TRX-CH (v105-wt)
+  track 1: ran 20, of 52, notes heard 1, notes 6, first run 9
+  track 2: ran 21, of 52, notes heard 0, notes 6, first run 10
+  track 3: ran 21, of 52, notes heard 2, notes 6, first run 8
+  track 4: ran 21, of 52, notes heard 1, notes 6, first run 12
+  blocks 60, worst past LIMIT (-15593, 38), peak load 0.867, sample voice-blocks left out 43
+== loops samples=6 count=4 after=EFM-SD (v105-wt)
+  track 1: ran 34, of 52, notes heard 5, notes 6, first run 8
+  track 2: ran 27, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 38, of 52, notes heard 6, notes 6, first run 11
+  track 4: ran 33, of 52, notes heard 2, notes 6, first run 8
+  blocks 60, worst past LIMIT (-13056, 50), peak load 0.861, sample voice-blocks left out 8
+
+-- loops_floor-wt --
+== loops samples=8 count=4 after=TRX-CH (floor-wt)
+  track 1: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 2: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 3: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 4: ran 0, of 52, notes heard 0, notes 6, first run None
+  blocks 60, worst past LIMIT (-24084, 2), peak load 0.868, sample voice-blocks left out 2
+== loops samples=8 count=4 after=EFM-SD (floor-wt)
+  track 1: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 2: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 3: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 4: ran 0, of 52, notes heard 0, notes 6, first run None
+  blocks 60, worst past LIMIT (-24085, 2), peak load 0.868, sample voice-blocks left out 2
+== loops samples=6 count=4 after=EFM-SD (floor-wt)
+  track 1: ran 8, of 52, notes heard 0, notes 6, first run 8
+  track 2: ran 7, of 52, notes heard 0, notes 6, first run 10
+  track 3: ran 9, of 52, notes heard 1, notes 6, first run 11
+  track 4: ran 28, of 52, notes heard 0, notes 6, first run 12
+  blocks 60, worst past LIMIT (-23915, 18), peak load 0.861, sample voice-blocks left out 0
+
+-- loops_pcm-wt --
+== loops samples=8 count=4 after=TRX-CH (pcm-wt)
+  track 1: ran 29, of 52, notes heard 2, notes 6, first run 8
+  track 2: ran 28, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 45, of 52, notes heard 6, notes 6, first run 10
+  track 4: ran 44, of 52, notes heard 5, notes 6, first run 10
+  blocks 60, worst past LIMIT (-14488, 54), peak load 0.868, sample voice-blocks left out 37
+== loops samples=8 count=4 after=EFM-SD (pcm-wt)
+  track 1: ran 29, of 52, notes heard 2, notes 6, first run 8
+  track 2: ran 28, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 45, of 52, notes heard 6, notes 6, first run 10
+  track 4: ran 44, of 52, notes heard 5, notes 6, first run 10
+  blocks 60, worst past LIMIT (-14756, 54), peak load 0.868, sample voice-blocks left out 32
+== loops samples=6 count=4 after=EFM-SD (pcm-wt)
+  track 1: ran 51, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 49, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 34, of 52, notes heard 4, notes 6, first run 8
+  track 4: ran 46, of 52, notes heard 6, notes 6, first run 10
+  blocks 60, worst past LIMIT (-15046, 36), peak load 0.861, sample voice-blocks left out 6
+
+-- loops_optE --
+== loops samples=8 count=4 after=TRX-CH (optE-wt)
+  track 1: ran 1, of 52, notes heard 0, notes 6, first run 59
+  track 2: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 3: ran 0, of 52, notes heard 0, notes 6, first run None
+  track 4: ran 0, of 52, notes heard 0, notes 6, first run None
+  blocks 60, worst past LIMIT (-5704, 18), peak load 0.868, sample voice-blocks left out 0
+== loops samples=6 count=4 after=EFM-SD (optE-wt)
+  track 1: ran 17, of 52, notes heard 1, notes 6, first run 8
+  track 2: ran 17, of 52, notes heard 1, notes 6, first run 8
+  track 3: ran 36, of 52, notes heard 5, notes 6, first run 10
+  track 4: ran 36, of 52, notes heard 5, notes 6, first run 10
+  blocks 60, worst past LIMIT (366, 18), peak load 0.862, sample voice-blocks left out 0
+
+-- loops_optF --
+== loops samples=8 count=4 after=TRX-CH (optF-wt)
+  track 1: ran 28, of 52, notes heard 2, notes 6, first run 8
+  track 2: ran 28, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 33, of 52, notes heard 5, notes 6, first run 10
+  track 4: ran 40, of 52, notes heard 5, notes 6, first run 10
+  blocks 60, worst past LIMIT (3421, 18), peak load 0.868, sample voice-blocks left out 4
+== loops samples=6 count=4 after=EFM-SD (optF-wt)
+  track 1: ran 50, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 50, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 34, of 52, notes heard 4, notes 6, first run 8
+  track 4: ran 46, of 52, notes heard 6, notes 6, first run 10
+  blocks 60, worst past LIMIT (4256, 36), peak load 0.862, sample voice-blocks left out 4
+
+-- long_optF-wt --
+== loops samples=8 count=4 after=TRX-CH len=100 (optF-wt)
+  track 1: ran 116, of 162, notes heard 15, notes 20, first run 8
+  track 2: ran 94, of 162, notes heard 12, notes 20, first run 8
+  track 3: ran 90, of 162, notes heard 15, notes 20, first run 10
+  track 4: ran 131, of 162, notes heard 19, notes 20, first run 10
+  blocks 170, worst past LIMIT (472, 75), peak load 0.868, sample voice-blocks left out 4
+
+-- long_pcm-wt --
+== loops samples=8 count=4 after=TRX-CH len=100 (pcm-wt)
+  track 1: ran 116, of 162, notes heard 15, notes 20, first run 8
+  track 2: ran 100, of 162, notes heard 13, notes 20, first run 8
+  track 3: ran 96, of 162, notes heard 15, notes 20, first run 10
+  track 4: ran 135, of 162, notes heard 19, notes 20, first run 10
+  blocks 170, worst past LIMIT (-18856, 75), peak load 0.868, sample voice-blocks left out 9
+
+-- ver_v105-wt --
+== steady after=TRX-CH count=4 samples=8 verify=20000 (v105-wt)
+  track 1: ran 30, of 36, notes heard 3, notes 4, first run 9
+  track 2: ran 28, of 36, notes heard 3, notes 4, first run 10
+  track 3: ran 30, of 36, notes heard 3, notes 4, first run 8
+  track 4: ran 29, of 36, notes heard 3, notes 4, first run 12
+  blocks 44, worst past LIMIT (-11704, 19), peak load 0.867, sample voice-blocks left out 94
+== steady after=TRX-BD count=4 samples=8 verify=20000 (v105-wt)
+  track 1: ran 30, of 36, notes heard 3, notes 4, first run 9
+  track 2: ran 30, of 36, notes heard 3, notes 4, first run 9
+  track 3: ran 35, of 36, notes heard 4, notes 4, first run 8
+  track 4: ran 35, of 36, notes heard 4, notes 4, first run 8
+  blocks 44, worst past LIMIT (-12380, 15), peak load 0.867, sample voice-blocks left out 52
+== steady after=TRX-CH count=4 samples=6 verify=20000 (v105-wt)
+  track 1: ran 32, of 36, notes heard 3, notes 4, first run 8
+  track 2: ran 32, of 36, notes heard 3, notes 4, first run 8
+  track 3: ran 32, of 36, notes heard 4, notes 4, first run 11
+  track 4: ran 31, of 36, notes heard 3, notes 4, first run 8
+  blocks 44, worst past LIMIT (-12915, 18), peak load 0.861, sample voice-blocks left out 61
+== steady after=TRX-CH count=4 samples=8 (v105-wt)
+  track 1: ran 10, of 36, notes heard 0, notes 4, first run 9
+  track 2: ran 12, of 36, notes heard 0, notes 4, first run 10
+  track 3: ran 10, of 36, notes heard 0, notes 4, first run 8
+  track 4: ran 8, of 36, notes heard 0, notes 4, first run 12
+  blocks 44, worst past LIMIT (-18483, 8), peak load 0.867, sample voice-blocks left out 30
+
+-- ver4_v105-wt --
+== steady after=TRX-CH count=4 samples=4 verify=20000 (v105-wt)
+  track 1: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 2: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 3: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 4: ran 33, of 36, notes heard 3, notes 4, first run 8
+  blocks 44, worst past LIMIT (-13550, 13), peak load 0.854, sample voice-blocks left out 37
+== steady after=TRX-CH count=2 samples=6 verify=20000 (v105-wt)
+  track 1: ran 33, of 36, notes heard 4, notes 4, first run 8
+  track 2: ran 35, of 36, notes heard 4, notes 4, first run 8
+  blocks 44, worst past LIMIT (-17862, 12), peak load 0.806, sample voice-blocks left out 29
+== steady after=TRX-CH count=1 samples=8 verify=20000 (v105-wt)
+  track 1: ran 30, of 36, notes heard 3, notes 4, first run 10
+  blocks 44, worst past LIMIT (-14752, 16), peak load 0.81, sample voice-blocks left out 39
+
+-- ver_pcm-wt --
+== steady after=TRX-CH count=4 samples=8 verify=20000 (pcm-wt)
+  track 1: ran 5, of 36, notes heard 0, notes 4, first run 9
+  track 2: ran 5, of 36, notes heard 0, notes 4, first run 10
+  track 3: ran 7, of 36, notes heard 1, notes 4, first run 8
+  track 4: ran 20, of 36, notes heard 0, notes 4, first run 12
+  blocks 44, worst past LIMIT (-13829, 28), peak load 0.868, sample voice-blocks left out 20
+== steady after=TRX-BD count=4 samples=8 verify=20000 (pcm-wt)
+  track 1: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 2: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 3: ran 36, of 36, notes heard 4, notes 4, first run 8
+  track 4: ran 36, of 36, notes heard 4, notes 4, first run 8
+  blocks 44, worst past LIMIT (-27176, 18), peak load 0.868, sample voice-blocks left out 21
+== steady after=TRX-CH count=4 samples=6 verify=20000 (pcm-wt)
+  track 1: ran 31, of 36, notes heard 3, notes 4, first run 8
+  track 2: ran 31, of 36, notes heard 3, notes 4, first run 8
+  track 3: ran 33, of 36, notes heard 4, notes 4, first run 10
+  track 4: ran 33, of 36, notes heard 4, notes 4, first run 10
+  blocks 44, worst past LIMIT (-15647, 19), peak load 0.861, sample voice-blocks left out 57
+== steady after=TRX-CH count=4 samples=8 (pcm-wt)
+  track 1: ran 5, of 36, notes heard 0, notes 4, first run 9
+  track 2: ran 6, of 36, notes heard 1, notes 4, first run 10
+  track 3: ran 6, of 36, notes heard 0, notes 4, first run 8
+  track 4: ran 20, of 36, notes heard 0, notes 4, first run 12
+  blocks 44, worst past LIMIT (-32919, 6), peak load 0.868, sample voice-blocks left out 0
+
+-- ver_optF-wt --
+== steady after=TRX-CH count=4 samples=8 verify=20000 (optF-wt)
+  track 1: ran 5, of 36, notes heard 0, notes 4, first run 9
+  track 2: ran 6, of 36, notes heard 1, notes 4, first run 10
+  track 3: ran 6, of 36, notes heard 0, notes 4, first run 8
+  track 4: ran 20, of 36, notes heard 0, notes 4, first run 12
+  blocks 44, worst past LIMIT (-4632, 28), peak load 0.868, sample voice-blocks left out 0
+== steady after=TRX-CH count=4 samples=6 verify=20000 (optF-wt)
+  track 1: ran 10, of 36, notes heard 1, notes 4, first run 8
+  track 2: ran 10, of 36, notes heard 1, notes 4, first run 8
+  track 3: ran 29, of 36, notes heard 4, notes 4, first run 10
+  track 4: ran 29, of 36, notes heard 4, notes 4, first run 10
+  blocks 44, worst past LIMIT (-9660, 18), peak load 0.861, sample voice-blocks left out 0
+
+-- ver_optG-wt --
+== steady after=TRX-CH count=4 samples=8 verify=20000 (optG-wt)
+  track 1: ran 5, of 36, notes heard 0, notes 4, first run 9
+  track 2: ran 6, of 36, notes heard 1, notes 4, first run 10
+  track 3: ran 6, of 36, notes heard 0, notes 4, first run 8
+  track 4: ran 20, of 36, notes heard 0, notes 4, first run 12
+  blocks 44, worst past LIMIT (-26904, 28), peak load 0.868, sample voice-blocks left out 0
+== steady after=TRX-CH count=4 samples=6 verify=20000 (optG-wt)
+  track 1: ran 10, of 36, notes heard 1, notes 4, first run 8
+  track 2: ran 10, of 36, notes heard 1, notes 4, first run 8
+  track 3: ran 29, of 36, notes heard 4, notes 4, first run 10
+  track 4: ran 29, of 36, notes heard 4, notes 4, first run 10
+  blocks 44, worst past LIMIT (-27301, 36), peak load 0.861, sample voice-blocks left out 0
+
+-- audit_reserve.py, 40 blocks --
+res_cheap_chord_floor-wt:  total left out: 25; peak load 0.963; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 13;
+res_cheap_chord_optA-wt:  total left out: 25; peak load 0.963; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 13;
+res_cheap_chord_optB-wt:  total left out: 25; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 13;
+res_cheap_chord_optD-wt:  total left out: 20; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 8;
+res_cheap_chord_optE-wt:  total left out: 14; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 13;
+res_cheap_chord_pcm-wt:  total left out: 14; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 13;
+res_heavy_quiet-samples_floor-wt:  total left out: 183; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 6;
+res_heavy_quiet-samples_optA-wt:  total left out: 178; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 3;
+res_heavy_quiet-samples_optB-wt:  total left out: 173; peak load 0.964; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 5;
+res_heavy_quiet-samples_optD-wt:  total left out: 174; peak load 0.965; notes struck (PERC/Monomachine): 30; never sounded: 0; played a block or more late: 5;
+
+-- v1.05, eight ringing samples, the loader's VERIFY from block 12, block by block --
+  b 10  load 0.805 entry  18799 limit 198127 for ours  50153 our end 178937 ( -19190) left out [1, 3, 4] samples out [12] cost [18405, 24541, 13799, 1566] peak [18405, 24541, 13799, 4503]
+  b 11  load 0.803 entry  17674 limit 198221 for ours  50248 our end 177462 ( -20759) left out [1, 2, 4] samples out [12] cost [13804, 18406, 23837, 1175] peak [13804, 18406, 23837, 3378]
+  b 12  load 0.805 entry  17674 limit 198315 for ours  50498 our end 178859 ( -19456) left out [1, 2, 3] samples out [12] cost [10353, 13805, 17878, 24541] peak [10353, 13805, 17878, 24541]
+  b 13  load 0.792 entry  17674 limit 198408 for ours  50590 our end 170634 ( -27774) left out [2, 3, 4] samples out [11, 12] cost [1987, 10354, 13409, 18406] peak [10343, 10354, 13409, 18406]
+  b 14  load 0.799 entry  17674 limit 198501 for ours  55836 our end 175249 ( -23252) left out [1, 2, 4] samples out [10, 11, 12] cost [1491, 7766, 23037, 13805] peak [7758, 7766, 23037, 13805]
+  b 15  load 0.806 entry  17674 limit 198594 for ours  77053 our end 179864 ( -18730) left out [3] samples out [10, 11, 12] cost [1986, 1987, 17278, 23022] peak [7751, 7759, 17278, 23022]
+  b 16  load 0.806 entry  17674 limit 198687 for ours  92962 our end 179926 ( -18761) left out - samples out [10, 11, 12] cost [1987, 1988, 1987, 23038] peak [7744, 7752, 17262, 23038]
+  b 17* load 0.766 entry  17802 limit 198780 for ours  93023 our end 180391 ( -18389) left out [3, 4] samples out [9, 10, 11, 12] cost [23837, 23838, 1491, 17279] peak [23837, 23838, 12947, 17279]
+  b 18  load 0.767 entry  18799 limit 198873 for ours  98275 our end 182097 ( -16776) left out [1, 2] samples out [9, 10, 11, 12] cost [17878, 17879, 23751, 23751] peak [17878, 17879, 23751, 23751]
+  b 19  load 0.774 entry  17674 limit 198966 for ours 114331 our end 187262 ( -11704) left out [2] samples out [8, 9, 10, 11, 12] cost [23037, 13410, 23023, 23024] peak [23037, 13410, 23728, 23728]
+  b 20  load 0.758 entry  17674 limit 199059 for ours 119783 our end 176723 ( -22336) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [22935, 23038, 22951, 22952] peak [23015, 23038, 23705, 23705]
+  b 21  load 0.757 entry  17674 limit 199152 for ours 146315 our end 176074 ( -23078) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [23023, 22936, 23023, 23024] peak [23023, 23016, 23682, 23682]
+  b 22  load 0.757 entry  17674 limit 199245 for ours 178014 our end 175890 ( -23355) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [22951, 23024, 22972, 22973] peak [23001, 23024, 23659, 23659]
+  b 23  load 0.757 entry  17674 limit 199338 for ours 178125 our end 175734 ( -23604) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [23023, 22952, 22951, 22952] peak [23023, 23002, 23636, 23636]
+  b 24  load 0.757 entry  17674 limit 199431 for ours 178360 our end 175936 ( -23495) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [22972, 23024, 23041, 23042] peak [23001, 23024, 23613, 23613]
+  b 25* load 0.761 entry  17802 limit 199524 for ours 178453 our end 177047 ( -22477) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [23767, 23789, 23792, 23793] peak [23767, 23789, 23792, 23793]
+  b 26  load 0.714 entry  18799 limit 199617 for ours 178547 our end 147014 ( -52603) left out - samples out - cost [23041, 22952, 3698, 3699] peak [23744, 23766, 23769, 23770]
+  b 27  load 0.757 entry  17674 limit 199710 for ours 178655 our end 175766 ( -23944) left out - samples out [6, 7, 8, 9, 10, 11, 12] cost [22976, 23042, 22952, 22953] peak [23721, 23743, 23746, 23747]
+  b 28  load 0.741 entry  17674 limit 199803 for ours 178748 our end 165273 ( -34530) left out - samples out - cost [3698, 22977, 23049, 23050] peak [23698, 23720, 23723, 23724]
+
+-- v1.06, one PI-BD track to TRX-CY beside four samples, blocks 12 to 21 --
+  b 12  load 0.719 entry  17664 limit 198314 for ours 113798 our end 122635 ( -75679) left out - samples out - cost [24943] peak [39254]
+  b 13  load 0.687 entry  17664 limit 198407 for ours 113962 our end 101454 ( -96953) left out - samples out - cost [3726] peak [39216]
+  b 14  load 0.718 entry  17664 limit 198500 for ours 113974 our end 122437 ( -76063) left out - samples out - cost [24642] peak [39178]
+  b 15  load 0.718 entry  17664 limit 198593 for ours 113990 our end 122478 ( -76115) left out - samples out - cost [24642] peak [39140]
+  b 16  load 0.718 entry  17664 limit 198686 for ours 114032 our end 122467 ( -76219) left out - samples out - cost [24642] peak [39102]
+  b 17* load 0.742 entry  17696 limit 198779 for ours 114137 our end 166601 ( -32178) left out - samples out - cost [69173] peak [69173]
+  b 18  load 0.639 entry  18180 limit 198872 for ours 114112 our end  98800 (-100072) left out [1] samples out - cost [51880] peak [51880]
+  b 19  load 0.691 entry  17664 limit 198965 for ours 114326 our end 133270 ( -65695) left out - samples out - cost [34857] peak [51830]
+  b 20  load 0.690 entry  17664 limit 199058 for ours 114613 our end 132680 ( -66378) left out - samples out - cost [34891] peak [51780]
+  b 21  load 0.690 entry  17664 limit 199151 for ours 114549 our end 132562 ( -66589) left out - samples out - cost [34771] peak [51730]

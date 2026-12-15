@@ -357,3 +357,26 @@ scripts into it untracked.
 - **No long task under way. Next pass:** the decisions on F27 to F30; if the jump at `0x1c9ff1` is patched, `audit_page_slip.py`
   on the build's section 7 (its `--image` path runs stock's); any recording or `lost 60` read-out from a unit; if none of
   these, the search for a real route to a late block: time a preview and a kit load on `audit_late_guard.py`'s clock.
+
+### Pass 11, 2026-12-15 16:47 to 19:00 (scheduled task)
+- Push access and the bench. Stock files from the project's files, `setup.sh` (0 problems). Worktrees under `/home/claude/dn2` (gone with
+  the container): `floor-wt` `59642e30` (v1.06), `pcm-wt` `53898a6a` (v1.07), `v105-wt` `ac2dc55d`, and scratch trees for the trials.
+- Read: `main` to `ac2dc55d` (v1.04 and v1.05 published), `stab/tablefloor` (v1.06, in its gate), `stab/idlefx` and `stab/pcmfast` (v1.07,
+  queued), the v1.06 handoff and the pass 10 reply, the sibling's strike handoff, the bench's worklog, QA 12-15.
+- **New: F31** (v1.06's table floor locks heavy machines out for good; the sibling's lock-up scene 7 of 7 on v1.05, 2 and 0 of 7 on v1.06),
+  **F32** (a machine change charged at the TYPE change, paid at the note, then learned), **F33** (a sample voice's strikes are never
+  forgiven; v1.07's reader doubles every loop's cost on the wrap block), **F34** (the loader's VERIFY runs between PERC and the
+  samples and ends most ringing samples; in the released v1.05).
+- **A correction:** "a machine change costs about 35,500" (pass 10) was a slot that had just become ours. Between two of our machines it
+  is about 2,300, or about 33,000 when the one it leaves is a P-I machine or VO-6. `RESET_COST` was built on my figure.
+- Checked: F28's and F30's fixes as released (pass), the fast rest and the fast reader (pass but for the wrap).
+- New script: `scripts/audit_guard_scenes.py` (cases in one start-up: `steady`, `kit`, `heavy-light`, `change`, `change-one`, `loops`, `verify=`).
+  `scripts/audit_own_record.py` is an outside trial of F31's fix, superseded by the real code in `guard-trial-B`. It needs `floor-wt` beside it.
+- Trials as DSP code, runner only, no image built: `docs/qa/data/guard-trial-B-own-record.patch`, `-D-change-at-the-note.patch` (both on
+  `59642e30`), `-F-sample-strikes.patch` (on `53898a6a`). To run one: a detached worktree at that commit, `git apply`, `gen_perc_asm.py`,
+  `gen_smp_asm.py`, `gen_waverider_sharc.py --assemble`.
+- Traps: SKIPMASK reads 0 at a block's end (the idle packet clears it), so "left out" is read from the cost words. A sample voice that
+  has been ended still counts as left out when time is short: read the reserve to know if it is gone.
+- **No long task under way. Next pass:** the decisions on F31 to F34; if v1.06 or v1.07 was changed, `audit_guard_scenes.py` with the cases
+  in `docs/qa/data/guard-scenes-2026-12-15.txt`; then what else runs between PERC and the samples (the recorder while it records, the
+  link's receive during a load) timed the same way; then pass 10's search for a late block (a kit load on `audit_late_guard.py`'s clock).

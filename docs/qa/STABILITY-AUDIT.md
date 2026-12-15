@@ -1723,7 +1723,7 @@ record is known; they stay inside the eighth of a frame `LIMIT` keeps free. The 
 **For the gate**: `lockout` should also run with a machine whose figure is heavy (VO-6 or TRX-CY at four samples, DPRO-DENS at
 its defaults at six).
 
-### F32. A machine change is charged to the wrong block, so ringing voices are cut when TYPE changes and the new machine's first note lasts one block (changes how notes play: notes lost; v1.05 and v1.06). Measured
+### F32. A machine change is charged to the wrong block: ringing voices are cut when TYPE changes, and the new machine's first note loses the block after its attack, or everything after it (changes how notes play; v1.05 and v1.06). Measured
 
 **What the voice does**: it keeps playing its old machine until a **note** comes (`md/voice.py`: `want` is written on a note,
 `change_if_new` runs when one waits). **What the guard does**: its key is the frame's TYPE, so it sees the change at once. In a
@@ -1745,8 +1745,10 @@ pattern or kit change the two are some blocks apart, nearly always. Three things
    two of our machines it is about 2,300, unless the machine it leaves keeps delay lines (the nine P-I machines and
    VO-6): then 2,048 DDR words are cleared, about 33,000. `RESET_COST` came from my figure.
 3. **The reset is then learned, so the new note is shut out after one block.** The cost word and the peak both read 69,172;
-   the next block expects 103,758. Left out at blocks 18, 19 and 20: the third strike steals it. All four tracks do the same one
-   block apart: each TRX-CY note is one block long (0.67 ms, a click), at a load of 0.75.
+   the next block expects 103,758. The first track is left out at blocks 18, 19 and 20, and the third strike steals it: its TRX-CY
+   note is one block long (0.67 ms, a click), at a load of 0.75. Two of the four tracks end so, the other two lose one block.
+   v1.05 does the same in this scene. **One track alone does it too**: one PI-BD track to TRX-CY beside four samples, nothing else
+   playing, loses the block after the attack at a load of 0.64.
 
 **And v1.06's way in for a changed machine (F29's fix) makes the samples pay.** TRX-BD to VO-6 beside eight ringing samples, the
 note at block 17: each VO-6 comes in on an eased figure (20,000 expected, 40,494 spent), one a block for four blocks, and two
@@ -1765,12 +1767,14 @@ either, F29). You asked for a scene where that block does not stay inside `LIMIT
 | scene (runner, 44 blocks) | v1.05 | v1.06 | D |
 |---|---|---|---|
 | TRX-BD to TRX-SD, six samples: blocks the ringing TRX-BDs lose at the change | never run again (F29) | 1, 2, 3, 3 | **0** |
-| PI-BD to TRX-CY, four samples: blocks the first note plays before it is stolen | 1 | 1 | played on two of four tracks; 1 on the others |
+| one PI-BD track to TRX-CY, four samples: blocks lost right after the first attack | 1 | 1 | **0** |
+| the same beside six samples: blocks run of 24 after the change | 0 | 1 | **15** |
+| four PI-BD tracks to TRX-CY, four samples: tracks whose first note is stolen after one block | 2 | 2 | 2 |
 | heavy kit, quiet samples: blocks past `LIMIT` | 9 | 0 | 2 |
 | cheap kit, sample chord: left out / late notes | 25 / 14 | 25 / 13 | **20 / 8** |
 | one DPRO-DENS beside six samples: blocks of 26 | 26 | 0 | 26 |
 
-D does not settle the second row: four machines leaving P-I ones at once cost 69,000 each, one a block, and the tracks behind them
+D does not settle the fourth row: four machines leaving P-I ones at once cost 69,000 each, one a block, and the tracks behind them
 collect three strikes while they wait. What would: clear the old machine's delay lines somewhere else than in the note's block
 (a resting voice could do 128 words a block), or do not count strikes in the block a note was struck in and the few after it.
 
@@ -1794,22 +1798,108 @@ Three things that were each reasonable alone:
 **The scene** (`loops`: N ONESHOT voices looping the same short region at the sample's own pitch, beside four tracks struck every 8
 blocks; a loop is 18 blocks here so that three wraps fit in 60; a one-bar loop meets the same thing once a bar):
 
-| | v1.05 | v1.06 | v1.07 (`53898a6a`) | trial E |
+| loops stopped for good after two wraps | v1.05 (released) | v1.06 | v1.07 (`53898a6a`) | trial E |
 |---|---|---|---|---|
-| eight loops, four TRX-CH: loops left out at the first wrap | V105A | 1 | **3** | 0 |
-| ... and stopped for good at the second | V105B | 1 | **3** | 0 |
-| six loops, four EFM-SD: the same | V105C | 0 | **2** | 0 |
+| eight loops, four TRX-CH | 2 of 8 | 1 of 8 | **3 of 8** | 0 |
+| six loops, four EFM-SD | 1 of 6 | 0 of 6 | **2 of 6** | 0 |
 
-The load is 0.77 on those blocks. v1.07 is better than v1.06 everywhere else (the fast reader gives PERC 50,000 cycles more); it is
-this one block that bites.
+On v1.05 the first of the eight goes at block 9, with no wrap at all: two full blocks in a row are enough. On v1.07 all the losses
+are at the wraps (blocks 18 and 36). "Stopped for good" is read from the reserve, which falls by the voice's share and stays down.
 
-**Suggested fix.**
+The load is 0.76 to 0.81 throughout. v1.07 is better than v1.06 everywhere else (the fast reader leaves PERC about twice the time beside
+eight samples); it is this one block that bites.
 
-- Forgive the strikes: `STRUCK` = 0 every 64 blocks in `perc_limit` (four instructions).
-- Pass `trig` and `idle_floor` for the samples, so a ringing voice is expected at its own cost.
-- For the wrap, best: let the fast reader run the wrap itself (the positions before the window's edge as now, the few whose
-  taps cross it through `fetch`). Otherwise hold the slow reader's cost for a looping voice. **Trial E** does the first
-  two and the crude form of the third (`SMP_IDLE_FLOOR` 18,000 for every voice): no loop is lost, but it gives PERC's gain back.
-- A gate scene: `loops samples=8`, no sample voice left out twice.
+With a loop of 75 blocks (50 ms, nearer a real one; 170 blocks run): v1.07 leaves out four of eight at the first wrap, two at the
+second, and those two stop for good.
+
+**Suggested fix, trial F** (64 bytes; `docs/qa/data/guard-trial-F-sample-strikes.patch`, made on v1.07):
+
+- Forgive the strikes: `STRUCK` = 0 every 64 blocks in `perc_limit`.
+- Pass `trig` and `idle_floor` for the samples, so a ringing voice is expected at its own cost x 1.5, at least 12,000.
+
+| | v1.07 | trial F |
+|---|---|---|
+| eight loops of 75 blocks, two wraps: ended for good | 2 | **0** (three, then one, lose a single block) |
+| eight loops of 18 blocks, two wraps | 3 | 2 (the wraps fall inside one window of 64 blocks, as no real loop's would) |
+| F34's scene, eight samples, then six | 1 and 4 ended | **0 and 0** |
+| our end past `LIMIT`, the worst of all these runs | never | 4,256 (the eighth of a frame after it is 83,333) |
+
+A voice still loses one block at some wraps, at the loop's first beat, and the block **after** a common wrap leaves out all four PERC
+tracks (the reserve then holds the doubled costs). Both go if the fast reader runs the wrap itself: the positions before
+the window's edge as now, the few whose taps cross it through `fetch`. Holding 18,000 cycles for every sample voice (trial E) also
+stops the losses, but gives PERC's gain from the fast reader back.
+
+A gate scene: `loops samples=8 count=4 after=TRX-CH len=100`, 170 blocks, the reserve not lower at the end than at block 40.
 
 **The sibling firmware**: the first two apply if its sample voices share this guard call.
+
+### F34. Loading or previewing a sample while the pattern plays ends most of the samples that are ringing (changes how notes play: held samples stop until their next note). Measured; in the released v1.05, and by reading in every build since v0.49
+
+**The scene**: ringing ONESHOT voices beside TRX-CH tracks struck every 8 blocks, and the loader's own command, `CMD_VERIFY`, asked once at
+block 12 for 20,000 words (20 blocks). It is what the ColdFire sends after every 64 KB it has put in the DSP's pool:
+a sample loaded, and the +Drive browser's preview too (`link.c`, `K_FRAMES` and `K_PREVIEW`).
+
+| v1.05 (released) | ringing before | still ringing after |
+|---|---|---|
+| eight samples, four TRX-CH | 7 | **1** |
+| six samples, four TRX-CH | 6 | **1** |
+| four samples, four TRX-CH | 4 | **1** |
+| six samples, two TRX-CH | 6 | **4** |
+| eight samples, one TRX-CH | 7 | **5** |
+| eight samples, four TRX-CH, no verify (the control) | 7 | 7 |
+
+| the same scenes | v1.07 | trial F |
+|---|---|---|
+| eight samples, four TRX-CH | one ended | none |
+| six samples, four TRX-CH | four ended | none |
+
+(Read from the reserve, about 21,000 cycles a voice on v1.05. One of the eight is gone before the verify: F33.)
+
+- **Why.** `wr_smp` runs `verify_step`, the recorder and the link **between** PERC and the sample voices. A verify block adds up 1,024 words,
+  which takes 38,700 cycles here, 5.8 % of a frame. PERC has by then used its share up to `LIMIT_PERC`, and the reserve knows
+  nothing of the verify, so the samples at the end of the order do not fit. It lasts 16 blocks for each 64 KB, so the
+  second strike comes at once and `stop()` ends the voice. The next ones follow block by block.
+- The load stays under 0.81. Nothing overruns; it is only the order of the work and the strike rule.
+- **What a player meets**: long or looped ONESHOT, GRID or SLICE voices cut out when a sample is loaded or previewed during
+  playback, and come back at their next note. I have not matched a report to it. It may be part of what Q-D-28's reporters
+  met around previews, not the whole: it ends voices, it does not damage the sound.
+- **Suggested fix.** Trial F alone is enough in these scenes. Two more things are worth doing:
+  - `VERIFY_CHUNK` 1,024 to 256: a quarter of the cost a block, 43 ms a 64 KB chunk. The ColdFire waits a second for it. Tried
+    on top of F (trial G): our end falls from 4,600 to 26,900 cycles under `LIMIT`.
+  - `verify_step`'s inner loop keeps its place and both sums in memory, about 38 cycles a word. In registers I make it about 15 (an estimate).
+- A gate scene: `steady after=TRX-CH samples=6 verify=20000`, the reserve the same before and after.
+- **The sibling firmware**: yes if its loader's check runs between the two voice loops and a sample voice ends at its second strike.
+
+### Checked: v1.07's fast rest (`7112444f`) and fast PCM reader (`60335bab`, `a5b9b1db`). Both pass review but for the wrap (F33)
+
+- **The fast rest.** Its conditions are the ones under which the full path writes zeros and changes nothing: resting, no note
+  (an owed one counts), started, AM off, the six effect states under 2^-100. A state that is not finite has the top
+  exponent, so it takes the full path and the output guard sees it. One small loss: a filter switched off while it rings
+  freezes its two states above the limit, and that slot never rests fast again until a note moves them. Cost only.
+- **The fast reader.** The window test is exact: the last tick's six taps end at the window's last frame, and the position after the
+  block is still inside. Rates and steps are powers of two, so 64 additions and one give the same position. `I0` and `I3` are read with
+  fixed offsets, as the note says they must be. I did not run its gate steps; the build session did.
+- **Its new home**, L2 `0x200b0000` to `0x200b8000`: no data span of ours is in it, by the list of spans. Whether stock uses
+  it I take from the stereo test builds that ran there.
+- The reader's scratch (`0x2e0200` to `0x2e03c4`) is in `docs/memmap-footprint.json`. It lies where the old random table was
+  (`W2_RND_DM`), which no span loads and no machine reads any more.
+
+### Checked: F28's and F30's fixes as released in v1.05 (`2514a0c2`, `ee4462ea`). Pass, read
+
+- `page_slip.asm` does what was asked, with R8 only, and the site is checked against stock's bytes before it is written. The gate
+  part runs my eight scenes on stock's loop and on the build's. One corner: the flip also runs if the take ever returned 0
+  instead of 2 or more. As I read the loop it waits without a limit, so it should not; I did not run that case.
+- The band is in, and `lateguard` (v1.06) holds it with the old band as its control.
+
+### The worklog's line about the table floor
+
+`notes/WORKLOG-2026-12-15.md` says the floor is "only on struck blocks". It is on every block: `struck_floor()` is called without a test since
+v0.99, and v1.06 put the table in it. That is why a voice that is only ringing is shut out too (F31).
+
+### Where the findings stand
+
+Closed: F26, F28 and F30 (released in v1.05). F27 and F29 are taken in v1.06; F31 says v1.06's way of doing it should change first.
+**Waiting for a decision: F31, F32, F33, F34** (four; the limit is eight). F4 waits for unit readings.
+
+In order of what a player meets: F34 and F33 (in the released build; 64 bytes fix what I measured), F31 (before v1.06 is published),
+F32.
