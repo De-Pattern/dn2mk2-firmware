@@ -38,7 +38,7 @@ DIAG, SCAN, ENTRY, GUARDW = 24, 25, 27, 37
 GUARD = 0x2DE000                                   # dnfw.perc.guard: the words GUARDW sends, 5 windows of 16
 GUARD_NAMES = {0x00: "LIMIT", 0x04: "PREV", 0x08: "SKIPS", 0x0C: "START", 0x10: "PERIOD", 0x14: "COUNT",
                0x18: "SKIPMASK", 0x1C: "TAIL", 0x20: "PREV_AFTER", 0x24: "PREV_MARK", 0x28: "OURS_END",
-               0x2C: "METER_NOW", 0x30: "METER_IDLE", 0xC0: "BLOWN_COUNT", 0xC4: "BLOWN_INFO",
+               0x2C: "METER_NOW", 0x30: "METER_IDLE", 0x34: "SLIPS", 0xC0: "BLOWN_COUNT", 0xC4: "BLOWN_INFO",
                0xC8: "BLOWN_WHERE", 0xCC: "BLOWN_WORD", 0xD0: "BLOWN_MASK", 0xD4: "RESERVE", 0xD8: "LIMIT_PERC",
                0xDC: "STRUCK", 0xE0: "RES_I", 0x110: "IDLE_TOTAL", 0x118: "BLOCKS", 0x124: "MARK",
                0x12C: "AFTER", 0x13C: "MARK0"}

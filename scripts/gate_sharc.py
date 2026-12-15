@@ -43,6 +43,7 @@ GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",
           ("reserve",),           # v0.91: the sample voices' reserve against PERC's time
           ("mtune",),             # v0.96: the Monomachine machines follow MASTER TUNE (Q-D-5)
           ("slotedge",),          # v0.99: every machine-page slot at its edge words, as MIDI CCs can leave them (Q-D-17)
+          ("pageslip",),          # v1.06: a skipped block flips the output page too (audit F28)
           ("recwhole",))          # v0.39: whole takes with the link at work (about 70 min)
 
 

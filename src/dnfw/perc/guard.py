@@ -41,6 +41,7 @@ PREV_MARK = GUARD + 0x24         # MARK (our entry, block_count.asm) at the last
 OURS_END = GUARD + 0x28          # EMUCLK as our voices finished (smp.asm's tail)
 METER_NOW = GUARD + 0x2C         # v0.32, the load meter: EMUCLK and the idle total at the
 METER_IDLE = GUARD + 0x30        # last idle packet (dnfw.sampler.program)
+SLIPS = GUARD + 0x34            # v1.06 (audit F28): page_slip.asm, the audio task's skipped passes, cumulative
 AFTER = 0x2DE12C                 # idle_load.asm: AFTER, cumulative (MARK to the busy stretch's end)
 MARK = 0x2DE124                  # block_count.asm: EMUCLK at our entry
 IDLE_TOTAL = 0x2DE110            # idle_load.asm: the idle task's cycles, cumulative
