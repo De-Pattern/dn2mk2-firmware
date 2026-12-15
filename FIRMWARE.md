@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.04 | 2026-12-15 | **Preview** (FUNC + YES on a sample in bank B, C or D previews its own slot; a slot entry that does not check out previews nothing) | `builds/v1.04-PREVIEW/` | yes |
 | v1.03 | 2026-12-15 | **Owedlife** (a note carried past a left-out block waits at most 8 blocks, so no burst of old hits after a long overload) | `builds/v1.03-OWEDLIFE/` | yes |
 | v1.02 | 2026-12-14 | **Owed** (a PERC/Monomachine note left out on its strike block is played a block later instead of lost; GUARDW age fix; PERFORM switched off) | `builds/v1.02-OWED/` | yes |
 | v1.01 | 2026-12-14 | **Relatch** (an LFO on SLICE SELECT no longer restarts the note; the guard readout copies one block's words) | `builds/v1.01-RELATCH/` | yes |
@@ -143,6 +144,30 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.04 — PREVIEW (sample preview reads its own bank and checks the entry)
+
+`DN2mod_v1.04_PREVIEW_OS1.11.syx` (on `builds` under `v1.04-PREVIEW/`)
+sha256 `98d3d9dbff4fb91a9a2f4131958eac72fac3a82d6d84e40de54505b363010db8`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49424165893, every step). Source: commit `cf43c3c9`
+(branch `stab/q28`).
+
+**What changes** (v1.03 underneath):
+- **Previewing a sample from bank B, C or D** (Q-D-28): the preview took bank A's last slot (127) for any sample in
+  banks B to D, and played that slot's entry without the check normal playback makes, so a stale or garbage entry
+  could read sample memory at a random address. The preview now reads the slot's own bank and runs the same entry
+  check: an entry that does not check out previews nothing. A sampler unit test fails on v1.03 and passes here.
+
+**Tests**
+1. FUNC + YES on samples in each of banks A, B, C and D: each previews its own sound.
+2. After previewing, every track still sounds clean, stock machines included.
+3. The +Drive library browser's preview, the same.
+
+**Known issues**
+- Everything listed for v1.03.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.03 — OWEDLIFE (a carried note waits at most 8 blocks)
 
