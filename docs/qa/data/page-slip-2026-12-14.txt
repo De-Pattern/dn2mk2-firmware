@@ -1,0 +1,24 @@
+one pass of stock's loop (sw 0x1c9fe7), by the notifications waiting:
+  1 waiting: block ran, 0 left, page word 0 -> 1
+  2 waiting: block SKIPPED, 1 left, page word 0 -> 0
+  3 waiting: block SKIPPED, 2 left, page word 0 -> 0
+
+a run of blocks, then 12 of 0.65 frames (8 ms of normal load), as stock:
+  every block on time (0.65)             skipped 0; afterwards each block writes the page not being played (right)
+  one block of 1.5 frames                skipped 0; afterwards each block writes the page not being played (right)
+  one block of 2.2 frames                skipped 1; afterwards each block writes the page BEING PLAYED (slipped, and it stays)
+  one block of 3.2 frames                skipped 2; afterwards each block writes the page not being played (right)
+  8 blocks of 1.10 in a row              skipped 0; afterwards each block writes the page not being played (right)
+  12 blocks of 1.10 in a row             skipped 1; afterwards each block writes the page BEING PLAYED (slipped, and it stays)
+  25 blocks of 1.10 in a row             skipped 2; afterwards each block writes the page not being played (right)
+  two blocks of 2.2, ten blocks apart    skipped 2; afterwards each block writes the page not being played (right)
+
+a run of blocks, then 12 of 0.65 frames (8 ms of normal load), the page word flipped on a skip too (the suggested fix):
+  every block on time (0.65)             skipped 0; afterwards each block writes the page not being played (right)
+  one block of 1.5 frames                skipped 0; afterwards each block writes the page not being played (right)
+  one block of 2.2 frames                skipped 1; afterwards each block writes the page not being played (right)
+  one block of 3.2 frames                skipped 2; afterwards each block writes the page not being played (right)
+  8 blocks of 1.10 in a row              skipped 0; afterwards each block writes the page not being played (right)
+  12 blocks of 1.10 in a row             skipped 1; afterwards each block writes the page not being played (right)
+  25 blocks of 1.10 in a row             skipped 2; afterwards each block writes the page not being played (right)
+  two blocks of 2.2, ten blocks apart    skipped 2; afterwards each block writes the page not being played (right)

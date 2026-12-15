@@ -1411,3 +1411,85 @@ predates v1.01 to v1.03, so the three rows above are what it lacks.
 ### S1 and S2
 
 Nothing has landed in either tree, so there is nothing to compare yet. I will compare when a branch exists.
+
+## Pass 10, 2026-12-14, 22:47 (F28: a lost block leaves the whole output damaged until a power cycle; F26's and F27's fixes and the sample guard checked; F29, F30)
+
+Runs: stock's own section 7 in the SHARC runner (`scripts/audit_page_slip.py`, new), `stab/smpguard` `fc8470ed` and
+`stab/pirun` `15f143f9` in the runner (`scripts/audit_reserve.py` with the pass 8 patch), and the host model of the
+sample program.
+
+### F28. If the DSP ever falls a whole frame behind, stock's audio task can be left writing the page that is being played: every track is then badly distorted until a power cycle (changes how everything sounds). Stock's code run in the runner; that a unit falls that far behind today is NOT shown
+
+**This is the first mechanism I have found that matches Q-D-28's second half** ("every track hissed and sounded 8-bit"):
+it is on every track, stock ones too, it starts at one moment, and no reload, machine change or project change
+clears it. It is in stock's code, not ours; stock never runs late enough to meet it. Ours can.
+
+**How the output works** (read; `docs/link-research.md` 80 to 106 and 307 to 347 had most of it):
+
+- The codec's DMA plays two pages of 32 frames in turn, by itself (descriptors `0x2c0878` and `0x2c0894` point at
+  each other). At each page's end it posts one notification to the audio task (`0x1ca136` to `0xb88e41`).
+- The task's loop (sw `0x1c9fe7`) takes a notification and runs the block **only if the count it took is exactly
+  1** (`btgl R0, 0`; `JUMP IF NOT SZ` at `0x1c9ff1`).
+- The page to write is `DM(0x268a38)`. It has one store, the last thing a block does (`0x1c9e5f`, a flip). The codec
+  input and the two 16-slot pages to and from the ColdFire use the same word.
+
+**What I add: the take removes one notification, not all of them** (`0xb89230` to `0xb89237`: count − 1, no test
+of the "clear" argument). So with two waiting, the loop skips one block and runs the next one straight away,
+but **the skipped block never flipped the page word, while the DMA did move on one page.** From then on every block
+writes the page the DMA is playing, and nothing in the image puts it back.
+
+**Run, stock's code from `0x1c9fe7` to the handler's return** (`docs/qa/data/page-slip-2026-12-14.txt`):
+
+| the task is late by | blocks skipped | afterwards, at normal load |
+|---|---|---|
+| one block of 1.5 frames | 0 | right |
+| one block of 2.2 frames | 1 | **each block writes the page being played, and it stays so** |
+| one block of 3.2 frames | 2 | right (two slips cancel) |
+| 8 blocks in a row of 1.10 frames | 0 | right |
+| 12 blocks in a row of 1.10 frames (9 ms) | 1 | **slipped** |
+| 25 blocks in a row of 1.10 frames | 2 | right |
+
+So it takes a full frame of lateness, in one block or added up over several. An overload that ends after an odd
+number of lost blocks leaves the unit damaged; an even number leaves it clean. That is a coin toss, which would look
+like a fault that comes and goes for no reason, and that another overload can cure.
+
+**What it sounds like** (a model of the two pages, not a recording): each page starts with audio from two blocks
+earlier and changes to the new block where the block's write lands. A 220 Hz tone carries distortion between 6 dB
+below and 1 dB above the tone itself; a 55 Hz tone, 13 to 18 dB below. Silence stays silent. A kit that is
+harsh and hissing but still recognisable, on every track, is what the two reports describe.
+
+**What I do not know.**
+
+- **Whether a unit ever falls a frame behind on v0.99 or later.** In the runner's clock no scene of ours passes
+  0.97 of a frame. But the runner has no memory stalls (F4), and it does not time a preview or a load.
+- What the preview would add: the loader's packets, `VERIFY`'s 1,024 words a block and the preview mixer all run
+  outside the guard's test, beside a kit near its limit. That is a route, not a finding.
+- Q-D-17: the first reporter's account (heavy pattern, then distortion that a reload does not clear and a reboot
+  does) fits. His later one (a reboot does not clear it) does not; that case is something else.
+
+**Two checks that need no new firmware** (`scripts/audit_slip_check.py`, host only, self-test passes):
+
+1. **A recording of the fault.** The splices come exactly 1,500 times a second. `audit_slip_check.py wav FILE` looks
+   for that line. On modelled audio it reads 37 to 106 dB when slipped and at most 17 dB when clean, at 48 and
+   44.1 kHz. The recording should be one held plain note, everything else muted.
+2. **A unit on USB, v0.97 or later.** `audit_slip_check.py lost 60` reads the guard words' window 4, which holds one
+   block's start time and the count of blocks run, and counts the frames that had no block. Any number above 0 under
+   load proves the lateness; an odd number should come with the distortion. (Run it from a tree that has v0.97's
+   `tools/dn2diag.py`.)
+
+**Suggested fix, small, whatever the checks say.** A skipped block should flip the page word too:
+
+- Point the conditional jump at sw `0x1c9ff1` (6 bytes, `07 30 00 00 00 0a`, form 8a, relative) at a few
+  instructions of ours: flip bit 0 of `DM(0x268a38)`, add 1 to a counter word, `JUMP 0x1c9fe7`. They run in the
+  task, between calls, so R0 to R2 are free. No build of ours touches that jump; the driver's two patched sites
+  (`0x1c9fb9`, `0x1c9fd2`) are a few words before it.
+- With the flip, the same run ends right in all eight scenes (second half of the rows file). A lost block is then
+  one repeated page, a click, instead of damage until power-off.
+- Put the counter in one of the guard's windows, so a tester's read-out shows lost blocks at once.
+- A gate step: `audit_page_slip.py`'s scenes on the build's section 7, with stock's loop as the control (it must
+  slip).
+
+A skipped block also loses that frame's triggers (the block reads only the newest frame from the ColdFire), so a
+note struck in it never sounds. The counter would show that too.
+
+**The sibling firmware:** yes. It is stock's loop, under both.
