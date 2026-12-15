@@ -256,6 +256,11 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
     p.ld(3, trig_word)
     p.lsh(3, 3, -16)                           # R3: this block's note triggers, bit t
     p.ld(8, STRUCK)                            # a new note: no strikes
+    # audit trial E (F33): a strike is forgiven, as PERC's are: all of them every 64 blocks (43 ms)
+    p.ld(9, BLOCKS)
+    p.iconst(10, FORGIVE - 1)
+    p.iop(9, 9, "AND", 10)
+    p.ifz(9, "EQ", lambda: p.iconst(8, 0))
     p.iop(9, 8, "AND", 3)
     p.e("R8 = R8 - R9;")
     if p.run:

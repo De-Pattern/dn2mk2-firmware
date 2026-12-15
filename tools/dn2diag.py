@@ -9,7 +9,7 @@
                                                  time after ours, each slot's last cost), read while you play;
                                                  with SECONDS, again every second and the worst kept
 
-The scans (each the DSP walking the range, 1,024 words a block, about 2 ms):
+The scans (each the DSP walking the range, VERIFY_CHUNK words a block, 256 since v1.07):
 
     voice 1's P-I delay lines   0x82200000  2048 words     voice 4's   0x82206000
     the 16 voices' L2 state     0x200a0000  4096 words     the PERC state  0x2de180  512

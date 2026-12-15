@@ -3442,7 +3442,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.iconst(0, 0)
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
-             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
+             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
+             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)

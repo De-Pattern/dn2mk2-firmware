@@ -226,7 +226,7 @@ memory and writes its own scratch.
    - **Over USB:** SysEx DIAG (command 24) returns the record, the DSP load, the slots
      ever skipped for time, and the periods and frames counters.
 2. **SCAN (SysEx 25, DSP command 10).** Any DSP address range (L1, L2, DDR), by address,
-   walked 1,024 words a block: the count of non-finite words and the first one's index,
+   walked VERIFY_CHUNK words a block (256 since v1.07, audit F34): the count of non-finite words and the first one's index,
    through VERIFY's status halves; DIAG returns the last result. The questions it answers,
    each a minute's work on a unit over USB, before any note is played and again after:
    - *Right after power-on, before any note: are voice 1's and voice 4's delay lines all
