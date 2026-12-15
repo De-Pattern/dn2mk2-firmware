@@ -1696,17 +1696,17 @@ left ringing. Blocks each track ran of the last 26, out of 34 (the frame is at 0
 **The sibling's exact scene** (`heavy-light`: one DPRO-DENS track, every knob at its top for the first note, then notes at its
 defaults, no samples, stock's time set so that the light note fits and worst x 1.25 does not):
 
-| our code starts at | v1.06: notes that played, of 7 | trial B (below) |
-|---|---|---|
-| 0.22 of the frame | **2** (nothing until block 44; it came back only because `LIMIT` creeps up) | 7 |
-| 0.24 of the frame | **0** | not run |
+| our code starts at | v1.05: notes that played, of 7 | v1.06 | trial B (below) |
+|---|---|---|---|
+| 0.22 of the frame | 7 | **2** (nothing until block 44; it came back only because `LIMIT` creeps up) | 7 |
+| 0.24 of the frame | 7 | **0** | 5 (the first two are lost while the heavy note's record eases) |
 
 **Suggested fix: the floor should be the slot's own record, with the table only as the first guess.** I made two
 trials as real DSP code in scratch trees (`perc.asm` regenerated and assembled for the runner only; no image was built):
 
 - **A**: take `worst` out of `same()`. A changed machine's peak still starts at the table's figure, as `around` does today.
 - **B**: A, and one more word a slot, `RECS[t]`: the most the slot has cost with this machine, falling by 1/64 a block, 0 when
-  the machine changes. A voice is never expected under it. 66 bytes; `docs/qa/data/guard-trial-B-own-record.patch`. (I put
+  the machine changes. A voice is never expected under it. 62 bytes; `docs/qa/data/guard-trial-B-own-record.patch`. (I put
   it at `MNM_SCRATCH` + 0x3340 for the trial; nothing on the stab branches names that range, but it is not in the footprint.)
 
 | scene | v1.05 | v1.06 | A | B |
@@ -1717,8 +1717,12 @@ trials as real DSP code in scratch trees (`perc.asm` regenerated and assembled f
 | the same: voice-blocks left out | 176 | 183 | 178 | 173 |
 | cheap kit, sample chord: left out / late notes of 30 | 25 / 14 | 25 / 13 | 25 / 13 | 25 / 13 |
 
-B keeps what v1.06 was for and has no lock-out. Its two blocks past `LIMIT` are blocks 4 and 9 after a load, before the
+B keeps what v1.06 was for and has no lock-out. It can still lose the first notes after a much heavier one on the same slot (the
+table above); easing the record faster on a block left out, 1/16 instead of 1/64, would shorten that. I did not try it. Its two blocks past `LIMIT` are blocks 4 and 9 after a load, before the
 record is known; they stay inside the eighth of a frame `LIMIT` keeps free. The v1.05 row for the heavy kit is pass 10's.
+
+The runner's `guard` and `reserve` steps pass on B and on F. `lockout`'s own check passes on B too, but **its control no longer fails**: it
+works by setting the whole table to `FLOOR`, and with B the table is only a first guess. It would need another control, v1.06's `same()` for one.
 
 **For the gate**: `lockout` should also run with a machine whose figure is heavy (VO-6 or TRX-CY at four samples, DPRO-DENS at
 its defaults at six).
