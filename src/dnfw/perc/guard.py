@@ -66,6 +66,9 @@ WHERE_DELAY = 0x8000             # | the first non-finite delay-line word's inde
 WHERE_SMP = 0x4000               # v1.05: a sample voice's block (it has no delay lines)
 LIMIT_DEFAULT = 400_000          # until a frame has been measured: 0.6 of 666,667 (1 GHz, 1,500 frames a second)
 FLOOR = 60_000                   # what a voice is expected to cost at least
+# v1.06 (audit F27, F29): a block that brings another machine also resets the voice: about 35,500 cycles whatever
+# the machine (the audit, pass 10). Expected on such a block: its worst block x 1.25 + RESET_COST
+RESET_COST = 36_000
 # v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
 # chords; with TONE in PERC's place it did not, the stock machines are not guarded): a sample voice
 # costs about 17,500 cycles a block by the cost model (docs/dsp-cost.md, v0.86 LEAN), but each one
@@ -339,9 +342,10 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 
 OWED_LIFE = 8    # v1.03 (audit F24): blocks an owed note may wait (5 ms), then it is dropped as before v1.02
 
-def worst_of(p, key_word: int, d: int) -> None:
+def worst_of(p, key_word: int, d: int, ireg: int) -> None:
     """v1.06 (audit F27, F29): Rd = the worst block of the machine in KEY_WORD's key (dnfw.perc.costs). Uses R12,
-    R13 and I4. The key is (frame type << 8) + PERC's TYPE knob: PERC (MACHINE_TYPE) is indexed by the knob, any
+    R13 and I<IREG>: never I4 before the voice runs (the PERC slot loop's I4 is the track's record, which the voice
+    reads; the first build of this used I4 there and the voices read the table's address as their record). The key is (frame type << 8) + PERC's TYPE knob: PERC (MACHINE_TYPE) is indexed by the knob, any
     other type at MNM_BASE + type; the index is clamped to the table, whose unused words hold FLOOR"""
     from . import costs as C
     from . import program as PP
@@ -363,8 +367,8 @@ def worst_of(p, key_word: int, d: int) -> None:
     p.lsh(12, 12, 2)
     p.iconst(d, D.WORST_DDR)
     p.iop(12, d, "+", 12)
-    p.seti(4, 12)
-    p.ldi(d, 0, 4, "the machine's worst block")
+    p.seti(ireg, 12)
+    p.ldi(d, 0, ireg, "the machine's worst block")
 
 
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
@@ -433,7 +437,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                 # machine the slot had not run was expected at FLOOR (60,000: with six samples ringing that
                 # never fitted, F29), and a peak learned from a block that rendered no chunk let the next
                 # block run 32,000 cycles past LIMIT (F27)
-                worst_of(p, key_word, 10)
+                worst_of(p, key_word, 10, 5)       # I5: set to KEYS[t] next
                 p.ld(12, t_word)
                 p.lsh(12, 12, 2)
                 p.iconst(13, keys)
@@ -445,9 +449,16 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                 def same():
                     p.ldi(13, (peaks - keys) // 4, 5, "its highest cost here (0: not yet known)")
                     p.iop(10, 10, "MAX", 13)
-                p.if_(12, "EQ", 13, same, kind="i")
-                p.lsh(13, 10, -2)
-                p.iop(10, 10, "+", 13)     # x 1.25
+                    p.lsh(13, 10, -2)
+                    p.iop(10, 10, "+", 13)     # x 1.25
+
+                def other():
+                    # another machine: this block also resets the voice (RESET_COST, whatever the machine)
+                    p.lsh(13, 10, -2)
+                    p.iop(10, 10, "+", 13)     # x 1.25
+                    p.iconst(13, RESET_COST)
+                    p.iop(10, 10, "+", 13)
+                p.if_(12, "EQ", 13, same, other, kind="i")
                 p.iconst(13, idle_floor)
                 p.iop(10, 10, "MAX", 13)
             struck_floor()
@@ -493,7 +504,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         # the machine's real level at 1/1024 a block (about half a second)
         # v1.06 (audit F27): another machine: its peak starts at the machine's worst block (dnfw.perc.costs),
         # not FLOOR, and this block (the voice's reset) is not learned from
-        p.if_(12, "NE", 13, lambda: worst_of(p, key_word, 10), kind="i")
+        p.if_(12, "NE", 13, lambda: worst_of(p, key_word, 10, 4), kind="i")   # I4: the voice has run; I5 is KEYS[t]
         p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
         if trig is not None:
