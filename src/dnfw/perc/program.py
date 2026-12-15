@@ -462,9 +462,6 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
 
 
 OUT_LIMIT = 8.0                                # v0.33: our voices' samples, at most (+- 18 dBFS)
-PI_SCAN, PI_SCAN_SHIFT = 32, 5                 # v1.06: P-I delay-line words looked at a block (F6)
-PI_RUNAWAY = 64.0                              # v1.06: a delay-line word past this is a runaway (clean <= ~8)
-G_BLOCKS = 0x2DE118                            # perc.guard.BLOCKS (the blocks counted, at our entry)
 
 
 def out_guard(p: Prog, L: M.Layout) -> None:
@@ -500,39 +497,6 @@ def out_guard(p: Prog, L: M.Layout) -> None:
     p.iconst(0, 0)
     p.if_(14, "EQ", 7, lambda: p.iconst(0, 1), kind="i")
     p.st(C["fxy"], 0)
-    # v1.06 (stability audit F6; the 2026-12-15 handoff M1): a P-I voice's delay lines can hold a
-    # large finite value the machine's own limiter hides (the output sits near 1.4, under the clamp),
-    # never wiped and never recovering: only a machine change or a reboot cleared it. A Machinedrum
-    # voice now looks at PI_SCAN words of its delay lines a block, a different stretch each block
-    # (BLOCKS mod 2048 / PI_SCAN: all 2048 words every 64 blocks, about 43 ms); a word past
-    # PI_RUNAWAY in size, or non-finite, counts the voice as blown (the wipe below). Its lines are
-    # zeros for a machine that does not use them. Uses R0..R3, R12, R14, F0..F3, I5
-    p.ld(0, C["mnm"])
-
-    def pi_scan():
-        MDK.delay_base(p, L.md, 1)
-        p.ld(0, G_BLOCKS)
-        p.iconst(12, MDK.PI_DELAY_WORDS // PI_SCAN - 1)
-        p.iop(0, 0, "AND", 12)
-        p.lsh(12, 0, PI_SCAN_SHIFT + 2)         # x PI_SCAN words x 4 bytes
-        p.iop(1, 12, "+", 1)
-        p.seti(5, 1, "PI_SCAN words of the P-I lines")
-        p.fconst(2, 0.0)
-        p.iconst(14, 0)
-
-        def word():
-            p.ldpost(0, 5)
-            p.lsh(12, 0, -23)
-            p.iop(12, 12, "AND", 7)
-            p.iop(14, 14, "MAX", 12)
-            p.fop(3, 2, "-", 0)
-            p.fop(3, 3, "MAX", 0)               # |x| (NaN: all ones, caught by its exponent)
-            p.fop(2, 2, "MAX", 3)
-        p.loop_r(15, PI_SCAN, word)
-        p.fconst(3, PI_RUNAWAY)
-        p.if_(2, "GT", 3, lambda: (p.iconst(0, 1), p.st(C["fxy"], 0)))
-        p.if_(14, "EQ", 7, lambda: (p.iconst(0, 1), p.st(C["fxy"], 0)), kind="i")
-    p.ifz(0, "EQ", pi_scan)
     p.iconst(0, 0)
     p.st(C["tmp"], 0, "v0.95: the word the guard's loop counted in, as that loop left it")
 
