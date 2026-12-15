@@ -69,6 +69,7 @@ FLOOR = 60_000                   # what a voice is expected to cost at least
 # v1.06 (audit F27, F29): a block that brings another machine also resets the voice: about 35,500 cycles whatever
 # the machine (the audit, pass 10). Expected on such a block: its worst block x 1.25 + RESET_COST
 RESET_COST = 36_000
+RECS_OFF = 0x100                 # audit trial B: each slot's own record, bytes after KEYS[t] (0x3340..0x3380)
 PENDING = 0x40000000             # a key's flag: this machine change was left out (audit F29); keys are < 0x10000
 # v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
 # chords; with TONE in PERC's place it did not, the stock machines are not guarded): a sample voice
@@ -448,10 +449,11 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                 p.ld(12, key_word)
 
                 def same():
-                    p.ldi(13, (peaks - keys) // 4, 5, "its highest cost here (0: not yet known)")
-                    p.iop(10, 10, "MAX", 13)
+                    p.ldi(10, (peaks - keys) // 4, 5, "audit trial B (F31): its highest cost here, seeded at the worst block")
                     p.lsh(13, 10, -2)
                     p.iop(10, 10, "+", 13)     # x 1.25
+                    p.ldi(13, RECS_OFF // 4, 5, "audit trial B (F31): never under what it has itself cost here")
+                    p.iop(10, 10, "MAX", 13)
 
                 def other():
                     # another machine: this block also resets the voice (RESET_COST, whatever the machine)
@@ -517,6 +519,12 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         # the machine's real level at 1/1024 a block (about half a second)
         # v1.06 (audit F27): another machine: its peak starts at the machine's worst block (dnfw.perc.costs),
         # not FLOOR, and this block (the voice's reset) is not learned from
+        p.ldi(9, RECS_OFF // 4, 5)                  # audit trial B: the slot's own record, falling by 1/64 a block it runs
+        p.lsh(11, 9, -6)
+        p.iop(9, 9, "-", 11)
+        p.iop(9, 9, "MAX", 8)
+        p.if_(12, "NE", 13, lambda: p.iconst(9, 0), kind="i")     # another machine: nothing known of it yet
+        p.sti(RECS_OFF // 4, 5, 9)
         p.if_(12, "NE", 13, lambda: worst_of(p, key_word, 10, 4), kind="i")   # I4: the voice has run; I5 is KEYS[t]
         p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
@@ -601,6 +609,10 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.lsh(9, 10, -2)
         p.iop(10, 10, "-", 9)
         p.sti((peaks - keys) // 4, 4, 10)
+        p.ldi(10, RECS_OFF // 4, 4)                 # audit trial B: the record by 1/64 a block left out
+        p.lsh(9, 10, -6)
+        p.iop(10, 10, "-", 9)
+        p.sti(RECS_OFF // 4, 4, 10)
     if rests is not None:
         def steal():
             p.ld(9, t_word)

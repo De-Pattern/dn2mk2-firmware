@@ -1888,10 +1888,13 @@ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36)
                 PC.table_bytes = real
             init = init_on(snap, m2mach, img, warm=True)
             init._cache = {}
-            rows = A.run(init, LO.frames(sound, machines, 6, change, "TRX-BD", "TRX-SD"), blocks, counts, 0)
-            ran = {t: [x["b"] for i, x in enumerate(rows)
-                       if not i or x["cost"][t] != rows[i - 1]["cost"][t] - (rows[i - 1]["cost"][t] >> 2)] for t in perc}
-            got[label] = {t + 1: [b for b in ran[t] if b >= change] for t in perc}
+            # v1.06b (audit F31): a heavy machine too (TRX-CY): v1.06 expected every block of it at its table worst
+            # x 1.25 for good and never ran it beside six ringing samples
+            for after_m in (("TRX-SD", "TRX-CY") if label == "build" else ("TRX-SD",)):
+                rows = A.run(init, LO.frames(sound, machines, 6, change, "TRX-BD", after_m), blocks, counts, 0)
+                ran = {t: [x["b"] for i, x in enumerate(rows)
+                           if not i or x["cost"][t] != rows[i - 1]["cost"][t] - (rows[i - 1]["cost"][t] >> 2)] for t in perc}
+                got[label if after_m == "TRX-SD" else "heavy"] = {t + 1: [b for b in ran[t] if b >= change] for t in perc}
             del init, img
             gc.collect()
     finally:
@@ -1900,8 +1903,11 @@ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36)
     def plays(runs):
         return all(r and r[0] < change + 8 and 4 * len(r) >= after for r in runs.values())
     build_ok = plays(got["build"])
+    heavy_ok = plays(got["heavy"])
     control_ok = not plays(got["control"])
-    checks = {"six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after": build_ok,
+    build_ok = build_ok and heavy_ok
+    checks = {"six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after": plays(got["build"]),
+              "the same with a heavy machine (TRX-CY, audit F31: v1.06 never ran it)": heavy_ok,
               "the control (every machine at FLOOR) fails that: a track runs late or rarely, as before v1.06": control_ok}
     return {"ok": build_ok and control_ok, "checks": checks,
             "numbers": {k: {t: (len(r), r[0] if r else None) for t, r in v.items()} for k, v in got.items()}}
