@@ -457,8 +457,36 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
     p.ld(12, C["sbase"])
     p.seti(2, 12, "this slot's state, again")
     p.ld(0, C["mnm"])
-    p.ifz(0, "EQ", lambda: fx(p, L))          # the Machinedrum's track effects: PERC's only
+    p.ifz(0, "EQ", lambda: idle_fx(p, L))     # the Machinedrum's track effects: PERC's only
     out_guard(p, L)
+
+
+def idle_fx(p: Prog, L: M.Layout) -> None:
+    """v1.07 (audit idle cost, owner's M3 2026-12-15): a resting PERC voice (its block silenced
+    above) whose effects have no tail skips them. Resting, the input block is zeros; with AM's
+    depth at 0 (AM off, so its phase never moves) and the three filters' six state words all
+    exactly 0.0, every effect would write zeros and leave its state at zero: skipping changes
+    no sample and no state word, only the cost (the coefficient set-up, about 5,000 cycles a
+    block). Anything else, a tail still ringing, AM on or the voice sounding: the effects run."""
+    C = L.C
+    p.iconst(0, 1)
+    p.st(C["tmp"], 0)                         # run the effects, unless...
+
+    def check():
+        p.ld(4, C["q0"])                       # AM depth (0..1): on above 0
+        p.fconst(5, 0.0)
+
+        def tails():
+            M.v(p, 0, "f3a")
+            for w in ("f3b", "f4a", "f4b", "f5a", "f5b"):
+                M.v(p, 1, w)
+                p.iop(0, 0, "OR", 1)           # raw bits: only +0.0 everywhere gives 0
+            p.st(C["tmp"], 0)
+        p.if_(4, "LE", 5, tails)
+    p.ld(0, C["mskip"])
+    p.ifz(0, "NE", check)
+    p.ld(0, C["tmp"])
+    p.ifz(0, "NE", lambda: fx(p, L))
 
 
 OUT_LIMIT = 8.0                                # v0.33: our voices' samples, at most (+- 18 dBFS)
