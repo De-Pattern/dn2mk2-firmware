@@ -107,8 +107,8 @@ MAIN_TAP_BYTES = 0x200
 MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 # the sample machines (v0.13, docs/sampler.md): code in L2 after PERC's span, voices and
 # scratch in L1 (Waverider's former loop room), the sample pool in DDR from 64 MB in
-SMP_L2_LOAD = PERC_L2_LOAD + PERC_L2_SPAN    # 0x200e4000 (v0.59; 0x200e3000 v0.24..v0.58; 0x200d4000 v0.17..v0.23, 0x200d0000 until v0.16)
-SMP_L2_SPAN = 0x6000                         # v0.28: 24 KB (the re-latch took the code past 19 KB; 20 KB v0.18..v0.27, 32 KB until v0.16)
+SMP_L2_LOAD = 0x200B0000                     # v1.08: the stereo line's place (its test builds on units since v0.76-t5); PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v1.07
+SMP_L2_SPAN = 0x8000                         # v1.08: 32 KB, as the stereo line (the fast PCM reader; 24 KB v0.28..v1.07)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
 PVMIX_ROOM = 0x600                           # its place: the last 1.5 KB of the sample machines' L2 span (v0.85: 1 KB before; the stepped preview)
 PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB

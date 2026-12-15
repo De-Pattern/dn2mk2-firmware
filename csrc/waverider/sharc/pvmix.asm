@@ -34,20 +34,20 @@ wr_pv_pv_1.:
       R0 = DM(0x2df768);
       R12 = 0x40;
       COMP(R0, R12);
-      IF LT JUMP 0xbf4d1d;                   // -> wr_pv_pv_1.
+      IF LT JUMP 0xbdbd1d;                   // -> wr_pv_pv_1.
       R0 = DM(0x2e0088);
       R0 = PASS R0;
-      IF EQ JUMP 0xbf4d8e;                   // -> wr_pv_else_2.
+      IF EQ JUMP 0xbdbd8e;                   // -> wr_pv_else_2.
       R0 = DM(0x2df7dc);
       R0 = PASS R0;
-      IF NE JUMP 0xbf4d8e;                   // -> wr_pv_else_3.
+      IF NE JUMP 0xbdbd8e;                   // -> wr_pv_else_3.
       R0 = DM(0x2df7cc);
       R12 = 0x1;
       COMP(R0, R12);
-      IF LT JUMP 0xbf4d8e;                   // -> wr_pv_else_4.
+      IF LT JUMP 0xbdbd8e;                   // -> wr_pv_else_4.
       R12 = 0x2;
       COMP(R0, R12);
-      IF GT JUMP 0xbf4d8e;                   // -> wr_pv_else_5.
+      IF GT JUMP 0xbdbd8e;                   // -> wr_pv_else_5.
       R1 = 0x0;
       DM(0x2df768) = R1;
 .GLOBAL wr_pv_pv_6.;
@@ -70,7 +70,7 @@ wr_pv_pv_6.:
       R0 = DM(0x2df768);
       R12 = 0x40;
       COMP(R0, R12);
-      IF LT JUMP 0xbf4d65;                   // -> wr_pv_pv_6.
+      IF LT JUMP 0xbdbd65;                   // -> wr_pv_pv_6.
 .GLOBAL wr_pv_else_5.;
 wr_pv_else_5.:
 .GLOBAL wr_pv_else_4.;
@@ -82,11 +82,11 @@ wr_pv_else_2.:
       R0 = DM(0x2df764);
       R12 = 0x0;
       COMP(R0, R12);
-      IF LE JUMP 0xbf4f35;                   // -> wr_pv_else_7.
+      IF LE JUMP 0xbdbf35;                   // -> wr_pv_else_7.
       R1 = DM(0x2e0090);
       R12 = 0x10000;
       COMP(R1, R12);
-      IF NE JUMP 0xbf4e31;                   // -> wr_pv_else_8.
+      IF NE JUMP 0xbdbe31;                   // -> wr_pv_else_8.
       R0 = 0x0;
       DM(0x2df768) = R0;
 .GLOBAL wr_pv_pv_9.;
@@ -94,7 +94,7 @@ wr_pv_pv_9.:
       R1 = DM(0x2df768);
       R2 = DM(0x2df764);
       COMP(R1, R2);
-      IF GE JUMP 0xbf4de8;                   // -> wr_pv_else_10.
+      IF GE JUMP 0xbdbde8;                   // -> wr_pv_else_10.
       R12 = LSHIFT R1 BY 2;
       R13 = DM(0x2df760);
       R13 = R13 + R12;
@@ -132,7 +132,7 @@ wr_pv_else_10.:
       R0 = DM(0x2df768);
       R12 = 0x10;
       COMP(R0, R12);
-      IF LT JUMP 0xbf4da6;                   // -> wr_pv_pv_9.
+      IF LT JUMP 0xbdbda6;                   // -> wr_pv_pv_9.
       R0 = DM(0x2df764);
       R12 = 0x10;
       R1 = MIN(R0, R12);
@@ -144,12 +144,12 @@ wr_pv_else_10.:
       DM(0x2df760) = R13;
       R0 = DM(0x2df764);
       R0 = PASS R0;
-      IF NE JUMP 0xbf4e2e;                   // -> wr_pv_else_11.
+      IF NE JUMP 0xbdbe2e;                   // -> wr_pv_else_11.
       R1 = DM(0x2df790);
       R12 = 0x40000000;
       R2 = R1 AND R12;
       R2 = PASS R2;
-      IF EQ JUMP 0xbf4e2e;                   // -> wr_pv_else_12.
+      IF EQ JUMP 0xbdbe2e;                   // -> wr_pv_else_12.
       R12 = 0x3fffffff;
       R1 = R1 AND R12;
       DM(0x2df764) = R1;
@@ -159,7 +159,7 @@ wr_pv_else_10.:
 wr_pv_else_12.:
 .GLOBAL wr_pv_else_11.;
 wr_pv_else_11.:
-      JUMP 0xbf4f35;                         // -> wr_pv_fi_13.
+      JUMP 0xbdbf35;                         // -> wr_pv_fi_13.
 .GLOBAL wr_pv_else_8.;
 wr_pv_else_8.:
       R0 = 0x0;
@@ -168,21 +168,21 @@ wr_pv_else_8.:
 wr_pv_pv_14.:
       R0 = DM(0x2df764);
       R0 = PASS R0;
-      IF LE JUMP 0xbf4f0a;                   // -> wr_pv_else_15.
+      IF LE JUMP 0xbdbf0a;                   // -> wr_pv_else_15.
       R1 = DM(0x2e0094);
       R2 = DM(0x2e009c);
       COMP(R1, R2);
-      IF LT JUMP 0xbf4e64;                   // -> wr_pv_else_16.
+      IF LT JUMP 0xbdbe64;                   // -> wr_pv_else_16.
       R3 = DM(0x2df790);
       R12 = 0x40000000;
       R3 = R3 AND R12;
       R3 = PASS R3;
-      IF EQ JUMP 0xbf4e5f;                   // -> wr_pv_else_17.
+      IF EQ JUMP 0xbdbe5f;                   // -> wr_pv_else_17.
       R1 = DM(0x2e0094);
       R2 = DM(0x2e009c);
       R1 = R1 - R2;
       DM(0x2e0094) = R1;
-      JUMP 0xbf4e64;                         // -> wr_pv_fi_18.
+      JUMP 0xbdbe64;                         // -> wr_pv_fi_18.
 .GLOBAL wr_pv_else_17.;
 wr_pv_else_17.:
       R0 = 0x0;
@@ -193,7 +193,7 @@ wr_pv_fi_18.:
 wr_pv_else_16.:
       R0 = DM(0x2df764);
       R0 = PASS R0;
-      IF LE JUMP 0xbf4f0a;                   // -> wr_pv_else_19.
+      IF LE JUMP 0xbdbf0a;                   // -> wr_pv_else_19.
       R1 = DM(0x2e0094);
       R12 = LSHIFT R1 BY -1;
       R12 = LSHIFT R12 BY 2;
@@ -205,9 +205,9 @@ wr_pv_else_16.:
       R12 = R1 AND R12;
       R1 = PASS R13;
       R12 = PASS R12;
-      IF NE JUMP 0xbf4e8b;                   // -> wr_pv_else_20.
+      IF NE JUMP 0xbdbe8b;                   // -> wr_pv_else_20.
       R1 = LSHIFT R13 BY 16;
-      JUMP 0xbf4e90;                         // -> wr_pv_fi_21.
+      JUMP 0xbdbe90;                         // -> wr_pv_fi_21.
 .GLOBAL wr_pv_else_20.;
 wr_pv_else_20.:
       R12 = -0x10000;
@@ -232,9 +232,9 @@ wr_pv_fi_21.:
       R12 = R1 AND R12;
       R1 = PASS R13;
       R12 = PASS R12;
-      IF NE JUMP 0xbf4ebf;                   // -> wr_pv_else_22.
+      IF NE JUMP 0xbdbebf;                   // -> wr_pv_else_22.
       R1 = LSHIFT R13 BY 16;
-      JUMP 0xbf4ec4;                         // -> wr_pv_fi_23.
+      JUMP 0xbdbec4;                         // -> wr_pv_fi_23.
 .GLOBAL wr_pv_else_22.;
 wr_pv_else_22.:
       R12 = -0x10000;
@@ -285,10 +285,10 @@ wr_pv_else_15.:
       R0 = DM(0x2df768);
       R12 = 0x20;
       COMP(R0, R12);
-      IF LT JUMP 0xbf4e36;                   // -> wr_pv_pv_14.
+      IF LT JUMP 0xbdbe36;                   // -> wr_pv_pv_14.
       R0 = DM(0x2df764);
       R0 = PASS R0;
-      IF LE JUMP 0xbf4f35;                   // -> wr_pv_else_24.
+      IF LE JUMP 0xbdbf35;                   // -> wr_pv_else_24.
       R1 = DM(0x2e009c);
       R2 = DM(0x2e0094);
       R1 = R1 - R2;

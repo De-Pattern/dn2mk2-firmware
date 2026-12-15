@@ -1178,6 +1178,7 @@ def _tick(p: Prog, L: Layout) -> None:
 PHASE_ROWS = RELATCH + 16 * 16
 PHASE_TICKS = PHASE_ROWS + 8 * POLY_TAPS * 4
 PHASE_END = PHASE_TICKS + 64 * 4
+PHASE_FLAG = PHASE_END                    # v1.08: 1 while this render reads PHASE_TICKS
 
 
 def _batch_i16(p: Prog, L: Layout) -> None:
@@ -1418,13 +1419,13 @@ def render(p: Prog, L: Layout) -> None:
 
             p.ifz(0, "NE", play, lambda word=word: (p.fconst(0, 0.0), p.st(C[word], 0)))
 
-    def sample(batch):
-        if batch:
+    def sample():
+        def batch():
             for word in ("x", "y"):
                 p.ldpost(0, 1)
                 p.st(C[word], 0)
-        else:
-            ordinary_pair()
+        p.ld(0, PHASE_FLAG)                   # one loop for both readers (smp.asm's 24 KB room)
+        p.ifz(0, "NE", batch, ordinary_pair)
         decimate(p, L, "x", "y", 0)
         p.ld(3, C["tmp"])
         p.fop(0, 0, "*", 3)
@@ -1441,12 +1442,11 @@ def render(p: Prog, L: Layout) -> None:
             vs(p, "fig", 6)
         p.ifz(5, "NE", fade_in)
         out(p, L, 0)
-    def cached():
-        p.iconst(12, PHASE_TICKS)
-        p.seti(1, 12)                         # decimate, faded and out preserve I1
-        p.loop(C["count"], 32, lambda: sample(True))
     p.call("batch_i16", lambda: _batch_i16(p, L))   # v1.08: kittito's T20/T25 fast PCM reader
-    p.ifz(8, "NE", cached, lambda: p.loop(C["count"], 32, lambda: sample(False)))
+    p.st(PHASE_FLAG, 8)
+    p.iconst(12, PHASE_TICKS)
+    p.seti(1, 12)                             # decimate, faded and out preserve I1
+    p.loop(C["count"], 32, sample)
     p.iconst(0, 0)
     vs(p, "fin", 0)
     v(p, 0, "fade")
