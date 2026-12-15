@@ -22,6 +22,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
+def _rx(name):
+    tree = ast.parse((ROOT / "scripts/ship_gate.py").read_text())
+    src = (ROOT / "scripts/ship_gate.py").read_text()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
+            return eval(ast.get_source_segment(src, node.value), {"re": re})  # noqa: S307 (our own source)
+    raise AssertionError(f"{name} is gone from ship_gate.py: the symbols check cannot run")
+
+
 def _ptr_ret():
     tree = ast.parse((ROOT / "scripts/ship_gate.py").read_text())
     src = (ROOT / "scripts/ship_gate.py").read_text()
@@ -42,6 +51,24 @@ FINE = [  # the fixed forms: must not be found
 ]
 
 
+WIDER = [  # v0.95 (RIFT v0.54, 2Y-C1): the spellings the first regex missed; each must be found
+    "((void *(*)(void *,\n      u32))DN2_MEMSET)",                 # a cast split over lines (whitespace folded)
+    "((void *(*)(void (*)(void), u32))0x40120264)",                # a function pointer among the arguments
+    "((void *(*)(u32))stock_new_addr)",                             # a lower-case address name
+]
+
+
+@pytest.mark.parametrize("text", WIDER)
+def test_symbols_regex_finds_the_wider_spellings(text):
+    assert _ptr_ret().search(re.sub(r"\s+", " ", text)), text
+
+
+def test_symbols_typedef_found_and_fixed_form_passes():
+    rx = _rx("ptr_tdef")
+    assert rx.search("typedef void *(*new_fn)(u32);")
+    assert not rx.search("typedef u32 (*new_fn)(u32);")
+
+
 @pytest.mark.parametrize("line", CRASHED)
 def test_symbols_regex_finds_the_crash(line):
     assert _ptr_ret().search(line), line
@@ -53,9 +80,9 @@ def test_symbols_regex_passes_the_fix(line):
 
 
 def test_csrc_has_no_pointer_returning_stock_routine():
-    rx = _ptr_ret()
-    bad = [f"{f.relative_to(ROOT)}:{n}" for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
-           for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1) if rx.search(line)]
+    rx, td = _ptr_ret(), _rx("ptr_tdef")
+    bad = [str(f.relative_to(ROOT)) for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
+           for text in (re.sub(r"\s+", " ", f.read_text(errors="replace")),) if rx.search(text) or td.search(text)]
     assert bad == []
 
 

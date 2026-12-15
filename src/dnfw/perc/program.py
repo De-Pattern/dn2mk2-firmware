@@ -80,6 +80,11 @@ STRIKES_OFF = 0x3140
 # v0.91 (a tester's report, QA's items 3 and 4): the third strike, not the second, and only within
 # FORGIVE blocks run in a row (perc.guard); each block left out fades from the voice's last sample
 STEAL_STRIKES = 3
+GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
+#                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
+OWED_AGES_OFF = 0x32E0                       # v1.03 (audit F24): each slot's owed note's age (16 words, ..+0x3320)
+TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
+#                                              the notes left out on their strike block (bit 16 + t), owed to the next
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
@@ -98,6 +103,55 @@ def t146(p: Prog, d: int, t: int) -> None:
     p.iop(12, 12, "+", 13)
     p.lsh(13, t, 1)
     p.iop(d, 12, "+", 13)
+
+
+# v0.96 (Q-D-5): SETTINGS > SYSTEM > MASTER TUNE reaches the DSP as the frame's word at 2648 (track 0's entry
+# of the a3@(2648) array), in tenths of a hertz: 440.0 = 4400 (measured in the ColdFire emulator: 439.9 = 4399,
+# 439.7 = 4397; stock's unpack turns it into a float 440.0 in every track record). 0, as in the runner's frames,
+# leaves the pitch alone.
+MASTER_TUNE_WORD = M.FRAME + 2648        # its low half (the offset is a multiple of 4)
+MASTER_TUNE_REF = 4400
+MASTER_TUNE_RANGE = (3800, 5000)         # clamped to 380..500 Hz (+-2.6 semitones): the series below stays exact
+_LN_TERMS = 12
+
+
+def master_tune_semitones(w: int) -> float:
+    """The offset MASTER_TUNE adds, in semitones (the model's reference for the gate step)"""
+    if not w:
+        return 0.0
+    w = max(MASTER_TUNE_RANGE[0], min(MASTER_TUNE_RANGE[1], w))
+    return 12.0 * math.log2(w / MASTER_TUNE_REF)
+
+
+def master_tune(p: Prog, d: int) -> None:
+    """Fd += 12 log2(w / 4400), w the master tune word (nothing when it is 0). ln(1 + x), x = (w - 4400)/4400 in
+    [-0.137, 0.137], by its series to x^12 (the next term is under 1e-11). Clobbers R10..R13."""
+    p.ld(10, MASTER_TUNE_WORD)
+    p.iconst(12, 0xFFFF)
+    p.iop(10, 10, "AND", 12)
+
+    def apply():
+        p.iconst(12, MASTER_TUNE_RANGE[0])
+        p.iop(10, 10, "MAX", 12)
+        p.iconst(12, MASTER_TUNE_RANGE[1])
+        p.iop(10, 10, "MIN", 12)
+        p.iconst(12, MASTER_TUNE_REF)
+        p.iop(10, 10, "-", 12)
+        p.iconst(13, 0)
+        p.float_(10, 10, 13)                       # w - 4400, exact
+        p.fconst(12, 1.0 / MASTER_TUNE_REF)
+        p.fop(10, 10, "*", 12)                     # x
+        k = _LN_TERMS
+        p.fconst(11, (-1) ** (k + 1) / k)
+        for k in range(_LN_TERMS - 1, 0, -1):      # Horner: s = c_k + x s
+            p.fop(11, 11, "*", 10)
+            p.fconst(12, (-1) ** (k + 1) / k)
+            p.fop(11, 11, "+", 12)
+        p.fop(11, 11, "*", 10)                     # ln(1 + x)
+        p.fconst(12, 12.0 / math.log(2.0))
+        p.fop(11, 11, "*", 12)
+        p.fop(d, d, "+", 11)
+    p.ifz(10, "NE", apply)
 
 
 def half(p: Prog, d: int, off: int, k146: int) -> None:
@@ -133,7 +187,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
     from ..sampler import machines as SMx
     keys = L.md.mnm.scratch + MNM_KEYS_OFF
     costs = L.md.mnm.scratch + MNM_COSTS_OFF
-    p.ld(3, TRIG_WORD)
+    p.ld(3, L.md.mnm.scratch + TRIG_EFF_OFF)   # v1.02 (audit F21): the frame's triggers and the notes owed
     p.lsh(3, 3, -16)                           # the slots' note triggers
     for u in range(16):
         p.iconst(10, 2 * u)
@@ -169,7 +223,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
                     p.fconst(13, 0.0)
                     p.fop(6, 13, "-", 6)
                     p.fop(7, 7, "MAX", 6)
-                p.loop(L.md.mnm.scratch + RANK_N, 32, peak)
+                p.loop_r(10, 32, peak)         # v0.95 (kittito's v0.649 B8): the count in R10 (free here), not an L2 word
                 p.ld(0, rests + 4 * u)
                 p.fconst(12, MNM_QUIET_LEVEL)
 
@@ -202,11 +256,11 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
         p.ifz(14, "NE", mnm, none)
     # the slots in key order: slot u goes to place (how many keys are smaller)
     order = L.md.mnm.scratch + ORDER_OFF
-    p.iconst(0, 0)
-    p.st(L.md.mnm.scratch + RANK_U, 0)
+    # v0.95 (kittito's v0.649 B3): u in R9 and the count in R10 (not L2 words, two accesses each a slot), each
+    # compare a conditional increment (no branch); the same ORDER, and RANK_U and RANK_N as the loop left them
+    p.iconst(9, 0)
 
     def place():
-        p.ld(9, L.md.mnm.scratch + RANK_U)
         p.lsh(12, 9, 2)
         p.iconst(11, keys)
         p.iop(12, 11, "+", 12)
@@ -215,16 +269,17 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
         p.iconst(8, 0)
         for v in range(16):
             p.ld(7, keys + 4 * v)
-            p.if_(7, "LT", 6, lambda: (p.iconst(12, 1), p.iop(8, 8, "+", 12)), kind="i")
+            p.if_inc(7, "LT", 6, 8)
         p.lsh(12, 8, 2)
         p.iconst(11, order)
         p.iop(12, 11, "+", 12)
         p.seti(1, 12)
         p.sti(0, 1, 9)                         # ORDER[place] = u
-        p.iconst(12, 1)
-        p.iop(9, 9, "+", 12)
-        p.st(L.md.mnm.scratch + RANK_U, 9)
-    p.loop(L.md.mnm.scratch + RANK_N, 16, place)
+        p.inc(9)
+    p.loop_r(10, 16, place)
+    p.st(L.md.mnm.scratch + RANK_U, 9)
+    p.iconst(0, 0)
+    p.st(L.md.mnm.scratch + RANK_N, 0)
 
 
 def order_slot(p: Prog, idx: int) -> None:
@@ -258,8 +313,8 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
     p.iop(12, 11, "+", 12)
     p.seti(2, 12, "this slot's state")
     p.st(C["sbase"], 12)
-    # the trigger
-    p.ld(0, TRIG_WORD)
+    # the trigger (v1.02, audit F21: and a note owed from a block it was left out on)
+    p.ld(0, MNM_SCRATCH + TRIG_EFF_OFF)
     p.lsh(0, 0, -16)
     p.iconst(1, 1)
     p.ld(9, C["t"])
@@ -339,6 +394,7 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
         p.iconst(13, 0xFF)
         p.iop(12, 12, "AND", 13)
         p.if_(12, "EQ", 13, lambda: p.iconst(8, 0), kind="i")    # NaN, infinite: 0
+        master_tune(p, 8)
         p.ifz(8, "LT", lambda: p.iconst(8, 0))                    # negative: 0
         MNC.vws(p, "pitch", 8)
     p.ifz(0, "NE", mnm_note)
@@ -418,23 +474,31 @@ def out_guard(p: Prog, L: M.Layout) -> None:
     it fresh, as a new machine), so nothing non-finite ever leaves our code. Uses R0, R12,
     R13, F0, F12, I2, I4 and fxy (a flag, free after the effects)."""
     C = L.C
-    p.iconst(0, 0)
-    p.st(C["fxy"], 0)
     p.ld(0, C["buf"])
     p.seti(4, 0, "the slot's buffer, the guard")
+    # v0.95 (kittito's v0.649 B4): the constants in registers for the block, the count in R15, and the
+    # exponents' largest kept as it goes (R14) instead of a branch a sample: fxy is 1 exactly when some
+    # sample's exponent byte is 0xFF, as before; every sample clamped as before, in the same order.
+    # Also uses R5-R7, R14, R15 (nothing after the voice reads them: the caller loads its own)
+    p.iconst(7, 0xFF)
+    p.fconst(5, OUT_LIMIT)
+    p.fconst(6, -OUT_LIMIT)
+    p.iconst(14, 0)
 
     def sample():
         p.ldi(0, 0, 4)
         p.lsh(12, 0, -23)
-        p.iconst(13, 0xFF)
-        p.iop(12, 12, "AND", 13)
-        p.if_(12, "EQ", 13, lambda: (p.iconst(13, 1), p.st(C["fxy"], 13)), kind="i")
-        p.fconst(12, OUT_LIMIT)
-        p.fop(0, 0, "MIN", 12)
-        p.fconst(12, -OUT_LIMIT)
-        p.fop(0, 0, "MAX", 12)
+        p.iop(12, 12, "AND", 7)
+        p.iop(14, 14, "MAX", 12)
+        p.fop(0, 0, "MIN", 5)
+        p.fop(0, 0, "MAX", 6)
         p.stpost(4, 0)
-    p.loop(C["tmp"], 32, sample)
+    p.loop_r(15, 32, sample)
+    p.iconst(0, 0)
+    p.if_(14, "EQ", 7, lambda: p.iconst(0, 1), kind="i")
+    p.st(C["fxy"], 0)
+    p.iconst(0, 0)
+    p.st(C["tmp"], 0, "v0.95: the word the guard's loop counted in, as that loop left it")
 
     def blown():
         # v0.34: the record first (docs/timing-model.md; the owner's O13: P-I machines silent
@@ -701,7 +765,7 @@ def _shift_by(p: Prog, d: int, s: int) -> None:
 
 def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     """perc.asm: entered by the block counter's JUMP (in machine5_live's former place)."""
-    p = Prog("emit", prefix=prefix)
+    p = Prog("emit", prefix=prefix, fast=True)
     p.spill = L.md.C["ash"]
     p.raw("// perc.asm -- PERC, machine type 5 (docs/perc.md): the owner's Ravel PERC machines")
     p.raw("// (TRX, EFM, GND) on the DN2's DSP. GENERATED by scripts/gen_perc_asm.py from")
@@ -719,6 +783,12 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     MNP.build(p, L.md.mnm)                     # v0.26: then DENS's and DDRW's Digibank stand-in, 8 words a block
     p.iconst(0, 0)
     p.st(L.C["mcost"], 0)                      # v0.26: no Monomachine voice rendered yet this block
+    p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
+    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block: a note to the
+    p.iop(0, 0, "OR", 1)                       # ages (a new note: no strikes, not resting) and to the voice
+    p.st(L.md.mnm.scratch + TRIG_EFF_OFF, 0)
+    p.iconst(1, 0)
+    p.st(L.md.mnm.scratch + OWED_OFF, 1)
     mnm_ages(p, L)                             # v0.29: the newest Monomachine voices first
     from . import guard as G
     G.entry(p)                                 # v0.27: the frame's length and the time our voices have
@@ -757,12 +827,29 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.iconst(12, MDK.Z_N)                     # ColdFire at power-on) are decoded
     p.e("COMP(R0, R12);")
     p.jump("LT", other)
+    # audit proposal (F3): this slot's machine as a key, the frame's type word and PERC's TYPE
+    p.ld(9, L.C["t"])
+    raw_type(p, 8)
+    p.lsh(8, 8, 8)
+    p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
+    p.ld(9, L.C["t"])
+    t146(p, 10, 9)
+    half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
+    p.lsh(4, 4, -8)
+    p.ld(8, L.md.mnm.scratch + GKEY_NOW_OFF)
+    p.iop(8, 8, "+", 4)
+    p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
              rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
              limit=G.LIMIT_PERC,                                                    # v0.49: after the samples' share
              lasts=L.md.mnm.scratch + LASTS_OFF,                                    # v0.91: a left-out block fades
-             trig=TRIG_WORD)                                                        # v0.94: and fades back in
+             trig=L.md.mnm.scratch + TRIG_EFF_OFF,                                  # v0.94: and fades back in
+             owed=L.md.mnm.scratch + OWED_OFF,                                      # v1.02 (audit F21): a note left out is owed
+             owed_ages=L.md.mnm.scratch + OWED_AGES_OFF, frame_trig=TRIG_WORD,      # v1.03 (audit F24): for OWED_LIFE blocks
+             idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
+             keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
+             key_word=L.md.mnm.scratch + GKEY_NOW_OFF)
     p.jump("", nxt)
     # not PERC: its voice is silenced, so a track that comes back to PERC starts clean
     # (v0.12: v0.11 resumed what it had left ringing)
@@ -794,7 +881,7 @@ def run_voice(L: M.Layout, read, t: int, mem=None):
     across blocks). -> (Prog, its memory)."""
     from .dsl import Mem
     mem = mem or Mem(read)
-    p = Prog("run", mem=mem)
+    p = Prog("run", mem=mem, fast=True)
     p.spill = L.md.C["ash"]
     voice(p, L, t)
     return p, mem

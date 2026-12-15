@@ -150,9 +150,15 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     assert bootstream.read_span(built, pl, 18) == dsp.objects()["plate_jump"] + dsp.PLATE_SITE_STOCK[6:]
     assert len(dsp.objects()["plate_jump"]) == 6
     pl_off = bootstream.spans(stock7, pl, 6)[0][0]
+    # v1.05 (audit F28): the audio task's skip, IF NOT SZ JUMP (PC, 0xa), becomes IF NOT SZ JUMP wr_slip
+    sl = dsp.sw_to_load(dsp.SLIP_SITE_SW)
+    assert bootstream.read_span(stock7, sl, 6) == dsp.SLIP_SITE_STOCK
+    assert bootstream.read_span(built, sl, 6) == dsp.objects()["slip_jump"] == bytes.fromhex("3006 1600 c0f6".replace(" ", ""))
+    sl_off = bootstream.spans(stock7, sl, 6)[0][0]
     allowed = (set(range(entry_off, entry_off + 8)) | set(range(look_off, look_off + 6))
                | set(range(idle_off, idle_off + 6)) | set(range(call_off, call_off + 6))
-               | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6)))
+               | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6))
+               | set(range(sl_off, sl_off + 6)))
     from dnfw.sampler import machines as SMT
     if SMT.STEREO:                              # stereo: each stage call and the three sum hooks
         for site, stock_b, ours in dsp.stereo_jumps():
@@ -258,10 +264,10 @@ def test_the_region_is_written_end_to_end_and_code_is_nop_padded():
     assert all(e == a for e, a in zip(ends, at[1:]))           # no unwritten gap
     obj = dsp.objects()
     code_spans = [x for x in sp if "asm" in x[0]]
-    assert len(code_spans) == 4       # (the type lookup is data, not code; v0.26: RESONATOR, CZ gone; v0.27: GRAN)
+    assert len(code_spans) == 5       # (the type lookup is data, not code; v0.26: RESONATOR, CZ gone; v0.27: GRAN; v1.05: page_slip)
     # v0.11: Waverider's reader, loop and osc 2 are gone (their room is zeros); PERC is in L2
     for (what, _, payload), code in zip(code_spans, (obj["idle_load"], obj["block_count"], obj["entry_mark"],
-                                                     obj["ping"])):
+                                                     obj["page_slip"], obj["ping"])):
         assert payload[:len(code)] == code
         assert len(payload) - len(code) >= 64 and not any(payload[len(code):]), what
 

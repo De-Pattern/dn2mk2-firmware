@@ -34,6 +34,23 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.05 | 2026-12-15 | **PageFlip** (a skipped block moves the output to the right buffer, so a late block can no longer leave every track distorted until a power cycle; every sample voice gets the output guard; the load guard ignores a late block's timing; less overload after a machine change) | `builds/v1.05-PAGEFLIP/` | yes |
+| v1.04 | 2026-12-15 | **Preview** (FUNC + YES on a sample in bank B, C or D previews its own slot; a slot entry that does not check out previews nothing) | `builds/v1.04-PREVIEW/` | yes |
+| v1.03 | 2026-12-15 | **Owedlife** (a note carried past a left-out block waits at most 8 blocks, so no burst of old hits after a long overload) | `builds/v1.03-OWEDLIFE/` | yes |
+| v1.02 | 2026-12-14 | **Owed** (a PERC/Monomachine note left out on its strike block is played a block later instead of lost; GUARDW age fix; PERFORM switched off) | `builds/v1.02-OWED/` | yes |
+| v1.01 | 2026-12-14 | **Relatch** (an LFO on SLICE SELECT no longer restarts the note; the guard readout copies one block's words) | `builds/v1.01-RELATCH/` | yes |
+| v1.00 | 2026-12-13 | **Hardening** (the DIGIPRO build restarts from a cursor that looks valid but would write past its table; a gate check that every DSP word the firmware assumes starts at zero is loaded as zero) | `builds/v1.00-HARDENING/` | yes |
+| v0.99 | 2026-12-13 | **Chords** (fewer PERC/Monomachine voices left out beside sample chords: each voice planned at what its machine has cost in that slot, each sample voice at what it costs; a slot's peak falls back by itself; every machine-page setting at its MIDI extremes checked in every gate) | `builds/v0.99-CHORDS/` | yes |
+| v0.98 | 2026-12-12 | **Cursor** (DPRO-WAVE, DPRO-DDRW and DPRO-DENS restart their background wavetable build when its saved place makes no sense (hardening: the DSP load zeroes it at power-on, so this guards against damage while running), instead of writing outside their table; they play only once the build has finished; from a clean start the same tables as before) | `builds/v0.98-CURSOR/` | yes |
+| v0.97 | 2026-12-12 | **GuardW** (no sound change: a read-only USB readout of the DSP's guard numbers for `tools/dn2diag.py guard`, so the coming voice limits can be set from real units; every gate now checks which DSP memory our code touches against a reviewed map) | `builds/v0.97-GUARDW/` | yes |
+| v0.96 | 2026-12-11 | **RecClear** (the Monomachine machines follow SETTINGS > SYSTEM > MASTER TUNE; live recording clears each recorded step with one call instead of five, the pattern byte for byte the same, from Ericxgao's PR #6; the gate gains the idle fast paths' tests and a pitch check of every Monomachine machine at 440/432/439.9) | `builds/v0.96-RECCLEAR/` | yes |
+| v0.95 | 2026-12-10 | **Speed** (the DSP does the same work in fewer steps: PERC's and the sample machines' loops, the output guard and the Monomachine voice ranking; every sound bit-identical to v0.94; the DSP program about 3 KB smaller; the gate's heap guard gets its own control) | `builds/v0.95-SPEED/` | yes |
+| v0.94 | 2026-12-09 | **FadeIn** (a PERC voice left out for a block by the frame guard fades back in on its next block instead of starting with a click; a note struck there keeps its attack) | `builds/v0.94-FADEIN/` | yes |
+| v0.93 | 2026-12-09 | **Room** (no sound change: 11.5 KB more room for new features in the page code, and two new safety checks in every gate run against the kind of crash USB MULTI's test build hit) | `builds/v0.93-ROOM/` | yes |
+| v0.92 | 2026-12-09 | **Pool** (POOL FULL in a new project fixed: when the shared sample pool is full, a load can use the room of other projects' library samples, and those samples come back from the +Drive library when their project opens; every slot is read twice before it counts as changed) | `builds/v0.92-POOL/` | yes |
+| v0.91 | 2026-12-08 | **Plate** (the master reverb's core is now a stereo plate: every project's reverb sounds different; the sample voices' DSP reserve as measured, so fewer voices are left out; a PERC voice left out fades instead of clicking and is stolen only at its third miss) | `builds/v0.91-PLATE/` | yes |
+| v0.90 | 2026-12-08 | **Slices** (KEYBOARD folded in C chromatic plays a SLICE or GRID track's slices in order across the trig keys, 16 an octave up; v0.89 IDLE: the DSP's idle overhead down a fifth, the slice editor names its preview mode) | `builds/v0.90-SLICES/` | yes |
+| v0.88 | 2026-12-07 | **RecFix** (the recorder's space is the open project's: no more NO ROOM in an empty project; NO ROOM says what holds the space; NO FREE SLOT only when no slot is free) | `builds/v0.88-RECFIX/` | yes |
 | v0.87 | 2026-12-06 | **FlexFix** (FLEX recorder trigs: a trig restarts its own running take; a manual recording is never re-saved by a buffer take; no more trigs refused NO ROOM while the buffers are re-planned; one-shot and pattern-change fixes) | `builds/v0.87-FLEXFIX/` | yes |
 | v0.86 | 2026-12-05 | **Lean** (sample voices ~40 % lighter on the DSP; FLEX recorder trigs as on the Octatrack: one-shots spent for the whole track, a trig while recording restarts the take) | `builds/v0.86-LEAN/` | yes |
 | v0.85 | 2026-12-04 | **Truepitch** (previews in the +DRIVE browser and the slice editor at the sample's own pitch, not a little sharp for 44.1 kHz samples; a quicker +DRIVE browser) | `builds/v0.85-TRUEPITCH/` | yes |
@@ -128,6 +145,546 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.05 — PAGEFLIP (a skipped block flips the output page; sample voices guarded)
+
+`DN2mod_v1.05_PAGEFLIP_OS1.11.syx` (on `builds` under `v1.05-PAGEFLIP/`)
+sha256 `d96eebb7dd8f7e3bc33e928da04f98ca6837a694cd51e9cabcb7479929ae1a1a`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49474026240, every step). Source: commit `e542d8e7`
+(branch `stab/pirun`).
+
+**What changes** (v1.04 underneath):
+- **A late block can no longer leave the whole output damaged** (stability audit F28, Q-D-28): the audio engine plays
+  from two alternating output pages; when the DSP fell a whole block behind, stock's audio task skipped the block
+  without flipping the page, and from then on every block was written into the page being played: every track,
+  stock machines included, torn and distorted until a power cycle. A small patch at the skip (`page_slip.asm`,
+  counted in guard word SLIPS) now flips the page as a block that ran would. New gate part `pageslip`: stock slips
+  under 1.10 and 2.2 frames, the build never does.
+- **Every sample voice has an output guard**: samples clamped to +-8.0, and a block with a non-finite sample
+  silenced, as PERC and Monomachine voices have had since v0.33.
+- **The load guard ignores a block length outside 600,000..733,000 cycles** (audit F30): a late block no longer
+  raises its limit.
+- **A machine change starts its cost estimate high** (audit F27 seed): less overload on a changed track's first block.
+
+**Tests**
+1. Your usual kits, sample kits included: everything sounds as on v1.04.
+2. Push a heavy kit until the load shows CPU, then stop it: every track sounds clean again straight away.
+3. Preview samples in each bank, then play: every track still sounds clean.
+4. Change a track's machine while a busy pattern plays: no burst of dropouts on its first notes.
+
+**Known issues**
+- Everything listed for v1.04.
+- A PERC or Monomachine track whose machine changes while six or more ONESHOT voices ring can stay silent until
+  they stop (audit F29; fixed in v1.06).
+
+**Not proven by the gate**
+- Everything on hardware.
+
+## v1.04 — PREVIEW (sample preview reads its own bank and checks the entry)
+
+`DN2mod_v1.04_PREVIEW_OS1.11.syx` (on `builds` under `v1.04-PREVIEW/`)
+sha256 `98d3d9dbff4fb91a9a2f4131958eac72fac3a82d6d84e40de54505b363010db8`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49424165893, every step). Source: commit `cf43c3c9`
+(branch `stab/q28`).
+
+**What changes** (v1.03 underneath):
+- **Previewing a sample from bank B, C or D** (Q-D-28): the preview took bank A's last slot (127) for any sample in
+  banks B to D, and played that slot's entry without the check normal playback makes, so a stale or garbage entry
+  could read sample memory at a random address. The preview now reads the slot's own bank and runs the same entry
+  check: an entry that does not check out previews nothing. A sampler unit test fails on v1.03 and passes here.
+
+**Tests**
+1. FUNC + YES on samples in each of banks A, B, C and D: each previews its own sound.
+2. After previewing, every track still sounds clean, stock machines included.
+3. The +Drive library browser's preview, the same.
+
+**Known issues**
+- Everything listed for v1.03.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+## v1.03 — OWEDLIFE (a carried note waits at most 8 blocks)
+
+`DN2mod_v1.03_OWEDLIFE_OS1.11.syx` (on `builds` under `v1.03-OWEDLIFE/`)
+sha256 `e261c372d15794a84f2724a761e2c1c79ca2192ee2d0deb1c42c3c81bb957c7e`
+Gate: CLEARED TO FLASH, 2026-12-15 on the laptop runner (run 49237326810, every step). Source: commit `decfc194`
+(branch `stab/f24`).
+
+**What changes** (v1.02 underneath):
+- **A late note can't arrive long after its time** (stability audit F24): v1.02 carries a note the guard left out
+  on its strike block to the next block. Under a long overload such a note could wait as long as the overload
+  lasted, and every waiting note then sounded together. Each owed note now has an age (OWED_AGES, MNM scratch
+  +0x32E0..); past 8 blocks (about 5 ms) it is dropped, as before v1.02. In busy patterns notes wait 1-3 blocks.
+
+**Tests**
+1. A busy PERC pattern beside sample chords: every hit sounds.
+2. Push a kit past its limit, then thin it out: no burst of old hits when the load drops.
+
+**Known issues**
+- Everything listed for v1.02.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+## v1.02 — OWED (notes no longer lost under load; PERFORM switched off)
+
+`DN2mod_v1.02_OWED_OS1.11.syx` (on `builds` under `v1.02-OWED/`)
+sha256 `87d794ac544a84a13004af295ee799eace73f58a353355a871394c94039c2bb3`
+Gate: CLEARED TO FLASH, 2026-12-14 on the laptop runner (run 49217849330, every step). The DSP memory map was
+recorded on all 17 gate SHARC parts first: the only new memory is PERC's two words at MNM scratch +0x32D0/+0x32D4,
+reviewed into the footprint. Gate changes: the perform, performrec and fastpaths steps check PERFORM's off state
+(the fastpaths control: pf_publish publishing while off must fail the test). Source: commit `be5f6f37`
+(branch `stab/f21`).
+
+**What changes** (v1.01 underneath):
+- **Notes that never played** (stability audit F21): a PERC or Monomachine voice the guard left out on the block
+  its note started lost that note (the trigger is in one frame only). PERC's entry now builds this block's
+  triggers OR the notes owed; a voice left out on a struck block owes its note to the next block. In the
+  runner's heaviest scenes, 75-80 % of struck notes were lost on v1.01; on v1.02 none, played 1-3 blocks
+  (0.7-2 ms) late. No overruns; peak load unchanged.
+- **GUARDW** (audit F22): a window heard in the period it is read reports age 0, not "never".
+  `tools/dn2diag.py guard` also asks again (for v0.97-v1.01 units).
+- **PERFORM switched off** (owner, 2026-12-13): two EXCEPTION reports in MODULATION SETUP on v0.96 that the
+  emulator could not reproduce. [MOD] + [FX] opens nothing of ours; no macro offset is applied (a project saved
+  with a macro turned plays as with it at zero); each project's macros record is kept and comes back with PERFORM.
+
+**Tests**
+1. A busy PERC pattern beside sample chords: every hit sounds.
+2. Monomachine voices in a busy kit: every note starts.
+3. [MOD] + [FX]: nothing of ours opens; projects with macros load and play.
+4. `dn2diag.py guard 60` runs its full minute.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Very heavy kits still leave voice time out (now late notes, not lost ones); strict kit limits come next.
+- Under a long overload an owed note can wait as long as the overload lasts (fixed in v1.03).
+- Q-D-28 (a sample preview on v0.99 leaving every track hissing) and Q-D-17 (tracks distorted after heavy MIDI
+  CC traffic) are being investigated.
+
+## v1.01 — RELATCH (the slice re-latch window; the guard readout's copy)
+
+`DN2mod_v1.01_RELATCH_OS1.11.syx` (on `builds` under `v1.01-RELATCH/`)
+sha256 `cefb2fc1640e5c9661a65775c250ecf2fc8112fabfa47d9213fd574b7b9a7902`
+Gate: CLEARED TO FLASH, 2026-12-14 on the laptop runner (run 49196930286, every step; a first run was dropped
+by the runner mid-gate with no verdict). New unit test in the gate: `test_sampler_relatch.py`'s modulated-SLCE
+case (fails on v1.00). Source: commit `99ecc6e4` (branch `stab/qd23`).
+
+**What changes** (v1.00 underneath):
+- **GRID and SLICE**: a change of SLICE SELECT in a note's first 24 blocks still takes the note again (a step
+  lock arriving a block late plays the locked slice), but the window is now the note's own and isn't restarted
+  by each change. Before, an LFO on SLICE SELECT restarted the note every block for as long as it ran, and
+  stuck at whatever value held still for 24 blocks.
+- **GUARDW** (`dn2diag.py guard`): the reply copies the DSP's words again if they changed mid-copy, so one
+  reading can't mix two audio blocks.
+- By design, unchanged: turning SLICE SELECT mid-note changes the display, not the sound; the slice is chosen
+  at the note.
+
+**Tests**
+1. GRID or SLICE with an LFO on SLICE SELECT: each note plays its slice through; new notes follow the LFO.
+2. A step lock on SLICE SELECT on a fast pattern plays the locked slice.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Everything listed for v1.00. PERFORM's MODULATION SETUP exception (v0.96 reports) is still open here; PERFORM
+  is switched off from v1.02.
+
+## v1.00 — HARDENING (the DIGIPRO cursor bound and the zero-at-load check)
+
+`DN2mod_v1.00_HARDENING_OS1.11.syx` (on `builds` under `v1.00-HARDENING/`)
+sha256 `e4f543da30c3fd19281a255b3d23e1ce1117db95475655225134038789721f0d`
+Gate: CLEARED TO FLASH, 2026-12-13 on the laptop runner (run 49119215385, every step). New unit tests in the gate:
+`test_dpro_cursor.py`'s in-range sweep (stability audit F17) and `test_zero_at_load.py` (audit F18: every DSP word
+the firmware assumes is zero at power-on is loaded as zero: the DIGIPRO cursor, the table fill, the guard's words,
+the slots' rests/strikes/fades/peaks, the fast link's packet; its controls, a word outside the loaded region and a
+word of code, fail). Source: commit `e16353c7` (branch `stab/f17`).
+
+**What changes** (v0.99 underneath):
+- **DPRO-WAVE, DPRO-DDRW and DPRO-DENS** (audit F17): a wavetable-build cursor whose pass index is inside the
+  range check but past its own pass's length now restarts the build, so the build can never write outside its
+  table. Bit-exact to v0.99 from a clean start.
+- Nothing else plays differently.
+
+**Tests**
+1. Power on, load a project with DPRO-WAVE, DPRO-DDRW and DPRO-DENS tracks: they sound as on v0.99 from the first
+   note.
+2. The regression check above.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Very heavy kits can still drop voices; strict DSP limits come with unit readings.
+- The PERFORM macro-setup crash reported on v0.96 hasn't reproduced in the emulator with any custom machine.
+- Everything listed for v0.99.
+
+## v0.99 — CHORDS (the guard plans each voice at its own cost)
+
+`DN2mod_v0.99_CHORDS_OS1.11.syx` (on `builds` under `v0.99-CHORDS/`)
+sha256 `e816672c04a88b568a11f0839284baf79e65b11ceeb67cc34b524aa3696fec8d`
+Gate: CLEARED TO FLASH, 2026-12-13 on the laptop runner (run 49051700341, every step). New SHARC part:
+`slotedge` (every slot 25..64 of our machines' page at 0, 0x7F00, 0x8000 and 0xFFFF, as MIDI CCs/NRPNs can leave
+it, for every Machinedrum and Monomachine machine: finite, under 8.0, clean after the defaults, and every word past
+a slot's top plays exactly as the top; its control, PERC's parameter clamp removed, fails the last check). The DSP
+memory check's footprint adds the guard's new per-slot words and the drum tables' reads now that more voices play.
+Source: commit `9e8a3d21` (branch `stab/f3`).
+
+**What changes** (v0.98 underneath):
+- **The frame guard's expectations** (stability audit F3, F19). A PERC or Monomachine voice is expected at the most
+  its machine has cost in that slot x 1.25 (or its last block x 1.5, at least 12,000; FLOOR while the slot's peak
+  is unknown or a note brings another machine), not a flat 60,000. A sample voice reserves its last cost x 1.25
+  while ringing (at most SMP_FLOOR) and x 2.125 on its strike block (at least SMP_FLOOR). The slot's peak falls by
+  1/1024 a block the voice runs and by a quarter a block it is left out, so a costly moment (a knob swept and back,
+  one slow block, a reload) doesn't hold the reserve up.
+- In the emulator's chord scene (ONESHOT chords beside PERC and Monomachine voices), voices left out per 8 blocks
+  over blocks 200 to 400: 0.44, against 7.92 on v0.98. Sample voices are still never left out for PERC (stress G).
+  Every slot's peak forced to 200,000: back to normal in about 16 blocks, nothing past the guard's limit.
+
+**Tests**
+1. A busy pattern with ONESHOT chords beside PERC (hats) and a Monomachine track: fewer dropouts and clicks than
+   v0.98.
+2. A costly knob on a PERC or DPRO-DENS track swept to its end and back while a busy pattern plays: it settles back
+   within about a second.
+3. FM Tone, FM Drum, WaveTone, Swarmer, PERC, the Monomachine machines, a sample track and a MIDI track play as
+   before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware, including the unit's slower stock state (the strict kit limits wait for unit readings).
+
+**Known issues**
+- Very heavy kits can still drop voices; strict DSP limits come with unit readings.
+- Everything listed for v0.98.
+
+## v0.98 — CURSOR (the DIGIPRO build's place checked)
+
+`DN2mod_v0.98_CURSOR_OS1.11.syx` (on `builds` under `v0.98-CURSOR/`)
+sha256 `aca63f5183f2553e059a8c4218566d777e4f3ebbd1d8d6dd2b0e9c298dff6594`
+Gate: CLEARED TO FLASH, 2026-12-12 on the laptop runner (run 48962273899, every step). The unit step runs the new
+`test/test_dpro_cursor.py` (a cursor of all ones rebuilds inside the bank, to the same words; the code before the fix
+fails it: it writes from 0x444000 on and never finishes). The DSP memory check's footprint no longer holds the two
+spans below the bank the old build wrote in the runner's power-on-garbage part, so the gate fails if they return.
+Source: commit `165147fa` (branch `stab/f15`).
+
+**What changes** (v0.97 underneath):
+- The DIGIPRO machines build their wavetable bank in the background after power-on and keep their place (wave,
+  pass, sample, copy flag) in DSP scratch. **Correction (audit F18, 2026-12-12):** the DSP load writes that
+  scratch as zeros at every power-on, so on a unit the place starts clean and earlier versions did not write
+  outside the table at power-on; this release guards against a place damaged while running. A place outside wave 0..32, pass 0..9,
+  sample 0..2047 or a copy flag other than 0/1 now restarts the build from the beginning, the DPRO tables' copy
+  included; the machines play only at exactly "done" (wave 32). Found by the stability audit (F15).
+
+**Tests**
+1. DPRO-WAVE, DPRO-DDRW and DPRO-DENS right after power-on: silent for a moment while the bank builds, as before,
+   then as on v0.97.
+2. FM Tone, FM Drum, WaveTone, Swarmer, PERC, the other Monomachine machines, a sample track and a MIDI track play
+   as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware.
+
+**Known issues**
+- Everything listed for v0.97.
+
+## v0.97 — GUARDW (a read-only load readout; the DSP memory check)
+
+`DN2mod_v0.97_GUARDW_OS1.11.syx` (on `builds` under `v0.97-GUARDW/`)
+sha256 `0548ba57df2b44f33558d09e3ef1389d29cb1e1ad11d19ab3589248cf744edb9`
+Gate: CLEARED TO FLASH, 2026-12-12 on the laptop runner (run 48916941061, every step). New step: `memmap` (every
+SHARC part of the gate runs under a recorder of DSP data accesses; the build fails if our code shares memory with
+stock outside `docs/memmap.json`'s reviewed list, or touches memory outside its own spans in
+`docs/memmap-footprint.json`; its control, one reviewed span removed, fails). The SHARC runner's `tdm` checks the
+new readout window by window (its control, the windows read four bytes off, fails). Source: commit `68ff9510`
+(branch `stab/guardw`).
+
+**What changes** (v0.96 underneath; nothing you can hear changes):
+- **Guard readout.** The DSP sends its frame guard's 80 words (the time limit, the stock engine's entry time, our
+  voices' end, each track's cost, the per-track misses) to the ColdFire in five windows of 16, in the idle packet's
+  unused units. The ColdFire keeps the latest copy and answers SysEx command 37 with it. Nothing on the unit is
+  written. `tools/dn2diag.py guard [SECONDS]` reads it from a computer and prints the numbers, with the worst seen
+  over the run.
+- **The memory check** above, in every gate run from now on.
+
+**Tests**
+1. FM Tone, FM Drum, WaveTone, Swarmer, PERC, a Monomachine machine, a sample track and a MIDI track play as on
+   v0.96; SAVE PROJECT, power off and on, reload.
+2. Overbridge / USB audio and the +DRIVE sample transfers as before (the readout uses the same link).
+3. Optional, with a computer: `python tools/dn2diag.py guard 60` while a busy pattern plays prints the guard's
+   numbers; the unit plays on unchanged.
+
+**Not proven by the gate**
+- Everything on hardware, including the readout's numbers on a real unit (the point of it).
+
+**Known issues**
+- Everything listed for v0.96.
+
+## v0.96 — RECCLEAR (master tune for the Monomachine machines; lighter live recording)
+
+`DN2mod_v0.96_RECCLEAR_OS1.11.syx` (on `builds` under `v0.96-RECCLEAR/`)
+sha256 `d33c2b106fb23c5a296ec052e0968ae0e1abffe589fbcdfe9534a6fc0f8c25ff`
+Gate: CLEARED TO FLASH, 2026-12-11 on the laptop runner (run 48625495897, every step). New steps: `recclear` (the same
+live take recorded with and without the change, patterns and kit byte for byte equal; its control pokes a wrong mask
+and fails), `fastpaths` (v0.79's idle fast paths' own tests, never in the gate before; its control breaks the
+publication test) and the SHARC runner's `mtune` (below; its control, the pre-fix DSP code, fails it for every
+machine). Source: commit `95294810` (branch `pr6-port`).
+
+**What changes** (v0.95 underneath):
+- **MASTER TUNE.** The Digitone sends SETTINGS > SYSTEM > MASTER TUNE to the DSP as one word, tenths of a hertz
+  (440.0 = 4400; measured in the ColdFire emulator). The Monomachine machines (SID 6581, DPRO-WAVE, DPRO-DDRW,
+  DPRO-DENS, VO-6, FM+STAT, FM+PAR, FM+DYN) now add 12 log2(word / 4400) semitones to their note, as the stock
+  machines follow it: at 432.0 a note plays 31.8 cents lower. The ColdFire does not fold the tune into the note
+  itself (the note word is the same at 440.0 and 435.0), so nothing is tuned twice. PERC's Machinedrum drums don't
+  use the played note and are unchanged; the sample machines play samples at their own pitch as before.
+- **Live recording.** Each recorded step was cleared with five calls into stock's lock-clearing code, four of them
+  repeating the first one's work; now one call with the same result (Ericxgao's pull request #6, ported).
+
+**Tests**
+1. MASTER TUNE at 432.0: a Monomachine track and an FM Tone track on the same note are in tune with each other;
+   back at 440.0 both move back together.
+2. REC + PLAY with the sequencer running, chords of 4 to 7 trig keys (KEYBOARD on or off): every note lands as on v0.95.
+3. Grid recording and erasing trigs while recording: as before.
+4. FM Tone, FM Drum, WaveTone, Swarmer and a MIDI track as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware. The stock FM machines' own response to the word was not measured in the runner (its
+  pitch measure was inconclusive on an FM tone); test 1 checks the two agree on a unit.
+
+**Known issues**
+- Everything listed for v0.95. Q-D-17 (distortion that stays until a reboot after a busy pattern): not reproduced in
+  the emulator; nothing of ours outlasts a heavy load and a reload, and the DSP memory map finds no unintended
+  overlap with stock (docs/memmap.json).
+
+## v0.95 — SPEED (the same sound in fewer DSP steps)
+
+`DN2mod_v0.95_SPEED_OS1.11.syx` (on `builds` under `v0.95-SPEED/`)
+sha256 `b0586f57f9c3bc51ae829b2a7e08816de682e422c92e54852664eb7a8a12b1ea`
+Gate: CLEARED TO FLASH, 2026-12-10 on the laptop runner (every step; the SHARC runner compares the output with v0.94's,
+sample for sample; a new step, heaptrap, proves the heap guard of every emulator step can fail). Source: commit
+`61cdfd2c` (branch `speed`).
+
+**What changes** (v0.94 underneath; nothing you can hear changes):
+- PERC's and the sample machines' loops count down in a register instead of memory, the output guard keeps its
+  constants in registers, and the Monomachine voice ranking does without a test and branch per sample. The DSP
+  program is about 3 KB smaller. Re-derived from kittito's fork's speed-up notes; every sound is bit-identical to v0.94.
+- The ColdFire's symbol check now also catches a stock routine declared as returning a pointer.
+
+**Tests**
+1. A busy pattern you know (PERC, Monomachine and sample tracks, the reverb): sounds exactly as on v0.94; with FUNC
+   held on a PERC or Monomachine page the load reads the same or a little lower.
+2. FM Tone, FM Drum, WaveTone, Swarmer and a MIDI track as before; SAVE PROJECT, power off and on, reload.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.94. Under investigation: PERC and Monomachine voices glitching beside a busy PERC hat
+  pattern and/or a busy ONESHOT, with distortion that stays until a reboot (reported on v0.94, Q-D-17).
+
+## v0.94 — FADEIN (a PERC voice left out comes back without a click)
+
+`DN2mod_v0.94_FADEIN_OS1.11.syx` (on `builds` under `v0.94-FADEIN/`)
+sha256 `32fa19c59cc47cbb196592433530980be3b524d264b5fb243407a4d5aa10a968`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; the SHARC runner's guard step gains the fade-in
+check: blocks 4 and 6 of the ALT case are the model's block faded in, exactly, block 2 untouched; its control, v0.93's
+DSP code, fails it). Source: commit `0a91cbfe` (branch `v094`).
+
+**What changes** (v0.93 underneath):
+- Since v0.91 a PERC voice the frame guard leaves out for a block fades out instead of cutting. Now, when it plays
+  again on its next block and no note was struck there, its first block **fades in** (sample j x (j + 1) / 32),
+  so it comes back from silence without a step. A note struck on that block keeps its attack as it is.
+
+**Tests**
+1. A busy pattern (several PERC tracks, FM tracks, the reverb): fewer clicks on PERC voices when the CPU is high,
+   and no new ones.
+2. A single PERC track alone: as on v0.93.
+3. The regression check above.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.93.
+
+## v0.93 — ROOM (room for new features, two more safety checks)
+
+`DN2mod_v0.93_ROOM_OS1.11.syx` (on `builds` under `v0.93-ROOM/`)
+sha256 `26ba82906a48dced2b0d99cfdced1f8d7b5f2a1390b7f24155804186b2d43b34`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; slides gains a power-on-garbage check with its
+control; every emulator step now traps a bad free; the UI fuzz maps the pool's mirror RAM whole, as the other
+emulator steps do). Source: commit `96f49454` (branch `heaptrap`).
+
+**What changes** (v0.92 underneath; nothing you can hear changes):
+- **Room for new features.** The page code was down to its last 1,440 bytes. The parameter slides' working
+  memory (11.5 KB) moved to spare RAM, so 13,056 bytes are free for what comes next.
+- **Two more safety checks in every gate run**, against the kind of crash the USB MULTI test build hit at power-on:
+  every emulator step stops on a bad free of memory, and no routine the mod calls is treated as returning a
+  pointer where it returns a number.
+
+**Tests**
+1. The regression check above (it covers everything this version touches).
+2. Parameter slides: a slide trig on an FM Tone track and on a sample track glides as on v0.92, also right after
+   power-on, before anything else is played.
+3. Power off and on a few times: every boot is clean and the first slides after it behave.
+
+**Not proven by the gate**
+- Everything on hardware, as always.
+
+**Known issues**
+- Everything listed for v0.92.
+
+## v0.92 — POOL (POOL FULL in a new project, fixed)
+
+`DN2mod_v0.92_POOL_OS1.11.syx` (on `builds` under `v0.92-POOL/`)
+sha256 `c7934bcb5d8eec2a96edc30ea4d68693af6eacae9205e3d7135733649794e189`
+Gate: CLEARED TO FLASH, 2026-12-09 on the laptop runner (every step; pools gains 14a, another project's library
+samples over the whole pool give room only when the library holds their copy, with three controls; 14b, a project's
+sample whose room was taken comes back from the library at a new address, byte for byte, and plays; 14c, one bad
+read of a slot is read again, not marked, not moved). Source: commit `7faf9e1b` (branch `pool-room`).
+
+**Fix** (v0.91 underneath; everything else as v0.91):
+- **POOL FULL from LOAD TO PROJECT in a new, empty project.** The sample pool (the memory your projects' samples
+  play from) is shared by all projects, and every project that ever loaded samples kept its share of it for good,
+  deleted projects too. After enough projects, nothing was left for anyone. Now, **only when the pool is
+  otherwise full**, a load may use room held by another project's samples, and only samples the +Drive library
+  still holds a copy of. Recordings, samples with no library copy, and slice tables keep their room.
+- **Nothing is lost.** When you open that other project again, each sample whose room was used is found changed,
+  and it **comes back from the +Drive library** by itself: the title bar says **SAMPLES COMING BACK** while it
+  does. Until it is back the slot is silent, never another project's sound.
+- Every slot is **read twice** before it counts as changed, so one bad read never moves a sample.
+
+**Tests**
+1. The tester's case: in a new project, LOAD TO PROJECT a few samples from the +Drive library: they load (no
+   POOL FULL), unless this project alone has filled the pool.
+2. Open an older project whose samples you have not touched: everything plays as before.
+3. Fill the pool from one project, then open an older project that used library samples: SAMPLES COMING BACK
+   shows, and its samples play again after a moment.
+4. A sample deleted from the +Drive library since: its slot shows as not loaded; the other slots play.
+5. Recordings (the RECORDER's takes) are never given away: they play as before in their own project.
+6. Power off and on in the middle of SAMPLES COMING BACK: the project loads, and the rest come back.
+
+**Not proven by the gate**
+- Everything on hardware: the pool's give-back and the samples' return are proven in the emulators.
+
+**Known issues**
+- A sample that is no longer in the +Drive library cannot come back once its room was used. Keep the samples
+  your projects use in the library.
+- Everything listed for v0.91.
+
+## v0.91 — PLATE (a plate reverb, and fewer voices left out)
+
+`DN2mod_v0.91_PLATE_OS1.11.syx` (on `builds` under `v0.91-PLATE/`)
+sha256 `0b29d001233699e022e1fe7dd6bf789ac1938158aa37446be0f3769e170d8437`
+Gate: CLEARED TO FLASH, 2026-12-08 on the laptop runner (every step, incl. the SHARC runner's new plate step: the
+plate bit-exact to its model every block, silence in gives silence out, a negative control, its cost beside the
+stock core's; and the guard's fade and third-strike cases). Source: commit `b8931fdd` (branch `perc-fade`).
+
+**New** (v0.90 underneath; everything else as v0.90):
+- **A plate reverb.** The master reverb's core is now Dattorro's plate, in stereo. The REVERB page, the sends,
+  the input filters, MIX VOL and the routing are stock's. PRE is the pre-delay (0 to 0.3 s); DEC the decay, from
+  a short room to a long plate (DEC 64 about 4 s, 96 about 12 s, 127 about 32 s); FREQ and GAIN a high shelf in
+  the tank (FREQ its corner, GAIN how much of the highs stays). **Every saved project's reverb sounds
+  different**: the stock reverb is gone. It costs the DSP about a third less than the stock core did.
+- **Fewer sample voices left out.** The DSP guard reserved far more time for each sample voice than it
+  needs (its last cost x 1.5, never under 60,000 cycles); it now reserves its last cost x 1.25 while it rings, and
+  x 1.5 (at least 30,000) only on the block it is struck, so busy projects keep more voices.
+- **A PERC voice left out fades** (PERC is the Machinedrum; the Monomachine machines run the same way). When the
+  DSP has no time for a PERC voice in a block, the voice now ramps down from where it was instead of stopping
+  dead, and it is only stolen (rested until its next note) at its third miss in a note, not its second. A miss
+  is forgiven after 64 blocks (43 ms) in a row without one.
+
+**Tests**
+1. A project with reverb sends: the reverb is a plate. Turn DEC from low to high: a short room up to a long tail.
+2. PRE adds a gap before the tail; FREQ and GAIN darken or brighten the tail.
+3. Turn the reverb send off mid-tail and back: no click, no stuck tail.
+4. Power-on: the first notes play with no reverb burst or noise.
+5. A busy project (sample tracks playing chords, PERC tracks, Monomachine): fewer dropped notes than on v0.90; a
+   PERC hit that is cut short fades out rather than clicking.
+6. A long PERC note (a long decay) on a busy project keeps sounding through a short busy moment.
+
+**Not proven by the gate**
+- Everything on hardware: the plate's sound and cost, and the guard's reserve, are proven in the emulators.
+
+**Known issues**
+- POOL FULL from LOAD TO PROJECT in a new project: fixed in v0.92.
+- Everything listed for v0.90.
+
+## v0.90 — SLICES (the slice keys in order, and v0.89 IDLE)
+
+`DN2mod_v0.90_SLICES_OS1.11.syx` (on `builds` under `v0.90-SLICES/`)
+sha256 `716dbaa7d9de214606c0d2692480a8057c7b3d5c6c87a07b54f511e88a8c1370`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step, incl. the new slices-fold: the KeyboardView's
+notes called in the emulator for GRID 4 to 64 and SLICE 5, 7 and 40 slices across octaves, and seven controls
+against stock's own notes, byte for byte). Source: commit `babbac68` (branch `slices-fold`).
+
+**New** (v0.88 underneath; everything else as v0.88):
+- **The slice keys in order.** On a SLICE track with slices, or a GRID track, with SLCE at NOTE, and KEYBOARD set
+  to **MODE FOLDED, SCALE CHROMATIC, ROOT C**: [TRIG] 1 to 16 play slices 1 to 16. Each KEYBOARD octave above
+  the middle one plays the next 16 (octave +1: slices 17 to 32, and so on). Keys past the last slice are silent.
+  In every other KEYBOARD setting, and on every other track, the keys play exactly the notes they did before.
+- **v0.89 IDLE** (never released on its own): the DSP's fixed cost each block, with nothing playing, is down
+  from 14,534 to 11,413 instructions (the TDM link and the recorder's input loop made leaner), which leaves more
+  room for voices. The slice editor's D now names its mode: PREVIEW ONCE or LOOPS.
+
+**Tests**
+1. A GRID track (GRID 16), SLCE at NOTE, KEYBOARD folded, chromatic, root C: [TRIG] 1 to 16 play slices 1 to 16
+   in order.
+2. GRID 64: octave up one, [TRIG] 1 plays slice 17; up three, [TRIG] 16 plays slice 64.
+3. A SLICE track with 7 slices: keys 1 to 7 play them; keys 8 to 16 are silent.
+4. Change SCALE, ROOT or MODE, or set SLCE to a slice: the keys play as they did on v0.88.
+5. The slice editor: D shows PREVIEW ONCE or LOOPS.
+6. A busy project (PERC, Monomachine, sample tracks, chords) plays as on v0.88, or with fewer dropped voices.
+
+**Not proven by the gate**
+- Everything on hardware: the key rule and the idle overhead are proven in the emulators.
+
+**Known issues**
+- There is no readout of which slices a page holds yet.
+- The trig LEDs show the stock keyboard's layout, not the slices.
+- Keys while KEYBOARD's octave is below the middle are silent under this rule.
+- POOL FULL from LOAD TO PROJECT in a new project (a tester's report): the shared sample pool's room is held by
+  other projects' samples, deleted projects' too. Load into the project's slots directly until the fix.
+- Everything listed for v0.88.
+
+## v0.88 — RECFIX (the recorder's space belongs to the open project)
+
+`DN2mod_v0.88_RECFIX_OS1.11.syx` (on `builds` under `v0.88-RECFIX/`)
+sha256 `33bab081d8c3476dcabf01efbfa65e02ca1bb914aed6960dd95ac81a610c877a`
+Gate: CLEARED TO FLASH, 2026-12-07 on the laptop runner (every step; pools gains fact 13: another project's
+take over the whole recordings' area holds none of the room in this one). Source: commit `1f98feea` (branch
+`recfix`).
+
+**Fix** (v0.87 underneath; everything else as v0.87):
+- **The RECORDER said NO ROOM / UNLOAD ONE in an empty, new project**, and nothing could be recorded. The
+  recordings' space (about 31 MB, five and a half minutes) was shared by every project, and the takes of
+  older, deleted or cleared projects still held their part of it. After enough projects with takes, no gap
+  was left. Now **the space is the open project's alone**: a new project always starts with all of it free.
+- A project you load again finds its own takes as it left them, as long as no other project has recorded
+  over them since. A take that was recorded over is held **silent** (it shows as not loaded), never played
+  as another project's audio. A load deletes nothing.
+- **NO ROOM now says what holds the space** on its second line: FLEX BUFS (the FLEX buffers' room) or
+  UNLOAD ONE.
+- **NO FREE SLOT** shows only when no slot is actually free now (before, it could show from the page's
+  first choice).
+
+**Tests**
+1. Make a new, empty project: open the RECORDER and record. It records (no NO ROOM).
+2. Record a few takes in project A, switch to project B, record there, then back to A: A's takes play,
+   unless B's recordings filled the space they used, in which case they stay silent (not loaded), never
+   B's audio.
+3. With FLEX buffers reserving room, fill the recorder until NO ROOM: its second line says FLEX BUFS.
+4. With every slot full, NO FREE SLOT; delete one, and the recorder records again.
+5. Everything you use from v0.87 works as before.
+
+**Not proven by the gate**
+- Everything on hardware; the space rules are proven in the emulator (pools, recorder steps).
+
+**Known issues**
+- A take another project recorded over stays silent: it is not yet copied back from its +DRIVE > RECORDED
+  copy (that comes next).
+- Everything listed for v0.87.
 
 ## v0.87 — FLEXFIX (FLEX recorder trigs: restarts that work, takes that are never refused for nothing)
 

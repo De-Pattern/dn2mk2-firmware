@@ -109,6 +109,9 @@ like a release (`CLEARED TO FLASH` on that file). Versioned `X.Y-tN` (e.g. `0.54
 for the feature. Published to the `builds` branch under `test/vX.Y-tN-NAME/` and to the
 patcher with `web_bundle.py ... --test` (listed under TEST, never the latest, with a warning),
 with a section in the branch's own `FIRMWARE.md`. Its tests and known issues go to the owner with
-the build. It is announced only when the owner asks (2026-11-14, v0.54-t1): then
-`releases/vX.Y-tN.md` on `main`, titled `# vX.Y-tN · NAME (TEST build)`, saying it is a test build;
-the workflow makes it a pre-release, never the latest.
+the build. **Every cleared test build is announced, in the same session as its publishing** (owner,
+2026-12-07, after v0.84-t8 waited for him to ask: "we need them tested, so lets make sure we post
+announcements for those as well"; this replaces 2026-11-14's "only when the owner asks"):
+`releases/vX.Y-tN.md` on `main`, titled `# vX.Y-tN · NAME (TEST build)`, saying it is a test build,
+what it is built on and which release to go back to, with numbered tests and known issues; the
+workflow makes it a pre-release, never the latest.

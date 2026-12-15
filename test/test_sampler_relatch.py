@@ -42,3 +42,29 @@ def test_a_change_long_after_the_note_is_not_a_note():
     # SLCE turned 16 ms and more after the note: the note goes on with its slice (as before)
     base, turned = _run(None), _run(6 + 24 + 2)
     assert base == turned
+
+
+def _lfo(stop: int | None, blocks: int = 80):
+    """a note at block 6, then SLCE moved a step every block (an LFO on SLICE SELECT), held from STOP on"""
+    beat = len(SL.test_samples()[3])
+    sl = [(), (), (), [(beat * k // 16, beat * (k + 1) // 16, beat * k // 16) for k in range(16)]]
+    h = SL.Harness(0, slices=sl)
+    h.defaults()
+    h.set(SM.SAMP_REC, 4)
+    h.set(SM.SLICE_REC, 2 * 3)
+    out = []
+    for b in range(blocks):
+        if b > 6 and (stop is None or b < stop):
+            h.set(SM.SLICE_REC, 2 * (3 + (b % 8)))
+        out.append(h.block(T, trig=b in (0, 6)))
+    return out
+
+
+def test_a_modulated_slce_does_not_retrigger_past_the_window():
+    # Q-D-23 (v0.96): an LFO on SLICE SELECT moved SLCE every block; each move inside the
+    # re-latch window took the note again and restarted the window, so the note restarted
+    # for as long as the LFO ran. The window is the note's first RELATCH_BLOCKS blocks only.
+    from dnfw.sampler import program as SP
+    stop = 6 + SP.RELATCH_BLOCKS + 1
+    moving, held = _lfo(None), _lfo(stop)
+    assert moving[stop + 1:] == held[stop + 1:]

@@ -1,0 +1,17 @@
+{
+  "source": "csrc/waverider/sharc/page_slip.asm",
+  "source_sha256": "7f5a51a13da792cedf806095aea93d5c88695e7edf19b7d822423c6520fa997d",
+  "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
+  "section": "seg_pmco",
+  "load_sw": "0x16f6c0",
+  "object_parcels_be": "100800268a38023e00320088110800268a381008002de034c5881108002de034063e001c9fe7",
+  "instruction_offsets": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    26,
+    32
+  ]
+}

@@ -1,0 +1,61 @@
+# Live recording's step clear in one call (v0.96)
+
+From Ericxgao's pull request #6 (item 1, "record_clear"), ported to this tree's code and
+gated with its own step. Source: `csrc/sampler/recclear.S`; hook site and guards:
+`src/dnfw/waverider/coldfire.py` (`RC_SITE`, `RC_CALLERS`, `RC_BODY`).
+
+## What stock does
+
+Live recording clears a step through stock's group clear `0x40054850(obj, step, flag)`. It
+calls the flag setter `0x40054690(obj, step, mask, value)` five times: `(1, flag)`, then
+`(0x800, 0)`, `(0x1000, 0)`, `(0x2000, 0)` and `(0x4000, 0)`. Every setter call closes the
+model's edit and notifies its views. While the step's bit 0 is clear it also runs the step's
+cleanup: `0x4004fad6` (the note pool), `0x4004fcac` and `0x4004f986`. `0x4004fcac` clears bits
+11 to 15 itself, along with the step's locks.
+
+## What changes
+
+- **Held-step maintenance** (the caller returning to `0x4005588a`, flag 0). Stock's call 1
+  clears bit 0 and runs the cleanup, which already clears bits 11 to 14. Calls 2 to 5 then
+  repeat that cleanup on a word with nothing left to clear. The hook makes one call with the
+  union `0x7801`.
+- **A recorded note's step** (the caller returning to `0x4004523a`, flag 1). Call 1 sets bit 0,
+  initialising the note through `0x400544d8` if the bit was clear. With bit 0 set, the four
+  clears run no cleanup, so the hook makes `(1, 1)`, then `(0x7800, 0)`.
+- **Everything else** runs stock's own body: every other caller (live recording's other clear,
+  from `0x4006c044`, among them) and any other flag from these two.
+
+The build refuses to apply unless the site, both callers, the body after the site and the
+setter's entry are stock 1.11's, byte for byte.
+
+## What it saves
+
+In the emulator, a live recording of REC + PLAY with KEYBOARD on, 7 trig keys held together
+four times, made 28 step clears. Fourteen came from held-step maintenance and were batched;
+the setter ran 84 times instead of 140. Every call saved four rounds of cleanup and four view
+notifications. The PR's hardware trial (on an older image) saw the panel queue's waits fall
+from 131–254 ms to about 4 ms with all its items together. The time from a key to its sound
+was not measured.
+
+## The gate step `recclear`
+
+`scripts/emu_recclear.py` records the same live take twice from the same snapshot, with the
+audio interrupt firing at its rate: once on the build, and once on the build with the hook's
+8 bytes put back to stock. It checks three facts:
+
+1. Calls were batched, and the others were handed to stock.
+2. The step clear ran as often as on stock, and the setter ran fewer times.
+3. Every mapped byte of the patterns (`0x41000000..0x42000000`) and of the kit
+   (`0x80000000..0x80100000`) is identical, and neither run faulted.
+
+What may differ is not compared: stacks, the message queue's counters, the views' heap objects,
+tick times and our counters. All of these follow from fewer notifications.
+
+The step's `--break` run is the negative control. It pokes `0x7800` for `0x7801` into the
+batch, so bit 0 (the step's trig) is never cleared, and fact 3 must fail.
+
+## Not covered
+
+A recorded note's step (caller `0x4004523a`) was not reached by the emulator's live recording;
+it is checked by reading the stock code above, not by a run. Key-to-sound latency on a unit is
+not measured.

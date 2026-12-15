@@ -183,7 +183,13 @@ def run(cx):
     arrive()
     a8 = cell(T, S)                            # the target gone: put back
     sound_after = m.read(struct.unpack(">I", m.read(VOICE_SOUND, 4))[0], 256) if sound_ok else b""
-    facts["2 the offset: +depth x value / 127 on what was there, no piling up, two macros add, "
+    OFF = "pf_off" in syms and i32("pf_off") == 1    # v1.02: PERFORM switched off (perf.c PF_ON 0)
+    if OFF:
+        facts["2off PERFORM off: no macro offset ever reaches the cell (every step as stock left it), the sound untouched"] = (
+            sound_ok and a1 == 0x2300 and a2 == 0x2300 and a3 == 0x1000 and a4 == 0x1000 and a5 == 0x1000
+            and a6 == 0x1000 and a7 == 0x7000 and a8 == 0x7000 and sound_before == sound_after)
+    else:
+     facts["2 the offset: +depth x value / 127 on what was there, no piling up, two macros add, "
           "bipolar / 64, PERF MUTE and 0 put it back, clamped, the sound untouched"] = (
         sound_ok and a1 == 0x2300 + 30 * 256 and a2 == a1 and a3 == 0x1000 + 30 * 256
         and a4 == 0x1000 + (30 - 10) * 256 and a5 == 0x1000 and a6 == 0x1000 and a7 == 0x7FFF
@@ -191,7 +197,8 @@ def run(cx):
     offsets = [hex(x) for x in (a1, a2, a3, a4, a5, a6, a7, a8)]
     steps = [y - x for x, y in zip([0x2300] + glide, glide)]
     near = next((k for k, x in enumerate(glide) if 0x2300 + 30 * 256 - x < 256), None)
-    facts["2b the glide (v0.76, D4's zipper): the first frame moves an eighth of the way, every frame "
+    if not OFF:
+     facts["2b the glide (v0.76, D4's zipper): the first frame moves an eighth of the way, every frame "
           "after moves on and never back, no frame more than an eighth of the range, within a step of "
           "the target in at most 60 frames, then exactly on it"] = (
         0x2300 < glide[0] < 0x2300 + 30 * 256 and all(d >= 0 for d in steps)
@@ -223,7 +230,11 @@ def run(cx):
     m.write(VOICE_TRACK, vt_saved)
     m.write(VOICE_SOUND, vs_saved)
     moved = 0x2000 + 30 * 256
-    facts["10 voices, not tracks: track 3's macro moves the voice playing track 3 (voice 6), not voice 3 "
+    if OFF:
+        facts["10off PERFORM off: no voice's cell moved, whichever track it plays"] = (
+            all(x == 0x2000 for x in r1 + r2 + r3))
+    else:
+     facts["10 voices, not tracks: track 3's macro moves the voice playing track 3 (voice 6), not voice 3 "
           "(track 8); voice 6 put back when it goes to another track, voice 4 moved when it takes "
           "track 3; the macro removed: every cell as it was"] = (
         r1[6] == moved and all(r1[v] == 0x2000 for v in range(16) if v != 6)

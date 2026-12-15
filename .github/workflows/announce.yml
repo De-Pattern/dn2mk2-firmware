@@ -1,0 +1,42 @@
+# A post to Discord's #announcements that is not a release (owner, 2026-12-15: a tester call "so it's seen more visibly").
+# A new announcements/*.md on main is posted once, as "De-Pattern", through the same webhook as releases
+# (secret DISCORD_WEBHOOK_URL). First line "# TITLE", then the post. No release, no tag. Mentions are never parsed.
+name: Announce
+
+on:
+  push:
+    branches: [main]
+    paths: ['announcements/*.md']
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Post each announcement this push added
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then BEFORE="${{ github.sha }}~1"; fi
+          FILES=$(git diff --name-only --diff-filter=A "$BEFORE" "${{ github.sha }}" -- 'announcements/*.md' | grep -v README || true)
+          for F in $FILES; do
+            if [ -z "$WEBHOOK" ]; then echo "::warning::DISCORD_WEBHOOK_URL is not set: $F not posted"; continue; fi
+            head -1 "$F" | sed 's/^# *//' > title.txt
+            tail -n +2 "$F" | sed '1{/^$/d}' > body.md
+            jq -n --rawfile t title.txt --rawfile b body.md '{
+              username: "De-Pattern",
+              allowed_mentions: {parse: []},
+              embeds: [{
+                title: ($t | rtrimstr("\n")),
+                description: ($b[0:4000] + (if ($b|length) > 4000 then "\n\n…the rest on GitHub" else "" end)),
+                color: 15105570,
+                footer: {text: "DN2 mk2 mod · unofficial, not made or supported by Elektron"}
+              }]
+            }' | curl -fsS -H "Content-Type: application/json" -d @- "$WEBHOOK"
+          done

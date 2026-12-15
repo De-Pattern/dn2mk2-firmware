@@ -185,8 +185,10 @@ TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py",
          "test/test_gate_cache_foreign.py",                 # v0.48: the cache's cross-worktree guard and its control
          "test/test_slides.py",
          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
-         "test/test_apopt.py", "test/test_banks.py",        # v0.65: the optimal packer; banks B..D on the DSP's model
-         "test/test_usbmulti.py"]                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
+         "test/test_apopt.py", "test/test_banks.py",         # v0.65: the optimal packer; banks B..D on the DSP's model
+         "test/test_usbmulti.py",                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
+         "test/test_dpro_cursor.py",                        # v0.98 (audit F15): a garbage DIGIPRO cursor rebuilds inside the bank
+         "test/test_zero_at_load.py"]                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
@@ -259,6 +261,9 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
        ("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)"),
+       ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
+       ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
+       ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
@@ -281,7 +286,8 @@ def sharc_ids() -> dict[str, list[str]]:
 
 def all_ids() -> list[tuple[str, str]]:
     return ([*FIRST] + [(i, n) for i, n in EMU]
-            + [(i, "SHARC runner: " + ",".join(p)) for i, p in sharc_ids().items()])
+            + [(i, "SHARC runner: " + ",".join(p)) for i, p in sharc_ids().items()]
+            + [("memmap", "DSP memory map: every SHARC part's record merged (December stability plan; docs/memmap.json)")])
 
 
 def resolve_only(spec: str) -> set[str]:
@@ -643,11 +649,15 @@ def main() -> int:
             # pointer hands back whatever a0 held (operator new: the heap's own state). None may be
             # declared so in csrc: return u32 and cast the value.
             ptr_ret = re.compile(r"\(\s*(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\)"
-                                 r"\s*\([^()]*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Z][A-Z0-9_]*)")
-            bad = [f"{f.relative_to(ROOT)}:{n}: {m.group(0)}"
+                                 r"\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*\)\s*\(?\s*(0x4[0-9A-Fa-f]{7}u?|[A-Za-z_]\w*)")
+            # (v0.95, RIFT v0.54's ac36c46e4: each file's text with its whitespace folded, so a cast split over lines
+            # is seen; a function pointer among the arguments; any address name; and no typedef of a pointer-returning
+            # function pointer, the cast's other spelling)
+            ptr_tdef = re.compile(r"typedef\s+(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\(\s*\*\s*\w+\s*\)\s*\(")
+            bad = [f"{f.relative_to(ROOT)}: {m.group(0)[:120]}"
                    for f in sorted((ROOT / "csrc").rglob("*")) if f.suffix in (".c", ".h")
-                   for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1)
-                   for m in ptr_ret.finditer(line)]
+                   for text in (re.sub(r"\s+", " ", f.read_text(errors="replace")),)
+                   for m in (*ptr_ret.finditer(text), *ptr_tdef.finditer(text))]
             if bad:
                 gate("symbols: no stock routine declared as returning a pointer (it returns in d0)", False,
                      "; ".join(bad[:6]))
@@ -3395,7 +3405,40 @@ def main() -> int:
         # depth (+30); NO back to PERFORM, where A turned moves macro A; FUNC + YES twice: PERF MUTE on
         # and off; FUNC + A pushed: macro A back to 0; [MOD] + [FX] again: closed. Every screen drawn,
         # each its own
-        if "pf_poll" in lay:
+        if "pf_poll" in lay and "pf_off" in lay:
+            # v1.02 (the owner, 2026-12-13): PERFORM switched off (perf.c PF_ON 0). [FX] alone, [MOD] held + [FX],
+            # then A pushed and turned: nothing of ours ever comes up, PERFORM is never opened, pf_off reads 1
+            L = {n: lay[n] for n in ("pf_ui", "pf_opens", "pf_off")}
+            M = lambda n, k=4: f"mem:{L[n]:#x}:{k}"                       # noqa: E731
+            ps = ["wait:6", "tap:5", "wait:20", M("pf_ui"),
+                  "press:6", "wait:10", "tap:5", "wait:20", "release:6", "wait:10", M("pf_ui"), M("pf_opens"),
+                  "tap:41", "wait:20", "spin:0:20", "spin:5:2", "spin:6:2", "wait:10", M("pf_ui"), M("pf_off"), "png:off"]
+            pf_js = work / "perform.json"
+            pf_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", snap, "--steps", ",".join(ps), "--png-dir", work / "perform", "--json", pf_js]
+
+            def pf_body(tdir):
+                rc, out = run("PERFORM", pf_cmd, logs, env=EMU_ENV, trace=tdir)
+                if rc != 0 or not pf_js.exists():
+                    return False, out[-900:]
+                mem = json.loads(pf_js.read_text())["memory"]
+
+                def seq(addr):
+                    a_ = hex(addr)
+                    ks = sorted((k for k in mem if k == a_ or k.startswith(a_ + "@")),
+                                key=lambda k: int(k.split("@")[1]) if "@" in k else -1)
+                    return [struct.unpack(">i", bytes.fromhex(mem[k]))[0] for k in ks]
+                ui, opens, off = seq(L["pf_ui"]), seq(L["pf_opens"]), seq(L["pf_off"])
+                facts = {"pf_off reads 1": off == [1],
+                         "nothing of ours up after [FX], [MOD] + [FX], A pushed and turned": ui == [0, 0, 0],
+                         "PERFORM never opened": opens == [0]}
+                good = all(facts.values())
+                return good, ("PERFORM is off: [MOD] + [FX] opens nothing of ours, the knobs reach nothing of ours"
+                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" ui={ui} opens={opens} off={off}")
+            later("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
+                  "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
+                  [pf_cmd, sorted(EMU_ENV.items())], pf_body)
+        elif "pf_poll" in lay:
             L = {n: lay[n] for n in ("pf", "pf_ui", "pf_sel", "pf_mute", "pf_opens")}
             M = lambda n, k=4: f"mem:{L[n]:#x}:{k}"                       # noqa: E731
             ps = ["wait:6", "tap:5", "wait:20", M("pf_ui"), "png:fx_alone",
@@ -3468,6 +3511,13 @@ def main() -> int:
                 r = json.loads(res.read_text())
                 facts = r.get("facts", {})
                 good = bool(r.get("ok")) and len(facts) >= 10 and all(facts.values())
+                if "pf_off" in lay:                    # v1.02: PERFORM off (emu_perform.py's own facts say so)
+                    good = good and any(k.startswith("2off") for k in facts)
+                if "pf_off" in lay and good:
+                    return good, ("PERFORM off: no macro offset reaches a cell or a voice; each project's macros still "
+                                  "written after two seconds into their own sectors, read on LOAD and at power-on, reset "
+                                  "by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every write "
+                                  "in its region")
                 return good, ("the macros' offsets land on the mirror exactly and come off again; each project's "
                               "macros written after two seconds into their own sectors, read on LOAD and at power-on, "
                               "reset by NEW, a corrupted copy falls back, nothing written under ERASE's lock, every "
@@ -3732,6 +3782,87 @@ def main() -> int:
             later("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)",
                   "stereo: a stereo note is its L and R halves, on both processors (coupled)",
                   [*sr_cmds, sr_cmp, sorted(EMU_ENV.items())], sr_body)
+        # v0.95 (RIFT v0.54's 91a0a7ed0): HEAPTRAP's negative control: stock's free called on the allocator's own
+        # state on the build must fail its process (exit 98), so every other emulator step's HEAPTRAP can fail
+        hp_cmd = [a.venv, "-u", "scripts/emu_heaptrap_control.py", "--build", bdir, "--snapshot", snap]
+
+        def hp_body(tdir):
+            rc, out = run("heaptrap control", hp_cmd, logs, env=EMU_ENV, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0 or not last.startswith("PASS"):
+                return False, out[-600:]
+            return True, ("stock's free called on the allocator's own state: the guard fails that process (exit 98), "
+                          "so every other emulator step's HEAPTRAP can fail")
+        later("heaptrap", "HEAPTRAP: its negative control (ColdFire)", "HEAPTRAP: its negative control (ColdFire)",
+              [hp_cmd, sorted(EMU_ENV.items())], hp_body)
+
+        # v0.96 (Ericxgao, PR #6 item 1; csrc/sampler/recclear.S, docs/record-clear.md): live recording's
+        # step clear in one setter call. The same live take on the build and on it with the hook's 8 bytes
+        # put back to stock: patterns and kit identical byte for byte; and --break (a wrong mask) must FAIL
+        rc_cmd = [a.venv, "-u", "scripts/emu_recclear.py", "--build", bdir, "--snapshot", snap]
+
+        def rc_body(tdir):
+            rc, out = run("recclear", rc_cmd, logs, env=EMU_ENV, trace=tdir)
+            if rc != 0 or "each fact passed" not in out:
+                return False, out[-900:]
+            rcb, outb = run("recclear --break", rc_cmd + ["--break"], logs, env=EMU_ENV, trace=tdir)
+            if rcb == 0 or "FAIL  3 " not in outb:
+                return False, "the negative control (a wrong mask in the batch) did not fail fact 3: " + outb[-600:]
+            facts_ = [ln for ln in out.splitlines() if ln.startswith("PASS")]
+            return True, "; ".join(f.split(": ", 1)[1] for f in facts_) + "; a wrong mask fails it"
+        later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
+              "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
+              [rc_cmd, sorted(EMU_ENV.items())], rc_body)
+
+        # v0.96: Ericxgao's compiled checks (PR #6; v0.79's one-scan lock lookup, PERFORM's and tuning's
+        # idle paths): the real slide.c, perf.c and tune.c run in unicorn. They were never in the unit
+        # list (the gate's python has no unicorn, so they would only have skipped) and had not compiled
+        # since v0.93 moved the slides' state to the mirror. Run with the gate's python and the
+        # emulator's own unicorn package; every test must pass, none skip. Negative control: a copy of
+        # csrc whose pf_apply ignores a new publication (`if (nlive)`) must fail the publication test.
+        fp_py = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rs", "test/test_interrupt_fastpaths.py"]
+
+        def fp_body(tdir):
+            import shutil                       # noqa: PLC0415
+            uc_pkg = pathlib.Path(os.path.abspath(a.venv)).parent.parent / "lib/python3.12/site-packages/unicorn"   # the venv, not its python's target
+            if not uc_pkg.is_dir():
+                return False, f"the emulator's unicorn package is not at {uc_pkg}: unchecked is not passing"
+            fpdir = work / "fastpaths"
+            shutil.rmtree(fpdir, ignore_errors=True)
+            (fpdir / "path").mkdir(parents=True)
+            (fpdir / "path" / "unicorn").symlink_to(uc_pkg, target_is_directory=True)
+            env_ = {"PYTHONPATH": f"src{os.pathsep}{fpdir / 'path'}", "DN2_OS": "1.11"}
+            rc, out = run("fastpaths", fp_py, logs, env=env_, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0 or not re.fullmatch(r"\d+ passed in .*", last) or "skipped" in out:
+                return False, f"every test must pass and none skip: {out[-700:]}"
+            shutil.copytree(ROOT / "csrc", fpdir / "csrc")
+            perf_ = fpdir / "csrc/sampler/perf.c"
+            src_ = perf_.read_text()
+            if src_.count("#define PF_ON 0") == 1:
+                # v1.02: PERFORM off. The control lets pf_publish publish again while pf_off still says off, so
+                # an offset reaches the cell: the test's off check (no offset, an idle path) must fail
+                leak = "for (int m = 0; PF_ON && m < PF_N; m++)"
+                if src_.count(leak) != 1:
+                    return False, "the negative control's line is not in perf.c"
+                perf_.write_text(src_.replace(leak, "for (int m = 0; m < PF_N; m++)"))
+                rcb, outb = run("fastpaths --break", fp_py, logs, env={**env_, "FASTPATHS_CSRC": str(fpdir / "csrc")},
+                                trace=tdir)
+                if rcb == 0 or "test_perform_publication_retires_offsets" not in outb:
+                    return False, "the negative control (pf_publish publishing while PERFORM is off) did not fail: " + outb[-500:]
+                return True, (f"{last.split(' in ')[0]}, none skipped; PERFORM off: no offset applied, the idle path "
+                              f"idle; pf_publish publishing again fails it")
+            if src_.count("if (pf_gen != seen_gen || nlive)") != 1:
+                return False, "the negative control's line is not in perf.c"
+            perf_.write_text(src_.replace("if (pf_gen != seen_gen || nlive)", "if (nlive)"))
+            rcb, outb = run("fastpaths --break", fp_py, logs, env={**env_, "FASTPATHS_CSRC": str(fpdir / "csrc")},
+                            trace=tdir)
+            if rcb == 0 or "test_perform_publication_retires_offsets" not in outb:
+                return False, "the negative control (pf_apply ignoring a new publication) did not fail: " + outb[-500:]
+            return True, f"{last.split(' in ')[0]}, none skipped; pf_apply ignoring a new publication fails it"
+        later("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
+              "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)",
+              [fp_py, a.venv], fp_body)
 
         # v0.48 (impbox, the owner: "exact dt2"): STRT, LEN, LOOP's fine records (fmt.c
         # smp_fine), on the ColdFire emulator: swapped in on ONESHOT/STRETCH/REPITCH/BOUNCE,
@@ -3866,6 +3997,19 @@ def main() -> int:
                     ok, d = sharc_box[k] if k < len(sharc_box) else (False, "did not run: an earlier part failed")
                     gate(f"SHARC runner: {','.join(steps)}", ok, d)
                     ran.add("sharc:" + "+".join(steps))
+            # December stability plan (2026-12-11): the DSP's memory, from every part's record (scripts/sharc_memmap.py):
+            # no word of ours shared outside docs/memmap.json's reviewed shares, and no object touching memory outside
+            # its reviewed footprint (docs/memmap-footprint.json). After the parts: they made the records
+            if wanted("memmap") and sharc_box and all(ok for ok, _ in sharc_box):
+                have, missing = gate_sharc.memmap_files()
+                if missing:
+                    gate("DSP memory map", False, f"no record for the parts {missing}: run them again (out/memmap/)")
+                else:
+                    rc_m, out_m = run("memmap", [a.sharc_py or sys.executable, "scripts/sharc_memmap.py", "--merge",
+                                                 *map(str, have), "--out", work / "memmap.json"], logs)
+                    gate("DSP memory map", rc_m == 0, "every shared word reviewed, every object inside its footprint"
+                         if rc_m == 0 else out_m.strip()[-800:])
+                ran.add("memmap")
 
     except Stop as s:
         for proc in list(LIVE):                 # the SHARC runner, if it is still going

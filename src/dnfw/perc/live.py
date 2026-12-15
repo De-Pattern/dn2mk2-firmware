@@ -110,6 +110,7 @@ class Harness:
         t = self.t
         self.mem.put(P.NOTE_CELLS + 4 * t, bits(note))
         self.mem.put(P.TRIG_WORD, (1 << (16 + t)) if trig else 0)
+        self.mem.put(P.MNM_SCRATCH + P.TRIG_EFF_OFF, (1 << (16 + t)) if trig else 0)   # v1.02: as PERC's entry builds it
         self.mem.put(P.BUFFERS + 4 * t, BUF)
         for k in range(32):
             self.mem.put(BUF + 4 * k, bits(0.0))
