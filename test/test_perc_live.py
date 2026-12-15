@@ -367,6 +367,47 @@ def test_v034_the_output_guard_really_wipes_a_poisoned_voice(name, where):
     assert h.mem.get(G.BLOWN_COUNT) == 1, "no second wipe: the voice is clean"
 
 
+
+@pytest.mark.parametrize("name", ["PI-HH", "PI-RS"])
+def test_v106_a_runaway_in_the_pi_delay_lines_is_wiped(name):
+    """v1.06 (stability audit F6, the 2026-12-15 handoff M1): a large FINITE value in a P-I voice's
+    delay lines (the auditor's 1e6) never reached the output guard (the machine's own limiter
+    held the output near 1.4), so nothing wiped it until a machine change or a reboot. The guard
+    now looks at PI_SCAN words of the lines a block, a different stretch each block: within
+    2048 / PI_SCAN blocks the voice is wiped, and the next note is clean. A clean voice is never
+    wiped (every other test, and the loop below before the poke)."""
+    from dnfw.perc import guard as G
+    from dnfw.md import core as MDK
+    t = 2
+    h = PL.Harness(t)
+    k = PM.NAMES.index(name)
+    h.set_controls(k, PL.defaults(name))
+    for b in range(8):
+        h.mem.put(G.BLOCKS, b)
+        h.block(60.0, b == 0)
+    assert h.mem.get(G.BLOWN_COUNT) == 0
+    delay = h.L.md.delay + MDK.PI_DELAY_STRIDE * t
+    big = struct.unpack("<I", struct.pack("<f", 1e6))[0]
+    for j in range(MDK.PI_DELAY_WORDS):          # the lines run away (the auditor's F6 case)
+        h.mem.put(delay + 4 * j, big)
+    n = 0
+    for b in range(8, 8 + MDK.PI_DELAY_WORDS // PP.PI_SCAN + 1):
+        h.mem.put(G.BLOCKS, b)
+        h.block(60.0, False)
+        n += 1
+        if h.mem.get(G.BLOWN_COUNT):
+            break
+    assert h.mem.get(G.BLOWN_COUNT) == 1, "wiped within one sweep of the lines"
+    h.mem.put(G.BLOCKS, 200)
+    h.block(60.0, False)
+    assert all(h.mem.get(delay + 4 * j) == 0 for j in range(MDK.PI_DELAY_WORDS))
+    again = []
+    for b in range(6):
+        h.mem.put(G.BLOCKS, 201 + b)
+        again += h.block(60.0, b == 0)
+    assert _peak(again) > 0.01 and all(math.isfinite(v) for v in again)
+    assert h.mem.get(G.BLOWN_COUNT) == 1
+
 def _switch(seq, y, nb=24):
     h = PL.Harness(0)
     for name, ring, note in seq:
