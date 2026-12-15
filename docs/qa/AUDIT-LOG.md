@@ -338,7 +338,7 @@ scripts into it untracked.
   Runs over about 350 blocks need the first block's I7 passed to `unpack_call` (the runner's stack leak);
   `audit_runaway.py` does not do that yet.
 
-### Pass 10, 2026-12-14 22:47 to 2026-12-15 01:10 (scheduled task)
+### Pass 10, 2026-12-14 22:47 to 2026-12-15 01:05 (scheduled task)
 - Push access and the bench. Stock files from the project's files, `setup.sh` (0 problems). Worktrees (gone with the
   container): `/home/claude/dn2/smpg-wt` at `stab/smpguard` `fc8470ed`, `/home/claude/dn2/pirun-wt` at `stab/pirun` `15f143f9`.
 - Read: `main` to `12909417` (v1.03), `stab/q28` (v1.04, gating), `stab/smpguard` (v1.05), `stab/pirun` (v1.06's seed, the F6

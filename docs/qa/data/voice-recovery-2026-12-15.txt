@@ -17,6 +17,8 @@ SID 6581   abuse, seed 5            dB against the clean run, note by note: -0 +
 SID 6581   abuse, seed 6            dB against the clean run, note by note: +0 +0 -0 +0  right from the first
 SID 6581   abuse, seed 7            dB against the clean run, note by note: +0 +0 -0 +0  right from the first
 SID 6581   abuse, seed 8            dB against the clean run, note by note: -0 +0 -0 -0  right from the first
+DPRO-WAVE  abuse, seed 1            dB against the clean run, note by note: -0 +0 -0 +0  right from the first
+DPRO-WAVE  abuse, seed 2            dB against the clean run, note by note: -0 +0 -0 +0  right from the first
 VO-6       abuse, seed 1            dB against the clean run, note by note: -29 -14 -2 -0  right from note 3
 VO-6       abuse, seed 2            dB against the clean run, note by note: -29 -14 -2 -0  right from note 3
 VO-6       abuse, seed 3            dB against the clean run, note by note: -29 -14 -2 -0  right from note 3
