@@ -69,6 +69,7 @@ FLOOR = 60_000                   # what a voice is expected to cost at least
 # v1.06 (audit F27, F29): a block that brings another machine also resets the voice: about 35,500 cycles whatever
 # the machine (the audit, pass 10). Expected on such a block: its worst block x 1.25 + RESET_COST
 RESET_COST = 36_000
+PENDING = 0x40000000             # a key's flag: this machine change was left out (audit F29); keys are < 0x10000
 # v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
 # chords; with TONE in PERC's place it did not, the stock machines are not guarded): a sample voice
 # costs about 17,500 cycles a block by the cost model (docs/dsp-cost.md, v0.86 LEAN), but each one
@@ -458,7 +459,19 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                     p.iop(10, 10, "+", 13)     # x 1.25
                     p.iconst(13, RESET_COST)
                     p.iop(10, 10, "+", 13)
-                p.if_(12, "EQ", 13, same, other, kind="i")
+
+                def pending():
+                    # audit F29: a machine change left out before: KEYS[t] holds the key with PENDING set and
+                    # PEAKS[t] that expectation, eased by a quarter each block left out, so the voice starts
+                    # after a few blocks instead of never (with six samples ringing the full figure never fits)
+                    p.ldi(10, (peaks - keys) // 4, 5, "the change's expectation, eased")
+
+                def not_same():
+                    p.iconst(10, PENDING)
+                    p.iop(12, 12, "OR", 10)
+                    p.ldi(13, 0, 5)            # the stored key again (R13 was compared)
+                    p.if_(12, "EQ", 13, pending, lambda: (worst_of(p, key_word, 10, 5), other()), kind="i")   # I5: KEYS[t] no longer needed
+                p.if_(12, "EQ", 13, same, not_same, kind="i")
                 p.iconst(13, idle_floor)
                 p.iop(10, 10, "MAX", 13)
             struck_floor()
@@ -565,6 +578,25 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.iconst(10, keys)
         p.iop(9, 10, "+", 9)
         p.seti(4, 9)
+        # v1.06 (audit F29): a machine change left out: KEYS[t] keeps the new key with PENDING set, and PEAKS[t]
+        # the change's expectation (worst x 1.25 + RESET_COST), which the ease below brings down block by block.
+        # The run path still sees another machine (PENDING makes the key differ): its peak starts at the worst
+        # block and the reset block is not learned from
+        p.ldi(11, 0, 4)
+        p.ld(12, key_word)
+        p.iconst(13, PENDING)
+        p.iop(12, 12, "OR", 13)
+
+        def seed():
+            p.sti(0, 4, 12)
+            worst_of(p, key_word, 10, 5)
+            p.lsh(13, 10, -2)
+            p.iop(10, 10, "+", 13)
+            p.iconst(13, RESET_COST)
+            p.iop(10, 10, "+", 13)
+            p.sti((peaks - keys) // 4, 4, 10)
+        p.ld(13, key_word)
+        p.if_(11, "NE", 12, lambda: p.if_(11, "NE", 13, seed, kind="i"), kind="i")
         p.ldi(10, (peaks - keys) // 4, 4)
         p.lsh(9, 10, -2)
         p.iop(10, 10, "-", 9)
