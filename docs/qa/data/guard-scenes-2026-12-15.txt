@@ -601,3 +601,96 @@ res_heavy_quiet-samples_optD-wt:  total left out: 174; peak load 0.965; notes st
   b 19  load 0.691 entry  17664 limit 198965 for ours 114326 our end 133270 ( -65695) left out - samples out - cost [34857] peak [51830]
   b 20  load 0.690 entry  17664 limit 199058 for ours 114613 our end 132680 ( -66378) left out - samples out - cost [34891] peak [51780]
   b 21  load 0.690 entry  17664 limit 199151 for ours 114549 our end 132562 ( -66589) left out - samples out - cost [34771] peak [51730]
+
+-- work_v105-wt --
+== steady after=TRX-BD count=1 samples=0 (v105-wt)
+  b 11  load 0.585 entry  17663 limit 198220 for ours 198220 our end  34671 (-163549) left out - sam
+  b 14  load 0.585 entry  17663 limit 198500 for ours 198500 our end  34672 (-163828) left out - sam
+  b 16  load 0.585 entry  17663 limit 198686 for ours 198686 our end  34671 (-164015) left out - sam
+  track 1: ran 16, of 16, notes heard 2, notes 2, first run 8
+  blocks 24, worst past LIMIT (-162797, 3), peak load 0.678, sample voice-blocks left out 0
+== steady after=TRX-BD count=1 samples=0 link=1 (v105-wt)
+  b 11  load 0.585 entry  17663 limit 198220 for ours 198220 our end  34671 (-163549) left out - sam
+  b 14  load 0.607 entry  17663 limit 198500 for ours 198500 our end  49830 (-148670) left out - sam
+  b 16  load 0.607 entry  17663 limit 198686 for ours 198686 our end  49829 (-148857) left out - sam
+  track 1: ran 16, of 16, notes heard 2, notes 2, first run 8
+  blocks 24, worst past LIMIT (-147222, 15), peak load 0.678, sample voice-blocks left out 0
+== steady after=TRX-BD count=1 samples=0 rec=0 (v105-wt)
+  b 11  load 0.585 entry  17663 limit 198220 for ours 198220 our end  34671 (-163549) left out - sam
+  b 14  load 0.585 entry  17663 limit 198500 for ours 198500 our end  35245 (-163255) left out - sam
+  b 16  load 0.585 entry  17663 limit 198686 for ours 198686 our end  35244 (-163442) left out - sam
+  track 1: ran 16, of 16, notes heard 2, notes 2, first run 8
+  blocks 24, worst past LIMIT (-162694, 12), peak load 0.678, sample voice-blocks left out 0
+== steady after=TRX-BD count=1 samples=0 rec=1 (v105-wt)
+  b 11  load 0.585 entry  17663 limit 198220 for ours 198220 our end  34671 (-163549) left out - sam
+  b 14  load 0.586 entry  17663 limit 198500 for ours 198500 our end  35477 (-163023) left out - sam
+  b 16  load 0.586 entry  17663 limit 198686 for ours 198686 our end  35476 (-163210) left out - sam
+  track 1: ran 16, of 16, notes heard 2, notes 2, first run 8
+  blocks 24, worst past LIMIT (-162462, 12), peak load 0.678, sample voice-blocks left out 0
+== steady after=TRX-BD count=1 samples=0 verify=8000 (v105-wt)
+  b 11  load 0.585 entry  17663 limit 198220 for ours 198220 our end  34671 (-163549) left out - sam
+  b 14  load 0.629 entry  17663 limit 198500 for ours 198500 our end  64381 (-134119) left out - sam
+  b 16  load 0.629 entry  17663 limit 198686 for ours 198686 our end  64380 (-134306) left out - sam
+  track 1: ran 16, of 16, notes heard 2, notes 2, first run 8
+  blocks 24, worst past LIMIT (-133976, 18), peak load 0.678, sample voice-blocks left out 0
+
+-- lnk_v105-wt --
+== steady after=TRX-CH count=4 samples=6 link=1 (v105-wt)
+  track 1: ran 18, of 32, notes heard 1, notes 4, first run 8
+  track 2: ran 18, of 32, notes heard 0, notes 4, first run 8
+  track 3: ran 26, of 32, notes heard 4, notes 4, first run 11
+  track 4: ran 25, of 32, notes heard 3, notes 4, first run 8
+  blocks 40, worst past LIMIT (-12385, 21), peak load 0.861, sample voice-blocks left out 21
+== steady after=TRX-CH count=4 samples=4 link=1 (v105-wt)
+  track 1: ran 32, of 32, notes heard 4, notes 4, first run 8
+  track 2: ran 32, of 32, notes heard 4, notes 4, first run 8
+  track 3: ran 32, of 32, notes heard 4, notes 4, first run 8
+  track 4: ran 29, of 32, notes heard 3, notes 4, first run 8
+  blocks 40, worst past LIMIT (-13660, 12), peak load 0.854, sample voice-blocks left out 39
+== steady after=TRX-CH count=2 samples=6 link=1 (v105-wt)
+  track 1: ran 26, of 32, notes heard 4, notes 4, first run 8
+  track 2: ran 30, of 32, notes heard 4, notes 4, first run 8
+  blocks 40, worst past LIMIT (-18586, 21), peak load 0.804, sample voice-blocks left out 17
+
+-- lnk_optF-wt (the case of eight samples with packets and a verify: see the end of this file) --
+== steady after=TRX-CH count=4 samples=6 link=1 (optF-wt)
+  track 1: ran 7, of 32, notes heard 1, notes 4, first run 8
+  track 2: ran 7, of 32, notes heard 1, notes 4, first run 8
+  track 3: ran 27, of 32, notes heard 4, notes 4, first run 10
+  track 4: ran 27, of 32, notes heard 4, notes 4, first run 10
+  blocks 40, worst past LIMIT (-19580, 36), peak load 0.861, sample voice-blocks left out 0
+
+-- both_optF --
+== steady after=TRX-CH count=4 samples=6 link=1 verify=20000 (optF-wt)
+  track 1: ran 27, of 32, notes heard 3, notes 4, first run 8
+  track 2: ran 27, of 32, notes heard 3, notes 4, first run 8
+  track 3: ran 28, of 32, notes heard 4, notes 4, first run 10
+  track 4: ran 29, of 32, notes heard 4, notes 4, first run 10
+  blocks 40, worst past LIMIT (-4638, 17), peak load 0.861, sample voice-blocks left out 34
+
+-- both_optG --
+== steady after=TRX-CH count=4 samples=8 link=1 verify=20000 (optG-wt)
+  track 1: ran 4, of 32, notes heard 0, notes 4, first run 9
+  track 2: ran 5, of 32, notes heard 1, notes 4, first run 10
+  track 3: ran 5, of 32, notes heard 0, notes 4, first run 8
+  track 4: ran 19, of 32, notes heard 0, notes 4, first run 12
+  blocks 40, worst past LIMIT (-11746, 28), peak load 0.868, sample voice-blocks left out 0
+== steady after=TRX-CH count=4 samples=6 link=1 verify=20000 (optG-wt)
+  track 1: ran 7, of 32, notes heard 1, notes 4, first run 8
+  track 2: ran 7, of 32, notes heard 1, notes 4, first run 8
+  track 3: ran 27, of 32, notes heard 4, notes 4, first run 10
+  track 4: ran 27, of 32, notes heard 4, notes 4, first run 10
+  blocks 40, worst past LIMIT (-12143, 36), peak load 0.861, sample voice-blocks left out 0
+
+-- trial F, eight samples, packets and a verify together (the row above's second case), blocks 11 to 21 --
+  b 11  load 0.780 entry  17674 limit 198221 for ours  65308 our end 161951 ( -36270) left out [1, 2, 4] samples out - cost [13832, 18444, 23801, 5837] peak [13832, 18444, 23801, 5837]
+  b 12  load 0.804 entry  17674 limit 198315 for ours  65246 our end 177768 ( -20547) left out [1, 2, 3] samples out - cost [10374, 13833, 17851, 23888] peak [10374, 13833, 17851, 23888]
+  b 13  load 0.825 entry  17674 limit 198408 for ours  65177 our end 191997 (  -6411) left out [1, 2, 3] samples out [11] cost [7781, 10375, 13389, 23100] peak [7781, 10375, 13389, 23865]
+  b 14  load 0.822 entry  17674 limit 198501 for ours  70454 our end 190506 (  -7995) left out [1, 2, 3] samples out [11] cost [5836, 7782, 10042, 22998] peak [5836, 7782, 10042, 23842]
+  b 15  load 0.828 entry  17674 limit 198594 for ours  86426 our end 194145 (  -4449) left out [1] samples out [11] cost [4377, 684, 683, 23086] peak [4377, 7775, 10033, 23819]
+  b 16  load 0.826 entry  17674 limit 198687 for ours  86587 our end 193280 (  -5407) left out - samples out - cost [682, 684, 683, 23014] peak [4373, 7768, 10024, 23796]
+  b 17* load 0.779 entry  17802 limit 198780 for ours  86775 our end 189499 (  -9281) left out [3, 4] samples out [10, 11, 12] cost [23886, 23887, 513, 17261] peak [23886, 23887, 7518, 17847]
+  b 18  load 0.778 entry  18799 limit 198873 for ours  92215 our end 189845 (  -9028) left out [1, 2] samples out [10, 11, 12] cost [17915, 17916, 23889, 23890] peak [17915, 17916, 23889, 23890]
+  b 19  load 0.788 entry  17674 limit 198966 for ours 120447 our end 196135 (  -2831) left out [2] samples out [7, 10, 11, 12] cost [23099, 13437, 23014, 23035] peak [23099, 13437, 23866, 23867]
+  b 20  load 0.784 entry  17674 limit 199059 for ours 125910 our end 193724 (  -5335) left out [2] samples out [8, 9, 10, 11, 12] cost [22997, 10078, 23086, 23014] peak [23077, 10078, 23843, 23844]
+  b 21  load 0.786 entry  17674 limit 199152 for ours 120693 our end 195483 (  -3669) left out [2] samples out [7, 10, 11, 12] cost [23085, 7559, 23034, 23104] peak [23085, 7559, 23820, 23821]

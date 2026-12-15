@@ -1,0 +1,43 @@
+diff --git a/src/dnfw/perc/guard.py b/src/dnfw/perc/guard.py
+index 6c1adf8d..50e0324e 100644
+--- a/src/dnfw/perc/guard.py
++++ b/src/dnfw/perc/guard.py
+@@ -255,6 +255,11 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
+     p.ld(3, trig_word)
+     p.lsh(3, 3, -16)                           # R3: this block's note triggers, bit t
+     p.ld(8, STRUCK)                            # a new note: no strikes
++    # audit trial E (F33): a strike is forgiven, as PERC's are: all of them every 64 blocks (43 ms)
++    p.ld(9, BLOCKS)
++    p.iconst(10, FORGIVE - 1)
++    p.iop(9, 9, "AND", 10)
++    p.ifz(9, "EQ", lambda: p.iconst(8, 0))
+     p.iop(9, 8, "AND", 3)
+     p.e("R8 = R8 - R9;")
+     if p.run:
+diff --git a/src/dnfw/sampler/machines.py b/src/dnfw/sampler/machines.py
+index c3f66bf0..cc1e8ed3 100644
+--- a/src/dnfw/sampler/machines.py
++++ b/src/dnfw/sampler/machines.py
+@@ -381,7 +381,7 @@ LINK_WORDS = ("u", "v", "w", "sum", "bad", "good", "lseq", "nbad", "sbusy", "spo
+ # ColdFire keeps the latest of each window (link.c smp_gwin) for SysEx 37 GUARDW, read only.
+ GUARD_WIN_WORDS = 16
+ GUARD_WINS = 5
+-VERIFY_CHUNK = 1024                          # words a block VERIFY adds up
++VERIFY_CHUNK = 256                           # audit trial G (F34): 1024 until now
+ 
+ # v0.33: SLCE at NOTE picks slice (note - SLICE_NOTE_BASE) mod the slices: from C1 (MIDI 24),
+ # as the DT2's manual ("slices play from C1 and upwards, wrapping around after the last
+diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
+index 6178914a..eb603a29 100644
+--- a/src/dnfw/sampler/program.py
++++ b/src/dnfw/sampler/program.py
+@@ -3442,7 +3442,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
+         p.iconst(0, 0)
+         vs(p, "on", 0)
+     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
+-             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
++             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
++             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
+     p.jump("", nxt)
+     if any(ty not in ours for ty in SM.TYPES):
+         p.place(mute)

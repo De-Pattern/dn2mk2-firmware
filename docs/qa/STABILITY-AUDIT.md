@@ -1724,8 +1724,8 @@ record is known; they stay inside the eighth of a frame `LIMIT` keeps free. The 
 The runner's `guard` and `reserve` steps pass on B and on F. `lockout`'s own check passes on B too, but **its control no longer fails**: it
 works by setting the whole table to `FLOOR`, and with B the table is only a first guess. It would need another control, v1.06's `same()` for one.
 
-**For the gate**: `lockout` should also run with a machine whose figure is heavy (VO-6 or TRX-CY at four samples, DPRO-DENS at
-its defaults at six).
+**For the gate**: `lockout` should also run with a machine whose figure is heavy (VO-6 or TRX-CY, or DPRO-DENS at its
+defaults, one track at six samples).
 
 ### F32. A machine change is charged to the wrong block: ringing voices are cut when TYPE changes, and the new machine's first note loses the block after its attack, or everything after it (changes how notes play; v1.05 and v1.06). Measured
 
@@ -1816,7 +1816,8 @@ eight samples); it is this one block that bites.
 With a loop of 75 blocks (50 ms, nearer a real one; 170 blocks run): v1.07 leaves out four of eight at the first wrap, two at the
 second, and those two stop for good.
 
-**Suggested fix, trial F** (64 bytes; `docs/qa/data/guard-trial-F-sample-strikes.patch`, made on v1.07):
+**Suggested fix, trial F** (64 bytes, made on v1.07; it is the first two files of `docs/qa/data/guard-trial-G-sample-strikes-and-verify.patch`,
+which adds F34's constant):
 
 - Forgive the strikes: `STRUCK` = 0 every 64 blocks in `perc_limit`.
 - Pass `trig` and `idle_floor` for the samples, so a ringing voice is expected at its own cost x 1.5, at least 12,000.
@@ -1825,7 +1826,7 @@ second, and those two stop for good.
 |---|---|---|
 | eight loops of 75 blocks, two wraps: ended for good | 2 | **0** (three, then one, lose a single block) |
 | eight loops of 18 blocks, two wraps | 3 | 2 (the wraps fall inside one window of 64 blocks, as no real loop's would) |
-| F34's scene, eight samples, then six | 1 and 4 ended | **0 and 0** |
+| F34's verify, eight samples, then six | 1 and 4 ended | **0 and 0** (but see F34: not with a packet on the same blocks) |
 | our end past `LIMIT`, the worst of all these runs | never | 4,256 (the eighth of a frame after it is 83,333) |
 
 A voice still loses one block at some wraps, at the loop's first beat, and the block **after** a common wrap leaves out all four PERC
@@ -1860,18 +1861,30 @@ a sample loaded, and the +Drive browser's preview too (`link.c`, `K_FRAMES` and 
 (Read from the reserve, about 21,000 cycles a voice on v1.05. One of the eight is gone before the verify: F33.)
 
 - **Why.** `wr_smp` runs `verify_step`, the recorder and the link **between** PERC and the sample voices. A verify block adds up 1,024 words,
-  which takes 38,700 cycles here, 5.8 % of a frame. PERC has by then used its share up to `LIMIT_PERC`, and the reserve knows
+  which takes 29,700 cycles here, 4.5 % of a frame. PERC has by then used its share up to `LIMIT_PERC`, and the reserve knows
   nothing of the verify, so the samples at the end of the order do not fit. It lasts 16 blocks for each 64 KB, so the
   second strike comes at once and `stop()` ends the voice. The next ones follow block by block.
-- The load stays under 0.81. Nothing overruns; it is only the order of the work and the strike rule.
+- **The packets before the verify do it too, more slowly.** A packet of pool words costs 15,000 to 16,700 cycles on the block it comes in
+  (256 units unpacked and checked one by one), and a load sends one a block, about 132 for each 64 KB. With packets alone from
+  block 12, 28 blocks of them, v1.05 ends one of six samples and two of four beside four TRX-CH, and one of six beside two. Trial F: none.
+- The recorder adds under 1,000 cycles on the blocks after it is started (measured with no sound going in).
+- The load stays under 0.82. Nothing overruns; it is only the order of the work and the strike rule.
 - **What a player meets**: long or looped ONESHOT, GRID or SLICE voices cut out when a sample is loaded or previewed during
   playback, and come back at their next note. I have not matched a report to it. It may be part of what Q-D-28's reporters
   met around previews, not the whole: it ends voices, it does not damage the sound.
-- **Suggested fix.** Trial F alone is enough in these scenes. Two more things are worth doing:
-  - `VERIFY_CHUNK` 1,024 to 256: a quarter of the cost a block, 43 ms a 64 KB chunk. The ColdFire waits a second for it. Tried
-    on top of F (trial G): our end falls from 4,600 to 26,900 cycles under `LIMIT`.
-  - `verify_step`'s inner loop keeps its place and both sums in memory, about 38 cycles a word. In registers I make it about 15 (an estimate).
-- A gate scene: `steady after=TRX-CH samples=6 verify=20000`, the reserve the same before and after.
+- **Suggested fix: trial G**, which is F33's trial F and one constant, `VERIFY_CHUNK` 1,024 to 256. **F alone is not enough**: the command that
+  asks for a verify is itself sent as a packet for eight blocks, so the two costs fall on the same blocks at the start of each one.
+  Packets and a verify together on every block from block 12, beside four TRX-CH:
+
+  | reserve at block 11, 20, 38 | trial F | trial G |
+  |---|---|---|
+  | eight samples | 132,913, 73,149, 24,000 (two voices left) | 132,913, 132,910, **133,171 (all eight)** |
+  | six samples | 99,688, 57,227, 24,000 (two left) | 99,688, 99,684, **99,960 (all six)** |
+
+  A 64 KB chunk is then checked in 43 ms instead of 11; the ColdFire waits a second for it.
+- Worth doing after that: `verify_step`'s inner loop keeps its place and both sums in memory, about 29 cycles a word (in registers I make
+  it about 15, an estimate), and `tdm_rx` takes about 45 instructions a unit to unpack.
+- A gate scene: `steady after=TRX-CH samples=6 link=1 verify=20000`, the reserve the same before and after.
 - **The sibling firmware**: yes if its loader's check runs between the two voice loops and a sample voice ends at its second strike.
 
 ### Checked: v1.07's fast rest (`7112444f`) and fast PCM reader (`60335bab`, `a5b9b1db`). Both pass review but for the wrap (F33)
@@ -1902,8 +1915,8 @@ v0.99, and v1.06 put the table in it. That is why a voice that is only ringing i
 
 ### Where the findings stand
 
-Closed: F26, F28 and F30 (released in v1.05). F27 and F29 are taken in v1.06; F31 says v1.06's way of doing it should change first.
+Closed: F28 and F30 (released in v1.05). F27 and F29 are taken in v1.06; F31 says v1.06's way of doing it should change first.
 **Waiting for a decision: F31, F32, F33, F34** (four; the limit is eight). F4 waits for unit readings.
 
-In order of what a player meets: F34 and F33 (in the released build; 64 bytes fix what I measured), F31 (before v1.06 is published),
+In order of what a player meets: F34 and F33 (in the released build; trial G, 64 bytes and a constant, fixes all but the 12 ms loop), F31 (before v1.06 is published),
 F32.

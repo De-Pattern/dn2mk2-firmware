@@ -370,13 +370,15 @@ scripts into it untracked.
 - **A correction:** "a machine change costs about 35,500" (pass 10) was a slot that had just become ours. Between two of our machines it
   is about 2,300, or about 33,000 when the one it leaves is a P-I machine or VO-6. `RESET_COST` was built on my figure.
 - Checked: F28's and F30's fixes as released (pass), the fast rest and the fast reader (pass but for the wrap).
-- New script: `scripts/audit_guard_scenes.py` (cases in one start-up: `steady`, `kit`, `heavy-light`, `change`, `change-one`, `loops`, `verify=`).
+- New script: `scripts/audit_guard_scenes.py` (cases in one start-up: `steady`, `kit`, `heavy-light`, `change`, `change-one`, `loops`; `verify=`, `link=`, `rec=` add the loader's and the
+  recorder's work).
   `scripts/audit_own_record.py` is an outside trial of F31's fix, superseded by the real code in `guard-trial-B`. It needs `floor-wt` beside it.
 - Trials as DSP code, runner only, no image built: `docs/qa/data/guard-trial-B-own-record.patch`, `-D-change-at-the-note.patch` (both on
-  `59642e30`), `-F-sample-strikes.patch` (on `53898a6a`). To run one: a detached worktree at that commit, `git apply`, `gen_perc_asm.py`,
+  `59642e30`), `-G-sample-strikes-and-verify.patch` (on `53898a6a`). To run one: a detached worktree at that commit, `git apply`, `gen_perc_asm.py`,
   `gen_smp_asm.py`, `gen_waverider_sharc.py --assemble`.
+- The work between PERC's loop and the samples' (v1.05): a verify block 29,700 cycles, a packet of pool words 15,000 to 16,700, the recorder
+  under 1,000. With F34's fix in, the late-block search can start from these.
 - Traps: SKIPMASK reads 0 at a block's end (the idle packet clears it), so "left out" is read from the cost words. A sample voice that
   has been ended still counts as left out when time is short: read the reserve to know if it is gone.
 - **No long task under way. Next pass:** the decisions on F31 to F34; if v1.06 or v1.07 was changed, `audit_guard_scenes.py` with the cases
-  in `docs/qa/data/guard-scenes-2026-12-15.txt`; then what else runs between PERC and the samples (the recorder while it records, the
-  link's receive during a load) timed the same way; then pass 10's search for a late block (a kit load on `audit_late_guard.py`'s clock).
+  in `docs/qa/data/guard-scenes-2026-12-15.txt`; then pass 10's search for a late block (a kit load on `audit_late_guard.py`'s clock).

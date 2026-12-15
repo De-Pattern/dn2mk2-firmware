@@ -6,7 +6,8 @@ slot's cost word, our end against LIMIT and the load.
     pypy scripts/audit_guard_scenes.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
         --cases "steady after=VO-6 count=1 samples=6; steady samples=4" [--blocks 48] [--quiet]
 (a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; verify=WORDS: the
-loader's VERIFY of so many pool words asked at block CHANGE; one start-up for all)
+loader's VERIFY of so many pool words asked at block CHANGE; rec=SOURCE: the recorder started there; link=1: a packet
+of pool words every block from there; one start-up for all)
 
   steady         COUNT tracks of --after (DPRO-DENS) at its default knobs, struck every 8 blocks, beside N ringing
                  ONESHOT voices
@@ -29,6 +30,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit_reserve as A                                        # noqa: E402
+from dnfw.sampler import live as SL                              # noqa: E402
 from audit_reserve import EC, FR, G, PP, R, SM, dsp, fx, m1, m2, m4    # noqa: E402
 
 TOP = [127] * 8
@@ -96,7 +98,7 @@ def frames(sound, machines, kinds, struck, same_note=False):
     return fb
 
 
-SMP_COSTS, real_call, HOOK, VERIFY = [], m4.unpack_call, None, None
+SMP_COSTS, real_call, HOOK, VERIFY, REC, LINK = [], m4.unpack_call, None, None, None, None
 
 
 def keep_smp(state, frame, i7=None):
@@ -108,6 +110,17 @@ def keep_smp(state, frame, i7=None):
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
         for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):
             m2.poke(r.state, a + 4 * k, w)
+    b = len(SMP_COSTS) - 1
+    if REC and b == REC[0]:                                 # the recorder, recording from source REC[1]
+        a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+        for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_NOW, REC[1], 0, 0,
+                               SM.REC_FIRST << 24 | SM.REC_FRAMES)):
+            m2.poke(r.state, a + 4 * k, w)
+    if LINK and b >= LINK:                                  # a packet of pool words every block, as while a sample loads
+        rx = SM.TDM_RX + (((m2.word(r.state, SM.TDM_PAGE) or 0) & 1) << 11) + 32
+        u = SL.rx_units((SM.DATA_OFFSET + 0x30000) // 4 + 124 * (b % 3), [(b * 7919 + k * 104729) & 0xFFFFFFFF for k in range(124)], b)
+        for o, w in SL.rx_page(u, high=b % 2 == 0).items():
+            m2.poke(r.state, rx + o, w)
     return r
 
 
@@ -149,7 +162,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -185,7 +198,8 @@ def main() -> None:
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
-                globals()["VERIFY"] = (c.change, c.verify) if c.verify else None
+                globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
+                                 LINK=c.change if c.link else None)
                 rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 print(f"== {c.text} ({HERE.parent.name})")
                 res = report(rows, tr, ring, struck, c)
