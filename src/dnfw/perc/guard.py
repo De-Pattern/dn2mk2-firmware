@@ -41,6 +41,7 @@ PREV_MARK = GUARD + 0x24         # MARK (our entry, block_count.asm) at the last
 OURS_END = GUARD + 0x28          # EMUCLK as our voices finished (smp.asm's tail)
 METER_NOW = GUARD + 0x2C         # v0.32, the load meter: EMUCLK and the idle total at the
 METER_IDLE = GUARD + 0x30        # last idle packet (dnfw.sampler.program)
+SLIPS = GUARD + 0x34            # v1.06 (audit F28): page_slip.asm, the audio task's skipped passes, cumulative
 AFTER = 0x2DE12C                 # idle_load.asm: AFTER, cumulative (MARK to the busy stretch's end)
 MARK = 0x2DE124                  # block_count.asm: EMUCLK at our entry
 IDLE_TOTAL = 0x2DE110            # idle_load.asm: the idle task's cycles, cumulative
@@ -62,6 +63,7 @@ RES_I = GUARD + 0xE0             # perc_limit's loop counter
 END = GUARD + 0xE4
 WHERE_NONE = 0xFFFF              # the voice's delay lines held nothing non-finite (its state, input or effects did)
 WHERE_DELAY = 0x8000             # | the first non-finite delay-line word's index (0..2047)
+WHERE_SMP = 0x4000               # v1.05: a sample voice's block (it has no delay lines)
 LIMIT_DEFAULT = 400_000          # until a frame has been measured: 0.6 of 666,667 (1 GHz, 1,500 frames a second)
 FLOOR = 60_000                   # what a voice is expected to cost at least
 # v0.91 (a tester's report: a PERC track went silent within a few notes while a ONESHOT track played
@@ -91,7 +93,11 @@ PERC_IDLE_FLOOR = 12_000
 BLOCKS = 0x2DE118                 # block_count.asm: the blocks counted, at our entry
 FORGIVE = 64                      # 43 ms
 AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
-PERIOD_MIN, PERIOD_MAX = 300_000, 3_000_000
+# audit F30 (pass 10): MARK0 is stamped when a block STARTS, so after a late block the difference is that
+# block's own length, and LIMIT went UP just when it should go down (one 1.5-frame block took LIMIT from
+# 198,315 to 490,074 and made two more blocks run over). The frame does not vary (1 GHz / 1,500 = 666,667):
+# a reading outside 0.9..1.1 of it is a late frame, not a new frame length, and the last LIMIT stands (gkeep)
+PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
 
 
 def entry(p) -> None:
@@ -450,8 +456,13 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.lsh(11, 10, -10)
         p.iop(10, 10, "-", 11)
         p.iop(10, 10, "MAX", 8)
-        # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's)
-        p.if_(12, "NE", 13, lambda: p.iconst(10, 0), kind="i")
+        # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's).
+        # v1.06 (audit F27): the peak starts at FLOOR, not 0. From 0 it was learned on the slot's next
+        # block, which for a Machinedrum or Monomachine voice is always a block that renders no chunk
+        # (about a tenth of the machine's cost), so the block after that was admitted on IDLE_FLOOR and
+        # ran up to 32,000 cycles past LIMIT after every load or machine change. From FLOOR it falls to
+        # the machine's real level at 1/1024 a block (about half a second)
+        p.if_(12, "NE", 13, lambda: p.iconst(10, floor), kind="i")
         p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
         if trig is not None:

@@ -1166,3 +1166,47 @@ def test_v104_preview_reads_the_slots_own_bank_and_checks_its_entry():
     h.link(SM.CMD_PREVIEW, 5, 0, 4800)
     h.recorder()
     assert h.mem.get(C["pvl0"]) == h.L.pool + good and h.mem.get(C["pvln"]) & 0xFFFF == 2400
+
+
+
+def test_v105_a_sample_voice_never_puts_a_nonfinite_or_runaway_sample_out():
+    # Q-D-28 (every track "8-bit" until a reboot, after a sample preview or load) / the
+    # 2026-12-15 handoff's M1: the sample voices had no output guard. A float32 slot whose
+    # words are not audio (int16 data read as float32, a stale entry) played values of about
+    # 190,000 (+105 dBFS) into stock's chain. Now a finite runaway is held to +-OUT_LIMIT, and a
+    # non-finite sample zeroes the block and ends the voice; clean audio is unchanged bit for
+    # bit (every other sampler test)
+    from dnfw.perc import guard as G
+    from dnfw.perc.dsl import Prog, bits
+    n = 48000
+    ramp = [k / n for k in range(n)]
+    for k in range(0, n, 7):
+        ramp[k] = 1e30
+    h = SL.Harness(0, samples=[ramp], rates=[1.0], fmts=[0])
+    h.defaults()
+    flat = [x for b in range(4) for x in h.block(SM.TYPE_OF["ONESHOT"], 60.0, b == 0)]
+    assert all(math.isfinite(x) and abs(x) <= PP_OUT_LIMIT for x in flat)
+    assert max(abs(x) for x in flat) == PP_OUT_LIMIT and h.mem.get(G.BLOWN_COUNT) == 0
+    # a non-finite sample in the voice's block: zeroed, the voice ended, the record kept
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        h = SL.Harness(0)
+        h.defaults()
+        h.block(SM.TYPE_OF["ONESHOT"], 60.0, True)
+        st = h.L.state + P.STATE_STRIDE * 0 + 4 * P.V["on"]
+        assert h.mem.get(st) != 0
+        for k in range(32):
+            h.mem.put(SL.BUF + 4 * k, bits(0.25))
+        h.mem.put(SL.BUF + 4 * 9, bits(bad))
+        q = Prog("run", mem=h.mem, fast=True)
+        q.iconst(0, SM.TYPE_OF["ONESHOT"])
+        q.st(h.L.C["type"], 0)
+        q.iconst(0, 0)
+        q.st(h.L.C["t"], 0)
+        P.out_guard(q, h.L)
+        assert all(h.mem.get(SL.BUF + 4 * k) == 0 for k in range(32)), bad
+        assert h.mem.get(st) == 0
+        assert h.mem.get(G.BLOWN_COUNT) == 1 and h.mem.get(G.BLOWN_WHERE) == G.WHERE_SMP
+        assert h.mem.get(G.BLOWN_MASK) & 1
+
+
+from dnfw.perc.program import OUT_LIMIT as PP_OUT_LIMIT  # noqa: E402

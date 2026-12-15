@@ -517,7 +517,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -647,6 +647,11 @@ def main(argv=None):
             print("\nstep 3w: each machine's cost over knob settings (December plan, week 1)")
             results["3w_costsweep"] = step_costsweep(warm(), sound, machines)
             show(results["3w_costsweep"])
+
+        if "pageslip" in steps:
+            print("\nstep 4p: a skipped block flips the output page too (audit F28)")
+            results["4p_pageslip"] = step_pageslip(snap, m2mach, m5, stock_img)
+            show(results["4p_pageslip"])
 
         if "mtune" in steps:
             print("\nstep 3m: our synth machines follow MASTER TUNE (Q-D-5)")
@@ -1811,6 +1816,39 @@ def step_tunewords(init, sound, machines, blocks=80) -> dict:
         hz, pk = freq(vals)
         res[label] = [round(hz, 3), round(pk, 4)]
     return {"ok": True, "checks": {"measured": True}, "numbers": res}
+
+
+def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
+    """v1.06 (stability audit F28): stock's audio task loop, run with late blocks (scripts/sharc_page_slip.py).
+    As stock, an odd number of skipped passes leaves every later block writing the page the DMA is playing
+    (every track distorted until a power cycle); that is the control. The build's page_slip.asm flips the
+    page word on a skipped pass: every scene ends right, and SLIPS counts the skips."""
+    import sharc_page_slip as PS
+    from dnfw.perc import guard as G
+    got = {}
+    for label, img in (("stock", stock_img), ("build", m5)):
+        r = init_on(snap, m2mach, img)
+        r._cache = {}
+        got[label] = PS.verdicts(r)
+    bad = []
+    for name, verdict in got["stock"].items():
+        want = "slipped" if name in PS.SLIPS_AS_STOCK else "right"
+        if verdict != want:
+            bad.append(f"stock control, {name}: {verdict}, want {want}")
+    for name, verdict in got["build"].items():
+        if verdict != "right":
+            bad.append(f"build, {name}: {verdict}")
+    r = init_on(snap, m2mach, m5)
+    m2.poke(r.state, PS.PAGE, 0)
+    m2.poke(r.state, G.SLIPS, 0)
+    r2, left, page, ran = PS.one_pass(r, 2)
+    slips = m2.word(r2.state, G.SLIPS)
+    if ran or page != 1 or slips != 1:
+        bad.append(f"one skipped pass: ran {ran}, page {page}, SLIPS {slips} (want False, 1, 1)")
+    checks = {"stock's own loop slips where the audit found it (the control)": not any(b.startswith("stock") for b in bad),
+              "the build never slips (8 scenes)": not any(b.startswith("build") for b in bad),
+              "one skipped pass flips the page word and counts SLIPS": not any(b.startswith("one") for b in bad)}
+    return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
 
 
 def step_mtune(init, sound, machines, blocks=6) -> dict:

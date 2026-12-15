@@ -325,6 +325,65 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.loop(C["lp"], 2, a_pass)
 
 
+def out_guard(p: Prog, L: Layout) -> None:
+    """v1.05 (Q-D-28: after a sample preview or a sample load, every track hissing and "8-bit"
+    until a reboot; the handoff of 2026-12-15, M1): the sample voices had no output guard. A
+    float32 slot, or an int16 slot whose format word reads 0 for a moment while the link
+    rewrites its entry, plays its words as float32, and some int16 pairs are NaN or 1e30 as
+    float bits. Unguarded, one such block reaches stock's delay, reverb and master chain, whose
+    feedback keeps it until the DSP is reloaded. As PERC's (dnfw.perc.program.out_guard): every
+    sample of the slot's block held to +-OUT_LIMIT; a non-finite one zeroes the block, ends the
+    voice (its next note starts it fresh) and is recorded in the guard's BLOWN words. A clean
+    block is unchanged, bit for bit. Uses R0, R5..R7, R9, R11..R15, F0, I1, I2, I4."""
+    from ..perc import guard as G
+    C = L.C
+    buffer(p, L)
+    p.iconst(7, 0xFF)
+    p.fconst(5, PP.OUT_LIMIT)
+    p.fconst(6, -PP.OUT_LIMIT)
+    p.iconst(14, 0)
+
+    def sample():
+        p.ldi(0, 0, 4)
+        p.lsh(12, 0, -23)
+        p.iop(12, 12, "AND", 7)
+        p.iop(14, 14, "MAX", 12)
+        p.fop(0, 0, "MIN", 5)
+        p.fop(0, 0, "MAX", 6)
+        p.stpost(4, 0)
+    p.loop_r(15, 32, sample)
+
+    def blown():
+        p.ld(0, G.BLOWN_COUNT)
+        p.iconst(12, 1)
+        p.iop(0, 12, "+", 0)
+        p.st(G.BLOWN_COUNT, 0)
+        p.ld(0, C["type"])
+        p.lsh(0, 0, 8)
+        p.ld(12, C["t"])
+        p.iop(0, 0, "OR", 12)
+        p.st(G.BLOWN_INFO, 0)
+        p.iconst(0, 1)
+        p.ld(12, C["t"])
+        PP._shift_by(p, 0, 12)
+        p.ld(12, G.BLOWN_MASK)
+        p.iop(0, 0, "OR", 12)
+        p.st(G.BLOWN_MASK, 0)
+        p.iconst(0, G.WHERE_SMP)
+        p.st(G.BLOWN_WHERE, 0)
+        buffer(p, L)
+        p.iconst(6, 0)
+        p.loop_r(15, 32, lambda: p.stpost(4, 6))
+        p.ld(9, C["t"])
+        p.lsh(12, 9, 7)
+        p.iconst(11, L.state)
+        p.iop(12, 11, "+", 12)
+        p.seti(2, 12)
+        p.iconst(0, 0)
+        vs(p, "on", 0)
+    p.if_(14, "EQ", 7, blown, kind="i")
+
+
 def out(p: Prog, L: Layout, x: int) -> None:
     """the next sample of the slot's buffer (I4) = Fx, or + Fx when C['add'] (a retrigger's
     second pass, v0.18). Clobbers R13."""
@@ -3247,7 +3306,7 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.seti(2, 12)
         p.iconst(0, 0)
         vs(p, "on", 0)
-    G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
+    G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
@@ -3284,6 +3343,7 @@ def run_voice(L: Layout, read, t: int, mtype: int, mem=None):
     p.iconst(0, mtype)
     p.st(L.C["type"], 0)
     voice(p, L, t)
+    out_guard(p, L)                          # v1.05: as the program runs it, after the voice
     return p, mem
 
 
