@@ -5,7 +5,8 @@ slot's cost word, our end against LIMIT and the load.
 
     pypy scripts/audit_guard_scenes.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
         --cases "steady after=VO-6 count=1 samples=6; steady samples=4" [--blocks 48] [--quiet]
-(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, extra; one start-up for all)
+(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; one start-up
+for all)
 
   steady         COUNT tracks of --after (DPRO-DENS) at its default knobs, struck every 8 blocks, beside N ringing
                  ONESHOT voices
@@ -14,6 +15,8 @@ slot's cost word, our end against LIMIT and the load.
                  from block 10 (the sibling firmware's lock-up scene: a note count out of 7)
   change         four TRX-BD tracks whose machine becomes --after at block 12, beside N ringing ONESHOT voices
   change-one     the same, one track changes and the other three stay TRX-BD
+  loops          COUNT tracks of --after, struck every 8 blocks, beside N ONESHOT voices looping the same short region at
+                 the sample's own pitch, so every loop wraps on the same block (LEN knob: len=, 1 to 120)
 """
 from __future__ import annotations
 
@@ -26,7 +29,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit_reserve as A                                        # noqa: E402
-from audit_reserve import EC, FR, G, PP, R, dsp, fx, m1, m2, m4    # noqa: E402
+from audit_reserve import EC, FR, G, PP, R, SM, dsp, fx, m1, m2, m4    # noqa: E402
 
 TOP = [127] * 8
 P = EC.P
@@ -34,7 +37,9 @@ P = EC.P
 
 def words(kind, knobs):
     typ, w = EC.words_of(kind)
-    if knobs is not None:
+    if isinstance(knobs, dict):
+        w = R.smp_words(knobs)
+    elif knobs is not None:
         w = R.mnm_words(kind[1], knobs=knobs)
     return typ, w
 
@@ -49,8 +54,9 @@ def scene(a):
         return (EC.perc if name in EC.PM.NAMES else EC.mnm)(name)
 
     def kinds(b):
-        out = {t: (EC.smp("ONESHOT"), None) for t in ring}
-        if a.scene == "steady":
+        loop = {SM.SAMP_REC: 3, SM.PLAY_REC: 64, SM.LEN_REC: a.len} if a.scene == "loops" else None
+        out = {t: (EC.smp("ONESHOT"), loop) for t in ring}
+        if a.scene in ("steady", "loops"):
             out.update({t: (machine(a.after or "DPRO-DENS"), None) for t in tr})
         elif a.scene == "kit":
             out.update({0: (EC.perc("TRX-BD"), None), 1: (EC.perc("TRX-SD"), None),
@@ -71,7 +77,7 @@ def scene(a):
     return tr, ring, kinds, struck
 
 
-def frames(sound, machines, kinds, struck):
+def frames(sound, machines, kinds, struck, same_note=False):
     def fb(b):
         ks, hit = kinds(b), struck(b)
         t0, w0 = words(*ks[0])
@@ -83,7 +89,7 @@ def frames(sound, machines, kinds, struck):
             for slot, x in w.items():
                 f.param(t, slot, x)
         for i, t in enumerate(sorted(ks)):
-            f.header(FR.NOTE, t, EC.NOTES[i % 4])
+            f.header(FR.NOTE, t, EC.NOTES[0 if same_note else i % 4])
             if t and t in hit:
                 f.trigger(t)
         return f.to_bytes()
@@ -138,7 +144,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -174,7 +180,7 @@ def main() -> None:
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
-                rows = A.run(init, frames(sound, machines, kinds, struck), c.blocks, counts, c.extra)
+                rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 print(f"== {c.text} ({HERE.parent.name})")
                 res = report(rows, tr, ring, struck, c)
                 for k, v in res["tracks"].items():

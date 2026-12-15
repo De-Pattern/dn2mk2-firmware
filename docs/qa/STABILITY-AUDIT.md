@@ -1748,3 +1748,68 @@ pattern or kit change the two are some blocks apart, nearly always. Three things
    the next block expects 103,758. Left out at blocks 18, 19 and 20: the third strike steals it. All four tracks do the same one
    block apart: each TRX-CY note is one block long (0.67 ms, a click), at a load of 0.75.
 
+**And v1.06's way in for a changed machine (F29's fix) makes the samples pay.** TRX-BD to VO-6 beside eight ringing samples, the
+note at block 17: each VO-6 comes in on an eased figure (20,000 expected, 40,494 spent), one a block for four blocks, and two
+ONESHOT voices are left out on all four. Two blocks left out end a sample voice (F33), so **two of the eight ringing samples stop for
+good**, and the VO-6 tracks then never play (F31). On v1.05 the samples are untouched in this scene (the tracks never play there
+either, F29). You asked for a scene where that block does not stay inside `LIMIT`: it does, because the samples behind it give way.
+
+**Suggested fix (trial D**, on top of B; 416 bytes more as written; `docs/qa/data/guard-trial-D-change-at-the-note.patch`**):**
+
+- A block that strikes no note, in a voice that is started, keeps the key the slot already has. The change is then charged on
+  the note's block, where the reset happens. A slot that stops being ours clears its key, so coming back costs the reset.
+- The change costs `RESET_COST` only when the machine left behind keeps delay lines (a flag in the table's word) or is
+  unknown; else 4,000.
+- The change block's cost does not stay in the cost word either (half the machine's worst block goes there).
+
+| scene (runner, 44 blocks) | v1.05 | v1.06 | D |
+|---|---|---|---|
+| TRX-BD to TRX-SD, six samples: blocks the ringing TRX-BDs lose at the change | never run again (F29) | 1, 2, 3, 3 | **0** |
+| PI-BD to TRX-CY, four samples: blocks the first note plays before it is stolen | 1 | 1 | played on two of four tracks; 1 on the others |
+| heavy kit, quiet samples: blocks past `LIMIT` | 9 | 0 | 2 |
+| cheap kit, sample chord: left out / late notes | 25 / 14 | 25 / 13 | **20 / 8** |
+| one DPRO-DENS beside six samples: blocks of 26 | 26 | 0 | 26 |
+
+D does not settle the second row: four machines leaving P-I ones at once cost 69,000 each, one a block, and the tracks behind them
+collect three strikes while they wait. What would: clear the old machine's delay lines somewhere else than in the note's block
+(a resting voice could do 128 words a block), or do not count strikes in the block a note was struck in and the few after it.
+
+With no samples ringing, v1.05 and v1.06 both play these changes with one or two blocks lost.
+
+**The sibling firmware**: yes if its guard's key is the frame's machine and its voice changes on the note.
+
+### F33. A held sample is ended for good by two bad blocks, however far apart, and v1.07's fast reader makes looped samples meet them together (changes how notes play: a loop stops). Measured
+
+Three things that were each reasonable alone:
+
+1. **A sample voice's strike is never forgiven.** `STRUCK`'s bit is set the first time the voice is left out and cleared only by
+   its next note. The second time, whenever that is, `stop()` ends the voice. For a held loop the next note may be minutes away.
+   PERC's strikes are forgiven after 64 blocks run (v0.91).
+2. **A ringing sample voice needs 30,000 cycles to spare, not what it costs.** `around` is called for the samples with
+   `floor=SMP_FLOOR` on every block; the idle floor PERC has is not passed.
+3. **v1.07's fast reader leaves the block where the loop wraps to the old one**, which costs twice as much (about 10,000 and
+   21,000 cycles a voice here). The reserve is the last block's cost x 1.25, so it is far short on exactly that block, and
+   loops of the same length wrap together.
+
+**The scene** (`loops`: N ONESHOT voices looping the same short region at the sample's own pitch, beside four tracks struck every 8
+blocks; a loop is 18 blocks here so that three wraps fit in 60; a one-bar loop meets the same thing once a bar):
+
+| | v1.05 | v1.06 | v1.07 (`53898a6a`) | trial E |
+|---|---|---|---|---|
+| eight loops, four TRX-CH: loops left out at the first wrap | V105A | 1 | **3** | 0 |
+| ... and stopped for good at the second | V105B | 1 | **3** | 0 |
+| six loops, four EFM-SD: the same | V105C | 0 | **2** | 0 |
+
+The load is 0.77 on those blocks. v1.07 is better than v1.06 everywhere else (the fast reader gives PERC 50,000 cycles more); it is
+this one block that bites.
+
+**Suggested fix.**
+
+- Forgive the strikes: `STRUCK` = 0 every 64 blocks in `perc_limit` (four instructions).
+- Pass `trig` and `idle_floor` for the samples, so a ringing voice is expected at its own cost.
+- For the wrap, best: let the fast reader run the wrap itself (the positions before the window's edge as now, the few whose
+  taps cross it through `fetch`). Otherwise hold the slow reader's cost for a looping voice. **Trial E** does the first
+  two and the crude form of the third (`SMP_IDLE_FLOOR` 18,000 for every voice): no loop is lost, but it gives PERC's gain back.
+- A gate scene: `loops samples=8`, no sample voice left out twice.
+
+**The sibling firmware**: the first two apply if its sample voices share this guard call.
