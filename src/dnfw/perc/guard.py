@@ -451,8 +451,13 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.lsh(11, 10, -10)
         p.iop(10, 10, "-", 11)
         p.iop(10, 10, "MAX", 8)
-        # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's)
-        p.if_(12, "NE", 13, lambda: p.iconst(10, 0), kind="i")
+        # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's).
+        # v1.06 (audit F27): the peak starts at FLOOR, not 0. From 0 it was learned on the slot's next
+        # block, which for a Machinedrum or Monomachine voice is always a block that renders no chunk
+        # (about a tenth of the machine's cost), so the block after that was admitted on IDLE_FLOOR and
+        # ran up to 32,000 cycles past LIMIT after every load or machine change. From FLOOR it falls to
+        # the machine's real level at 1/1024 a block (about half a second)
+        p.if_(12, "NE", 13, lambda: p.iconst(10, floor), kind="i")
         p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
         if trig is not None:
