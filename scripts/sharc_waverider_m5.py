@@ -1870,8 +1870,8 @@ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36)
     machine changed from TRX-BD to TRX-SD at block CHANGE (the auditor's scripts/audit_locked_out.py). With each
     machine's worst block as the floor of its expected cost (dnfw.perc.costs), every PERC track runs within 8 blocks
     of the change and on at least a quarter of the blocks after. The control: the same build with every word of the
-    table at FLOOR (the guard before v1.06: a machine nothing has run is expected at 60,000) never runs some track
-    again, as the audit found."""
+    table at FLOOR fails that (v1.05 never ran the tracks again, as the audit found; with the pending change they
+    run about one block in twenty-four)."""
     import audit_locked_out as LO
     import audit_reserve as A
     from dnfw.perc import costs as PC
@@ -1897,10 +1897,12 @@ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36)
     finally:
         undo()
     after = blocks - change
-    build_ok = all(r and r[0] < change + 8 and 4 * len(r) >= after for r in got["build"].values())
-    control_ok = any(not r for r in got["control"].values())
+    def plays(runs):
+        return all(r and r[0] < change + 8 and 4 * len(r) >= after for r in runs.values())
+    build_ok = plays(got["build"])
+    control_ok = not plays(got["control"])
     checks = {"six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after": build_ok,
-              "the control (every machine at FLOOR, as before v1.06) leaves a track that never runs again": control_ok}
+              "the control (every machine at FLOOR) fails that: a track runs late or rarely, as before v1.06": control_ok}
     return {"ok": build_ok and control_ok, "checks": checks,
             "numbers": {k: {t: (len(r), r[0] if r else None) for t, r in v.items()} for k, v in got.items()}}
 
