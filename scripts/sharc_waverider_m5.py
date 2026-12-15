@@ -517,7 +517,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -647,6 +647,13 @@ def main(argv=None):
             print("\nstep 3w: each machine's cost over knob settings (December plan, week 1)")
             results["3w_costsweep"] = step_costsweep(warm(), sound, machines)
             show(results["3w_costsweep"])
+
+        if "lockout" in steps:
+            print("\nstep 3l: a changed machine is not locked out by ringing samples (audit F29)")
+            results["3l_lockout"] = step_lockout(dk, snap, m2mach, stock, sound, machines)
+            print(json.dumps(results["3l_lockout"]["numbers"]))
+            show(results["3l_lockout"])
+            gc.collect()
 
         if "pageslip" in steps:
             print("\nstep 4p: a skipped block flips the output page too (audit F28)")
@@ -1849,6 +1856,46 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
               "the build never slips (8 scenes)": not any(b.startswith("build") for b in bad),
               "one skipped pass flips the page word and counts SLIPS": not any(b.startswith("one") for b in bad)}
     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
+
+
+def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36) -> dict:
+    """v1.06 (stability audit F29, F27): six ONESHOT voices ringing, four PERC tracks struck every 8 blocks, their
+    machine changed from TRX-BD to TRX-SD at block CHANGE (the auditor's scripts/audit_locked_out.py). With each
+    machine's worst block as the floor of its expected cost (dnfw.perc.costs), every PERC track runs within 8 blocks
+    of the change and on at least a quarter of the blocks after. The control: the same build with every word of the
+    table at FLOOR (the guard before v1.06: a machine nothing has run is expected at 60,000) never runs some track
+    again, as the audit found."""
+    import audit_locked_out as LO
+    import audit_reserve as A
+    from dnfw.perc import costs as PC
+    A.MNM_T = ()
+    perc = LO.PERC
+    counts, undo = _count_memory()
+    got, real = {}, PC.table_bytes
+    try:
+        for label, table in (("build", real()), ("control", struct.pack(f"<{PC.WORDS}I", *[PC.UNKNOWN] * PC.WORDS))):
+            PC.table_bytes = lambda table=table: table
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                PC.table_bytes = real
+            init = init_on(snap, m2mach, img, warm=True)
+            init._cache = {}
+            rows = A.run(init, LO.frames(sound, machines, 6, change, "TRX-BD", "TRX-SD"), blocks, counts, 0)
+            ran = {t: [x["b"] for i, x in enumerate(rows)
+                       if not i or x["cost"][t] != rows[i - 1]["cost"][t] - (rows[i - 1]["cost"][t] >> 2)] for t in perc}
+            got[label] = {t + 1: [b for b in ran[t] if b >= change] for t in perc}
+            del init, img
+            gc.collect()
+    finally:
+        undo()
+    after = blocks - change
+    build_ok = all(r and r[0] < change + 8 and 4 * len(r) >= after for r in got["build"].values())
+    control_ok = any(not r for r in got["control"].values())
+    checks = {"six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after": build_ok,
+              "the control (every machine at FLOOR, as before v1.06) leaves a track that never runs again": control_ok}
+    return {"ok": build_ok and control_ok, "checks": checks,
+            "numbers": {k: {t: (len(r), r[0] if r else None) for t, r in v.items()} for k, v in got.items()}}
 
 
 def step_mtune(init, sound, machines, blocks=6) -> dict:
