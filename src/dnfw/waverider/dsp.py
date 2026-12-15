@@ -82,6 +82,7 @@ L2_NOCACHE = 0x200FA000                      # the startup's non-cacheable L2 wi
 PERC_SCRATCH_DM = 0x2DDE80                   # 55 words (dnfw.perc.machines.SC_WORDS)
 PERC_STATE_DM, PERC_STATE_STRIDE = 0x2DE180, 128             # 16 voices x 32 words
 PERC_TABLES_DDR = 0x81216000                 # dnfw.perc.machines.tables_bytes
+WORST_DDR = 0x81218000                       # v1.06 (audit F27, F29): dnfw.perc.costs, each machine's worst block
 # the Machinedrum machines (v0.17, docs/md.md): their tables (the sine, which the DSP fills
 # itself, then the host's and DSP2's tables, read from the owner's MD firmware at build
 # time), and 16 slots x 1 KB of words
@@ -363,6 +364,11 @@ def _perc_tables() -> bytes:
     return perc_machines.tables_bytes()[0]
 
 
+def _worst() -> bytes:
+    from ..perc import costs
+    return costs.table_bytes()
+
+
 def ddr_spans() -> list[tuple[str, int, bytes]]:
     """(what, load address, payload) of each DDR span (load address = address): the
     machines' and filters' state (zeros, so fill blocks) and tables."""
@@ -375,6 +381,7 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
         # is loaded by a span.
         ("PERC's amp-modulation sine (SHFT's table, kept for AMD)", SHFT_TABLES_DDR, _perc_sine()),
         ("PERC tables", PERC_TABLES_DDR, _perc_tables()),
+        ("each PERC and Monomachine machine's worst block, cycles (v1.06; dnfw.perc.costs)", WORST_DDR, _worst()),
         ("Machinedrum sine and tables (zeros: the DSP decodes them; v0.24)", MD_TABLES_DDR,
          bytes(_md_core().TABLE_LAYOUT[_md_core().SHIPPED][0])),
         # v0.26: what ships (the host's pitch table and zpack) comes over the fast link from

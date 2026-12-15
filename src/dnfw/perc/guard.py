@@ -339,6 +339,34 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
 
 OWED_LIFE = 8    # v1.03 (audit F24): blocks an owed note may wait (5 ms), then it is dropped as before v1.02
 
+def worst_of(p, key_word: int, d: int) -> None:
+    """v1.06 (audit F27, F29): Rd = the worst block of the machine in KEY_WORD's key (dnfw.perc.costs). Uses R12,
+    R13 and I4. The key is (frame type << 8) + PERC's TYPE knob: PERC (MACHINE_TYPE) is indexed by the knob, any
+    other type at MNM_BASE + type; the index is clamped to the table, whose unused words hold FLOOR"""
+    from . import costs as C
+    from . import program as PP
+    from ..waverider import dsp as D
+    p.ld(12, key_word)
+    p.lsh(13, 12, -8)
+    p.iconst(d, PP.MACHINE_TYPE)
+
+    def perc():
+        p.iconst(d, 0xFF)
+        p.iop(12, 12, "AND", d)
+
+    def other():
+        p.iconst(d, C.MNM_BASE)
+        p.iop(12, 13, "+", d)
+    p.if_(13, "EQ", d, perc, other, kind="i")
+    p.iconst(d, C.WORDS - 1)
+    p.iop(12, 12, "MIN", d)
+    p.lsh(12, 12, 2)
+    p.iconst(d, D.WORST_DDR)
+    p.iop(12, d, "+", 12)
+    p.seti(4, 12)
+    p.ldi(d, 0, 4, "the machine's worst block")
+
+
 def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = None,
            rest_blocks: int = 0, strikes: int | None = None, steal_at: int = 1,
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
@@ -400,6 +428,12 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
             # machine has cost in this slot (PEAKS[t]) x 1.25, at least IDLE_FLOOR. Only a note that
             # brings another machine keeps FLOOR: nothing is known of its cost
             def struck_floor():
+                # v1.06 (audit F27, F29): never under the machine's worst block (dnfw.perc.costs), x 1.25, and
+                # never under the most it has cost in this slot when the slot last ran this machine. Before, a
+                # machine the slot had not run was expected at FLOOR (60,000: with six samples ringing that
+                # never fitted, F29), and a peak learned from a block that rendered no chunk let the next
+                # block run 32,000 cycles past LIMIT (F27)
+                worst_of(p, key_word, 10)
                 p.ld(12, t_word)
                 p.lsh(12, 12, 2)
                 p.iconst(13, keys)
@@ -410,17 +444,12 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
 
                 def same():
                     p.ldi(13, (peaks - keys) // 4, 5, "its highest cost here (0: not yet known)")
-
-                    def known():
-                        p.lsh(10, 13, -2)
-                        p.iop(10, 13, "+", 10)     # x 1.25
-                        p.iconst(13, idle_floor)
-                        p.iop(10, 10, "MAX", 13)
-                    p.ifz(13, "GT", known)
+                    p.iop(10, 10, "MAX", 13)
                 p.if_(12, "EQ", 13, same, kind="i")
-            # v0.99: a voice not struck this block is expected the same way, never under the most its machine
-            # has cost in this slot (x 1.25): last x 1.5 alone let a P-I voice that grew mid-note eat a sample
-            # voice's reserved time (stress G, 2026-12-12). Its peak still unknown: FLOOR, as before
+                p.lsh(13, 10, -2)
+                p.iop(10, 10, "+", 13)     # x 1.25
+                p.iconst(13, idle_floor)
+                p.iop(10, 10, "MAX", 13)
             struck_floor()
         else:
             p.ifz(11, "EQ", lambda: p.iconst(10, idle_floor))
@@ -457,12 +486,14 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         p.iop(10, 10, "-", 11)
         p.iop(10, 10, "MAX", 8)
         # another machine: nothing known yet (this block's cost holds the voice's reset, not the machine's).
-        # v1.06 (audit F27): the peak starts at FLOOR, not 0. From 0 it was learned on the slot's next
+        # v1.05 (audit F27): the peak started at FLOOR, not 0. From 0 it was learned on the slot's next
         # block, which for a Machinedrum or Monomachine voice is always a block that renders no chunk
         # (about a tenth of the machine's cost), so the block after that was admitted on IDLE_FLOOR and
         # ran up to 32,000 cycles past LIMIT after every load or machine change. From FLOOR it falls to
         # the machine's real level at 1/1024 a block (about half a second)
-        p.if_(12, "NE", 13, lambda: p.iconst(10, floor), kind="i")
+        # v1.06 (audit F27): another machine: its peak starts at the machine's worst block (dnfw.perc.costs),
+        # not FLOOR, and this block (the voice's reset) is not learned from
+        p.if_(12, "NE", 13, lambda: worst_of(p, key_word, 10), kind="i")
         p.sti((peaks - keys) // 4, 5, 10)
     if lasts is not None and strikes is not None:
         if trig is not None:
