@@ -6,8 +6,10 @@ No emulator. The sampler's generator in its run mode executes every instruction 
 addresses (dnfw.perc.dsl.Prog), so both halves of the gate's memory clock can be counted on the host:
 est = instructions + 0.9 x (4 x L2 + 10 x DDR accesses) (sharc_waverider_m5._count_memory). This is how the bench
 measured "a stereo voice costs 2.7 x a mono one" (plans/STEREO-USBMULTI-MERGE.md); that was the steady block, in
-instructions. Here: the note's first block, the steady one, the note struck again while the last one rings, and a sample
+instructions and without the jumps. Here: the note's first block, the steady one, the note struck again while the last one rings, and a sample
 lock that changes the sample under a ringing note. A tree without STEREO prints its mono rows only.
+Check: the runner's own cost words for ringing ONESHOTs on v1.07 (docs/qa/data/loader-scenes-2026-12-16.txt) are 8,487 on the
+fast reader and 16,970 to 17,100 off it; this gives v1.09 the rows below, less the scheduling and the output guard round each voice.
 Needs the stock files beside the tree, as the unit tests do.
 """
 from __future__ import annotations
@@ -30,6 +32,25 @@ def main() -> None:
     from dnfw.sampler import machines as SM
     from dnfw.sampler import program as P
     from dnfw.perc import machines as PM
+    from dnfw.perc import dsl
+    # run mode does not count jumps: one for each branch (two when a THEN jumps over its ELSE), one a loop's turn, two a call
+    branch, down, call = dsl.Prog._branch, dsl.Prog._step_down, dsl.Prog.call
+
+    def branch1(self, test, cond, then, else_):
+        if self.run:
+            took = test()
+            self.steps += 2 if took and else_ else 1
+            return branch(self, lambda: took, cond, then, else_)
+        return branch(self, test, cond, then, else_)
+
+    def down1(self, reg, one):
+        self.steps += self.run
+        return down(self, reg, one)
+
+    def call1(self, name, body):
+        self.steps += 2 * self.run
+        return call(self, name, body)
+    dsl.Prog._branch, dsl.Prog._step_down, dsl.Prog.call = branch1, down1, call1
     stereo_tree = bool(getattr(SM, "STEREO", 0))
     if stereo_tree:
         from dnfw.sampler import stereo as ST

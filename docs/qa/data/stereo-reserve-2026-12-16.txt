@@ -1,0 +1,89 @@
+# scripts/audit_stereo_reserve.py with v1.09's guard, 2026-12-16: int/stereo-usb's costs, then trial U's; then both with --proposal
+
+== cost_stereo: mono 16,047 steady; stereo 80,484 first, 45,173 steady, 86,318 struck again; mono to stereo 128,186
+  runner ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  1, sounding at the end 1; PERC left out   0 %; worst past LIMIT   26,657
+  runner ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  1, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -8,170
+  runner ring  3 stereo, 4 PERC: notes lost  0 of  3, voices ended  2, sounding at the end 1; PERC left out   0 %; worst past LIMIT   28,257
+  runner ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  2, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -6,570
+  runner ring  4 stereo, 4 PERC: notes lost  0 of  4, voices ended  3, sounding at the end 1; PERC left out   0 %; worst past LIMIT   29,857
+  runner chord 2 stereo, 4 PERC: notes lost  1 of  6, voices ended  2, sounding at the end 1; PERC left out   1 %; worst past LIMIT   28,602
+  runner chord 3 stereo, 0 PERC: notes lost  3 of  9, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -5,964
+  runner chord 4 stereo, 0 PERC: notes lost  6 of 12, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -5,564
+  runner lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  3, sounding at the end 0; PERC left out   9 %; worst past LIMIT   69,986
+  runner lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  3, sounding at the end 1; PERC left out  22 %; worst past LIMIT   50,786
+  unit   ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  2, sounding at the end 0; PERC left out   0 %; worst past LIMIT   -1,916
+  unit   ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  1, sounding at the end 2; PERC left out   0 %; worst past LIMIT    6,830
+  unit   ring  3 stereo, 4 PERC: notes lost  0 of  3, voices ended  3, sounding at the end 0; PERC left out   0 %; worst past LIMIT     -316
+  unit   ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  2, sounding at the end 2; PERC left out   0 %; worst past LIMIT    8,430
+  unit   ring  4 stereo, 4 PERC: notes lost  0 of  4, voices ended  4, sounding at the end 0; PERC left out   0 %; worst past LIMIT    1,284
+  unit   chord 2 stereo, 4 PERC: notes lost  3 of  6, voices ended  3, sounding at the end 0; PERC left out   0 %; worst past LIMIT   -3,116
+  unit   chord 3 stereo, 0 PERC: notes lost  3 of  9, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT    9,036
+  unit   chord 4 stereo, 0 PERC: notes lost  6 of 12, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT    9,436
+  unit   lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  3, sounding at the end 0; PERC left out  21 %; worst past LIMIT   84,986  OVER THE FRAME with the tail at its peak
+  unit   lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  3, sounding at the end 1; PERC left out  35 %; worst past LIMIT   46,186
+
+== cost_stereoU: mono 16,062 steady; stereo 44,459 first, 37,867 steady, 73,752 struck again; mono to stereo 76,337
+  runner ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -16,674
+  runner ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -58,807
+  runner ring  3 stereo, 4 PERC: notes lost  1 of  3, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -15,074
+  runner ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  0, sounding at the end 4; PERC left out   0 %; worst past LIMIT  -20,940
+  runner ring  4 stereo, 4 PERC: notes lost  2 of  4, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -13,474
+  runner chord 2 stereo, 4 PERC: notes lost  0 of  6, voices ended  1, sounding at the end 2; PERC left out   1 %; worst past LIMIT     -389
+  runner chord 3 stereo, 0 PERC: notes lost  2 of  9, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -31,096
+  runner chord 4 stereo, 0 PERC: notes lost  4 of 12, voices ended  0, sounding at the end 4; PERC left out   0 %; worst past LIMIT   -1,164
+  runner lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  3, sounding at the end 0; PERC left out   9 %; worst past LIMIT   18,137
+  runner lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  3, sounding at the end 1; PERC left out  22 %; worst past LIMIT   -1,063
+  unit   ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  1, sounding at the end 1; PERC left out   0 %; worst past LIMIT   -1,674
+  unit   ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -43,807
+  unit   ring  3 stereo, 4 PERC: notes lost  0 of  3, voices ended  2, sounding at the end 1; PERC left out   0 %; worst past LIMIT      -74
+  unit   ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  1, sounding at the end 3; PERC left out   0 %; worst past LIMIT   -5,940
+  unit   ring  4 stereo, 4 PERC: notes lost  0 of  4, voices ended  3, sounding at the end 1; PERC left out   0 %; worst past LIMIT    1,526
+  unit   chord 2 stereo, 4 PERC: notes lost  0 of  6, voices ended  3, sounding at the end 1; PERC left out   1 %; worst past LIMIT    4,918
+  unit   chord 3 stereo, 0 PERC: notes lost  2 of  9, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -16,096
+  unit   chord 4 stereo, 0 PERC: notes lost  4 of 12, voices ended  1, sounding at the end 3; PERC left out   0 %; worst past LIMIT   13,836
+  unit   lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  3, sounding at the end 0; PERC left out  21 %; worst past LIMIT   33,137
+  unit   lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  3, sounding at the end 1; PERC left out  35 %; worst past LIMIT   -5,663
+
+== cost_stereo: mono 16,047 steady; stereo 80,484 first, 45,173 steady, 86,318 struck again; mono to stereo 128,186  (with the proposal's reserve)
+  runner ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -8,654
+  runner ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT   -8,170
+  runner ring  3 stereo, 4 PERC: notes lost  1 of  3, voices ended  0, sounding at the end 2; PERC left out   1 %; worst past LIMIT   -7,054
+  runner ring  4 stereo, 0 PERC: notes lost  1 of  4, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT   -6,570
+  runner ring  4 stereo, 4 PERC: notes lost  2 of  4, voices ended  0, sounding at the end 2; PERC left out   3 %; worst past LIMIT   -5,454
+  runner chord 2 stereo, 4 PERC: notes lost  3 of  6, voices ended  0, sounding at the end 1; PERC left out   3 %; worst past LIMIT  -52,227
+  runner chord 3 stereo, 0 PERC: notes lost  3 of  9, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -5,964
+  runner chord 4 stereo, 0 PERC: notes lost  6 of 12, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -5,564
+  runner lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  0, sounding at the end 1; PERC left out  21 %; worst past LIMIT   -8,414
+  runner lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  0, sounding at the end 2; PERC left out  27 %; worst past LIMIT   -6,506
+  unit   ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  0, sounding at the end 2; PERC left out  23 %; worst past LIMIT  -13,254
+  unit   ring  3 stereo, 0 PERC: notes lost  1 of  3, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -36,743
+  unit   ring  3 stereo, 4 PERC: notes lost  1 of  3, voices ended  0, sounding at the end 2; PERC left out  23 %; worst past LIMIT  -11,654
+  unit   ring  4 stereo, 0 PERC: notes lost  2 of  4, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -35,143
+  unit   ring  4 stereo, 4 PERC: notes lost  2 of  4, voices ended  0, sounding at the end 2; PERC left out  24 %; worst past LIMIT  -10,054
+  unit   chord 2 stereo, 4 PERC: notes lost  3 of  6, voices ended  0, sounding at the end 1; PERC left out   3 %; worst past LIMIT  -37,227
+  unit   chord 3 stereo, 0 PERC: notes lost  5 of  9, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -2,632
+  unit   chord 4 stereo, 0 PERC: notes lost  8 of 12, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -2,232
+  unit   lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  0, sounding at the end 1; PERC left out  27 %; worst past LIMIT   -7,553
+  unit   lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  0, sounding at the end 2; PERC left out  39 %; worst past LIMIT  -11,106
+
+== cost_stereoU: mono 16,062 steady; stereo 44,459 first, 37,867 steady, 73,752 struck again; mono to stereo 76,337  (with the proposal's reserve)
+  runner ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT  -16,674
+  runner ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -58,807
+  runner ring  3 stereo, 4 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out  19 %; worst past LIMIT   -4,999
+  runner ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  0, sounding at the end 4; PERC left out   0 %; worst past LIMIT  -20,940
+  runner ring  4 stereo, 4 PERC: notes lost  1 of  4, voices ended  0, sounding at the end 3; PERC left out  19 %; worst past LIMIT   -3,399
+  runner chord 2 stereo, 4 PERC: notes lost  0 of  6, voices ended  0, sounding at the end 2; PERC left out   2 %; worst past LIMIT  -10,082
+  runner chord 3 stereo, 0 PERC: notes lost  2 of  9, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -31,096
+  runner chord 4 stereo, 0 PERC: notes lost  4 of 12, voices ended  0, sounding at the end 4; PERC left out   0 %; worst past LIMIT   -1,164
+  runner lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  0, sounding at the end 1; PERC left out  19 %; worst past LIMIT  -20,333
+  runner lock  2 stereo, 8 PERC: notes lost  0 of 12, voices ended  0, sounding at the end 2; PERC left out  33 %; worst past LIMIT   -3,526
+  unit   ring  2 stereo, 4 PERC: notes lost  0 of  2, voices ended  0, sounding at the end 2; PERC left out   0 %; worst past LIMIT   -8,266
+  unit   ring  3 stereo, 0 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -43,807
+  unit   ring  3 stereo, 4 PERC: notes lost  0 of  3, voices ended  0, sounding at the end 3; PERC left out  38 %; worst past LIMIT   -6,666
+  unit   ring  4 stereo, 0 PERC: notes lost  0 of  4, voices ended  0, sounding at the end 4; PERC left out   0 %; worst past LIMIT   -5,940
+  unit   ring  4 stereo, 4 PERC: notes lost  1 of  4, voices ended  0, sounding at the end 3; PERC left out  38 %; worst past LIMIT   -5,066
+  unit   chord 2 stereo, 4 PERC: notes lost  2 of  6, voices ended  0, sounding at the end 2; PERC left out   2 %; worst past LIMIT   -8,266
+  unit   chord 3 stereo, 0 PERC: notes lost  2 of  9, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -16,096
+  unit   chord 4 stereo, 0 PERC: notes lost  5 of 12, voices ended  0, sounding at the end 3; PERC left out   0 %; worst past LIMIT  -15,696
+  unit   lock  1 stereo, 8 PERC: notes lost  0 of  6, voices ended  0, sounding at the end 1; PERC left out  20 %; worst past LIMIT   -5,333
+  unit   lock  2 stereo, 8 PERC: notes lost  3 of 12, voices ended  0, sounding at the end 2; PERC left out  34 %; worst past LIMIT   -8,871

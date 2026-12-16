@@ -399,3 +399,17 @@ scripts into it untracked.
   there for: look at which line failed.
 - **No long task under way. Next pass:** the decisions on F35 to F38; if trial T is taken, `audit_guard_scenes.py` with `steady after=TRX-CH samples=6 load=1 change=10` (235 blocks) and the gate's `link` and `tdm` parts on it; any `SLIPS` or
   `lost 60` read-out from a unit; then the stereo line's reserve (the cap in `ringing()`) in the runner on `int/stereo-usb`.
+
+### Pass 13, 2026-12-16 16:47 to 17:45 (scheduled task)
+- Push access and the bench (both clones were there). **No runner:** `setup.sh` clones three outside repositories, this session's GitHub scope is this repository and the bench only, and `add_repo` was not among the tools. So no emulator, no assembler.
+  The stock files came from the project's files (sha256 as `setup.sh` pins them) for the host model only. Worktrees in the session's scratchpad (gone with the container): `v109` `0b7fee09`, `stereo` `22fbfa02`, `t8` `70925d3f`, `main105` `ac2dc55d`, and the trials' trees.
+- Read: `stab/linkregs` (v1.09, in its gate: 64 PASS and no FAIL when last read), `prep/v109-merge`, `int/stereo-usb`, the stereo merge plan, the bench's worklog, TAKEN and QA of 12-16. No REPLY to pass 12 yet; its trial T is v1.09.
+- Checked: v1.09 is trial T byte for byte; read again, passes.
+- **New: F39** (the stereo line frees a slot twice; also in the published v0.84-t8), **F40** (main: a sample note left out on its own block is lost; five or six one-voice sample tracks struck together do it every time), **F41** (a stereo note's first block costs 80,500 to 128,200, the guard expects 30,000).
+- New scripts, all host only: `audit_stereo_any.py` (F39), `audit_stereo_cost.py` (a voice's cost on the gate's clock without the runner), `audit_stereo_same.py` (two trees' sample voices bit for bit), `audit_stereo_reserve.py`, `audit_sample_chord.py` (the guard's `perc_limit` in run mode, `around()`'s rule by hand).
+  `audit_guard_scenes.py` gained `again=` (F40's scene), written and **not run**.
+- Trials, not assembled and not run: `docs/qa/data/sample-trial-V-owed-notes.patch` on `0b7fee09`; `stereo-f39-slot-freed-once.patch` and `stereo-trial-U.patch` (which contains it) on `22fbfa02`. After any of them: `gen_smp_asm.py` (V: `gen_perc_asm.py` too), `gen_waverider_sharc.py --assemble`.
+- Traps: `Harness.tempo()` writes over the half-word beside the tempo and the note plays 60 semitones down (write it as the unit tests' `_tempo` does). Run mode's `steps` leaves out every jump: 10 to 15 % of a sample voice.
+  The fast reader needs a step of exactly 1, 1/2, 1/4 or 1/8.
+- **Under way: F40 and F41 in the runner.** Next pass, if the emulator can be had: `audit_guard_scenes.py` with `steady count=1 after=TRX-BD samples=8 again=24` (72 blocks; also samples=5 and 6) on `0b7fee09`, then on trial V; the `smp`, `chords`, `reserve`, `scenes` and `slotedge` parts on V; `smp` and `stereo`
+  on trial U. If not: the decisions on F38 to F41, and v1.09's gate result.

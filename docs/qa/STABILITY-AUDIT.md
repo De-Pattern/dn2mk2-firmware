@@ -2126,7 +2126,8 @@ It takes a stereo sample ringing on a track, and a note on that track that bring
 | an entry that does not lie in the pool | 0, **-1** |
 | a mono sample that ends inside its first block | 0, **-1** |
 
-The first wrong row is the ordinary one: at every project LOAD or NEW the loader empties the 128 entries first (`smp_blank_req`), so that no track plays the old pool. A pattern that is still running, with a stereo voice ringing, does it.
+The first wrong row is the ordinary one: at every project LOAD or NEW the loader empties the 128 entries first (`smp_blank_req`), and they come back one by one as the samples arrive. A pattern or a key played before the last one is in, on a track
+whose stereo sample is ringing and whose next note locks a sample not there yet, does it. So does a lock to a slot that has been unloaded.
 
 With `ANY` at -1 the next stereo voice makes it 0, and 0 means "no stereo voice" to the seven stage wrappers, the comb's, the pan hook and the sum hook (`stereo.py`): R gets no filter and no envelope and is never put in the mix, so the voice plays its left channel on both sides.
 With two stereo voices the count is 1 and both are right again. Each further event costs one more voice. I checked the count, not the sound: the wrappers need the runner.
@@ -2135,3 +2136,81 @@ With two stereo voices the count is 1 and both are right again. Each further eve
 in 655 of them). A count taken afresh from the slots at each block's start would also heal anything else of the kind.
 
 **The sibling firmware:** only if it takes the stereo voice.
+
+### F40. A sample note the guard leaves out on its own block is lost, and with five or six one-voice sample tracks struck together that happens every time (changes how notes play: the track goes on with its old note). On `main`, v1.06 and v1.09 alike. From the code and the host model; not yet run
+
+A sample note struck on a voice that still sounds costs two renders in that block: the old note fades out, the new one starts (the DT2's retrigger, v0.18). The runner measured 32,700 cycles for it in pass 4; the host model says 32,000 to 32,300.
+`around()` lets a struck sample voice in only if 30,000 cycles are left before `LIMIT`. From our entry at 18,000 to the runner's `LIMIT` of 197,000, or to about 182,000 on a unit, **five such voices fit**; with drums beside them four do, since the reserve stops at three
+quarters of `LIMIT` and PERC may use up to 31,000 first. The next one is left out on its own strike block. `voice()` reads the frame's trigger word, which has the bit for one block only, and the owed note of F21 was given to PERC and the Monomachine, not to the samples.
+So the note never comes: the track is silent for one block and then carries on with the old note. I wrote "sample notes are not owed, so that note is lost" in pass 8 (F27) and did not follow it up.
+
+Notes lost each time N sample tracks are struck together, their last notes still ringing (`scripts/audit_sample_chord.py`, every row in `docs/qa/data/sample-chord-2026-12-16.txt`; "+4" is beside four TRX-CH):
+
+| sample tracks | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|
+| **one voice a track**, v1.06 at any pitch, v1.09 off the fast reader | 0 | 0 | 1 | 2 | 3 |
+| the same, +4 | 0 | 1 | 2 | 3 | 4 |
+| a fresh voice for each note, the same builds | 0 | 0 | 0 | 0 | 0 |
+| the same, +4 (from the third strike on) | 0 | 1 | 1 to 2 | 1 to 2 | 1 to 3 |
+| one voice a track, v1.09 on the fast reader, with or without +4 | 0 | 0 | 0 | 0 | 0 to 1 |
+
+- **One voice a track** is SLICE (its default since v0.78) and any sample track whose VOICES is set to 1. With dynamic allocation a note normally takes a free voice, so the old one costs its ordinary block and the newest notes go first; I have modelled that as two voices a track and not looked at
+  which voice stock really picks.
+- **The fast reader** (v1.07 on) takes a 48 kHz mono sample at its own pitch, an octave up, or one or two down. Any other pitch, and any sample that is not 48 kHz, is off it. So v1.09 makes this much rarer, and does not remove it.
+- The old note has to be sounding still: long slices, loops, pads. Drum hits that have ended cost half as much and are safe up to eight or nine tracks.
+- Which track loses depends on the order (newest note first, then the order's own). No report in the bench describes it plainly.
+
+**How sure:** the reserve is the guard's own `perc_limit` run on the host; the admission rule is `around()` written out by hand; the costs agree with the runner's recorded cost words within 6 %. What I have not done is run it. The scene for that is in
+`scripts/audit_guard_scenes.py`, written this pass and not run: `steady count=1 after=TRX-BD samples=8 again=24`, 72 blocks; it lists the sample tracks left out on each strike block.
+
+**The fix: trial V** (`docs/qa/data/sample-trial-V-owed-notes.patch` on `0b7fee09`): the samples use the owed notes PERC has. `OWED` and `OWED_AGES` already have a bit and a word for each of the 16 slots, and PERC's entry already puts `OWED` into this block's trigger
+word, so `voice()`, `perc_limit` and the samples' `around()` read that word, and `around()` is given the same arguments PERC's has. **No new DSP word**, 31 instructions in `smp.asm`. In the model no note is lost up to twelve tracks; the last ones come one block late, two at most (0.7 to
+1.3 ms). It does not make time: nine or more one-voice tracks off the fast reader are more than the DSP holds, and then the guard ends ringing notes instead of refusing new ones. The 68 sampler tests that can run here pass on it; `around()` itself has no host model, so it needs the runner. The sample program
+then writes `0x200a72d4` and `0x200a72e0..0x200a7320`, which its memmap footprint does not have yet. The recorder's "first note any track plays" stays on the frame's own word.
+
+**The sibling firmware:** yes, if its sample machines read the frame's trigger word and its guard can leave one out.
+
+### F41. A stereo sample voice costs far more on its first block than the 2.7 x measured for a steady one, and the guard expects 30,000 for it (before Phase B). Counted on the host; the guard modelled, not run
+
+Cycles a block on the gate's clock, ONESHOT (`scripts/audit_stereo_cost.py`, `docs/qa/data/stereo-cost-2026-12-16.txt`; REPITCH, WERP and GRID are within 2 % of it, STRETCH is 0.5 to 0.65 of it):
+
+| | mono | stereo, `22fbfa02` | stereo, trial U |
+|---|---|---|---|
+| ringing | 16,000 | **45,200** | 37,900 |
+| a note from silence | 17,400 | **80,500** | 44,500 |
+| struck again while ringing | 33,300 | **86,300** | 73,800 |
+| a sample lock from a ringing mono sample to a stereo one | (33,200) | **128,200** | 76,300 |
+| a stereo sample past the four slots (the mix) | | 21,200 | 19,100 |
+
+- **Why the first block is so dear:** the note's format is not known before `voice()` has run, so the voice renders the mix, throws it away, and renders L and R. Every pass renders the old note too.
+- **What the guard expects:** 30,000 for a note on a silent slot or after a mono one, and at most 30,000 is held back for a ringing voice (my cap of F3, as I wrote in pass 12). A struck stereo voice that gets in on the last 30,000 cycles
+  ends up to 50,000 past `LIMIT`, and on a mono-to-stereo lock up to 98,000. The eighth of a frame after `LIMIT` is 83,333, so that one can run over the frame. v1.05's page flip keeps the output right after a lost block; the block is still lost.
+- **What it does to notes** (`scripts/audit_stereo_reserve.py`, v1.09's guard, both windows, `docs/qa/data/stereo-reserve-2026-12-16.txt`): four ringing stereo samples never hold, even with nothing else playing (two end); two beside four TRX-CH lose one on the runner's window, both on a unit's.
+  Our whole window is about 164,000 to 180,000 cycles and four such voices are 181,000.
+
+**Trial U** (`docs/qa/data/stereo-trial-U.patch` on `22fbfa02`, the F39 fix in it) makes the same sound for less:
+
+1. a struck note's sample format is read from its entry before the first pass, so a stereo note starts on L and nothing is thrown away (a wrong guess is put right where it is today);
+2. a pass of one channel reads that channel, not the mix and two weights (13 instructions a tap become 6);
+3. the copy loops count in a register: `STCTR` is an L2 word, two accesses for every word copied.
+
+`scripts/audit_stereo_same.py` holds the two trees together over 6,400 random voice blocks (every machine, pitches, locks between mono, stereo, missing and broken samples, retriggers, the four slots taken by others): block, R blocks, the voice's words, the
+decimators, the slots and the chain states are the same, bit for bit. The repository's own stereo tests pass.
+
+**Then the reserve by format.** With trial U's costs, the reserve and the admission counting a stereo voice at what it costs, and no x 1.5 on a voice that is only ringing (`--proposal`): four stereo voices ring alone on both windows, three beside four TRX-CH (which then lose a fifth to two fifths of their blocks), no
+ringing voice is ended in any scene, and nothing goes past `LIMIT`. Without trial U the same reserve holds two or three. A note that does not fit is still lost until the samples have owed notes (F40): that counts for more here than in mono.
+
+Two limits to plan for:
+
+- **The sampler's own code room.** `smp.asm` and `pvmix.asm` share 32 KB of L2. Merged with v1.09 the stereo `smp.asm` is about 29,400 bytes of the 30,720 it may have; trial U adds about 1,000. That leaves some 300 bytes, less than the image's 4 KB rule
+  would make you think, and the fast PCM reader for L and R (the next saving: a mono voice went from 16,000 to 8,900 with it) has to fit there too.
+- The counts are instructions and memory accesses of the model, not a run; the scheduling round each voice is not in them.
+
+**The sibling firmware:** only if it takes the stereo voice.
+
+### Where the findings stand
+
+Closed once v1.09 is out: F32, F33, F34/F36, F37. F35 done.
+**Waiting for a decision: F38** (cosmetic), **F39** (stereo, two instructions), **F40** (main; trial V, after its scene has been run), **F41** (stereo; trial U, then the reserve by format). F4 waits for unit readings.
+
+In order of what a player meets: F40 on the main line; F39, then F41, on the stereo line before its test build.

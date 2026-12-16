@@ -1,0 +1,67 @@
+# scripts/audit_sample_chord.py, 2026-12-16: v1.05 (the sampler v1.06 still has), v1.09, then v1.09 with owed notes (trial V's rule)
+
+## main105
+
+off the fast reader: first 16,423, steady 15,952, struck again while ringing 32,062
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 0/4/4/4; 10: 1/5/5/5; 11: 2/6/6/6; 12: 3/7/7/7
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 0/4/4/4; 10: 1/5/5/5; 11: 2/6/6/6; 12: 3/7/7/7
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 0/4/4/4; 9: 1/5/5/5; 10: 2/6/6/6; 11: 3/7/7/7; 12: 4/8/8/8
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 1/4/4/4; 9: 2/5/5/5; 10: 3/6/6/6; 11: 4/7/7/7; 12: 5/8/8/8
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 0/0/1/2
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 1/1/2/3
+
+on the fast reader: first 16,424, steady 15,936, struck again while ringing 32,015
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 0/4/4/4; 10: 1/5/5/5; 11: 2/6/6/6; 12: 3/7/7/7
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 0/4/4/4; 10: 1/5/5/5; 11: 2/6/6/6; 12: 3/7/7/7
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 0/4/4/4; 9: 1/5/5/5; 10: 2/6/6/6; 11: 3/7/7/7; 12: 4/8/8/8
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 1/4/4/4; 9: 2/5/5/5; 10: 3/6/6/6; 11: 4/7/7/7; 12: 5/8/8/8
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 0/0/1/2
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 1/1/2/3
+
+## v109
+
+off the fast reader: first 16,555, steady 16,068, struck again while ringing 32,310
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 0/4/4/4; 10: 1/5/5/5; 11: 2/6/6/6; 12: 3/7/7/7
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/1/1/1; 7: 0/2/2/2; 8: 0/3/3/3; 9: 1/4/4/4; 10: 2/5/5/5; 11: 3/6/6/6; 12: 4/7/7/7
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 0/4/4/4; 9: 1/5/5/5; 10: 2/6/6/6; 11: 3/7/7/7; 12: 4/8/8/8
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/1/1/1; 6: 0/2/2/2; 7: 0/3/3/3; 8: 1/4/4/4; 9: 2/5/5/5; 10: 3/6/6/6; 11: 4/7/7/7; 12: 5/8/8/8
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 0/0/1/2
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/1/1; 6: 0/0/1/2; 7: 0/0/1/2; 8: 1/1/2/3
+
+on the fast reader: first 9,371, steady 8,883, struck again while ringing 17,911
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/0/0/0; 10: 0/1/1/1; 11: 0/2/2/2; 12: 0/3/3/3
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/1/1/1; 10: 0/2/2/2; 11: 0/3/3/3; 12: 0/4/4/4
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/1/1/1; 10: 0/2/2/2; 11: 0/3/3/3; 12: 0/4/4/4
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/1/1/1; 9: 0/2/2/2; 10: 0/3/3/3; 11: 0/4/4/4; 12: 0/5/5/5
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/1/1
+
+## v109, --owed
+
+off the fast reader: first 16,555, steady 16,068, struck again while ringing 32,310
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1; 9: 0/0/0/0 late 1; 10: 0/0/0/0 late 1 ended 3; 11: 0/0/0/0 late 1 ended 6; 12: 0/0/0/0 late 2 ended 12
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1; 9: 0/0/0/0 late 1 ended 2; 10: 0/0/0/0 late 1 ended 6; 11: 0/0/0/0 late 2 ended 10; 12: 0/0/0/0 late 2 ended 15
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0 late 1; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1; 9: 0/0/0/0 late 2 ended 4; 10: 0/0/0/0 late 2 ended 9; 11: 0/0/0/0 late 2 ended 12; 12: 0/0/0/0 late 2 ended 15
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0 late 1; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1 ended 2; 9: 0/0/0/0 late 2 ended 8; 10: 0/0/0/0 late 2 ended 11; 11: 0/0/0/0 late 2 ended 14; 12: 0/0/0/0 late 2 ended 18
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0 late 1; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0 late 1; 6: 0/0/0/0 late 1; 7: 0/0/0/0 late 1; 8: 0/0/0/0 late 1
+
+on the fast reader: first 9,371, steady 8,883, struck again while ringing 17,911
+  one voice a track        0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/0/0/0; 10: 0/0/0/0 late 1; 11: 0/0/0/0 late 1; 12: 0/0/0/0 late 1
+  one voice a track        0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/0/0/0 late 1; 10: 0/0/0/0 late 1; 11: 0/0/0/0 late 1; 12: 0/0/0/0 late 1
+  one voice a track        4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0; 9: 0/0/0/0 late 1; 10: 0/0/0/0 late 1; 11: 0/0/0/0 late 1; 12: 0/0/0/0 late 1
+  one voice a track        4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0 late 1; 9: 0/0/0/0 late 1; 10: 0/0/0/0 late 1; 11: 0/0/0/0 late 1; 12: 0/0/0/0 late 1
+  a fresh voice each note  0 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  0 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC runner 4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0
+  a fresh voice each note  4 PERC unit   4: 0/0/0/0; 5: 0/0/0/0; 6: 0/0/0/0; 7: 0/0/0/0; 8: 0/0/0/0 late 1
