@@ -2109,6 +2109,8 @@ assembled and nothing here was run in the emulator.
   copy loop, a count of 0 skips the loop (it would run 2^32 times), and the range tests are the old ones.
 - The gate's `scenes` part now reads the voices' `on` words and runs the loader's real sequence beside six and eight ringing samples (block 10, 235 blocks), and its control fails on v1.08 for the right reason, by the worklog (voices 9 and 10 end). In the live gate log
   the runner's parts I could see all pass, `link`, `tdm` and `scenes` among them. The full gate had not finished when I looked.
+- **Its draft `FIRMWARE.md` entry** (`096f0761`) says three things the measurements do not: "v1.06: two of six" samples cut off (that was v1.07 STEADY, never released; v1.06 was not run, and v1.05 ends six of six in the gate's scene); that a ONESHOT voice's block costs less (only on the fast reader: a 48 kHz mono
+  sample forward at its own pitch or the octaves named under F40, 16,000 to 8,900 cycles; any other pitch costs what it did); and that v1.07 was never gated (LIGHTER cleared and was held). In the handoff.
 - **F36 and F37 are closed** once v1.09 is out. F35's two asks are done (the search stopped, the reporters told). F38 has no decision yet.
 - One thing T left alone: `SCAN` (the diagnostic) still walks `VERIFY_CHUNK` words, 256 since v1.07, so a scan takes four times as long. The longest it accepts (4 MB) takes 2.7 s, inside `dn2diag.py`'s 5 s. Nothing to do.
 

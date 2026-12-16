@@ -400,7 +400,7 @@ scripts into it untracked.
 - **No long task under way. Next pass:** the decisions on F35 to F38; if trial T is taken, `audit_guard_scenes.py` with `steady after=TRX-CH samples=6 load=1 change=10` (235 blocks) and the gate's `link` and `tdm` parts on it; any `SLIPS` or
   `lost 60` read-out from a unit; then the stereo line's reserve (the cap in `ringing()`) in the runner on `int/stereo-usb`.
 
-### Pass 13, 2026-12-16 16:47 to 17:45 (scheduled task)
+### Pass 13, 2026-12-16 16:47 to 17:25 (scheduled task)
 - Push access and the bench (both clones were there). **No runner:** `setup.sh` clones three outside repositories, this session's GitHub scope is this repository and the bench only, and `add_repo` was not among the tools. So no emulator, no assembler.
   The stock files came from the project's files (sha256 as `setup.sh` pins them) for the host model only. Worktrees in the session's scratchpad (gone with the container): `v109` `0b7fee09`, `stereo` `22fbfa02`, `t8` `70925d3f`, `main105` `ac2dc55d`, and the trials' trees.
 - Read: `stab/linkregs` (v1.09, in its gate: 64 PASS and no FAIL when last read), `prep/v109-merge`, `int/stereo-usb`, the stereo merge plan, the bench's worklog, TAKEN and QA of 12-16. No REPLY to pass 12 yet; its trial T is v1.09.
