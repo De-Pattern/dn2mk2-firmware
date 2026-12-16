@@ -1,0 +1,32 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 4e86556e..60e16300 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -1929,7 +1929,7 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+     F33: eight ONESHOT loops of one length wrapping on the same block beside four TRX-CH tracks: no loop is ended.
+     F32 (v1.08, trial D): four ringing TRX-BD tracks become TRX-SD at block 12 with no note, beside six samples: no
+     block of theirs is left out (the change is charged at the note). Its negative control is v1.07 STEADY.
+-    A sample is ended when its cost word is gone by the end; the sample voice-blocks left out are capped too. The negative controls are the
++    A sample is ended when its voice's `on` word is 0 by the end (audit F36); the sample voice-blocks left out are capped too. The negative controls are the
+     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
+     import tempfile as _tf
+     import audit_reserve as A
+@@ -1950,14 +1950,15 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+                 tr, ring, kinds, struck = S.scene(c)
+                 A.PERC_T, A.MNM_T = tr, ()
+                 S.SMP_COSTS.clear()
++                S.SMP_ON.clear()
++                S.VDONE.clear()
+                 S.VERIFY = (c.change, c.verify) if c.verify else None
+                 S.REC = None
+                 S.LINK = c.change if c.link else None
+                 rows = A.run(init, S.frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
+                 res = S.report(rows, tr, ring, struck, c)
+-                last = S.SMP_COSTS[-1] if S.SMP_COSTS else [0] * 16
+-                first = S.SMP_COSTS[c.change] if len(S.SMP_COSTS) > c.change else last
+-                ended = [t + 1 for t in ring if first[t] and not last[t]]        # its cost word gone: stop() ended it
++                first, last = S.SMP_ON[c.change], S.SMP_ON[-1]
++                ended = [t + 1 for t in ring if first[t] and not last[t]]        # audit F36: its `on` word (an ended voice's cost word is about 1,600, never 0)
+                 got[text] = {"tracks": res["tracks"], "ended": ended,
+                              "samples left out": res["sample voice-blocks left out"]}
+     finally:

@@ -382,3 +382,19 @@ scripts into it untracked.
   has been ended still counts as left out when time is short: read the reserve to know if it is gone.
 - **No long task under way. Next pass:** the decisions on F31 to F34; if v1.06 or v1.07 was changed, `audit_guard_scenes.py` with the cases
   in `docs/qa/data/guard-scenes-2026-12-15.txt`; then pass 10's search for a late block (a kit load on `audit_late_guard.py`'s clock).
+
+### Pass 12, 2026-12-15 22:47 to 2026-12-16 00:20 (scheduled task)
+- Push access and the bench (both clones were there at the start; `add_repo` was not among the tools and was not needed). Stock files from the project's files, `setup.sh` (0 problems). Worktrees under
+  `/home/claude/dn2` (gone with the container): `steady-wt` `800733f8`, `note-wt` `6e4d0d4d`, `v105-wt` `ac2dc55d`, `v102-wt` `be5f6f37`, and four scratch trees on `6e4d0d4d`.
+- Read: `stab/steady` (v1.07 STEADY) and `stab/changeatnote` (v1.08 CHANGE), both queued; the pass 11 reply; the bench's worklog, DECISIONS, TAKEN and QA of 12-15; `link.c`'s loader and preview.
+- **New: F35** (the lost block of F28 also cuts the sample link: that is all of Q-D-28, both reports; fixed by v1.05's flip), **F36** (a load during playback still ends ringing samples on v1.07 and v1.08; the gate's `scenes` part cannot see an ended
+  sample), **F37** (v1.07's VERIFY makes loads 30 % longer), **F38** (a preview that cannot start says nothing).
+- Checked: trials B, G and D as ported. They pass, but for F36. Sound locks measured for the first time (`alternate`).
+- **A correction to pass 11**: "G ends none" held for G alone. B and G together, which I advised, end two of six samples during a load. I had not run them together.
+- New scripts: `audit_slip_link.py` (host model). `audit_guard_scenes.py` gained `alternate`, `load=1` (the loader's real sequence), `slip=ROWS`, COUNT up to 16, `every=`, and reads the sample voices' `on` words.
+  `audit_late_guard.py` gained `--link`.
+- Trial T, DSP code, runner only, no image built: `docs/qa/data/link-trial-T-registers.patch` on `6e4d0d4d`. The gate patch: `docs/qa/data/gate-scenes-ended.patch`.
+- Traps: an ended sample voice's cost word stays at about 1,600 and it still counts as left out when time is short, so read `on`. A gate step's negative control can fail for another of its checks than the one it is
+  there for: look at which line failed.
+- **No long task under way. Next pass:** the decisions on F35 to F38; if trial T is taken, `audit_guard_scenes.py` with `steady after=TRX-CH samples=6 load=1 change=10` (235 blocks) and the gate's `link` and `tdm` parts on it; any `SLIPS` or
+  `lost 60` read-out from a unit; then the stereo line's reserve (the cap in `ringing()`) in the runner on `int/stereo-usb`.

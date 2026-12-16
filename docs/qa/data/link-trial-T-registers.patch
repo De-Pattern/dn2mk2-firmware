@@ -1,0 +1,232 @@
+diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
+index eb603a29..dd128872 100644
+--- a/src/dnfw/sampler/program.py
++++ b/src/dnfw/sampler/program.py
+@@ -2715,83 +2715,49 @@ def tdm_rx(p: Prog, L: Layout) -> None:
+     p.iop(0, 12, "+", 0)
+     p.st(K["pg"], 0)
+ 
+-    def unit(d):
+-        """Rd = the unit at C(a) (an address), or K['bad'] set. Clobbers R1..R3, R12, I1."""
+-        p.ld(1, K["a"])
+-        p.seti(1, 1)
+-        p.ldi(1, 0, 1)
+-        p.lsh(2, 1, -24)
+-        p.iconst(12, SM.TDM_TAG)
+-
+-        def high():
+-            p.lsh(d, 1, -8)
+-        def low():
+-            p.lsh(2, 1, -16)
+-            p.iconst(12, 0xFF)
+-            p.iop(2, 2, "AND", 12)
+-            p.iconst(12, SM.TDM_TAG)
+-            p.if_(2, "EQ", 12, lambda: p.ipass(d, 1),
+-                  lambda: (p.iconst(3, 1), p.st(K["bad"], 3)), kind="i")
+-        p.if_(2, "EQ", 12, high, low, kind="i")
+-        p.iconst(12, 0xFFFF)
+-        p.iop(d, d, "AND", 12)
+-
+-    p.iconst(0, 0)
+-    p.st(K["bad"], 0)
+-    p.ld(0, K["pg"])
+-    p.st(K["a"], 0)
+-    unit(4)
+-    p.ld(0, K["bad"])
+-    p.iconst(12, SM.RX_MAGIC)
+-
+-    def packet():
+-        # every unit into the buffer, and the sum of the first 255
+-        p.iconst(0, SM.LINK_SEED)
+-        p.st(K["sum"], 0)
+-        p.iconst(0, 0)
+-        p.st(K["u"], 0)
+-
+-        def each():
+-            p.ld(0, K["u"])                   # its address: page + 64 (u >> 3) + 4 (u & 7)
+-            p.lsh(1, 0, -3)
+-            p.lsh(1, 1, 6)
+-            p.iconst(12, 7)
+-            p.iop(2, 0, "AND", 12)
+-            p.lsh(2, 2, 2)
+-            p.ld(3, K["pg"])
+-            p.ipass(12, 3)
+-            p.iop(3, 12, "+", 1)
+-            p.ipass(12, 3)
+-            p.iop(3, 12, "+", 2)
+-            p.st(K["a"], 3)
+-            unit(4)
+-            p.ld(0, K["u"])
+-            p.lsh(1, 0, 2)
+-            p.iconst(12, SM.LINK_BUF)
+-            p.iop(1, 12, "+", 1)
+-            p.seti(1, 1)
+-            p.sti(0, 1, 4)
+-            p.iconst(12, SM.RX_UNITS - 1)
+-            p.e("COMP(R0, R12);")
+-
+-            def add():
+-                p.ld(5, K["sum"])
+-                p.ipass(12, 5)
+-                p.iop(5, 12, "+", 4)
+-                p.st(K["sum"], 5)
+-            p._branch(lambda: s32(p.r[0]) < s32(p.r[12]), "LT", add, None)
+-            p.ld(0, K["u"])
+-            p.iconst(12, 1)
+-            p.iop(0, 12, "+", 0)
+-            p.st(K["u"], 0)
+-        p.loop(K["v"], SM.RX_UNITS, each)
++    # audit trial T (F36): the packet's 256 units in registers, about 8 instructions each where there were 45. The first
++    # unit, our MAGIC under its tag, says which way the 24 bits lie; a packet is read that way whole, as the ColdFire reads ours
++    def units(high):
++        # every unit into the buffer, and the sum of them all
++        p.ld(8, K["pg"])                      # R8: the row (slot 8 of frame r)
++        p.iconst(12, SM.LINK_BUF)
++        p.seti(2, 12)
++        p.iconst(15, 0xFFFF)
++        p.iconst(14, SM.TDM_TAG)
++        p.iconst(13, 0xFF)
++        p.iconst(10, 64)
++        p.iconst(11, 0)                       # R11: not 0 when a unit has no tag
++        p.iconst(9, SM.LINK_SEED)
++
++        def row():
++            p.seti(1, 8)
++            for k in range(8):
++                p.ldi(1, k, 1)
++                if high:
++                    p.lsh(2, 1, -24)
++                    p.lsh(1, 1, -8)
++                else:
++                    p.lsh(2, 1, -16)
++                    p.iop(2, 2, "AND", 13)
++                p.iop(2, 2, "-", 14)
++                p.iop(11, 11, "OR", 2)
++                p.iop(1, 1, "AND", 15)
++                p.iop(9, 9, "+", 1)
++                p.stpost(2, 1)
++            p.iop(8, 8, "+", 10)
++        p.loop_r(7, SM.RX_UNITS // 8, row)
++        p.st(K["sum"], 9)
++        p.st(K["bad"], 11)
++
++    def check():
+         p.ld(0, K["bad"])
+ 
+         def tagged():
+             p.ld(5, K["sum"])
++            p.ld(6, SM.LINK_BUF + 4 * 255)
++            p.iop(5, 5, "-", 6)                # the sum of the 255 before the check
+             p.iconst(12, 0xFFFF)
+             p.iop(5, 5, "AND", 12)
+-            p.ld(6, SM.LINK_BUF + 4 * 255)
+             p.e("COMP(R5, R6);")
+ 
+             def checked():
+@@ -2824,29 +2790,17 @@ def tdm_rx(p: Prog, L: Layout) -> None:
+                         p.iconst(12, L.pool)
+                         p.iop(8, 12, "+", 8)
+                         p.seti(4, 8)
+-                        p.ld(0, SM.LINK_BUF + 4 * 252)
+-                        p.st(K["cnt"], 0)
+-                        p.iconst(0, SM.LINK_BUF + 16)
+-                        p.st(K["a"], 0)
++                        p.iconst(12, SM.LINK_BUF + 16)
++                        p.seti(1, 12)
++                        p.ld(7, SM.LINK_BUF + 4 * 252)
+ 
+                         def word():
+-                            p.ld(0, K["a"])
+-                            p.seti(1, 0)
+-                            p.ldi(5, 0, 1)
+-                            p.ldi(6, 1, 1)
++                            p.ldpost(5, 1)
++                            p.ldpost(6, 1)
+                             p.lsh(6, 6, 16)
+-                            p.ipass(12, 6)
+-                            p.iop(5, 12, "+", 5)
+-                            p.ld(7, K["cnt"])
+-                            p.ifz(7, "GT", lambda: p.stpost(4, 5))
+-                            p.ld(7, K["cnt"])
+-                            p.iconst(12, -1)
+-                            p.iop(7, 12, "+", 7)
+-                            p.st(K["cnt"], 7)
+-                            p.iconst(12, 8)
+-                            p.iop(0, 12, "+", 0)
+-                            p.st(K["a"], 0)
+-                        p.loop(K["w"], SM.RX_WORDS, word)
++                            p.iop(5, 5, "OR", 6)
++                            p.stpost(4, 5)
++                        p.ifz(7, "GT", lambda: p.loop_r(7, None, word))
+                         p.ld(0, K["good"])
+                         p.iconst(12, 1)
+                         p.iop(0, 12, "+", 0)
+@@ -2885,7 +2839,20 @@ def tdm_rx(p: Prog, L: Layout) -> None:
+             p._branch(lambda: p.r[5] == p.r[6], "EQ", checked, failed)
+         p.ifz(0, "EQ", tagged)
+     # the first unit decides: our MAGIC (stock's zeros are not tagged)
+-    p.ifz(0, "EQ", lambda: (p.iconst(12, SM.RX_MAGIC), p.if_(4, "EQ", 12, packet, kind="i")))
++    p.iconst(3, 1)
++    p.st(K["bad"], 3)                         # no packet of ours until its units are read
++    p.seti(1, 0)
++    p.ldi(1, 0, 1)
++    p.lsh(2, 1, -8)
++    p.iconst(12, SM.TDM_TAG << 16 | SM.RX_MAGIC)
++
++    def low():
++        p.iconst(3, 0xFFFFFF)
++        p.iop(2, 1, "AND", 3)
++        p.iconst(12, SM.TDM_TAG << 16 | SM.RX_MAGIC)
++        p.if_(2, "EQ", 12, lambda: units(False), kind="i")
++    p.if_(2, "EQ", 12, lambda: units(True), low, kind="i")
++    check()
+ 
+ 
+ def probe(p: Prog, L: Layout) -> None:
+@@ -3233,26 +3200,27 @@ def verify_step(p: Prog, L: Layout) -> None:
+             p.iop(6, 12, "+", 6)
+             p.seti(4, 6)
+ 
+-            def word():
+-                p.ld(4, K["vpos"])
+-                p.ld(5, K["vend"])
+-                p.e("COMP(R4, R5);")
++            # audit trial T (F36): the count first, then the place and both sums in registers (5 instructions a word, not 20)
++            p.ld(9, K["vend"])
++            p.iop(9, 9, "-", 4)                  # what is left (vpos < vend here)
++            p.iconst(12, SM.VERIFY_CHUNK)
++            from ..perc import guard as G
++            p.ld(6, G.RESERVE)                   # (F37) no sample voice sounding: four times that, as before v1.07, so that
++            p.ifz(6, "EQ", lambda: p.iconst(12, 4 * SM.VERIFY_CHUNK))        # a load at power-on takes no longer than it did
++            p.iop(9, 9, "MIN", 12)
++            p.ipass(7, 9)
++            p.iop(9, 9, "+", 4)
++            p.st(K["vpos"], 9)
++            p.ld(8, K["vsum"])
++            p.ld(9, K["vsum2"])
+ 
+-                def add():
+-                    p.ldpost(6, 4)
+-                    p.ld(7, K["vsum"])
+-                    p.ipass(12, 7)
+-                    p.iop(7, 12, "+", 6)
+-                    p.st(K["vsum"], 7)
+-                    p.ld(8, K["vsum2"])
+-                    p.ipass(12, 8)
+-                    p.iop(8, 12, "+", 7)
+-                    p.st(K["vsum2"], 8)
+-                    p.iconst(12, 1)
+-                    p.iop(4, 12, "+", 4)
+-                    p.st(K["vpos"], 4)
+-                p._branch(lambda: s32(p.r[4]) < s32(p.r[5]), "LT", add, None)
+-            p.loop(K["v"], SM.VERIFY_CHUNK, word)
++            def word():
++                p.ldpost(6, 4)
++                p.iop(8, 8, "+", 6)
++                p.iop(9, 9, "+", 8)
++            p.loop_r(7, None, word)
++            p.st(K["vsum"], 8)
++            p.st(K["vsum2"], 9)
+ 
+         def scan_words():
+             p.seti(4, 4)                      # vpos is the address

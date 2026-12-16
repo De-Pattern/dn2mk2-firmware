@@ -114,7 +114,13 @@ def main() -> None:
     ap.add_argument("--hit", default="1.3,1.5")
     ap.add_argument("--blocks", type=int, default=30)
     ap.add_argument("--voices", type=int, default=16)
+    ap.add_argument("--link", action="store_true", help="pass 12: the loader at work from block 4 on (a packet and a VERIFY every block)")
+    ap.add_argument("--built-only", action="store_true")
     a = ap.parse_args()
+    if a.link:
+        import audit_guard_scenes as S
+        S.LINK, S.VERIFY = 4, (4, 60_000)
+        m4.unpack_call = S.keep_smp
     dk = m1.Digikit(a.digikit)
     fx.bind(str(a.digikit / "tools"))
     m4.IMAGE = a.image
@@ -128,9 +134,11 @@ def main() -> None:
             init = R.init_on(snap, mach, img, warm=True)
             fb = frames(sound, machines, a.voices)
             for hit in (float(x) for x in a.hit.split(",")):
-                for true_period in (False, True):
+                for true_period in (False,) if a.built_only else (False, True):
+                    if a.link:
+                        S.SMP_COSTS.clear()
                     rows = run(init, fb, a.blocks, counts, hit, true_period)
-                    print(f"== one block of {hit} frames at block {HIT_AT}; the guard's frame length "
+                    print(f"== {'the loader at work; ' if a.link else ''}one block of {hit} frames at block {HIT_AT}; the guard's frame length "
                           + ("held at the true one" if true_period else "as built"))
                     prev = rows[HIT_AT - 3]["skips"]
                     for x in rows[HIT_AT - 2:]:

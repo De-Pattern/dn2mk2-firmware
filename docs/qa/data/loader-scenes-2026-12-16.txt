@@ -1,0 +1,268 @@
+Pass 12, F36 and F37 (scripts/audit_guard_scenes.py, SHARC runner). Trees: v102-wt be5f6f37 (v1.02), v105-wt ac2dc55d (v1.05), steady-wt 800733f8 (v1.07), note-wt 6e4d0d4d (v1.08);
+on 6e4d0d4d: h-wt the link's last cost added to the reserve in full; j-wt added as far as the margin falls short, and extra VERIFY passes when there is time; t-wt trial T; t5-wt trial T with VERIFY_CHUNK 512.
+(t-load and t-f34 ran before T's 1,024-when-nothing-rings was added, t2-check after. An event line lists a block where a sample voice was left out or the reserve fell by 5,000 or more:
+block, reserve, our end against LIMIT, the sample voices left out; a voice that has ended still shows as left out. * a block with a note.)
+
+# v1.05, the gate's F34 scene
+== steady after=TRX-CH samples=6 link=1 verify=20000 (v105-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [5, 6, 7, 8, 9, 10] | on at change 6 at end 0 | last cost words [1627, 1628, 1627, 1628, 1627, 1628]
+  track 1: ran 48, of 52, notes heard 5, notes 6, first run 8
+  track 2: ran 49, of 52, notes heard 5, notes 6, first run 8
+  track 3: ran 49, of 52, notes heard 6, notes 6, first run 11
+  track 4: ran 47, of 52, notes heard 5, notes 6, first run 8
+  blocks 60, worst past LIMIT (-13366, 7), peak load 0.861, sample voice-blocks left out 75
+
+# steady-scenes.txt
+== steady after=VO-6 count=1 samples=6 (steady-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 6 at end 6 | last cost words [16971, 17099, 8829, 8488, 16971, 17099]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-42273, 3), peak load 0.768, sample voice-blocks left out 0
+== steady after=TRX-CH samples=6 link=1 verify=20000 (steady-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [10] | on at change 6 at end 5 | last cost words [8487, 16971, 17097, 8847, 8487, 1637]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 49, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 30, of 52, notes heard 5, notes 6, first run 9
+  track 4: ran 43, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-5348, 29), peak load 0.861, sample voice-blocks left out 15
+== loops samples=8 after=TRX-CH len=100 (steady-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 8 at end 8 | last cost words [8881, 8882, 8881, 8882, 8881, 8882, 8881, 8882]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 33, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 31, of 52, notes heard 5, notes 6, first run 8
+  track 4: ran 45, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-19545, 4), peak load 0.868, sample voice-blocks left out 0
+== change after=TRX-SD samples=6 (steady-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 6 at end 6 | last cost words [8487, 16971, 17097, 8829, 8487, 16972]
+  track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 4: ran 47, of 48, notes heard 5, notes 5, first run 13
+blocks 60, worst past LIMIT (-33006, 17), peak load 0.861, sample voice-blocks left out 0
+
+# note-scenes.txt
+== steady after=VO-6 count=1 samples=6 (note-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 6 at end 6 | last cost words [16970, 17098, 8828, 8488, 16971, 17099]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-42107, 3), peak load 0.768, sample voice-blocks left out 0
+== steady after=TRX-CH samples=6 link=1 verify=20000 (note-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [10] | on at change 6 at end 5 | last cost words [8487, 16972, 17098, 8848, 8487, 1637]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 49, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 30, of 52, notes heard 5, notes 6, first run 9
+  track 4: ran 43, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-5093, 29), peak load 0.862, sample voice-blocks left out 16
+== loops samples=8 after=TRX-CH len=100 (note-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 8 at end 8 | last cost words [8882, 8883, 8882, 8883, 8882, 8883, 8882, 8883]
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 33, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 31, of 52, notes heard 5, notes 6, first run 8
+  track 4: ran 45, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-19290, 4), peak load 0.869, sample voice-blocks left out 0
+== change after=TRX-SD samples=6 (note-wt)
+  gate's 'ended': [] | really ended (on 1 -> 0): [] | on at change 6 at end 6 | last cost words [8487, 16972, 17098, 8830, 8487, 16972]
+  track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 4: ran 48, of 48, notes heard 5, notes 5, first run 12
+blocks 60, worst past LIMIT (-32456, 17), peak load 0.862, sample voice-blocks left out 0
+
+# steady-load.txt
+== steady after=TRX-CH samples=6 load=1 change=10 (steady-wt)
+2 res 101267 over -71201 S- | 12 res 99764 over -18826 S[10] | 13 res 94536 over -23061 S- | 17* res 100006 over -17628 S[10] | 18 res 78616 over -17187 S- | 29 res 78585 over -4355 S[9, 10] | 45 res 78583 over -6478 S[9, 10] | 46 res 66582 over -7910 S[9, 10] | 47 res 66582 over -6888 S[9, 10] | 49* res 66423 over -5735 S[9, 10] | 50 res 66563 over -7465 S[9, 10] | 52 res 66582 over -8927 S[9, 10] | 53 res 66584 over -7261 S[9, 10] | 54 res 66583 over -9003 S[9, 10] | 55 res 66594 over -7349 S[9, 10] | 58 res 66585 over -7627 S[9, 10] | 59 res 66587 over -7924 S[9, 10] | 60 res 66583 over -9621 S[9, 10] | 62 res 66583 over -9805 S[9, 10] | 64 res 66422 over -10079 S[9, 10] | 65* res 66422 over -7215 S[9, 10] | 66 res 66564 over -8826 S[9, 10] | 67 res 66582 over -8597 S[9, 10] | 70 res 66583 over -10154 S[9, 10] | 71 res 66677 over -9000 S[9, 10] | 72 res 66744 over -9480 S[10] | 74 res 66745 over -8859 S[9, 10] | 76 res 66568 over -10187 S[10] | 77 res 66424 over -9645 S[9, 10] | 78 res 66425 over -10142 S[10] | 79 res 66425 over -10122 S[9, 10] | 80 res 66425 over -10246 S[10] | 82 res 66425 over -9024 S[9, 10] | 83 res 66424 over -10181 S[9, 10] | 84 res 66498 over -10328 S[10] | 86 res 66584 over -10617 S[10] | 87 res 66587 over -10496 S[9, 10] | 89* res 66585 over -9252 S[9, 10] | 90 res 66583 over -10060 S[10] | 91 res 66438 over -9736 S[10] | 95 res 66425 over -10191 S[10] | 97* res 66424 over -10305 S[9, 10] | 99 res 66424 over -10670 S[10] | 101 res 66425 over -10667 S[10] | 113* res 66425 over -10414 S[10] | 150 res 66422 over -10502 S[9, 10] | 151 res 66446 over -8844 S[9, 10] | 152 res 66468 over -9395 S[10] | 153* res 66534 over -7804 S[9, 10] | 154 res 66507 over -9556 S[9, 10] | 156 res 66538 over -9703 S[10] | 157 res 66481 over -9670 S[10] | 158 res 66498 over -10082 S[10] | 160 res 66494 over -10007 S[10] | 161* res 66525 over -10324 S[9, 10] | 163 res 66490 over -10301 S[10] | 164 res 66508 over -10561 S[10] | 165 res 66527 over -10580 S[10] | 166 res 66504 over -10695 S[10] | 169* res 66529 over -9819 S[10] | 170 res 66469 over -9894 S[10] | 171 res 66507 over -10929 S[10] | 177* res 66464 over -10335 S[10] | 178 res 66495 over -10543 S[10] |   track 1: ran 227, of 227, notes heard 28, notes 28, first run 8
+  track 2: ran 224, of 227, notes heard 28, notes 28, first run 8
+  track 3: ran 210, of 227, notes heard 27, notes 28, first run 9
+  track 4: ran 221, of 227, notes heard 28, notes 28, first run 10
+blocks 235, worst past LIMIT (-4355, 29), peak load 0.861, sample voice-blocks left out 94, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, blocks over a frame 0, samples ended (on 1 -> 0) [9, 10]
+== steady after=TRX-CH samples=8 load=1 change=10 (steady-wt)
+2 res 135022 over -56663 S- | 153* res 133071 over -11105 S[12] | 159 res 133014 over -12236 S[12] | 160 res 120990 over -11997 S- | 172 res 121013 over -10167 S[12] | 185* res 121211 over -9055 S[12] | 227 res 121061 over -16042 S[11] | 228 res 115763 over -3186 S[12] | 233* res 120960 over -17496 S[11] | 234 res 99812 over -16030 S- |   track 1: ran 71, of 227, notes heard 8, notes 28, first run 9
+  track 2: ran 56, of 227, notes heard 3, notes 28, first run 9
+  track 3: ran 103, of 227, notes heard 14, notes 28, first run 8
+  track 4: ran 160, of 227, notes heard 18, notes 28, first run 11
+blocks 235, worst past LIMIT (-3186, 228), peak load 0.868, sample voice-blocks left out 7, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, blocks over a frame 0, samples ended (on 1 -> 0) [11, 12]
+
+# h-f34.txt
+== steady after=TRX-CH samples=6 link=1 verify=20000 (h-wt)
+2 res 103598 over -71037 S- |   track 1: ran 18, of 52, notes heard 1, notes 6, first run 8
+  track 2: ran 15, of 52, notes heard 1, notes 6, first run 8
+  track 3: ran 30, of 52, notes heard 4, notes 6, first run 10
+  track 4: ran 30, of 52, notes heard 4, notes 6, first run 10
+blocks 60, worst past LIMIT (-14381, 5), peak load 0.862, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH samples=8 link=1 verify=20000 (h-wt)
+2 res 137352 over -49972 S- |   track 1: ran 7, of 52, notes heard 0, notes 6, first run 9
+  track 2: ran 7, of 52, notes heard 0, notes 6, first run 10
+  track 3: ran 8, of 52, notes heard 0, notes 6, first run 8
+  track 4: ran 6, of 52, notes heard 0, notes 6, first run 12
+blocks 60, worst past LIMIT (-12121, 21), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# j-f34.txt
+== steady after=TRX-CH samples=6 link=1 verify=20000 (j-wt)
+2 res 101268 over -70978 S- | 12 res 99763 over -18298 S[10] |   track 1: ran 24, of 52, notes heard 4, notes 6, first run 8
+  track 2: ran 14, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 36, of 52, notes heard 4, notes 6, first run 9
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-14051, 35), peak load 0.862, sample voice-blocks left out 1, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH samples=8 link=1 verify=20000 (j-wt)
+2 res 135022 over -46636 S- |   track 1: ran 14, of 52, notes heard 0, notes 6, first run 9
+  track 2: ran 15, of 52, notes heard 1, notes 6, first run 9
+  track 3: ran 19, of 52, notes heard 0, notes 6, first run 10
+  track 4: ran 20, of 52, notes heard 1, notes 6, first run 8
+blocks 60, worst past LIMIT (-10838, 15), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-BD count=1 samples=1 verify=16384 (j-wt)
+2 res 28735 over -144510 S- | 30 res 28364 over -147462 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-115952, 18), peak load 0.682, sample voice-blocks left out 0, VERIFY's answer, blocks after it was asked 17, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# j-load.txt
+== steady after=TRX-CH samples=6 load=1 change=10 (j-wt)
+2 res 101268 over -70978 S- | 45 res 103784 over -19623 S[10] | 53 res 103783 over -20564 S[10] | 54 res 88182 over -21901 S- | 132 res 87976 over -7109 S[10] | 145* res 86416 over -7734 S[10] | 148 res 86431 over -8698 S[10] |   track 1: ran 131, of 152, notes heard 18, notes 19, first run 8
+  track 2: ran 120, of 152, notes heard 14, notes 19, first run 8
+  track 3: ran 90, of 152, notes heard 13, notes 19, first run 9
+  track 4: ran 117, of 152, notes heard 18, notes 19, first run 10
+blocks 160, worst past LIMIT (-7109, 132), peak load 0.862, sample voice-blocks left out 5, packets good, bad (by the last block's start) (146, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) [10]
+== steady after=TRX-CH samples=8 load=1 change=10 (j-wt)
+2 res 135022 over -46636 S- | 150 res 132846 over -11354 S[12] |   track 1: ran 37, of 152, notes heard 3, notes 19, first run 9
+  track 2: ran 31, of 152, notes heard 0, notes 19, first run 9
+  track 3: ran 49, of 152, notes heard 4, notes 19, first run 10
+  track 4: ran 94, of 152, notes heard 8, notes 19, first run 8
+blocks 160, worst past LIMIT (-5647, 105), peak load 0.869, sample voice-blocks left out 1, packets good, bad (by the last block's start) (146, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# t-f34.txt
+== steady after=TRX-CH samples=6 link=1 verify=20000 (t-wt)
+2 res 101268 over -71052 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 31, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 29, of 52, notes heard 3, notes 6, first run 9
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-9655, 17), peak load 0.862, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH samples=8 link=1 verify=20000 (t-wt)
+2 res 135022 over -46724 S- |   track 1: ran 8, of 52, notes heard 0, notes 6, first run 9
+  track 2: ran 8, of 52, notes heard 0, notes 6, first run 9
+  track 3: ran 9, of 52, notes heard 0, notes 6, first run 10
+  track 4: ran 32, of 52, notes heard 1, notes 6, first run 8
+blocks 60, worst past LIMIT (-12378, 9), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH samples=6 (t-wt)
+2 res 101268 over -71052 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 31, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 29, of 52, notes heard 3, notes 6, first run 9
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-14396, 5), peak load 0.862, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# t-load.txt
+== steady after=TRX-CH samples=6 load=1 change=10 (t-wt)
+2 res 101268 over -71052 S- |   track 1: ran 152, of 152, notes heard 19, notes 19, first run 8
+  track 2: ran 102, of 152, notes heard 19, notes 19, first run 8
+  track 3: ran 76, of 152, notes heard 12, notes 19, first run 9
+  track 4: ran 132, of 152, notes heard 19, notes 19, first run 10
+blocks 160, worst past LIMIT (-12946, 12), peak load 0.862, sample voice-blocks left out 0, packets good, bad (by the last block's start) (146, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH samples=8 load=1 change=10 (t-wt)
+2 res 135022 over -46724 S- |   track 1: ran 38, of 152, notes heard 4, notes 19, first run 9
+  track 2: ran 35, of 152, notes heard 1, notes 19, first run 9
+  track 3: ran 54, of 152, notes heard 5, notes 19, first run 10
+  track 4: ran 92, of 152, notes heard 7, notes 19, first run 8
+blocks 160, worst past LIMIT (-12378, 9), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (146, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# t2-check.txt
+== steady after=TRX-CH samples=6 link=1 verify=20000 (t-wt)
+2 res 101268 over -71052 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 31, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 29, of 52, notes heard 3, notes 6, first run 9
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-9652, 17), peak load 0.862, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-BD count=1 samples=0 verify=16384 (t-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-149080, 18), peak load 0.678, sample voice-blocks left out 0, VERIFY's answer, blocks after it was asked 17, blocks over a frame 0
+== steady after=TRX-BD count=1 samples=1 verify=12000 (t-wt)
+2 res 21756 over -144549 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-142198, 18), peak load 0.682, sample voice-blocks left out 0, VERIFY's answer, blocks after it was asked None, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# t5-f34.txt
+== steady after=TRX-CH samples=6 link=1 verify=20000 (t5-wt)
+2 res 101268 over -71052 S- | 17* res 100006 over -22775 S[10] | 18 res 94658 over -27858 S- | 20 res 99745 over -22828 S[10] | 21 res 78614 over -40712 S- | 29 res 78585 over -9334 S[9, 10] | 45 res 78585 over -3380 S[10] |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 47, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 30, of 52, notes heard 4, notes 6, first run 9
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+blocks 60, worst past LIMIT (-3380, 45), peak load 0.862, sample voice-blocks left out 5, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked 41, blocks over a frame 0, samples ended (on 1 -> 0) [10]
+== steady after=TRX-CH samples=8 link=1 verify=20000 (t5-wt)
+2 res 135022 over -46724 S- |   track 1: ran 8, of 52, notes heard 0, notes 6, first run 9
+  track 2: ran 8, of 52, notes heard 0, notes 6, first run 9
+  track 3: ran 9, of 52, notes heard 0, notes 6, first run 10
+  track 4: ran 32, of 52, notes heard 1, notes 6, first run 8
+blocks 60, worst past LIMIT (-12378, 9), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (47, 0), VERIFY's answer, blocks after it was asked 41, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-BD count=1 samples=1 verify=16384 (t5-wt)
+2 res 21756 over -144549 S- |   track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-138617, 18), peak load 0.682, sample voice-blocks left out 0, VERIFY's answer, blocks after it was asked 33, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# steady-alt.txt
+== alternate before=TRX-BD after=TRX-SD samples=6 (steady-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 48, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 48, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-35703, 10), peak load 0.861, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
+== alternate before=PI-BD after=TRX-CY samples=4 (steady-wt)
+  track 1: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 2: ran 27, of 52, notes heard 3, notes 6, first run 8
+  track 3: ran 35, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 37, of 52, notes heard 3, notes 6, first run 8
+blocks 60, worst past LIMIT (-14104, 4), peak load 0.855, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
+== alternate before=TRX-BD after=TRX-CY samples=0 count=12 (steady-wt)
+  track 1: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 2: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 3: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 35, of 52, notes heard 6, notes 6, first run 8
+  track 5: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 6: ran 37, of 52, notes heard 3, notes 6, first run 8
+  track 7: ran 44, of 52, notes heard 6, notes 6, first run 8
+  track 8: ran 42, of 52, notes heard 4, notes 6, first run 8
+  track 9: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 10: ran 35, of 52, notes heard 3, notes 6, first run 8
+  track 11: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 12: ran 40, of 52, notes heard 3, notes 6, first run 8
+blocks 60, worst past LIMIT (1183, 43), peak load 1.172, sample voice-blocks left out 0, blocks over a frame 1
+
+# note-alt.txt
+== alternate before=TRX-BD after=TRX-SD samples=6 (note-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 52, of 52, notes heard 6, notes 6, first run 8
+blocks 60, worst past LIMIT (-30859, 26), peak load 0.862, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
+== alternate before=PI-BD after=TRX-CY samples=4 (note-wt)
+  track 1: ran 39, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 36, of 52, notes heard 4, notes 6, first run 8
+  track 3: ran 32, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 38, of 52, notes heard 3, notes 6, first run 8
+blocks 60, worst past LIMIT (-7591, 13), peak load 0.855, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
+== alternate before=TRX-BD after=TRX-CY samples=0 count=12 (note-wt)
+  track 1: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 2: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 3: ran 38, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 37, of 52, notes heard 3, notes 6, first run 8
+  track 5: ran 36, of 52, notes heard 4, notes 6, first run 8
+  track 6: ran 34, of 52, notes heard 4, notes 6, first run 8
+  track 7: ran 37, of 52, notes heard 3, notes 6, first run 8
+  track 8: ran 40, of 52, notes heard 4, notes 6, first run 8
+  track 9: ran 44, of 52, notes heard 6, notes 6, first run 8
+  track 10: ran 44, of 52, notes heard 6, notes 6, first run 8
+  track 11: ran 41, of 52, notes heard 5, notes 6, first run 8
+  track 12: ran 43, of 52, notes heard 5, notes 6, first run 8
+blocks 60, worst past LIMIT (16789, 13), peak load 1.174, sample voice-blocks left out 0, blocks over a frame 1
+
+# our end against LIMIT with the loader at work and no sample ringing
+v102-late.tx steady after=TRX-CY count=16 samples=0 link=1 verify=2000 | blocks 12..31 past LIMIT 20 of 20 worst 74071 mean 43051 load max 0.904
+v102-late.tx change before=TRX-BD after=TRX-CY count=16 samples=0 link | blocks 12..31 past LIMIT 15 of 20 worst 85627 mean 30058 load max 0.926
+v102-late.tx change before=PI-BD after=VO-6 count=16 samples=0 link=1  | blocks 12..31 past LIMIT 19 of 20 worst 96454 mean 40334 load max 0.936
+steady-late. steady after=TRX-CY count=16 samples=0 link=1 verify=2000 | blocks 12..31 past LIMIT 20 of 20 worst 40588 mean 13054 load max 0.897
+steady-late. change before=TRX-BD after=TRX-CY count=16 samples=0 link | blocks 12..31 past LIMIT 14 of 20 worst 28944 mean -675 load max 0.836
+t-late.txt steady after=TRX-CY count=16 samples=0 link=1 verify=2000 | blocks 12..31 past LIMIT 5 of 20 worst 30218 mean -1799 load max 0.881
+t-late.txt change before=TRX-BD after=TRX-CY count=16 samples=0 link | blocks 12..31 past LIMIT 6 of 20 worst 37859 mean -7933 load max 0.851
+
+# v1.02, audit_late_guard.py --link: one long block at block 12 with the loader at work
+== the loader at work; one block of 1.0 frames at block 12; the guard's frame length as built
+  worst lateness 0.00; blocks over a frame after the long one 0; frames lost 0
+== the loader at work; one block of 1.2 frames at block 12; the guard's frame length as built
+  worst lateness 0.25; blocks over a frame after the long one 1; frames lost 0
+== the loader at work; one block of 1.3 frames at block 12; the guard's frame length as built
+  worst lateness 0.47; blocks over a frame after the long one 2; frames lost 0
+== the loader at work; one block of 1.4 frames at block 12; the guard's frame length as built
+  worst lateness 0.68; blocks over a frame after the long one 2; frames lost 0
+== the loader at work; one block of 1.5 frames at block 12; the guard's frame length as built
+  worst lateness 0.99; blocks over a frame after the long one 3; frames lost 1: the output page has slipped

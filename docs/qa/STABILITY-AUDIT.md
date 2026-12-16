@@ -1923,7 +1923,8 @@ F32.
 
 ## Pass 12, 2026-12-15, 22:47 (Q-D-28 explained in full by the lost block: F35; v1.07 STEADY and v1.08 checked: F36 on)
 
-Trees: `stab/steady` `800733f8` (v1.07 STEADY, its gate queued), `stab/changeatnote` `6e4d0d4d` (v1.08), `be5f6f37` (v1.02), `ac2dc55d` (v1.05).
+Trees: `stab/steady` `800733f8` (v1.07 STEADY) and `stab/changeatnote` `6e4d0d4d` (v1.08 CHANGE), both queued for their gates; `be5f6f37` (v1.02), `ac2dc55d` (v1.05). SHARC runner on `audit_reserve.py`'s clock
+unless it says otherwise. Rows: `docs/qa/data/loader-scenes-2026-12-16.txt`, `docs/qa/data/slip-link-2026-12-15.txt`. No image was built.
 
 ### F35. The lost block of F28 also cuts the sample link, for good: previews are silent, loaded samples are silent, and every track is harsh until a reboot. That is the whole of Q-D-28, both reports (explained; fixed in v1.05 by F28's patch). Measured in the model; that the two units met a lost block is not shown
 
@@ -1972,3 +1973,122 @@ markers and the load read-out freeze or go blank if our code runs far enough int
 - The output guard of v1.05 is right to keep, but by this reading it is not what ended Q-D-28. The flip is.
 
 **The sibling firmware:** the same, if its sample link uses this page word.
+
+### F36. Loading a sample while the pattern plays still ends ringing samples on v1.07 and v1.08, and the new gate part cannot see it (changes how notes play: held samples stop). Measured
+
+**The gate part first.** `step_scenes` calls a sample "ended" when its cost word is 0 at the end (`scripts/sharc_waverider_m5.py`, `ended = ...`). A voice that
+`stop()` has ended still goes through `voice()` on every block and costs about 1,600 cycles, so the word is never 0 and the list is always empty. The voice's `on` word tells:
+
+| the gate's F34 scene (six samples, four TRX-CH, a packet and a verify on every block) | the gate's "ended" | really ended |
+|---|---|---|
+| v1.05 (its negative control) | none | **all six** |
+| v1.07 STEADY | none | **voice 10** |
+| v1.08 CHANGE | none | **voice 10** |
+
+The part still failed v1.05, by its other limit (75 blocks left out, 30 allowed), so the control looked right. But two blocks are enough to end a voice, so 30 allows
+fifteen. `docs/qa/data/gate-scenes-ended.patch` reads `on` (with `audit_guard_scenes.py` of this commit). **With it the part fails on v1.07 and v1.08**, which is the true answer.
+
+**The loader's real sequence is no kinder.** The gate's scene puts a packet and a verify on every block, more than `link.c` does. `load=1` is what it does for each 64 KB: 133
+packets, 6 periods, then the command's 8 packets and VERIFY for 64 blocks. From block 10, beside four TRX-CH struck every 8 blocks:
+
+| samples ended | v1.07 STEADY | trial T (below) |
+|---|---|---|
+| six ringing | **2** (at blocks 17 and 45) | 0 |
+| eight ringing | **2** | 0 |
+
+**My part in it.** F34's "G ends none" was measured on trial G alone (v1.07's line before trial B). I advised B and G together and never ran them together. With B a TRX-CH is expected at its own cost
+and not at the table's worst, so PERC fills the time the samples had been getting by accident. B is still right; the samples' share was never really theirs.
+
+**Why it happens**: a packet block costs about 16,000 cycles and a VERIFY block 7,400 between PERC's loop and the samples', and nothing holds that time back. The reserve's
+margin (a quarter of the samples' cost) covers one of them and not always the last voice, which is let in only at 1.5 times its cost.
+
+**Holding the time back is the weaker fix.** I tried it twice. With the link's last cost added to the reserve in full, no sample ends and the four TRX-CH tracks lose 40 % of their blocks (93 run in the
+gate's scene against 156 with no load). Added only as far as the margin falls short, they lose a quarter, and one sample of six still ends in the real sequence.
+
+**Suggested fix, trial T: make the work cheap** (`docs/qa/data/link-trial-T-registers.patch`, made on `6e4d0d4d`, `src/dnfw/sampler/program.py` only). `tdm_rx` and `verify_step` keep every
+counter, address and sum in memory and reload it for each unit and word. In registers:
+
+| instructions | before | T |
+|---|---|---|
+| a packet (256 units read and checked, 124 words written) | 12,790 | **2,956** |
+| a VERIFY chunk of 256 words | 4,622 | **1,047** |
+| a block with neither | 32 | 23 |
+| the sample program's object | 23,270 B | 23,140 B |
+
+| the same scenes, T | samples left out, ended | blocks the four TRX-CH ran |
+|---|---|---|
+| six samples, no load at all (the control) | 0, 0 | 52, 31, 29, 44 of 52 |
+| six samples, a packet and a verify every block | 0, 0 | **52, 31, 29, 44** |
+| six samples, the real sequence, 160 blocks | 0, 0 | 152, 102, 76, 132 of 152 |
+| eight samples, the real sequence, 160 blocks | 0, 0 | 38, 35, 54, 92 of 152 (no control without a load was run for eight) |
+
+So with T, what plays is the same whether a sample is loading or not. The packets accepted and refused are the same as before (`audit_slip_link.py` gives the same table on both
+trees), and 84 unit tests of the sampler, the banks and the pools pass. One thing is narrower: the first unit says which way a packet's 24 bits lie and the rest must lie the same way. The
+old code took either for each unit. On the wire it is one way for all of them (`link.c` reads ours so).
+
+**The same work also pushes us past `LIMIT` when no sample rings**, because nothing is held back at all then. Sixteen TRX-CY tracks, a packet and a verify on every block:
+
+| blocks 12 to 31, our end against `LIMIT` | v1.02 | v1.07 | T (on v1.08) |
+|---|---|---|---|
+| sixteen TRX-CY | past it on all 20, worst 74,071 | all 20, 40,588 | 5 of 20, 30,218 |
+| sixteen TRX-BD that become TRX-CY | 15 of 20, 85,627 | 14 of 20, 28,944 | 6 of 20, 37,859 |
+| sixteen PI-BD that become VO-6 | 19 of 20, **96,454** | not run | not run |
+
+(What is left with T is the first full block of a voice whose cost is not known yet, trial B's price: F31.)
+
+The eighth of a frame after `LIMIT` is 83,333, so on v1.02 two of these would have run over the frame if stock's tail had been at its peak in the same block. It was not: the worst block took 0.94 of a
+frame. On `audit_late_guard.py`'s clock (`--link`, new) with the loader at work, one block of 1.5 frames is enough to lose a block and slip
+v1.02's page; without the loader it took 1.6 (pass 10). What would make one block that long is still not known. This is the nearest I have come to a route to F28's lost block on the two reporters' builds, and it is still not shown.
+
+**The sibling firmware:** yes, if its link is unpacked the same way. The patch should carry over nearly as it is.
+
+### F37. v1.07's smaller VERIFY makes every load about 30 % longer (a wait, not a fault). Counted, and the answer timed in the runner
+
+A 64 KB chunk took 133 periods of packets, 6 of waiting, about 2 for the command and 16 of VERIFY, 157 in all. With 256 words a block VERIFY takes 64 (the answer came 65 blocks after it was asked),
+205 in all. That is **32 ms more for each 64 KB, half a second for each MB**: 10 s more for a project with 20 MB of samples, about 50 s for 100 MB, at every power-on and every project change that
+has to load them. Nobody would connect it with a guard fix.
+
+**In trial T already**: 256 words a block while a sample voice sounds (`RESERVE` is not 0), 1,024 when none does. With one PERC track and no sample the answer came after 17 blocks, as before v1.07; a load at
+power-on is then as fast as it was. (512 for both was tried: in the gate's F34 scene it still ends one sample of six.)
+
+### F38. A preview that cannot start says nothing (cosmetic; it makes reports like Q-D-28 harder to read). From reading
+
+`smp_lib_preview` (`csrc/sampler/link.c:2652`) returns -1, and the browser shows nothing, when: the pool has no free stretch for the first ten seconds (a preview never takes another project's room, a LOAD does, v0.92: so a
+full pool gives **a silent preview of a sample that then loads and plays**); the sample is float32; the tables are still loading after power-on; a project is being switched. `fb_preview` also returns in silence for a float32 slot in
+the pool, and the loader drops a preview after seven failed tries without a word (F35).
+
+Suggested: one line on the browser's status row ("NO PREVIEW: POOL FULL", "NO PREVIEW: LINK"). The last of these would have named Q-D-28 on the day.
+
+### Checked: trials B, G and D as ported (`da72aba9`, `d014edcd`, `11261031`, `800733f8` on `stab/steady`; `5b70c235`, `6e4d0d4d` on `stab/changeatnote`). They pass, but for F36
+
+- **Read against the patches**: the same code. The own-record words (`0x200a7340` to `0x200a7380`) are in the zero-at-load test and in the footprint. `STRUCK`'s clearing goes by `BLOCKS`, which counts blocks that ran, so it
+  comes every 43 ms. `lockout`'s new control (TRX-CY on the v1.06 build) is the right one.
+- **F31 holds**: VO-6 beside six samples runs 52 of 52 blocks on v1.07 and on v1.08.
+- **F33 holds**: eight loops of one length beside four TRX-CH, by the `on` word: none ended, none left out, on both.
+- **F32 holds**: TRX-BD ringing on into TRX-SD loses no block on v1.08. Its gate check says v1.07 loses 1, 2, 3 and 3; those are v1.06's figures. On v1.07 I measure 0, 0, 0 and 1, so the control does fail, by one block. A
+  scene with more between the two builds: `alternate before=PI-BD after=TRX-CY samples=4` (below). I looked for a way round it, by reading: a new change while one is pending, a slot that leaves PERC and comes back, a steal in between. Each ends in the
+  right charge or the dearer one. **One way is left (low; rare):** a change whose note waits its 8 blocks and is then dropped. `KEYS[t]` then names the new machine while the old one still plays, so the next note's reset is not
+  announced, and after a P-I machine or VO-6 the slot's record keeps it (about 69,000, falling by 1/64 a block): that note can be shut out after its first block for ten blocks or more. Setting `KEYS[t]` to 0 where the
+  owed note is dropped (`drop()` in `guard.py`) would close it: the next note is then charged as from an unknown machine.
+- **A scene nobody had run: sound locks** (`alternate`, new: the machine changes with every note, 8 blocks apart). Notes heard (two of their first four blocks):
+
+  | | v1.07 | v1.08 |
+  |---|---|---|
+  | four tracks, TRX-BD and TRX-SD in turn, six samples | 24 of 24 | 24 of 24, and no block lost |
+  | four tracks, PI-BD and TRX-CY in turn, four samples | 12 of 24 | **16 of 24** |
+  | twelve tracks, TRX-BD and TRX-CY in turn, no samples | 43 of 72 | **49 of 72** |
+
+  v1.08 is the better build in all three. The second row is the cost of clearing a P-I machine's delay lines in the note's own block (33,000 cycles a track); F32 says what would take it away.
+
+### For the stereo line, before Phase B (from reading; no run)
+
+`perc_limit`'s `ringing()` holds at most `SMP_FLOOR`, 30,000 cycles, for a ringing sample voice (`guard.py:317` on `int/stereo-usb` `22fbfa02`). The cap is mine (F3) and was sized for mono voices of 16,000 to 21,000. By
+the bench's own measurement a stereo voice costs about 2.7 times a mono one, so 45,000 to 57,000: each one would be held back 15,000 to 27,000 short on every block, and the last in the order ended. The
+cap has to go by the voice's format (or be dropped when the voice was not struck in the block before). Trial T helps that line too: it is the one with the least room.
+
+### Where the findings stand
+
+Closed by the build session's work, once released: F31, F33 (v1.07), F32 (v1.08). F34 is F36 now. F28 closes Q-D-28 (F35).
+**Waiting for a decision: F36, F37, F38, and F35's two asks** (stop the search for the preview trigger; tell the testers). F4 waits for unit readings.
+
+In order of what a player meets: F36 (trial T, one file), F37 (in the same patch), F38.

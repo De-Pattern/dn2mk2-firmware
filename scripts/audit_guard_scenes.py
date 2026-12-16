@@ -107,7 +107,7 @@ def frames(sound, machines, kinds, struck, same_note=False):
     return fb
 
 
-SMP_COSTS, SMP_ON, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
+SMP_COSTS, SMP_ON, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
 
 
 def keep_smp(state, frame, i7=None):
@@ -115,6 +115,7 @@ def keep_smp(state, frame, i7=None):
     st = getattr(state, "state", state)
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
     SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
+    VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
@@ -182,6 +183,9 @@ def report(rows, tr, ring, struck, a) -> dict:
     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
     if a.link or a.load:
         res["packets good, bad (by the last block's start)"] = tuple(LINK_SEEN)
+    if a.verify or a.load:
+        asked = a.change + (139 if a.load else 0)
+        res["VERIFY's answer, blocks after it was asked"] = next((b - asked for b in range(asked + 1, len(VDONE)) if VDONE[b] != VDONE[asked]), None)
     res["blocks over a frame"] = sum(1 for x in rows if x["load"] >= 1.0)
     if ring and len(SMP_ON) > a.change:                     # (the state each block starts from: the last block's is not in it)
         res["samples ended (on 1 -> 0)"] = [t + 1 for t in ring if SMP_ON[a.change][t] and not SMP_ON[-1][t]]
@@ -227,6 +231,7 @@ def main() -> None:
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
                 SMP_ON.clear()
+                VDONE.clear()
                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
                                  LINK=c.change if c.link else None, SLIP=c.slip, LOAD=c.change if c.load else None)
                 LINK_SEEN[:] = [0, 0]
