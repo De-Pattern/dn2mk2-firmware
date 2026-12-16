@@ -1,0 +1,24 @@
+diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
+index ad4ce464..0fb3ff1f 100644
+--- a/src/dnfw/sampler/program.py
++++ b/src/dnfw/sampler/program.py
+@@ -4000,7 +4000,7 @@ def _assign(p: Prog, L: Layout) -> None:
+ 
+ 
+ def _free(p: Prog) -> None:
+-    """slot STSL (>= 0) free: its chain states 0, ANY - 1. Clobbers R0, R1, R9, R12."""
++    """slot STSL (>= 0) free: its chain states 0, ANY - 1, STSL -1. Clobbers R0, R1, R9, R12."""
+     p.ld(9, ST.STSL)
+     for sl in range(ST.SLOTS):
+         def clear(sl=sl):
+@@ -4012,6 +4012,10 @@ def _free(p: Prog) -> None:
+             p.st(ST.ANY, 0)
+         p.iconst(1, sl)
+         p.if_(9, "EQ", 1, clear, kind="i")
++    # audit F39: freed once. after_first() frees the slot of a note that turned out mono, and ended() came after it
++    # for a note that does not sound (a slot whose entry is zeros): ANY went down twice, for good
++    p.iconst(0, -1)
++    p.st(ST.STSL, 0)
+ 
+ 
+ def stereo_rblk_clear(p: Prog) -> None:

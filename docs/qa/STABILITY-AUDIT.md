@@ -2094,3 +2094,44 @@ Closed by the build session's work, once released: F31, F33 (v1.07), F32 (v1.08)
 **Waiting for a decision: F36, F37, F38, and F35's two asks** (stop the search for the preview trigger; tell the testers). F4 waits for unit readings.
 
 In order of what a player meets: F36 (trial T, one file), F37 (in the same patch), F38.
+
+---
+
+## Pass 13, 2026-12-16, 16:47 (v1.09 LINK checked by reading; the stereo line before Phase B: F39 on)
+
+**No SHARC runner this time.** The bench's `setup.sh` clones three outside repositories (the emulator, the assembler, the modding skill) and this session's GitHub scope covers only this repository and the bench, so I did not
+run it. What follows is from reading, from the gate's own log, and from the sampler's generator in its run mode: the host model, which executes the instructions it would emit at the DSP's real addresses. No DSP object was
+assembled and nothing here was run in the emulator.
+
+### Checked: v1.09 LINK (`97e2b4d7`, `0b7fee09`; merged for release in `096f0761`). Passes, by reading
+
+- `src/dnfw/sampler/program.py` on `stab/linkregs` is trial T byte for byte (the patch applied to `6e4d0d4d` gives the same file). I read it again as if it were not mine: the packet's word count is checked against 124 before the
+  copy loop, a count of 0 skips the loop (it would run 2^32 times), and the range tests are the old ones.
+- The gate's `scenes` part now reads the voices' `on` words and runs the loader's real sequence beside six and eight ringing samples (block 10, 235 blocks), and its control fails on v1.08 for the right reason, by the worklog (voices 9 and 10 end). In the live gate log
+  the runner's parts I could see all pass, `link`, `tdm` and `scenes` among them. The full gate had not finished when I looked.
+- **F36 and F37 are closed** once v1.09 is out. F35's two asks are done (the search stopped, the reporters told). F38 has no decision yet.
+- One thing T left alone: `SCAN` (the diagnostic) still walks `VERIFY_CHUNK` words, 256 since v1.07, so a scan takes four times as long. The longest it accepts (4 MB) takes 2.7 s, inside `dn2diag.py`'s 5 s. Nothing to do.
+
+### F39. On the stereo line a slot can be freed twice, and from then on a stereo voice playing alone has no right channel until a power cycle (changes how notes play). Reproduced on the host model; on `int/stereo-usb` and in the published test build v0.84-t8
+
+`ANY` counts the stereo slots in use. When a stereo voice's next note turns out not to be stereo, `after_first()` frees its slot (`_free`, `ANY` - 1). If that note also does not sound, `ended()` at the end of `stereo_voice` frees the
+same slot again: `STSL` still names it. `ANY` is then one too low, and nothing ever counts the slots again.
+
+It takes a stereo sample ringing on a track, and a note on that track that brings:
+
+| the next note's sample | slots in use, `ANY` |
+|---|---|
+| another stereo sample, a mono one, SAMP OFF, a slot past the pool's count | right |
+| **a slot whose entry is zeros** (unloaded, or not loaded yet) | 0, **-1** |
+| an entry that does not lie in the pool | 0, **-1** |
+| a mono sample that ends inside its first block | 0, **-1** |
+
+The first wrong row is the ordinary one: at every project LOAD or NEW the loader empties the 128 entries first (`smp_blank_req`), so that no track plays the old pool. A pattern that is still running, with a stereo voice ringing, does it.
+
+With `ANY` at -1 the next stereo voice makes it 0, and 0 means "no stereo voice" to the seven stage wrappers, the comb's, the pan hook and the sum hook (`stereo.py`): R gets no filter and no envelope and is never put in the mix, so the voice plays its left channel on both sides.
+With two stereo voices the count is 1 and both are right again. Each further event costs one more voice. I checked the count, not the sound: the wrappers need the runner.
+
+`scripts/audit_stereo_any.py --tree TREE` shows it. **Fix, two instructions:** `_free` sets `STSL` to -1 (`docs/qa/data/stereo-f39-slot-freed-once.patch`). All seven rows are then right, and over 6,400 random voice blocks nothing but the count changes (it was wrong
+in 655 of them). A count taken afresh from the slots at each block's start would also heal anything else of the kind.
+
+**The sibling firmware:** only if it takes the stereo voice.
