@@ -1920,3 +1920,55 @@ Closed: F28 and F30 (released in v1.05). F27 and F29 are taken in v1.06; F31 say
 
 In order of what a player meets: F34 and F33 (in the released build; trial G, 64 bytes and a constant, fixes all but the 12 ms loop), F31 (before v1.06 is published),
 F32.
+
+## Pass 12, 2026-12-15, 22:47 (Q-D-28 explained in full by the lost block: F35; v1.07 STEADY and v1.08 checked: F36 on)
+
+Trees: `stab/steady` `800733f8` (v1.07 STEADY, its gate queued), `stab/changeatnote` `6e4d0d4d` (v1.08), `be5f6f37` (v1.02), `ac2dc55d` (v1.05).
+
+### F35. The lost block of F28 also cuts the sample link, for good: previews are silent, loaded samples are silent, and every track is harsh until a reboot. That is the whole of Q-D-28, both reports (explained; fixed in v1.05 by F28's patch). Measured in the model; that the two units met a lost block is not shown
+
+**What was still open.** v1.05 contains the damage, but `TAKEN-2026-12-15` keeps Q-D-28 open for its trigger: "a silent +Drive preview and a
+sample that then loads silent, is not reproduced". Both reports begin with that silence, so it looked like the cause.
+
+**It is not the cause. It is the same fault.** Our fast link goes by stock's page word too: `TDM_PAGE` is `0x268a38`
+(`src/dnfw/sampler/machines.py:331`), the word a skipped block fails to flip. `tdm_rx` reads the ColdFire's packet from the page it names and
+`tdm_tx` writes ours to it. After a slip that is the page the DMA is filling and sending at that moment. A packet is one whole
+page: its first row holds its sequence number, its last row the sum of all 256 units. A page read while it fills has the top of one
+packet over the bottom of the one two frames older, and the sum never fits.
+
+**Run** (`scripts/audit_slip_link.py`: the real `tdm_rx`, `verify_step`, recorder and `tdm_tx` against a model of the two pages, and `link.c`'s seven
+tries; `docs/qa/data/slip-link-2026-12-15.txt`). One chunk of 20 packets, then VERIFY:
+
+| page word | rows the DMA has passed when we read | packets taken / refused | the chunk |
+|---|---|---|---|
+| right | any | 28 / 0 | loaded, first try |
+| slipped | 1, 4, 8, 16, 24, 31 of 32 | **0 / 168** | **never loads**; seven tries, then `fast_on` = 0 and the loader stops |
+| slipped, USB audio playing to the unit (stock then leaves our slots as they are) | the same | 119 / 194 | never loads: only the last two packets of a burst get in, so the sums are wrong |
+| slipped, then put right before the third try | 12 | | loads on the third |
+
+Where in the frame we read does not matter. The link works on units, so the page we read in normal running is at rest for
+the whole of our time in the frame; the other page is then the one being filled for all of it.
+
+**Against the reports:**
+
+| reported | from the slip |
+|---|---|
+| FUNC + YES on a ONESHOT track: no sound (v0.99) | `CMD_PREVIEW` is a packet: refused |
+| the +Drive browser's preview: no sound (v1.02) | its first 128 KB never arrive; `pv_k` = -1 and the preview is dropped without a word |
+| a sample loaded, and no sound from ONESHOT (v1.02) | its frames never arrive, so its entry is never sent: an empty slot |
+| every track hissing, "8-bit", stock machines too | F28: each block is written into the page being played |
+| a reboot clears it | nothing else puts the word back |
+
+No bad sample, format or slot is needed for any of it. The recorder and the REC trigs stop too (their commands are packets), and the play
+markers and the load read-out freeze or go blank if our code runs far enough into the frame.
+
+**So, for the build session:**
+
+- **I would stop looking for a silent preview in the coupled emulator** with a half-written entry. On v1.05 and later a lost block costs one packet, and the loader
+  sends the chunk again. F26's fix (v1.04) covers the other way to a silent preview: a sample in bank B, C or D.
+- What is still open is one thing: **what made those units lose a block.** v1.05's `SLIPS` counts them.
+- **A tell for anyone on v1.04 or older who meets it, without a computer:** on a PERC or Monomachine page hold FUNC. If the load percentage does not
+  appear (the tempo stays), the DSP's packets are not arriving. On v1.05 or later: `dn2diag.py guard 60`, and look at `SLIPS`.
+- The output guard of v1.05 is right to keep, but by this reading it is not what ended Q-D-28. The flip is.
+
+**The sibling firmware:** the same, if its sample link uses this page word.

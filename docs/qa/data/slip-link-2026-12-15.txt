@@ -1,0 +1,20 @@
+Pass 12, F35: the sample link with the page word slipped (scripts/audit_slip_link.py on stab/changeatnote 6e4d0d4d, host model).
+one chunk of 2480 words, 20 packets, then VERIFY (tree note-wt)
+page     idle slots  rows passed  chunk       tries  packets good / bad  why                         DSP's packets the ColdFire reads
+right    zero                  -  loaded          1       28 / 0         answered, right             38 of 38
+SLIPPED  zero                  0  loaded          1       28 / 0         answered, right             39 of 39
+SLIPPED  zero                  1  NOT LOADED      7        0 / 168       VERIFY never arrived        355 of 357
+SLIPPED  zero                  4  NOT LOADED      7        0 / 168       VERIFY never arrived        355 of 357
+SLIPPED  zero                  8  NOT LOADED      7        0 / 168       VERIFY never arrived        355 of 357
+SLIPPED  zero                 16  NOT LOADED      7        0 / 168       VERIFY never arrived        0 of 357
+SLIPPED  zero                 24  NOT LOADED      7        0 / 168       VERIFY never arrived        0 of 357
+SLIPPED  zero                 31  NOT LOADED      7        0 / 168       VERIFY never arrived        0 of 357
+right    stale                 -  loaded          1       37 / 0         answered, right             38 of 38
+SLIPPED  stale                 0  loaded          1       37 / 0         answered, right             39 of 39
+SLIPPED  stale                 1  NOT LOADED      7      119 / 194       answered, the sums wrong    313 of 315
+SLIPPED  stale                 4  NOT LOADED      7      119 / 194       answered, the sums wrong    313 of 315
+SLIPPED  stale                 8  NOT LOADED      7      119 / 194       answered, the sums wrong    313 of 315
+SLIPPED  stale                16  NOT LOADED      7      119 / 194       answered, the sums wrong    0 of 315
+SLIPPED  stale                24  NOT LOADED      7      119 / 194       answered, the sums wrong    0 of 315
+SLIPPED  stale                31  NOT LOADED      7      119 / 194       answered, the sums wrong    0 of 315
+slipped, the page put right before try 3: loaded on try 3

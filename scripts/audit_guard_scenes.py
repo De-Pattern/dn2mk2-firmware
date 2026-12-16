@@ -5,9 +5,10 @@ slot's cost word, our end against LIMIT and the load.
 
     pypy scripts/audit_guard_scenes.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
         --cases "steady after=VO-6 count=1 samples=6; steady samples=4" [--blocks 48] [--quiet]
-(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; verify=WORDS: the
+(a case: the scene, then any of samples, count (our tracks, 1 to 4; pass 12: to 16), before, after, change, len, extra; verify=WORDS: the
 loader's VERIFY of so many pool words asked at block CHANGE; rec=SOURCE: the recorder started there; link=1: a packet
-of pool words every block from there; one start-up for all)
+of pool words every block from there, slip=ROWS: the page word slipped, F35; load=1: the
+loader's real sequence for 64 KB chunks, 212 blocks each; one start-up for all)
 
   steady         COUNT tracks of --after (DPRO-DENS) at its default knobs, struck every 8 blocks, beside N ringing
                  ONESHOT voices
@@ -18,6 +19,9 @@ of pool words every block from there; one start-up for all)
   change-one     the same, one track changes and the other three stay TRX-BD
   loops          COUNT tracks of --after, struck every 8 blocks, beside N ONESHOT voices looping the same short region at
                  the sample's own pitch, so every loop wraps on the same block (LEN knob: len=, 1 to 120)
+  alternate      (pass 12) COUNT tracks whose every other note brings the other machine, --before and --after: a pattern with
+                 sound locks or a p-locked TYPE. every= blocks between notes
+(pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit_reserve as A                                        # noqa: E402
 from dnfw.sampler import live as SL                              # noqa: E402
+from dnfw.sampler.program import LK as P_LK, V as SV             # noqa: E402
 from audit_reserve import EC, FR, G, PP, R, SM, dsp, fx, m1, m2, m4    # noqa: E402
 
 TOP = [127] * 8
@@ -50,7 +55,9 @@ def scene(a):
     """-> (our tracks, the sample tracks, kinds(b) -> {track: (kind, knobs)}, struck(b) -> set)"""
     n = a.samples
     tr = (0,) if a.scene == "heavy-light" else tuple(range(a.count))
-    ring = tuple(range(4, 4 + n))
+    lo = max(4, a.count)
+    ring = tuple(range(lo, lo + n))
+    assert lo + n <= 16
 
     def machine(name):
         return (EC.perc if name in EC.PM.NAMES else EC.mnm)(name)
@@ -65,6 +72,8 @@ def scene(a):
                         2: (EC.mnm("DPRO-DENS"), None), 3: (EC.mnm("DPRO-DENS"), None)})
         elif a.scene == "heavy-light":
             out[0] = (EC.mnm("DPRO-DENS"), TOP if b < 9 else None)
+        elif a.scene == "alternate":
+            out.update({t: (machine(a.after if max(0, b - 1) // a.every % 2 else a.before), None) for t in tr})
         else:
             ch = tr if a.scene == "change" else (0,)
             for t in tr:
@@ -75,7 +84,7 @@ def scene(a):
         s = set(ring) if b == 1 else set()
         if a.scene == "heavy-light":
             return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
-        return s | (set(tr) if b % 8 == 1 else set())
+        return s | (set(tr) if b % a.every == 1 else set())
     return tr, ring, kinds, struck
 
 
@@ -98,29 +107,43 @@ def frames(sound, machines, kinds, struck, same_note=False):
     return fb
 
 
-SMP_COSTS, real_call, HOOK, VERIFY, REC, LINK = [], m4.unpack_call, None, None, None, None
+SMP_COSTS, SMP_ON, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
 
 
 def keep_smp(state, frame, i7=None):
     """audit_reserve.run hands each block's end state to the next unpack: the sample slots' cost words are read there"""
     st = getattr(state, "state", state)
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
+    SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
     r = real_call(state, frame, i7=i7)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
         for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):
             m2.poke(r.state, a + 4 * k, w)
     b = len(SMP_COSTS) - 1
+    packet = LINK is not None and b >= LINK
+    if LOAD is not None and b >= LOAD:                      # the loader as link.c runs it: 133 packets, 6 periods, VERIFY (its
+        at = (b - LOAD) % 212                               # command 8 packets), 64 blocks of sums and a few to answer: a 64 KB chunk
+        packet = at < 133 or 139 <= at < 147
+        if at == 139:
+            a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+            for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, 16384)):
+                m2.poke(r.state, a + 4 * k, w)
     if REC and b == REC[0]:                                 # the recorder, recording from source REC[1]
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
         for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_NOW, REC[1], 0, 0,
                                SM.REC_FIRST << 24 | SM.REC_FRAMES)):
             m2.poke(r.state, a + 4 * k, w)
-    if LINK and b >= LINK:                                  # a packet of pool words every block, as while a sample loads
+    if packet:                                              # a packet of pool words every block, as while a sample loads
         rx = SM.TDM_RX + (((m2.word(r.state, SM.TDM_PAGE) or 0) & 1) << 11) + 32
-        u = SL.rx_units((SM.DATA_OFFSET + 0x30000) // 4 + 124 * (b % 3), [(b * 7919 + k * 104729) & 0xFFFFFFFF for k in range(124)], b)
-        for o, w in SL.rx_page(u, high=b % 2 == 0).items():
-            m2.poke(r.state, rx + o, w)
+
+        def page(n):
+            u = SL.rx_units((SM.DATA_OFFSET + 0x30000) // 4 + 124 * (n % 3), [(n * 7919 + k * 104729) & 0xFFFFFFFF for k in range(124)], n)
+            return SL.rx_page(u, high=b % 2 == 0)
+        old = page(b - 2) if SLIP else {}
+        for o, w in page(b).items():                        # (SLIP, F35: the DMA has passed so many rows of this page;
+            m2.poke(r.state, rx + o, w if not SLIP or o // 64 < SLIP else old[o])        # below them is the packet of two frames ago)
+        LINK_SEEN[:] = [m2.word(r.state, P_LK["good"]) or 0, m2.word(r.state, P_LK["nbad"]) or 0]
     return r
 
 
@@ -157,12 +180,17 @@ def report(rows, tr, ring, struck, a) -> dict:
         res["tracks"][t + 1] = {"ran": len([b for b in ran if b >= start]), "of": n - start, "notes heard": len(heard),
                                 "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
+    if a.link or a.load:
+        res["packets good, bad (by the last block's start)"] = tuple(LINK_SEEN)
+    res["blocks over a frame"] = sum(1 for x in rows if x["load"] >= 1.0)
+    if ring and len(SMP_ON) > a.change:                     # (the state each block starts from: the last block's is not in it)
+        res["samples ended (on 1 -> 0)"] = [t + 1 for t in ring if SMP_ON[a.change][t] and not SMP_ON[-1][t]]
     return res
 
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -198,8 +226,10 @@ def main() -> None:
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
+                SMP_ON.clear()
                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
-                                 LINK=c.change if c.link else None)
+                                 LINK=c.change if c.link else None, SLIP=c.slip, LOAD=c.change if c.load else None)
+                LINK_SEEN[:] = [0, 0]
                 rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 print(f"== {c.text} ({HERE.parent.name})")
                 res = report(rows, tr, ring, struck, c)
