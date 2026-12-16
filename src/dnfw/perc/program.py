@@ -921,6 +921,35 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.ld(8, L.md.mnm.scratch + GKEY_NOW_OFF)
     p.iop(8, 8, "+", 4)
     p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
+    # audit trial C (F32): a voice changes machine on a note only, so a block that strikes none, in a voice that is
+    # started, is expected as the machine it is still playing: the key stays KEYS[t]'s until the note
+    p.ld(8, L.md.mnm.scratch + TRIG_EFF_OFF)
+    p.lsh(8, 8, -16)
+    p.ld(9, L.C["t"])
+    p.iconst(10, 1)
+    p.e("R10 = LSHIFT R10 BY R9;")
+    p.iop(8, 8, "AND", 10)
+
+    def unstruck():
+        p.ld(9, L.C["t"])
+        p.lsh(12, 9, 7)
+        p.iconst(11, L.state)
+        p.iop(12, 11, "+", 12)
+        p.seti(5, 12)
+        p.ldi(10, M.V["on"], 5, "started")
+
+        def started():
+            p.ld(9, L.C["t"])
+            p.lsh(12, 9, 2)
+            p.iconst(11, L.md.mnm.scratch + GKEYS_OFF)
+            p.iop(12, 11, "+", 12)
+            p.seti(5, 12)
+            p.ldi(10, 0, 5)
+            p.iconst(11, 0xFFFF)
+            p.iop(10, 10, "AND", 11)
+            p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 10)
+        p.ifz(10, "NE", started)
+    p.ifz(8, "EQ", unstruck)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
              rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
@@ -943,6 +972,11 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.seti(2, 12)
     p.iconst(0, 0)
     M.vs(p, "on", 0)
+    p.lsh(12, 9, 2)                            # audit trial C (F32): and no machine: coming back costs the reset
+    p.iconst(11, L.md.mnm.scratch + GKEYS_OFF)
+    p.iop(12, 11, "+", 12)
+    p.seti(5, 12)
+    p.sti(0, 5, 0)
     p.place(nxt)
     p.ld(0, L.md.mnm.scratch + PERC_I)
     p.iconst(12, 1)
