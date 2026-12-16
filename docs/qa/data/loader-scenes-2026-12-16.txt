@@ -266,3 +266,38 @@ t-late.txt change before=TRX-BD after=TRX-CY count=16 samples=0 link | blocks 12
   worst lateness 0.68; blocks over a frame after the long one 2; frames lost 0
 == the loader at work; one block of 1.5 frames at block 12; the guard's frame length as built
   worst lateness 0.99; blocks over a frame after the long one 3; frames lost 1: the output page has slipped
+
+# t-wt, T as in the patch (1,024 words when no sample voice sounds), the real sequence
+== steady after=TRX-CH samples=6 load=1 change=10 (t-wt)
+  track 1: ran 227, of 227, notes heard 28, notes 28, first run 8
+  track 2: ran 177, of 227, notes heard 28, notes 28, first run 8
+  track 3: ran 117, of 227, notes heard 17, notes 28, first run 9
+  track 4: ran 181, of 227, notes heard 27, notes 28, first run 10
+  blocks 235, worst past LIMIT (-12946, 12), peak load 0.862, sample voice-blocks left out 0, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+# note-wt (v1.08), the gate's scenes step with gate-scenes-ended.patch
+  PASS  F31: one VO-6 beside six ringing samples plays every note
+  FAIL  F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)
+  PASS  F33: eight loops wrapping together: none is ended, 10 sample voice-blocks left out at most (v1.05: 43)
+  PASS  F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block (v1.07 STEADY: 1, 2, 3, 3)
+  FAIL  (343 s; report: out/waverider/m5_report.json)
+
+# t-wt (trial T), the same step
+  PASS  F31: one VO-6 beside six ringing samples plays every note
+  PASS  F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)
+  PASS  F33: eight loops wrapping together: none is ended, 10 sample voice-blocks left out at most (v1.05: 43)
+  PASS  F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block (v1.07 STEADY: 1, 2, 3, 3)
+  PASS  (335 s; report: out/waverider/m5_report.json)
+
+# t-wt (trial T), the gate's link and tdm steps
+  PASS  the three runs return every block
+  PASS  WaveTone, FM Tone, FM Drum and Swarmer sound in the stock run (tracks 1..4)
+  PASS  with a link packet every block (16 blocks: pool words and four commands), tracks 1..15 bit-identical to the run without, and to the stock image's
+  PASS  the commands arrived by the TDM link: the status echoes the last (STOP, sequence 4)
+  PASS  the run returns every block
+  PASS  10 good packets (both justifications) put their words in the pool, one a block; the bad check's and the one over the command block wrote nothing
+  PASS  VERIFY: the sums of the range, and its sequence, in both reply pages, checked
+  PASS  SEND: every word of the range back through slots 14..15, as the ColdFire decodes them
+  PASS  every sample track bit-exact to the model, every block
+  PASS  v0.97: the idle packets carry the guard's words, the windows in turn 0..4, each word as the guard holds it after the sample machines
+  PASS  (207 s; report: out/waverider/m5_report.json)

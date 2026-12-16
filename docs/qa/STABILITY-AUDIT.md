@@ -1986,7 +1986,8 @@ markers and the load read-out freeze or go blank if our code runs far enough int
 | v1.08 CHANGE | none | **voice 10** |
 
 The part still failed v1.05, by its other limit (75 blocks left out, 30 allowed), so the control looked right. But two blocks are enough to end a voice, so 30 allows
-fifteen. `docs/qa/data/gate-scenes-ended.patch` reads `on` (with `audit_guard_scenes.py` of this commit). **With it the part fails on v1.07 and v1.08**, which is the true answer.
+fifteen. `docs/qa/data/gate-scenes-ended.patch` reads `on` (with `audit_guard_scenes.py` of this commit). **Run with it, the part fails on v1.08** at its F34 line only, which is the true answer (v1.07 ends the same voice in the same scene),
+**and passes whole on trial T** (below).
 
 **The loader's real sequence is no kinder.** The gate's scene puts a packet and a verify on every block, more than `link.c` does. `load=1` is what it does for each 64 KB: 133
 packets, 6 periods, then the command's 8 packets and VERIFY for 64 blocks. From block 10, beside four TRX-CH struck every 8 blocks:
@@ -2011,19 +2012,20 @@ counter, address and sum in memory and reload it for each unit and word. In regi
 | instructions | before | T |
 |---|---|---|
 | a packet (256 units read and checked, 124 words written) | 12,790 | **2,956** |
-| a VERIFY chunk of 256 words | 4,622 | **1,047** |
+| a VERIFY chunk of 256 words | 4,622 | **1,049** |
 | a block with neither | 32 | 23 |
-| the sample program's object | 23,270 B | 23,140 B |
+| the sample program's object | 23,270 B | 23,158 B |
 
 | the same scenes, T | samples left out, ended | blocks the four TRX-CH ran |
 |---|---|---|
 | six samples, no load at all (the control) | 0, 0 | 52, 31, 29, 44 of 52 |
 | six samples, a packet and a verify every block | 0, 0 | **52, 31, 29, 44** |
-| six samples, the real sequence, 160 blocks | 0, 0 | 152, 102, 76, 132 of 152 |
+| six samples, the real sequence, one 64 KB chunk and the start of the next, 235 blocks | 0, 0 | 227, 177, 117, 181 of 227 |
 | eight samples, the real sequence, 160 blocks | 0, 0 | 38, 35, 54, 92 of 152 (no control without a load was run for eight) |
 
 So with T, what plays is the same whether a sample is loading or not. The packets accepted and refused are the same as before (`audit_slip_link.py` gives the same table on both
-trees), and 84 unit tests of the sampler, the banks and the pools pass. One thing is narrower: the first unit says which way a packet's 24 bits lie and the rest must lie the same way. The
+trees). The runner's `link` and `tdm` steps pass on the assembled code (both justifications, the refused packets, tracks bit-identical with a packet on every block), and so do 109 unit tests (sampler, banks, pools, the DSP's layout). The
+hardware-rules step needs a built file, so it has not been run on T. One thing is narrower: the first unit says which way a packet's 24 bits lie and the rest must lie the same way. The
 old code took either for each unit. On the wire it is one way for all of them (`link.c` reads ours so).
 
 **The same work also pushes us past `LIMIT` when no sample rings**, because nothing is held back at all then. Sixteen TRX-CY tracks, a packet and a verify on every block:
