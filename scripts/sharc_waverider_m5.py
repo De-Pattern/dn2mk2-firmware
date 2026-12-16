@@ -1929,14 +1929,17 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     F33: eight ONESHOT loops of one length wrapping on the same block beside four TRX-CH tracks: no loop is ended.
     F32 (v1.08, trial D): four ringing TRX-BD tracks become TRX-SD at block 12 with no note, beside six samples: no
     block of theirs is left out (the change is charged at the note). Its negative control is v1.07 STEADY.
-    A sample is ended when its cost word is gone by the end; the sample voice-blocks left out are capped too. The negative controls are the
+    F36 (v1.09, trial T): the loader's real sequence for a 64 KB chunk, from block 12 over 160 blocks, beside six and
+    eight ringing samples: no sample ended or left out. Its negative control is v1.08 CHANGE.
+    A sample is ended when its voice's `on` word is 0 by the end (audit F36); the sample voice-blocks left out are capped too. The negative controls are the
     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
     import tempfile as _tf
     import audit_reserve as A
     import audit_guard_scenes as S
     a0 = argparse.Namespace(blocks=blocks, quiet=True)
     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
-             "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6")
+             "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
+             "steady after=TRX-CH samples=6 load=1", "steady after=TRX-CH samples=8 load=1")
     m4.unpack_call = S.keep_smp
     img = Image(dk, dsp.section7(stock))
     counts, undo = _count_memory()
@@ -1946,18 +1949,19 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
             snap, mach = snapshot_path(dk, stock, pathlib.Path(tmp))
             init = init_on(snap, mach, img, warm=True)
             for text in cases:
-                c = S.case(text, a0)
+                c = S.case(text, argparse.Namespace(blocks=160, quiet=True) if "load=1" in text else a0)
                 tr, ring, kinds, struck = S.scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 S.SMP_COSTS.clear()
+                S.SMP_ON.clear()
+                S.VDONE.clear()
                 S.VERIFY = (c.change, c.verify) if c.verify else None
                 S.REC = None
                 S.LINK = c.change if c.link else None
                 rows = A.run(init, S.frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 res = S.report(rows, tr, ring, struck, c)
-                last = S.SMP_COSTS[-1] if S.SMP_COSTS else [0] * 16
-                first = S.SMP_COSTS[c.change] if len(S.SMP_COSTS) > c.change else last
-                ended = [t + 1 for t in ring if first[t] and not last[t]]        # its cost word gone: stop() ended it
+                first, last = S.SMP_ON[c.change], S.SMP_ON[-1]
+                ended = [t + 1 for t in ring if first[t] and not last[t]]        # audit F36: its `on` word (an ended voice's cost word is about 1,600, never 0)
                 got[text] = {"tracks": res["tracks"], "ended": ended,
                              "samples left out": res["sample voice-blocks left out"]}
     finally:
@@ -1969,6 +1973,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                   not got[cases[1]]["ended"] and got[cases[1]]["samples left out"] <= 30,
               "F33: eight loops wrapping together: none is ended, 10 sample voice-blocks left out at most (v1.05: 43)":
                   not got[cases[2]]["ended"] and got[cases[2]]["samples left out"] <= 10,
+              "F36: the loader's real sequence (133 packets, 6 periods, VERIFY over 64 blocks) beside six, then eight, ringing "
+              "samples and four TRX-CH tracks ends none and leaves none out (v1.07 STEADY: ends 2 and 2)":
+                  all(not got[c]["ended"] and got[c]["samples left out"] == 0 for c in cases[4:6]),
               "F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block "
               "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values())}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
