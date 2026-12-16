@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.06 | 2026-12-16 | **OwnCost** (each machine's worst-case DSP cost is built in as a first guess and each track keeps its own record, so no dropouts on a changed machine's first notes and no heavy machine locked out beside ringing samples) | `builds/v1.06-OWNCOST/` | yes |
 | v1.05 | 2026-12-15 | **PageFlip** (a skipped block moves the output to the right buffer, so a late block can no longer leave every track distorted until a power cycle; every sample voice gets the output guard; the load guard ignores a late block's timing; less overload after a machine change) | `builds/v1.05-PAGEFLIP/` | yes |
 | v1.04 | 2026-12-15 | **Preview** (FUNC + YES on a sample in bank B, C or D previews its own slot; a slot entry that does not check out previews nothing) | `builds/v1.04-PREVIEW/` | yes |
 | v1.03 | 2026-12-15 | **Owedlife** (a note carried past a left-out block waits at most 8 blocks, so no burst of old hits after a long overload) | `builds/v1.03-OWEDLIFE/` | yes |
@@ -145,6 +146,38 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.06 — OWNCOST (machine costs known from the first note; each track learns its own)
+
+`DN2mod_v1.06_OWNCOST_OS1.11.syx` (on `builds` under `v1.06-OWNCOST/`)
+sha256 `4f2b98ce1470dad3f3447b59b5d954bb01ae1ac0c9ff075c256e1bdf024b4db7`
+Gate: CLEARED TO FLASH, 2026-12-16 on the laptop runner (run 49680819413, every step). Source: commit `1df2edcd`
+(branch `stab/ownrecord`).
+
+**What changes** (v1.05 underneath):
+- **The load guard knows every PERC and Monomachine machine's worst block** (measured in the emulator, a table of
+  128 knob positions and the Monomachine types), so a changed machine's first notes are expected at what they can
+  really cost, not learned after an overload (audit F27, F29).
+- **Each track keeps its own record of what its machine costs** (audit F31, the auditor's trial B): the table is only
+  the first guess; the record falls 1/64 a block, so a heavy machine beside ringing samples is not locked out. v1.06's
+  first build (FLOOR, never published) kept the table's figure for good and locked DPRO-DENS, VO-6 and TRX-CY out.
+- **A machine change with samples ringing no longer silences the changed track** (audit F29).
+- New gate part `lockout`: four TRX-CY tracks beside six ringing samples must come back within 8 blocks and run at
+  least 1 block in 6. Its negative control is the FLOOR build (1 block, then never).
+
+**Tests**
+1. Your usual kits, sample kits included: everything sounds as on v1.05.
+2. Load a heavy project and play straight away: the first bars are as clean as the rest.
+3. Hold long ONESHOT samples, then change a PERC track's machine (or p-lock its TYPE): the track plays.
+4. Play DPRO-DENS, VO-6 or TRX-CY beside several ringing samples: they keep playing.
+
+**Known issues**
+- Everything listed for v1.05.
+- Loading or previewing a sample while a pattern plays can cut off ringing samples (audit F34/F36; a fix is gating).
+- A machine change can drop a block or three of ringing PERC tracks (audit F32; a fix is gating).
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.05 — PAGEFLIP (a skipped block flips the output page; sample voices guarded)
 
