@@ -3972,7 +3972,7 @@ wr_pk_gkeep_491.:
 .GLOBAL wr_pk_gok_492.;
 wr_pk_gok_492.:
       // v0.49: the sample voices' time held back from PERC's
-      R3 = DM(0x25c4ac);
+      R3 = DM(0x200a72d0);
       R3 = LSHIFT R3 BY -16;
       R8 = DM(0x2de0dc);
       R9 = DM(0x2de118);

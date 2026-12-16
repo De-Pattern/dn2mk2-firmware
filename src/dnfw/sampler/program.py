@@ -203,8 +203,8 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.iconst(11, L.state)
     p.iop(12, 11, "+", 12)
     p.seti(2, 12, "this slot's state")
-    # the trigger bit
-    p.ld(0, PP.TRIG_WORD)
+    # the trigger bit (audit trial V, F40: PERC's word of this block, the frame's triggers and the notes owed)
+    p.ld(0, PP.MNM_SCRATCH + PP.TRIG_EFF_OFF)
     p.lsh(0, 0, -16)
     p.iconst(1, 1)
     p.ld(9, C["t"])
@@ -3411,7 +3411,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
-             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
+             trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
+             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD)   # audit trial V (F40)
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)

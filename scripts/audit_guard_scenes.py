@@ -21,6 +21,8 @@ loader's real sequence for 64 KB chunks, 212 blocks each; one start-up for all)
                  the sample's own pitch, so every loop wraps on the same block (LEN knob: len=, 1 to 120)
   alternate      (pass 12) COUNT tracks whose every other note brings the other machine, --before and --after: a pattern with
                  sound locks or a p-locked TYPE. every= blocks between notes
+again=BLOCKS (pass 13, F40; written without the runner, not run yet): every sample track struck again, all on one block, every
+so many blocks, its last note still ringing: "steady count=1 after=TRX-BD samples=8 again=24" (72 blocks)
 (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
 """
 from __future__ import annotations
@@ -81,7 +83,7 @@ def scene(a):
         return out
 
     def struck(b):
-        s = set(ring) if b == 1 else set()
+        s = set(ring) if b == 1 or (a.again and b % a.again == 1) else set()
         if a.scene == "heavy-light":
             return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
         return s | (set(tr) if b % a.every == 1 else set())
@@ -181,6 +183,9 @@ def report(rows, tr, ring, struck, a) -> dict:
         res["tracks"][t + 1] = {"ran": len([b for b in ran if b >= start]), "of": n - start, "notes heard": len(heard),
                                 "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
+    if a.again:                                             # (F40: a sample note left out on its own block is lost)
+        res["sample notes left out on their strike block"] = {x["b"]: [t + 1 for t in ring if t in x["left"]] for x in rows
+                                                              if set(ring) & struck(x["b"])}
     if a.link or a.load:
         res["packets good, bad (by the last block's start)"] = tuple(LINK_SEEN)
     if a.verify or a.load:
@@ -194,7 +199,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
