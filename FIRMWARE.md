@@ -155,21 +155,22 @@ sha256 `3ffb81bc7f39c84bf4c70573172a2eb897e11903f63cd0a49f8491efefae3e63`
 Gate: CLEARED TO FLASH, GATE_DATE on the laptop runner (run 49770220919, every step). Source: commit `0b7fee09`
 (branch `stab/linkregs`).
 
-v1.07 and v1.08 were built and checked but never gated or published: each was superseded before its turn on the
-laptop, and everything in them is here.
+v1.07 and v1.08 were never published: v1.07 LIGHTER cleared its gate but carried v1.06 FLOOR's lock-out and was held;
+v1.07 STEADY and v1.08 CHANGE were superseded before their gate runs and cancelled. Everything in them is here.
 
 **What changes** (v1.06 underneath):
 - **Loading or previewing a sample while a pattern plays no longer cuts off ringing samples** (audit F34, F36). The
   sample link's receiver and the loaded-sample check ran in large pieces the load guard did not see; they now run in
   registers (a link packet 12,790 instructions to 2,956) and the check in 256-word pieces. With the loader's real
-  sequence beside six and eight ringing samples, no sample is cut off or left out (v1.06: two of six).
+  sequence beside six and eight ringing samples, no sample is cut off or left out (v1.05, the last release measured: all six cut off in the gate's load scene).
 - **Held and looped samples survive busy moments** (audit F33): a sample voice was stopped by its second left-out block,
   however far apart the two were; strikes are now forgiven every 64 blocks, as PERC's already were.
 - **A machine change is charged when the next note plays** (audit F32), not when TYPE changes: ringing PERC tracks no
   longer lose 1 to 3 blocks for a reset that hasn't happened. The full reset is charged only when the machine left
   behind keeps delay lines (P-I, VO-6); otherwise 4,000 cycles.
-- **Faster sample reading** (pcmfast; the fast PCM reader is adapted from kittito's MNMFX fork): a ONESHOT voice's
-  block costs less, and a voice with nothing to do returns at once.
+- **Faster sample reading** (pcmfast; the fast PCM reader is adapted from kittito's MNMFX fork): a 48 kHz mono
+  sample played forward at its own pitch, an octave up, or one or two octaves down costs about 8,900 cycles a block
+  instead of 16,000; other pitches and 44.1 kHz samples cost the same as before.
 - New gate part `scenes`: one VO-6 beside six samples (F31), a load beside six samples (F34), eight loops wrapping
   together (F33), a machine change with no note (F32) and the loader's real sequence beside six and eight samples
   (F36). Every case has a negative control that fails it (v1.05, v1.06 or v1.08).
@@ -183,6 +184,8 @@ laptop, and everything in them is here.
 **Known issues**
 - Everything listed for v1.06 except the three fixed above.
 - A loop shorter than about 12 ms can still lose a block at some wraps under heavy load.
+- Under a heavy load, a sample note whose voice is still ringing can be lost when it can't be fitted on its own block
+  (audit F40; mostly with eight sample tracks struck together; a fix is being tested).
 
 **Not proven by the gate**
 - Everything on hardware.
