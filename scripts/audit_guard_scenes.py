@@ -1,0 +1,218 @@
+"""Stability audit (docs/qa/STABILITY-AUDIT.md, pass 11): the guard's expectation against what a voice costs, in scenes a
+kit can make. audit_reserve.py's clock (a tree whose audit_reserve.py has the pass 8 patch: v1.06 on). Per block: which
+of our voices were left out (a slot left out has its cost word eased by exactly a quarter), each PERC / Monomachine
+slot's cost word, our end against LIMIT and the load.
+
+    pypy scripts/audit_guard_scenes.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \
+        --cases "steady after=VO-6 count=1 samples=6; steady samples=4" [--blocks 48] [--quiet]
+(a case: the scene, then any of samples, count (our tracks, 1 to 4), before, after, change, len, extra; verify=WORDS: the
+loader's VERIFY of so many pool words asked at block CHANGE; rec=SOURCE: the recorder started there; link=1: a packet
+of pool words every block from there; one start-up for all)
+
+  steady         COUNT tracks of --after (DPRO-DENS) at its default knobs, struck every 8 blocks, beside N ringing
+                 ONESHOT voices
+  kit            TRX-BD, TRX-SD, two DPRO-DENS at defaults, the same way
+  heavy-light    one track: DPRO-DENS with every knob at the top struck at block 2, then at its defaults every 8 blocks
+                 from block 10 (the sibling firmware's lock-up scene: a note count out of 7)
+  change         four TRX-BD tracks whose machine becomes --after at block 12, beside N ringing ONESHOT voices
+  change-one     the same, one track changes and the other three stay TRX-BD
+  loops          COUNT tracks of --after, struck every 8 blocks, beside N ONESHOT voices looping the same short region at
+                 the sample's own pitch, so every loop wraps on the same block (LEN knob: len=, 1 to 120)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import audit_reserve as A                                        # noqa: E402
+from dnfw.sampler import live as SL                              # noqa: E402
+from audit_reserve import EC, FR, G, PP, R, SM, dsp, fx, m1, m2, m4    # noqa: E402
+
+TOP = [127] * 8
+P = EC.P
+
+
+def words(kind, knobs):
+    typ, w = EC.words_of(kind)
+    if isinstance(knobs, dict):
+        w = R.smp_words(knobs)
+    elif knobs is not None:
+        w = R.mnm_words(kind[1], knobs=knobs)
+    return typ, w
+
+
+def scene(a):
+    """-> (our tracks, the sample tracks, kinds(b) -> {track: (kind, knobs)}, struck(b) -> set)"""
+    n = a.samples
+    tr = (0,) if a.scene == "heavy-light" else tuple(range(a.count))
+    ring = tuple(range(4, 4 + n))
+
+    def machine(name):
+        return (EC.perc if name in EC.PM.NAMES else EC.mnm)(name)
+
+    def kinds(b):
+        loop = {SM.SAMP_REC: 3, SM.PLAY_REC: 64, SM.LEN_REC: a.len} if a.scene == "loops" else None
+        out = {t: (EC.smp("ONESHOT"), loop) for t in ring}
+        if a.scene in ("steady", "loops"):
+            out.update({t: (machine(a.after or "DPRO-DENS"), None) for t in tr})
+        elif a.scene == "kit":
+            out.update({0: (EC.perc("TRX-BD"), None), 1: (EC.perc("TRX-SD"), None),
+                        2: (EC.mnm("DPRO-DENS"), None), 3: (EC.mnm("DPRO-DENS"), None)})
+        elif a.scene == "heavy-light":
+            out[0] = (EC.mnm("DPRO-DENS"), TOP if b < 9 else None)
+        else:
+            ch = tr if a.scene == "change" else (0,)
+            for t in tr:
+                out[t] = (machine(a.after if b >= a.change and t in ch else a.before), None)
+        return out
+
+    def struck(b):
+        s = set(ring) if b == 1 else set()
+        if a.scene == "heavy-light":
+            return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
+        return s | (set(tr) if b % 8 == 1 else set())
+    return tr, ring, kinds, struck
+
+
+def frames(sound, machines, kinds, struck, same_note=False):
+    def fb(b):
+        ks, hit = kinds(b), struck(b)
+        t0, w0 = words(*ks[0])
+        f = R.base_frame(sound, machines, t0=t0, overrides=w0, trigger=0 in hit)
+        for t in range(1, 16):
+            typ, w = words(*ks[t]) if t in ks else (4, {})
+            f.header(FR.MACHINE, t, typ)
+            f.sound(t, machines.get(typ, {}) if typ in machines else {})
+            for slot, x in w.items():
+                f.param(t, slot, x)
+        for i, t in enumerate(sorted(ks)):
+            f.header(FR.NOTE, t, EC.NOTES[0 if same_note else i % 4])
+            if t and t in hit:
+                f.trigger(t)
+        return f.to_bytes()
+    return fb
+
+
+SMP_COSTS, real_call, HOOK, VERIFY, REC, LINK = [], m4.unpack_call, None, None, None, None
+
+
+def keep_smp(state, frame, i7=None):
+    """audit_reserve.run hands each block's end state to the next unpack: the sample slots' cost words are read there"""
+    st = getattr(state, "state", state)
+    SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
+    r = real_call(state, frame, i7=i7)
+    if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
+        a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+        for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):
+            m2.poke(r.state, a + 4 * k, w)
+    b = len(SMP_COSTS) - 1
+    if REC and b == REC[0]:                                 # the recorder, recording from source REC[1]
+        a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+        for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_NOW, REC[1], 0, 0,
+                               SM.REC_FIRST << 24 | SM.REC_FRAMES)):
+            m2.poke(r.state, a + 4 * k, w)
+    if LINK and b >= LINK:                                  # a packet of pool words every block, as while a sample loads
+        rx = SM.TDM_RX + (((m2.word(r.state, SM.TDM_PAGE) or 0) & 1) << 11) + 32
+        u = SL.rx_units((SM.DATA_OFFSET + 0x30000) // 4 + 124 * (b % 3), [(b * 7919 + k * 104729) & 0xFFFFFFFF for k in range(124)], b)
+        for o, w in SL.rx_page(u, high=b % 2 == 0).items():
+            m2.poke(r.state, rx + o, w)
+    return r
+
+
+def mark_left(rows, tr, ring) -> None:
+    """x["left"]: the slots left out on that block"""
+    for i, x in enumerate(rows):
+        x["left"] = [t for k, t in enumerate(tr) if i and (q := rows[i - 1]["cost"][k]) and x["cost"][k] == q - (q >> 2)]
+        if i + 1 < len(SMP_COSTS):
+            was, now = SMP_COSTS[i], SMP_COSTS[i + 1]
+            x["left"] += [t for t in ring if was[t] and now[t] == was[t] - (was[t] >> 2)]
+
+
+def report(rows, tr, ring, struck, a) -> dict:
+    mark_left(rows, tr, ring)
+    limit_over = []
+    for x in rows:
+        out = [t + 1 for t in tr if t in x["left"]]
+        sout = [t + 1 for t in ring if t in x["left"]]
+        over = x["ours_end"] - x["limit"]
+        limit_over.append((over, x["b"]))
+        if not a.quiet:
+            print(f"  b{x['b']:3d}{'*' if struck(x['b']) & set(tr) else ' '} load {x['load']:.3f} entry {x['entry']:6d} limit "
+                  f"{x['limit']:6d} for ours {x['limit_perc']:6d} our end {x['ours_end']:6d} ({over:+7d}) left out "
+                  f"{out or '-'} samples out {sout or '-'} cost {x['cost']} peak {x['peaks']}")
+    n = len(rows)
+    res = {"blocks": n, "worst past LIMIT": max(limit_over), "peak load": max(x["load"] for x in rows), "tracks": {}}
+    start = a.change if a.scene.startswith("change") else 8
+    for t in tr:
+        ran = [x["b"] for x in rows if t not in x["left"]]
+        hits = [b for b in range(n) if t in struck(b)]
+        # a note is heard if its track runs 2 of the note's first 4 blocks or more
+        notes = [b for b in hits if b >= start and b + 4 <= n]
+        heard = [b for b in notes if sum(1 for r in ran if b <= r < b + 4) >= 2]
+        res["tracks"][t + 1] = {"ran": len([b for b in ran if b >= start]), "of": n - start, "notes heard": len(heard),
+                                "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
+    res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
+    return res
+
+
+def case(text: str, a) -> argparse.Namespace:
+    name, *opts = text.split()
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0,
+                           blocks=a.blocks, quiet=a.quiet, text=text.strip())
+    for o in opts:
+        k, v = o.split("=", 1)
+        setattr(c, k, v.replace("_", " ") if k in ("before", "after") else int(v))
+    return c
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--image", type=pathlib.Path, required=True)
+    ap.add_argument("--digikit", type=pathlib.Path, required=True)
+    ap.add_argument("--cases", required=True)
+    ap.add_argument("--blocks", type=int, default=34)
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--json", type=pathlib.Path)
+    a = ap.parse_args()
+    m4.unpack_call = HOOK or keep_smp
+    dk = m1.Digikit(a.digikit)
+    fx.bind(str(a.digikit / "tools"))
+    m4.IMAGE = a.image
+    stock = m1.dn2_section7(a.image)
+    sound, machines = m4.init_sound(a.image)
+    img = R.Image(dk, dsp.section7(stock))
+    R.OUT.mkdir(parents=True, exist_ok=True)
+    counts, undo = R._count_memory()
+    out = {}
+    try:
+        with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
+            snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
+            init = R.init_on(snap, mach, img, warm=True)
+            for text in a.cases.split(";"):
+                c = case(text, a)
+                tr, ring, kinds, struck = scene(c)
+                A.PERC_T, A.MNM_T = tr, ()
+                SMP_COSTS.clear()
+                globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
+                                 LINK=c.change if c.link else None)
+                rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
+                print(f"== {c.text} ({HERE.parent.name})")
+                res = report(rows, tr, ring, struck, c)
+                for k, v in res["tracks"].items():
+                    print(f"  track {k}: " + ", ".join(f"{q} {w}" for q, w in v.items()))
+                print("  " + ", ".join(f"{k} {v}" for k, v in res.items() if k != "tracks"))
+                sys.stdout.flush()
+                out[c.text] = {"rows": rows, "summary": res}
+    finally:
+        undo()
+    if a.json:
+        a.json.write_text(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    main()

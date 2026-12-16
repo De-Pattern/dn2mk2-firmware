@@ -517,7 +517,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -660,6 +660,13 @@ def main(argv=None):
             results["3l_lockout"] = step_lockout(dk, snap, m2mach, stock, sound, machines)
             print(json.dumps(results["3l_lockout"]["numbers"]))
             show(results["3l_lockout"])
+            gc.collect()
+
+        if "scenes" in steps:
+            print("\nstep 3g: the guard's scenes: a heavy machine, a load while playing, wrapping loops (audit F31, F33, F34)")
+            results["3g_scenes"] = step_scenes(dk, stock, sound, machines)
+            print(json.dumps(results["3g_scenes"]["numbers"]))
+            show(results["3g_scenes"])
             gc.collect()
 
         if "pageslip" in steps:
@@ -1912,6 +1919,55 @@ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36)
               "a heavy machine (TRX-CY): every track runs within 8 blocks and one block in six after (v1.06: never)": heavy_ok}
     return {"ok": light_ok and heavy_ok, "checks": checks,
             "numbers": {k: {t: (len(r), r[0] if r else None) for t, r in v.items()} for k, v in got.items()}}
+
+
+def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+    """v1.07 (stability audit pass 11; the auditor's scripts/audit_guard_scenes.py): three scenes a kit can make.
+    F31: one VO-6 track beside six ringing ONESHOT voices must play every note (v1.06 never ran it).
+    F34: four TRX-CH tracks, six ringing samples and the loader's VERIFY of 20,000 words with a packet every block:
+    no sample is ended (v1.05 ended five of six).
+    F33: eight ONESHOT loops of one length wrapping on the same block beside four TRX-CH tracks: no loop is ended.
+    A sample is ended when its cost word is gone by the end; the sample voice-blocks left out are capped too. The negative controls are the
+    released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
+    import tempfile as _tf
+    import audit_reserve as A
+    import audit_guard_scenes as S
+    a0 = argparse.Namespace(blocks=blocks, quiet=True)
+    cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
+             "loops samples=8 after=TRX-CH len=100")
+    m4.unpack_call = S.keep_smp
+    img = Image(dk, dsp.section7(stock))
+    counts, undo = _count_memory()
+    got = {}
+    try:
+        with _tf.TemporaryDirectory(dir=OUT) as tmp:
+            snap, mach = snapshot_path(dk, stock, pathlib.Path(tmp))
+            init = init_on(snap, mach, img, warm=True)
+            for text in cases:
+                c = S.case(text, a0)
+                tr, ring, kinds, struck = S.scene(c)
+                A.PERC_T, A.MNM_T = tr, ()
+                S.SMP_COSTS.clear()
+                S.VERIFY = (c.change, c.verify) if c.verify else None
+                S.REC = None
+                S.LINK = c.change if c.link else None
+                rows = A.run(init, S.frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
+                res = S.report(rows, tr, ring, struck, c)
+                last = S.SMP_COSTS[-1] if S.SMP_COSTS else [0] * 16
+                first = S.SMP_COSTS[c.change] if len(S.SMP_COSTS) > c.change else last
+                ended = [t + 1 for t in ring if first[t] and not last[t]]        # its cost word gone: stop() ended it
+                got[text] = {"tracks": res["tracks"], "ended": ended,
+                             "samples left out": res["sample voice-blocks left out"]}
+    finally:
+        undo()
+        m4.unpack_call = S.real_call
+    f31 = got[cases[0]]["tracks"]
+    checks = {"F31: one VO-6 beside six ringing samples plays every note": all(v["notes heard"] == v["notes"] for v in f31.values()),
+              "F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)":
+                  not got[cases[1]]["ended"] and got[cases[1]]["samples left out"] <= 30,
+              "F33: eight loops wrapping together: none is ended, 10 sample voice-blocks left out at most (v1.05: 43)":
+                  not got[cases[2]]["ended"] and got[cases[2]]["samples left out"] <= 10}
+    return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
 def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20) -> dict:
