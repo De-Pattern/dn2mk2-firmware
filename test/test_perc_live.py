@@ -404,10 +404,76 @@ def test_v106_every_machine_has_its_worst_block():
     t = C.table()
     assert len(t) == C.WORDS and C.UNKNOWN == G.FLOOR
     assert set(C.HEAVIEST) == set(PM.NAMES) | set(MM.NAMES)
+    # audit trial D (F32): each word also carries LINES when the machine keeps delay lines (P-I, VO-6) or is unknown
     for knob in range(128):
-        assert t[knob] == C.HEAVIEST[PM.NAMES[min((knob * len(PM.NAMES)) >> 7, len(PM.NAMES) - 1)]]
+        name = PM.NAMES[min((knob * len(PM.NAMES)) >> 7, len(PM.NAMES) - 1)]
+        assert t[knob] == C.HEAVIEST[name] | C.lines(name)
     for typ, k in PP.MNM_TYPES.items():
-        assert t[C.MNM_BASE + typ] == C.HEAVIEST[MM.NAMES[k]]
+        assert t[C.MNM_BASE + typ] == C.HEAVIEST[MM.NAMES[k]] | C.lines(MM.NAMES[k])
+    assert any(t[i] & C.LINES for i in range(128)) and not all(t[i] & C.LINES for i in range(128))
+    assert all(C.HEAVIEST[n] < C.LINES for n in C.HEAVIEST)
     known = set(range(128)) | {C.MNM_BASE + typ for typ in PP.MNM_TYPES}
-    assert all(t[i] == C.UNKNOWN for i in range(C.WORDS) if i not in known)
+    assert all(t[i] == C.UNKNOWN | C.LINES for i in range(C.WORDS) if i not in known)
     assert C.MNM_BASE + max(PP.MNM_TYPES) < C.WORDS
+
+
+def _rest_run(fx, blocks_on=40, blocks_rest=400):
+    """TRX-SD struck, its effects FX ringing; after BLOCKS_ON the slot is made to rest (its rests
+    count forced past MNM_QUIET_BLOCKS, as mnm_ages leaves it), so the voice's block is silenced and
+    only the effects' tails remain. -> (samples, steps of each resting block)"""
+    h = PL.Harness()
+    k = PM.NAMES.index("TRX-SD")
+    h.set_controls(k, PL.defaults("TRX-SD"), fx)
+    out, steps = [], []
+    rests = h.L.md.mnm.scratch + PP.RESTS_OFF + 4 * h.t
+    for b in range(blocks_on + blocks_rest):
+        if b >= blocks_on:
+            h.mem.put(rests, PP.MNM_QUIET_BLOCKS)
+        s0 = h.steps
+        out += h.block(60.0, b == 0)
+        if b >= blocks_on:
+            steps.append(h.steps - s0)
+    return out, steps
+
+
+RINGING = (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.95)      # AM off; EQ boosted, band filter on, high Q
+
+
+def test_v107_am_on_never_skips():
+    """AM's phase moves every block it runs, so with AM on a resting voice keeps its effects running."""
+    fx = (0.6, 0.5, 0.5, 0.5, 0.0, 1.0, 0.0)
+    _, steps = _rest_run(fx, blocks_rest=200)
+    assert min(steps) > steps[-1] - 50                 # no drop: never skipped
+
+
+def test_v107_the_fast_rest_is_the_full_block_bit_for_bit(monkeypatch):
+    """v1.07: a resting, unstruck PERC voice with its tails ended takes the fast rest (a block of zeros,
+    no other work). Its samples are those of the full block, bit for bit, with its effects off and with
+    them ringing down; and it costs a fraction of the full block."""
+    runs = {}
+    for fx in (None, (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.3)):
+        runs[fx, "fast"] = _rest_run(fx, blocks_rest=800)
+    real = PP.rest_fast
+
+    def never(p, L):
+        real(p, L)
+        p.iconst(0, 0)
+        p.st(L.C["tmp"], 0)
+    monkeypatch.setattr(PP, "rest_fast", never)
+    for fx in (None, (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.3)):
+        full, steps_full = _rest_run(fx, blocks_rest=800)
+        fast, steps_fast = runs[fx, "fast"]
+        assert max(abs(a - b) for a, b in zip(fast, full)) < 2.0 ** -100
+        if fx is None:
+            assert fast == full
+        assert steps_fast[-1] * 3 < steps_full[-1]
+
+
+def test_v107_the_fast_rest_test_sees_a_cut_tail(monkeypatch):
+    """the control: a fast rest that ignored the effects' tails (any resting voice) would cut them;
+    the comparison above sees it."""
+    fx = (0.0, 0.5, 0.5, 0.9, 0.3, 0.4, 0.3)
+    full, _ = _rest_run(fx, blocks_rest=40)
+    monkeypatch.setattr(PP, "TAIL_EXP", 255)           # every tail counts as ended
+    cut, _ = _rest_run(fx, blocks_rest=40)
+    assert max(abs(a - b) for a, b in zip(cut, full)) > 1e-3

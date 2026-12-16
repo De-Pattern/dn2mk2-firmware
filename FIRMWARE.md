@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
 | v1.06 | 2026-12-16 | **OwnCost** (each machine's worst-case DSP cost is built in as a first guess and each track keeps its own record, so no dropouts on a changed machine's first notes and no heavy machine locked out beside ringing samples) | `builds/v1.06-OWNCOST/` | yes |
 | v1.05 | 2026-12-15 | **PageFlip** (a skipped block moves the output to the right buffer, so a late block can no longer leave every track distorted until a power cycle; every sample voice gets the output guard; the load guard ignores a late block's timing; less overload after a machine change) | `builds/v1.05-PAGEFLIP/` | yes |
 | v1.04 | 2026-12-15 | **Preview** (FUNC + YES on a sample in bank B, C or D previews its own slot; a slot entry that does not check out previews nothing) | `builds/v1.04-PREVIEW/` | yes |
@@ -146,6 +147,45 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.09 — LINK (loading while playing, loops, machine changes)
+
+`DN2mod_v1.09_LINK_OS1.11.syx` (on `builds` under `v1.09-LINK/`)
+sha256 `3ffb81bc7f39c84bf4c70573172a2eb897e11903f63cd0a49f8491efefae3e63`
+Gate: CLEARED TO FLASH, GATE_DATE on the laptop runner (run 49770220919, every step). Source: commit `0b7fee09`
+(branch `stab/linkregs`).
+
+v1.07 and v1.08 were built and checked but never gated or published: each was superseded before its turn on the
+laptop, and everything in them is here.
+
+**What changes** (v1.06 underneath):
+- **Loading or previewing a sample while a pattern plays no longer cuts off ringing samples** (audit F34, F36). The
+  sample link's receiver and the loaded-sample check ran in large pieces the load guard did not see; they now run in
+  registers (a link packet 12,790 instructions to 2,956) and the check in 256-word pieces. With the loader's real
+  sequence beside six and eight ringing samples, no sample is cut off or left out (v1.06: two of six).
+- **Held and looped samples survive busy moments** (audit F33): a sample voice was stopped by its second left-out block,
+  however far apart the two were; strikes are now forgiven every 64 blocks, as PERC's already were.
+- **A machine change is charged when the next note plays** (audit F32), not when TYPE changes: ringing PERC tracks no
+  longer lose 1 to 3 blocks for a reset that hasn't happened. The full reset is charged only when the machine left
+  behind keeps delay lines (P-I, VO-6); otherwise 4,000 cycles.
+- **Faster sample reading** (pcmfast; the fast PCM reader is adapted from kittito's MNMFX fork): a ONESHOT voice's
+  block costs less, and a voice with nothing to do returns at once.
+- New gate part `scenes`: one VO-6 beside six samples (F31), a load beside six samples (F34), eight loops wrapping
+  together (F33), a machine change with no note (F32) and the loader's real sequence beside six and eight samples
+  (F36). Every case has a negative control that fails it (v1.05, v1.06 or v1.08).
+
+**Tests**
+1. Your usual kits, sample kits included: everything sounds as on v1.06.
+2. Play a pattern with several long ONESHOT samples ringing and load or preview another sample: nothing ringing stops.
+3. Loop several short samples together beside a busy PERC pattern: the loops keep going.
+4. Change a PERC track's machine (or p-lock TYPE) while other PERC tracks ring: they don't drop out.
+
+**Known issues**
+- Everything listed for v1.06 except the three fixed above.
+- A loop shorter than about 12 ms can still lose a block at some wraps under heavy load.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.06 — OWNCOST (machine costs known from the first note; each track learns its own)
 

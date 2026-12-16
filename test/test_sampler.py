@@ -589,7 +589,7 @@ def test_verify_sums_a_word_range_and_reports_it():
     a = h.L.pool + SM.CMD_OFFSET
     for k, w in enumerate((4, SM.CMD_VERIFY, 0x5000, n, 0, 0)):
         h.mem.put(a + 4 * k, w)
-    for b in range(4):
+    for b in range(-(-n // SM.VERIFY_CHUNK) + 1):       # a chunk a block (audit F34: 256 words since v1.07)
         h.block(ONE, recorder=True)
     st = h.status()
     sa = sb = 0
@@ -619,9 +619,9 @@ def test_v034_scan_counts_the_non_finite_words_of_any_range():
         h.mem.put(a + 4 * k, w)
     h.block(ONE, recorder=True)
     st = h.status()
-    assert st[14] == 0, "not done after one block (1024 words a block)"
-    h.block(ONE, recorder=True)
-    h.block(ONE, recorder=True)
+    assert st[14] == 0, "not done after one block (VERIFY_CHUNK words a block)"
+    for _ in range(n // SM.VERIFY_CHUNK):
+        h.block(ONE, recorder=True)
     st = h.status()
     assert st[14] == 9, "done: the command's sequence"
     assert st[10] | st[11] << 16 == 3, "three non-finite words"
@@ -629,8 +629,8 @@ def test_v034_scan_counts_the_non_finite_words_of_any_range():
     # a clean range: none, the first index SCAN_NONE
     for k, w in enumerate((10, SM.CMD_SCAN, base, 512, 0, 0)):
         h.mem.put(a + 4 * k, w)
-    h.block(ONE, recorder=True)
-    h.block(ONE, recorder=True)
+    for _ in range(-(-512 // SM.VERIFY_CHUNK) + 1):
+        h.block(ONE, recorder=True)
     st = h.status()
     assert st[14] == 10 and st[10] | st[11] << 16 == 0 and st[12] | st[13] << 16 == SM.SCAN_NONE
 

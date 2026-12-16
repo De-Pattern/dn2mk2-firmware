@@ -321,144 +321,226 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
     _shift_by(p, 1, 9)
     p.iop(0, 0, "AND", 1)
     p.st(C["trig"], 0)
-    # TYPE and the eight parameters from the frame
-    p.ld(9, C["t"])
-    t146(p, 10, 9)
-    half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
-    p.lsh(4, 4, -8)
-    p.iconst(12, 127)
-    p.iop(4, 4, "MIN", 12)
-    p.iconst(12, 0)
-    p.float_(4, 4, 12)
-    p.fconst(12, MDV.N / 128.0)               # 0..127 over the machines (v0.17)
-    p.fop(4, 4, "*", 12)
-    p.trunc(4, 4)
-    p.ld(5, C["mnm"])                         # v0.26: a Monomachine machine's type picks it
-    p.ifz(5, "NE", lambda: (p.iconst(12, MDV.N - 1), p.iop(4, 12, "+", 5)))
-    p.st(C["type"], 4)
-    for k, (_rid, slot, lo, top) in enumerate(M.PARAMS + M.FX_PARAMS):
-        half(p, 4, M.frame_offset(slot), 10)
+    # v1.07 (owner's M3: a resting PERC voice still cost about 3,400 cycles a block, measured
+    # 2026-12-15): resting, not struck, started, AM off and its effects' tails ended, the voice
+    # would write a block of zeros and change no state word (md_rest silences it, its effects run
+    # on zeros from zero states, the output guard passes zeros). So it does only that.
+    rest_fast(p, L)
+    p.ld(0, C["tmp"])
+
+    def full():
+        # TYPE and the eight parameters from the frame
+        p.ld(9, C["t"])
+        t146(p, 10, 9)
+        half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
         p.lsh(4, 4, -8)
-        p.iconst(12, -lo)
-        p.iop(4, 12, "+", 4)
-        p.iconst(12, 0)
-        p.iop(4, 4, "MAX", 12)
-        p.iconst(12, top)
+        p.iconst(12, 127)
         p.iop(4, 4, "MIN", 12)
         p.iconst(12, 0)
-        p.float_(5, 4, 12)
-        p.fconst(12, 1.0 / top)
-        p.fop(5, 5, "*", 12)
-        p.st(C[f"p{k}" if k < 8 else f"q{k - 8}"], 5)
-    # the Machinedrum machine (v0.17, docs/md.md): its slot's words at I3
+        p.float_(4, 4, 12)
+        p.fconst(12, MDV.N / 128.0)               # 0..127 over the machines (v0.17)
+        p.fop(4, 4, "*", 12)
+        p.trunc(4, 4)
+        p.ld(5, C["mnm"])                         # v0.26: a Monomachine machine's type picks it
+        p.ifz(5, "NE", lambda: (p.iconst(12, MDV.N - 1), p.iop(4, 12, "+", 5)))
+        p.st(C["type"], 4)
+        for k, (_rid, slot, lo, top) in enumerate(M.PARAMS + M.FX_PARAMS):
+            half(p, 4, M.frame_offset(slot), 10)
+            p.lsh(4, 4, -8)
+            p.iconst(12, -lo)
+            p.iop(4, 12, "+", 4)
+            p.iconst(12, 0)
+            p.iop(4, 4, "MAX", 12)
+            p.iconst(12, top)
+            p.iop(4, 4, "MIN", 12)
+            p.iconst(12, 0)
+            p.float_(5, 4, 12)
+            p.fconst(12, 1.0 / top)
+            p.fop(5, 5, "*", 12)
+            p.st(C[f"p{k}" if k < 8 else f"q{k - 8}"], 5)
+        # the Machinedrum machine (v0.17, docs/md.md): its slot's words at I3
+        p.ld(9, C["t"])
+        p.lsh(12, 9, 10)
+        p.iconst(11, L.md.state)
+        p.iop(12, 11, "+", 12)
+        p.seti(3, 12, "this slot's Machinedrum words")
+        p.st(L.md.C["mdb"], 12)
+        # the slot's buffer
+        p.ld(9, C["t"])
+        p.lsh(12, 9, 2)
+        p.iconst(11, BUFFERS)
+        p.iop(12, 11, "+", 12)
+        p.seti(1, 12)
+        p.ldi(0, 0, 1)
+        p.seti(4, 0, "the slot's buffer")
+        p.st(C["buf"], 0)
+        # a slot that has just become PERC starts clean, playing nothing until its first note
+        M.v(p, 0, "on")
+
+        def fresh():
+            MDV.reset(p, L.md)
+            p.iconst(0, 1)
+            M.vs(p, "on", 0)
+        p.ifz(0, "EQ", fresh)
+        # the level, and for a Monomachine machine the note (float semitones, as RESONATOR reads it)
+        p.fconst(0, MD_LEVEL)
+        p.st(C["lev"], 0)
+        p.ld(0, C["mnm"])
+
+        def mnm_note():
+            from ..mnm import core as MNC
+            for k, lev in enumerate(MNM_LEVELS):    # v0.27: the machine's own level
+                p.iconst(12, k + 1)
+                p.if_(0, "EQ", 12, lambda lev=lev: (p.fconst(1, lev), p.st(C["lev"], 1)), kind="i")
+            p.ld(9, C["t"])
+            p.lsh(12, 9, 2)
+            p.iconst(11, NOTE_CELLS)
+            p.iop(12, 11, "+", 12)
+            p.seti(1, 12)
+            p.ldi(8, 0, 1)
+            p.lsh(12, 8, -23)
+            p.iconst(13, 0xFF)
+            p.iop(12, 12, "AND", 13)
+            p.if_(12, "EQ", 13, lambda: p.iconst(8, 0), kind="i")    # NaN, infinite: 0
+            master_tune(p, 8)
+            p.ifz(8, "LT", lambda: p.iconst(8, 0))                    # negative: 0
+            MNC.vws(p, "pitch", 8)
+        p.ifz(0, "NE", mnm_note)
+        # v0.26: a Monomachine voice only while the block's Monomachine cost fits MNM_BUDGET
+        p.iconst(0, 0)
+        p.st(C["mskip"], 0)
+        p.ld(0, C["mnm"])
+
+        def budget():
+            # v0.29: the newer voices' costs first (mnm_ages), then this one's
+            keys = L.md.mnm.scratch + MNM_KEYS_OFF
+            p.ld(8, C["t"])
+            p.lsh(12, 8, 2)
+            p.iconst(11, keys)
+            p.iop(12, 11, "+", 12)
+            p.seti(1, 12)
+            p.ldi(6, 0, 1)                         # this slot's key
+            p.ldi(1, (MNM_COSTS_OFF - MNM_KEYS_OFF) // 4, 1)   # and its cost
+            p.iconst(8, 0)
+            for u in range(16):
+                p.ld(7, keys + 4 * u)
+                p.if_(7, "LT", 6, lambda u=u: (p.ld(5, L.md.mnm.scratch + MNM_COSTS_OFF + 4 * u),
+                                               p.iop(8, 8, "+", 5)), kind="i")
+            p.iop(8, 8, "+", 1)
+            p.ldi(5, (RESTS_OFF - MNM_KEYS_OFF) // 4, 1)    # v0.29: resting (its sound died away)
+            p.iconst(12, MNM_QUIET_BLOCKS)
+            p.if_(5, "GE", 12, lambda: p.iconst(8, MNM_BUDGET + 1), kind="i")
+            p.iconst(12, MNM_BUDGET)
+            p.if_(8, "GT", 12, lambda: (p.iconst(0, 1), p.st(C["mskip"], 0)),
+                  lambda: p.st(C["mcost"], 8), kind="i")
+        p.ifz(0, "NE", budget)
+
+        def md_rest():
+            # v0.31: a Machinedrum voice rests too once its sound has died away after the AMP
+            # (depaffect: eight PERC tracks with dynamic allocation stopped all audio; each note
+            # takes another voice, and the old ones went on costing a full render each block)
+            p.ld(8, C["t"])
+            p.lsh(12, 8, 2)
+            p.iconst(11, L.md.mnm.scratch + RESTS_OFF)
+            p.iop(12, 11, "+", 12)
+            p.seti(1, 12)
+            p.ldi(5, 0, 1)
+            p.iconst(12, MNM_QUIET_BLOCKS)
+            p.if_(5, "GE", 12, lambda: (p.iconst(0, 1), p.st(C["mskip"], 0)), kind="i")
+        p.ld(0, C["mnm"])
+        p.ifz(0, "EQ", md_rest)
+
+        def render():
+            p.ld(2, C["trig"])
+            p.ld(5, C["type"])
+            MDV.block(p, L.md, [C[f"p{k}"] for k in range(8)], 2, 5, level_word=C["lev"])
+
+        def silence():                            # past the budget: this block is silent
+            p.ld(0, C["buf"])
+            p.seti(4, 0)
+            p.fconst(1, 0.0)
+            p.loop(C["tmp"], 32, lambda: p.stpost(4, 1))
+        p.ld(0, C["mskip"])
+        p.ifz(0, "NE", silence, render)
+        p.ld(12, C["sbase"])
+        p.seti(2, 12, "this slot's state, again")
+        p.ld(0, C["mnm"])
+        p.ifz(0, "EQ", lambda: fx(p, L))          # the Machinedrum's track effects: PERC's only
+        out_guard(p, L)
+
+    def fast():
+        p.ld(0, C["buf"])
+        p.seti(4, 0)
+        p.fconst(1, 0.0)
+        p.loop(C["tmp"], 32, lambda: p.stpost(4, 1))
+    p.ifz(0, "EQ", full, fast)
+
+
+def rest_fast(p: Prog, L: M.Layout) -> None:
+    """C['tmp'] = 1 when this slot's block can be the fast rest (see voice), else 0; C['buf'] and I2
+    set to the slot's buffer and state either way. Uses R0, R1, R4, R5, R9-R13, I1, I2, I4."""
+    C = L.C
+    p.iconst(0, 0)
+    p.st(C["tmp"], 0)
     p.ld(9, C["t"])
-    p.lsh(12, 9, 10)
-    p.iconst(11, L.md.state)
+    p.lsh(12, 9, 7)
+    p.iconst(11, L.state)
     p.iop(12, 11, "+", 12)
-    p.seti(3, 12, "this slot's Machinedrum words")
-    p.st(L.md.C["mdb"], 12)
-    # the slot's buffer
+    p.seti(2, 12, "this slot's state")
     p.ld(9, C["t"])
     p.lsh(12, 9, 2)
     p.iconst(11, BUFFERS)
     p.iop(12, 11, "+", 12)
     p.seti(1, 12)
     p.ldi(0, 0, 1)
-    p.seti(4, 0, "the slot's buffer")
     p.st(C["buf"], 0)
-    # a slot that has just become PERC starts clean, playing nothing until its first note
-    M.v(p, 0, "on")
-
-    def fresh():
-        MDV.reset(p, L.md)
-        p.iconst(0, 1)
-        M.vs(p, "on", 0)
-    p.ifz(0, "EQ", fresh)
-    # the level, and for a Monomachine machine the note (float semitones, as RESONATOR reads it)
-    p.fconst(0, MD_LEVEL)
-    p.st(C["lev"], 0)
     p.ld(0, C["mnm"])
+    p.ld(1, C["trig"])
+    p.iop(0, 0, "OR", 1)
 
-    def mnm_note():
-        from ..mnm import core as MNC
-        for k, lev in enumerate(MNM_LEVELS):    # v0.27: the machine's own level
-            p.iconst(12, k + 1)
-            p.if_(0, "EQ", 12, lambda lev=lev: (p.fconst(1, lev), p.st(C["lev"], 1)), kind="i")
+    def perc_unstruck():
         p.ld(9, C["t"])
         p.lsh(12, 9, 2)
-        p.iconst(11, NOTE_CELLS)
-        p.iop(12, 11, "+", 12)
-        p.seti(1, 12)
-        p.ldi(8, 0, 1)
-        p.lsh(12, 8, -23)
-        p.iconst(13, 0xFF)
-        p.iop(12, 12, "AND", 13)
-        p.if_(12, "EQ", 13, lambda: p.iconst(8, 0), kind="i")    # NaN, infinite: 0
-        master_tune(p, 8)
-        p.ifz(8, "LT", lambda: p.iconst(8, 0))                    # negative: 0
-        MNC.vws(p, "pitch", 8)
-    p.ifz(0, "NE", mnm_note)
-    # v0.26: a Monomachine voice only while the block's Monomachine cost fits MNM_BUDGET
-    p.iconst(0, 0)
-    p.st(C["mskip"], 0)
-    p.ld(0, C["mnm"])
-
-    def budget():
-        # v0.29: the newer voices' costs first (mnm_ages), then this one's
-        keys = L.md.mnm.scratch + MNM_KEYS_OFF
-        p.ld(8, C["t"])
-        p.lsh(12, 8, 2)
-        p.iconst(11, keys)
-        p.iop(12, 11, "+", 12)
-        p.seti(1, 12)
-        p.ldi(6, 0, 1)                         # this slot's key
-        p.ldi(1, (MNM_COSTS_OFF - MNM_KEYS_OFF) // 4, 1)   # and its cost
-        p.iconst(8, 0)
-        for u in range(16):
-            p.ld(7, keys + 4 * u)
-            p.if_(7, "LT", 6, lambda u=u: (p.ld(5, L.md.mnm.scratch + MNM_COSTS_OFF + 4 * u),
-                                           p.iop(8, 8, "+", 5)), kind="i")
-        p.iop(8, 8, "+", 1)
-        p.ldi(5, (RESTS_OFF - MNM_KEYS_OFF) // 4, 1)    # v0.29: resting (its sound died away)
-        p.iconst(12, MNM_QUIET_BLOCKS)
-        p.if_(5, "GE", 12, lambda: p.iconst(8, MNM_BUDGET + 1), kind="i")
-        p.iconst(12, MNM_BUDGET)
-        p.if_(8, "GT", 12, lambda: (p.iconst(0, 1), p.st(C["mskip"], 0)),
-              lambda: p.st(C["mcost"], 8), kind="i")
-    p.ifz(0, "NE", budget)
-
-    def md_rest():
-        # v0.31: a Machinedrum voice rests too once its sound has died away after the AMP
-        # (depaffect: eight PERC tracks with dynamic allocation stopped all audio; each note
-        # takes another voice, and the old ones went on costing a full render each block)
-        p.ld(8, C["t"])
-        p.lsh(12, 8, 2)
         p.iconst(11, L.md.mnm.scratch + RESTS_OFF)
         p.iop(12, 11, "+", 12)
         p.seti(1, 12)
         p.ldi(5, 0, 1)
         p.iconst(12, MNM_QUIET_BLOCKS)
-        p.if_(5, "GE", 12, lambda: (p.iconst(0, 1), p.st(C["mskip"], 0)), kind="i")
-    p.ld(0, C["mnm"])
-    p.ifz(0, "EQ", md_rest)
 
-    def render():
-        p.ld(2, C["trig"])
-        p.ld(5, C["type"])
-        MDV.block(p, L.md, [C[f"p{k}"] for k in range(8)], 2, 5, level_word=C["lev"])
+        def resting():
+            M.v(p, 0, "on")
 
-    def silence():                            # past the budget: this block is silent
-        p.ld(0, C["buf"])
-        p.seti(4, 0)
-        p.fconst(1, 0.0)
-        p.loop(C["tmp"], 32, lambda: p.stpost(4, 1))
-    p.ld(0, C["mskip"])
-    p.ifz(0, "NE", silence, render)
-    p.ld(12, C["sbase"])
-    p.seti(2, 12, "this slot's state, again")
-    p.ld(0, C["mnm"])
-    p.ifz(0, "EQ", lambda: fx(p, L))          # the Machinedrum's track effects: PERC's only
-    out_guard(p, L)
+            def started():
+                p.ld(9, C["t"])
+                t146(p, 10, 9)
+                half(p, 4, M.frame_offset(M.FX_PARAMS[0][1]), 10)
+                p.lsh(4, 4, -8)
+                p.iconst(12, M.FX_PARAMS[0][2])
+                p.if_(4, "LE", 12, tails, kind="i")      # AM depth 0: off
+
+            def tails():
+                p.iconst(0, 0)
+                p.iconst(12, 0x7F800000)
+                for w in FX_STATE:
+                    M.v(p, 1, w)
+                    p.iop(1, 1, "AND", 12)
+                    p.iop(0, 0, "MAX", 1)
+                p.iconst(12, TAIL_EXP << 23)
+
+                def ended():
+                    p.iconst(1, 0)
+                    for w in FX_STATE:
+                        M.vs(p, w, 1)
+                    p.iconst(1, 1)
+                    p.st(C["tmp"], 1)
+                p.if_(0, "LT", 12, ended, kind="i")
+            p.ifz(0, "NE", started)
+        p.if_(5, "GE", 12, resting, kind="i")
+    p.ifz(0, "EQ", perc_unstruck)
+
+
+FX_STATE = ("f3a", "f3b", "f4a", "f4b", "f5a", "f5b")   # the EQ's, high pass's and low pass's integrators
+TAIL_EXP = 27                                  # exponent field 27: 2^-100; below it a tail has ended
 
 
 OUT_LIMIT = 8.0                                # v0.33: our voices' samples, at most (+- 18 dBFS)
@@ -839,6 +921,35 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.ld(8, L.md.mnm.scratch + GKEY_NOW_OFF)
     p.iop(8, 8, "+", 4)
     p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 8)
+    # audit trial C (F32): a voice changes machine on a note only, so a block that strikes none, in a voice that is
+    # started, is expected as the machine it is still playing: the key stays KEYS[t]'s until the note
+    p.ld(8, L.md.mnm.scratch + TRIG_EFF_OFF)
+    p.lsh(8, 8, -16)
+    p.ld(9, L.C["t"])
+    p.iconst(10, 1)
+    p.e("R10 = LSHIFT R10 BY R9;")
+    p.iop(8, 8, "AND", 10)
+
+    def unstruck():
+        p.ld(9, L.C["t"])
+        p.lsh(12, 9, 7)
+        p.iconst(11, L.state)
+        p.iop(12, 11, "+", 12)
+        p.seti(5, 12)
+        p.ldi(10, M.V["on"], 5, "started")
+
+        def started():
+            p.ld(9, L.C["t"])
+            p.lsh(12, 9, 2)
+            p.iconst(11, L.md.mnm.scratch + GKEYS_OFF)
+            p.iop(12, 11, "+", 12)
+            p.seti(5, 12)
+            p.ldi(10, 0, 5)
+            p.iconst(11, 0xFFFF)
+            p.iop(10, 10, "AND", 11)
+            p.st(L.md.mnm.scratch + GKEY_NOW_OFF, 10)
+        p.ifz(10, "NE", started)
+    p.ifz(8, "EQ", unstruck)
     G.around(p, L.C["t"], G.COST_PERC, BUFFERS, lambda: voice(p, L),   # v0.27: if it fits in the frame
              rests=L.md.mnm.scratch + RESTS_OFF, rest_blocks=MNM_QUIET_BLOCKS,   # v0.36: else, the third (v0.91)
              strikes=L.md.mnm.scratch + STRIKES_OFF, steal_at=STEAL_STRIKES,       # time in a note, stolen
@@ -861,6 +972,11 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.seti(2, 12)
     p.iconst(0, 0)
     M.vs(p, "on", 0)
+    p.lsh(12, 9, 2)                            # audit trial C (F32): and no machine: coming back costs the reset
+    p.iconst(11, L.md.mnm.scratch + GKEYS_OFF)
+    p.iop(12, 11, "+", 12)
+    p.seti(5, 12)
+    p.sti(0, 5, 0)
     p.place(nxt)
     p.ld(0, L.md.mnm.scratch + PERC_I)
     p.iconst(12, 1)

@@ -9,7 +9,7 @@
                                                  time after ours, each slot's last cost), read while you play;
                                                  with SECONDS, again every second and the worst kept
 
-The scans (each the DSP walking the range, 1,024 words a block, about 2 ms):
+The scans (each the DSP walking the range, VERIFY_CHUNK words a block, 256 since v1.07):
 
     voice 1's P-I delay lines   0x82200000  2048 words     voice 4's   0x82206000
     the 16 voices' L2 state     0x200a0000  4096 words     the PERC state  0x2de180  512
@@ -108,13 +108,8 @@ def guard_words(link: Link) -> tuple[dict[int, int], int, dict[int, int]]:
     {window: its age in periods})"""
     words, oldest, ages = {}, 0, {}
     for w in range(5):
-        # audit F22: v0.97..v1.01 report a window heard in the very period it is read as age 0xFFFFFFFF
-        # (periods - (periods | 1)), the same as "never heard": ask again a few times before giving up
-        for _ in range(8):
-            p = link.call(GUARDW, bytes([w]))
-            v = u32s(p)
-            if v and v[0] != 0xFFFFFFFF:
-                break
+        p = link.call(GUARDW, bytes([w]))
+        v = u32s(p)
         if not v or v[0] == 0xFFFFFFFF:
             raise SystemExit("the DSP has sent no guard words yet (is a v0.97 build running, and the link up?)")
         oldest = max(oldest, v[0])

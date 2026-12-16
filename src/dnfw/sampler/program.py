@@ -1170,14 +1170,137 @@ def _tick(p: Prog, L: Layout) -> None:
         p.ifz(8, "NE", i16, f32)
     p.ifz(13, "EQ", fast, slow)
     # the DT2's MAC keeps the sum's whole 16-bit steps, toward -inf: floor(32768 y) / 32768
+    _floor16(p, 0, 1)
+
+
+# Temporary storage for a single render, between the 16 relatch records and
+# the shared tail. The sampler runs one voice and one channel at a time.
+PHASE_ROWS = RELATCH + 16 * 16
+PHASE_TICKS = PHASE_ROWS + 8 * POLY_TAPS * 4
+PHASE_END = PHASE_TICKS + 64 * 4
+PHASE_FLAG = PHASE_END                    # v1.08: 1 while this render reads PHASE_TICKS
+
+
+def _batch_i16(p: Prog, L: Layout) -> None:
+    """Produce one contiguous block's 64 oversampled ticks, or leave it to tick().
+    R8 returns 1 only when the whole block was produced. The forward mono
+    reader can reuse six samples across phases and reuse the coefficient
+    rows across positions. Restrict this to exact binary steps from phase
+    zero so all 64 positions are identical to advance(), including the end.
+    The retrigger's two passes still have their own voice and fade state.
+    Keeps I2 (voice), I4 (output) and I5 (decimator). Only I1 streams
+    through the scratch blocks. The caller can leave circular lengths
+    on I0 and I3, so use fixed displacements for all their reads."""
+    C = L.C
+    p.iconst(8, 0)
+    v(p, 0, "frac")
+    v(p, 1, "fmt")
+    p.iconst(12, SM.FMT_I16)
+    p.iop(1, 1, "-", 12)
+    p.iop(0, 0, "OR", 1)
+    v(p, 1, "mode")
+    p.iconst(12, 2)
+    p.if_(1, "LT", 12, lambda: p.iconst(0, 1), kind="i")
+    v(p, 1, "on")
+    p.ifz(1, "EQ", lambda: p.iconst(0, 1))
+
+    def candidate():
+        p.ld(0, C["rate"])
+        p.iconst(11, 0)
+        for phases in (1, 2, 4, 8):
+            p.fconst(12, 1.0 / phases)
+
+            def matches(phases=phases):
+                p.iconst(11, 64 // phases)          # source positions
+                p.iconst(14, phases)               # ticks per source position
+                p.iconst(13, 24 * (256 // phases)) # bytes between coefficient rows
+            p.if_(0, "EQ", 12, matches, kind="i")
+
+        def exact_rate():
+            v(p, 9, "pos")
+            p.ld(10, C["b"])
+            p.if_(9, "LT", 10, lambda: p.iconst(11, 0), kind="i")
+            p.iop(9, 9, "+", 11)
+            p.iconst(12, POLY_TAPS - 1)
+            p.iop(12, 12, "+", 9)                  # exclusive end of last six taps
+            p.ld(10, C["c"])
+            p.if_(12, "GT", 10, lambda: p.iconst(11, 0), kind="i")
+            p.ifz(11, "NE", produce)
+        p.ifz(11, "NE", exact_rate)
+
+    def produce():
+        v(p, 8, "pos")
+        vs(p, "pos", 9)                           # exactly 64 advances, frac remains zero
+        p.lsh(8, 8, 1)
+        v(p, 12, "base")
+        p.iop(8, 8, "+", 12)
+        p.iconst(10, L.T["poly"])
+        p.iconst(12, PHASE_ROWS)
+        p.seti(1, 12)
+        p.ipass(15, 14)
+
+        def copy_row():
+            p.seti(3, 10)
+            for k in range(POLY_TAPS):
+                p.ldi(0, k, 3)
+                p.stpost(1, 0)
+            p.iop(10, 10, "+", 13)
+        p.loop_r(15, None, copy_row)
+        p.iconst(12, PHASE_TICKS)
+        p.seti(1, 12)
+
+        def position():
+            p.iconst(12, -4)
+            p.iop(12, 8, "AND", 12)
+            p.seti(0, 12)
+            p.iconst(12, 2)
+            p.iop(13, 8, "AND", 12)
+            p.iop(8, 8, "+", 12)
+            p.iconst(10, -65536)
+            p.iconst(12, -31)
+
+            def pcm(first):
+                for k in range(POLY_TAPS):
+                    j = first + k
+                    if not k or j % 2 == 0:
+                        p.ldi(6, j // 2, 0)
+                    if j % 2:
+                        p.iop(k, 6, "AND", 10)
+                    else:
+                        p.lsh(k, 6, 16)
+                    p.float_(k, k, 12)
+            p.ifz(13, "EQ", lambda: pcm(0), lambda: pcm(1))
+            p.iconst(13, PHASE_ROWS)
+            p.ipass(15, 14)
+
+            def phase():
+                p.seti(3, 13)
+                p.fconst(7, 0.0)
+                for k in range(POLY_TAPS):
+                    p.ldi(6, k, 3)
+                    p.fop(6, k, "*", 6)
+                    p.fop(7, 7, "+", 6)
+                p.iconst(12, 4 * POLY_TAPS)
+                p.iop(13, 13, "+", 12)
+                # Keep all six source registers live for the next phase.
+                _floor16(p, 9, 10)
+                p.stpost(1, 7)
+            p.loop_r(15, None, phase)
+        p.loop_r(11, None, position)
+        p.iconst(8, 1)
+    p.ifz(0, "EQ", candidate)
+
+
+def _floor16(p: Prog, i: int, f: int) -> None:
+    """The DT2's floor(32768 y) / 32768, in F7, with two caller-supplied temporaries."""
     p.fconst(12, 32768.0)
     p.fop(7, 7, "*", 12)
-    p.trunc(0, 7)
+    p.trunc(i, 7)
     p.iconst(12, 0)
-    p.float_(1, 0, 12)
-    p.if_(7, "LT", 1, lambda: (p.iconst(12, -1), p.iop(0, 12, "+", 0)))
+    p.float_(f, i, 12)
+    p.if_(7, "LT", f, lambda: (p.iconst(12, -1), p.iop(i, 12, "+", i)))
     p.iconst(12, -15)
-    p.float_(7, 0, 12)
+    p.float_(7, i, 12)
 
 
 def decimate(p: Prog, L: Layout, ye: str, yo: str, d: int) -> None:
@@ -1286,7 +1409,7 @@ def render(p: Prog, L: Layout) -> None:
     p.st(C["tmp"], 0)                         # LEV with the make-up (C['lev'] stays: a retrigger renders twice)
     dec_at(p, L)
 
-    def sample():
+    def ordinary_pair():
         for word in ("x", "y"):
             v(p, 0, "on")
 
@@ -1295,6 +1418,14 @@ def render(p: Prog, L: Layout) -> None:
                 advance(p, L)
 
             p.ifz(0, "NE", play, lambda word=word: (p.fconst(0, 0.0), p.st(C[word], 0)))
+
+    def sample():
+        def batch():
+            for word in ("x", "y"):
+                p.ldpost(0, 1)
+                p.st(C[word], 0)
+        p.ld(0, PHASE_FLAG)                   # one loop for both readers (smp.asm's 24 KB room)
+        p.ifz(0, "NE", batch, ordinary_pair)
         decimate(p, L, "x", "y", 0)
         p.ld(3, C["tmp"])
         p.fop(0, 0, "*", 3)
@@ -1311,6 +1442,10 @@ def render(p: Prog, L: Layout) -> None:
             vs(p, "fig", 6)
         p.ifz(5, "NE", fade_in)
         out(p, L, 0)
+    p.call("batch_i16", lambda: _batch_i16(p, L))   # v1.08: kittito's T20/T25 fast PCM reader
+    p.st(PHASE_FLAG, 8)
+    p.iconst(12, PHASE_TICKS)
+    p.seti(1, 12)                             # decimate, faded and out preserve I1
     p.loop(C["count"], 32, sample)
     p.iconst(0, 0)
     vs(p, "fin", 0)
@@ -2580,83 +2715,49 @@ def tdm_rx(p: Prog, L: Layout) -> None:
     p.iop(0, 12, "+", 0)
     p.st(K["pg"], 0)
 
-    def unit(d):
-        """Rd = the unit at C(a) (an address), or K['bad'] set. Clobbers R1..R3, R12, I1."""
-        p.ld(1, K["a"])
-        p.seti(1, 1)
-        p.ldi(1, 0, 1)
-        p.lsh(2, 1, -24)
-        p.iconst(12, SM.TDM_TAG)
+    # audit trial T (F36): the packet's 256 units in registers, about 8 instructions each where there were 45. The first
+    # unit, our MAGIC under its tag, says which way the 24 bits lie; a packet is read that way whole, as the ColdFire reads ours
+    def units(high):
+        # every unit into the buffer, and the sum of them all
+        p.ld(8, K["pg"])                      # R8: the row (slot 8 of frame r)
+        p.iconst(12, SM.LINK_BUF)
+        p.seti(2, 12)
+        p.iconst(15, 0xFFFF)
+        p.iconst(14, SM.TDM_TAG)
+        p.iconst(13, 0xFF)
+        p.iconst(10, 64)
+        p.iconst(11, 0)                       # R11: not 0 when a unit has no tag
+        p.iconst(9, SM.LINK_SEED)
 
-        def high():
-            p.lsh(d, 1, -8)
-        def low():
-            p.lsh(2, 1, -16)
-            p.iconst(12, 0xFF)
-            p.iop(2, 2, "AND", 12)
-            p.iconst(12, SM.TDM_TAG)
-            p.if_(2, "EQ", 12, lambda: p.ipass(d, 1),
-                  lambda: (p.iconst(3, 1), p.st(K["bad"], 3)), kind="i")
-        p.if_(2, "EQ", 12, high, low, kind="i")
-        p.iconst(12, 0xFFFF)
-        p.iop(d, d, "AND", 12)
+        def row():
+            p.seti(1, 8)
+            for k in range(8):
+                p.ldi(1, k, 1)
+                if high:
+                    p.lsh(2, 1, -24)
+                    p.lsh(1, 1, -8)
+                else:
+                    p.lsh(2, 1, -16)
+                    p.iop(2, 2, "AND", 13)
+                p.iop(2, 2, "-", 14)
+                p.iop(11, 11, "OR", 2)
+                p.iop(1, 1, "AND", 15)
+                p.iop(9, 9, "+", 1)
+                p.stpost(2, 1)
+            p.iop(8, 8, "+", 10)
+        p.loop_r(7, SM.RX_UNITS // 8, row)
+        p.st(K["sum"], 9)
+        p.st(K["bad"], 11)
 
-    p.iconst(0, 0)
-    p.st(K["bad"], 0)
-    p.ld(0, K["pg"])
-    p.st(K["a"], 0)
-    unit(4)
-    p.ld(0, K["bad"])
-    p.iconst(12, SM.RX_MAGIC)
-
-    def packet():
-        # every unit into the buffer, and the sum of the first 255
-        p.iconst(0, SM.LINK_SEED)
-        p.st(K["sum"], 0)
-        p.iconst(0, 0)
-        p.st(K["u"], 0)
-
-        def each():
-            p.ld(0, K["u"])                   # its address: page + 64 (u >> 3) + 4 (u & 7)
-            p.lsh(1, 0, -3)
-            p.lsh(1, 1, 6)
-            p.iconst(12, 7)
-            p.iop(2, 0, "AND", 12)
-            p.lsh(2, 2, 2)
-            p.ld(3, K["pg"])
-            p.ipass(12, 3)
-            p.iop(3, 12, "+", 1)
-            p.ipass(12, 3)
-            p.iop(3, 12, "+", 2)
-            p.st(K["a"], 3)
-            unit(4)
-            p.ld(0, K["u"])
-            p.lsh(1, 0, 2)
-            p.iconst(12, SM.LINK_BUF)
-            p.iop(1, 12, "+", 1)
-            p.seti(1, 1)
-            p.sti(0, 1, 4)
-            p.iconst(12, SM.RX_UNITS - 1)
-            p.e("COMP(R0, R12);")
-
-            def add():
-                p.ld(5, K["sum"])
-                p.ipass(12, 5)
-                p.iop(5, 12, "+", 4)
-                p.st(K["sum"], 5)
-            p._branch(lambda: s32(p.r[0]) < s32(p.r[12]), "LT", add, None)
-            p.ld(0, K["u"])
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(K["u"], 0)
-        p.loop(K["v"], SM.RX_UNITS, each)
+    def check():
         p.ld(0, K["bad"])
 
         def tagged():
             p.ld(5, K["sum"])
+            p.ld(6, SM.LINK_BUF + 4 * 255)
+            p.iop(5, 5, "-", 6)                # the sum of the 255 before the check
             p.iconst(12, 0xFFFF)
             p.iop(5, 5, "AND", 12)
-            p.ld(6, SM.LINK_BUF + 4 * 255)
             p.e("COMP(R5, R6);")
 
             def checked():
@@ -2689,29 +2790,17 @@ def tdm_rx(p: Prog, L: Layout) -> None:
                         p.iconst(12, L.pool)
                         p.iop(8, 12, "+", 8)
                         p.seti(4, 8)
-                        p.ld(0, SM.LINK_BUF + 4 * 252)
-                        p.st(K["cnt"], 0)
-                        p.iconst(0, SM.LINK_BUF + 16)
-                        p.st(K["a"], 0)
+                        p.iconst(12, SM.LINK_BUF + 16)
+                        p.seti(1, 12)
+                        p.ld(7, SM.LINK_BUF + 4 * 252)
 
                         def word():
-                            p.ld(0, K["a"])
-                            p.seti(1, 0)
-                            p.ldi(5, 0, 1)
-                            p.ldi(6, 1, 1)
+                            p.ldpost(5, 1)
+                            p.ldpost(6, 1)
                             p.lsh(6, 6, 16)
-                            p.ipass(12, 6)
-                            p.iop(5, 12, "+", 5)
-                            p.ld(7, K["cnt"])
-                            p.ifz(7, "GT", lambda: p.stpost(4, 5))
-                            p.ld(7, K["cnt"])
-                            p.iconst(12, -1)
-                            p.iop(7, 12, "+", 7)
-                            p.st(K["cnt"], 7)
-                            p.iconst(12, 8)
-                            p.iop(0, 12, "+", 0)
-                            p.st(K["a"], 0)
-                        p.loop(K["w"], SM.RX_WORDS, word)
+                            p.iop(5, 5, "OR", 6)
+                            p.stpost(4, 5)
+                        p.ifz(7, "GT", lambda: p.loop_r(7, None, word))
                         p.ld(0, K["good"])
                         p.iconst(12, 1)
                         p.iop(0, 12, "+", 0)
@@ -2750,7 +2839,20 @@ def tdm_rx(p: Prog, L: Layout) -> None:
             p._branch(lambda: p.r[5] == p.r[6], "EQ", checked, failed)
         p.ifz(0, "EQ", tagged)
     # the first unit decides: our MAGIC (stock's zeros are not tagged)
-    p.ifz(0, "EQ", lambda: (p.iconst(12, SM.RX_MAGIC), p.if_(4, "EQ", 12, packet, kind="i")))
+    p.iconst(3, 1)
+    p.st(K["bad"], 3)                         # no packet of ours until its units are read
+    p.seti(1, 0)
+    p.ldi(1, 0, 1)
+    p.lsh(2, 1, -8)
+    p.iconst(12, SM.TDM_TAG << 16 | SM.RX_MAGIC)
+
+    def low():
+        p.iconst(3, 0xFFFFFF)
+        p.iop(2, 1, "AND", 3)
+        p.iconst(12, SM.TDM_TAG << 16 | SM.RX_MAGIC)
+        p.if_(2, "EQ", 12, lambda: units(False), kind="i")
+    p.if_(2, "EQ", 12, lambda: units(True), low, kind="i")
+    check()
 
 
 def probe(p: Prog, L: Layout) -> None:
@@ -3098,26 +3200,27 @@ def verify_step(p: Prog, L: Layout) -> None:
             p.iop(6, 12, "+", 6)
             p.seti(4, 6)
 
-            def word():
-                p.ld(4, K["vpos"])
-                p.ld(5, K["vend"])
-                p.e("COMP(R4, R5);")
+            # audit trial T (F36): the count first, then the place and both sums in registers (5 instructions a word, not 20)
+            p.ld(9, K["vend"])
+            p.iop(9, 9, "-", 4)                  # what is left (vpos < vend here)
+            p.iconst(12, SM.VERIFY_CHUNK)
+            from ..perc import guard as G
+            p.ld(6, G.RESERVE)                   # (F37) no sample voice sounding: four times that, as before v1.07, so that
+            p.ifz(6, "EQ", lambda: p.iconst(12, 4 * SM.VERIFY_CHUNK))        # a load at power-on takes no longer than it did
+            p.iop(9, 9, "MIN", 12)
+            p.ipass(7, 9)
+            p.iop(9, 9, "+", 4)
+            p.st(K["vpos"], 9)
+            p.ld(8, K["vsum"])
+            p.ld(9, K["vsum2"])
 
-                def add():
-                    p.ldpost(6, 4)
-                    p.ld(7, K["vsum"])
-                    p.ipass(12, 7)
-                    p.iop(7, 12, "+", 6)
-                    p.st(K["vsum"], 7)
-                    p.ld(8, K["vsum2"])
-                    p.ipass(12, 8)
-                    p.iop(8, 12, "+", 7)
-                    p.st(K["vsum2"], 8)
-                    p.iconst(12, 1)
-                    p.iop(4, 12, "+", 4)
-                    p.st(K["vpos"], 4)
-                p._branch(lambda: s32(p.r[4]) < s32(p.r[5]), "LT", add, None)
-            p.loop(K["v"], SM.VERIFY_CHUNK, word)
+            def word():
+                p.ldpost(6, 4)
+                p.iop(8, 8, "+", 6)
+                p.iop(9, 9, "+", 8)
+            p.loop_r(7, None, word)
+            p.st(K["vsum"], 8)
+            p.st(K["vsum2"], 9)
 
         def scan_words():
             p.seti(4, 4)                      # vpos is the address
@@ -3307,7 +3410,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.iconst(0, 0)
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
-             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR)   # v0.91: its own floor
+             struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
+             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)
