@@ -517,7 +517,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -647,6 +647,20 @@ def main(argv=None):
             print("\nstep 3w: each machine's cost over knob settings (December plan, week 1)")
             results["3w_costsweep"] = step_costsweep(warm(), sound, machines)
             show(results["3w_costsweep"])
+
+        if "lateguard" in steps:
+            print("\nstep 3d: a late block does not raise the guard's limit (audit F30)")
+            results["3d_lateguard"] = step_lateguard(dk, snap, m2mach, stock, sound, machines)
+            print(json.dumps(results["3d_lateguard"]["numbers"]))
+            show(results["3d_lateguard"])
+            gc.collect()
+
+        if "lockout" in steps:
+            print("\nstep 3l: a changed machine is not locked out by ringing samples (audit F29)")
+            results["3l_lockout"] = step_lockout(dk, snap, m2mach, stock, sound, machines)
+            print(json.dumps(results["3l_lockout"]["numbers"]))
+            show(results["3l_lockout"])
+            gc.collect()
 
         if "pageslip" in steps:
             print("\nstep 4p: a skipped block flips the output page too (audit F28)")
@@ -1849,6 +1863,104 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
               "the build never slips (8 scenes)": not any(b.startswith("build") for b in bad),
               "one skipped pass flips the page word and counts SLIPS": not any(b.startswith("one") for b in bad)}
     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
+
+
+def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36) -> dict:
+    """v1.06 (stability audit F29, F27): six ONESHOT voices ringing, four PERC tracks struck every 8 blocks, their
+    machine changed from TRX-BD to TRX-SD at block CHANGE (the auditor's scripts/audit_locked_out.py). With each
+    machine's worst block as the floor of its expected cost (dnfw.perc.costs), every PERC track runs within 8 blocks
+    of the change and on at least a quarter of the blocks after. The control: the same build with every word of the
+    table at FLOOR fails that (v1.05 never ran the tracks again, as the audit found; with the pending change they
+    run about one block in twenty-four)."""
+    import audit_locked_out as LO
+    import audit_reserve as A
+    from dnfw.perc import costs as PC
+    A.MNM_T = ()
+    perc = LO.PERC
+    counts, undo = _count_memory()
+    got, real = {}, PC.table_bytes
+    try:
+        for label, table in (("build", real()),):
+            PC.table_bytes = lambda table=table: table
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                PC.table_bytes = real
+            init = init_on(snap, m2mach, img, warm=True)
+            init._cache = {}
+            # v1.06b (audit F31): a heavy machine too (TRX-CY): v1.06 expected every block of it at its table worst
+            # x 1.25 for good and never ran it beside six ringing samples
+            for after_m in (("TRX-SD", "TRX-CY") if label == "build" else ()):
+                rows = A.run(init, LO.frames(sound, machines, 6, change, "TRX-BD", after_m), blocks, counts, 0)
+                ran = {t: [x["b"] for i, x in enumerate(rows)
+                           if not i or x["cost"][t] != rows[i - 1]["cost"][t] - (rows[i - 1]["cost"][t] >> 2)] for t in perc}
+                got[label if after_m == "TRX-SD" else "heavy"] = {t + 1: [b for b in ran[t] if b >= change] for t in perc}
+            del init, img
+            gc.collect()
+    finally:
+        undo()
+    after = blocks - change
+    def plays(runs, share=4):
+        return all(r and r[0] < change + 8 and share * len(r) >= after for r in runs.values())
+    # v1.06b (audit F31): the slot's own record replaced v1.05's FLOOR and v1.06's table worst as the floor of what a
+    # voice is expected to cost, so the old in-step control (the table at FLOOR) no longer locks a track out. The
+    # negative control is the v1.06 build (stab/tablefloor 59642e30): there the heavy change runs once, on its
+    # reset block, and never again (1 block on every track, 2026-12-15, notes/WORKLOG-2026-12-15.md).
+    light_ok = plays(got["build"])
+    heavy_ok = plays(got["heavy"], 6)
+    checks = {"six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after": light_ok,
+              "a heavy machine (TRX-CY): every track runs within 8 blocks and one block in six after (v1.06: never)": heavy_ok}
+    return {"ok": light_ok and heavy_ok, "checks": checks,
+            "numbers": {k: {t: (len(r), r[0] if r else None) for t, r in v.items()} for k, v in got.items()}}
+
+
+def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20) -> dict:
+    """v1.05 (stability audit F30; the auditor's scripts/audit_late_guard.py): sixteen TRX-CY voices, the runner's
+    clock with real start times, one block made HIT frames long at block 12. The guard must not raise LIMIT on the
+    block after (a late frame is not a longer frame: PERIOD_MIN..PERIOD_MAX), and no frame may be lost. The control:
+    the same build with the band as it was before v1.05 (300,000..3,000,000, patched into the PERC object) raises
+    LIMIT after the long block, as the audit measured."""
+    import pathlib as _pl
+    import tempfile as _tf
+    import audit_late_guard as LG
+    import sharc_waverider_m3 as m3
+    from dnfw.image import sharc_object
+    work = _pl.Path(_tf.mkdtemp(dir=OUT))
+
+    def enc(v):
+        return sharc_object.load_bytes(m3._selas_line(f"R10 = {v:#x};", work)[0])
+    real = dsp.objects
+    swap = {enc(600_000): enc(300_000), enc(733_000): enc(3_000_000)}
+    counts, undo = _count_memory()
+    got = {}
+    try:
+        for label in ("build", "control"):
+            if label == "control":
+                def patched():
+                    o = dict(real())
+                    for a, b in swap.items():
+                        assert o["perc"].count(a) == 1, "the band's constants are not in the PERC object once each"
+                        o["perc"] = o["perc"].replace(a, b)
+                    return o
+                dsp.objects = patched
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                dsp.objects = real
+            init = init_on(snap, m2mach, img, warm=True)
+            init._cache = {}
+            rows = LG.run(init, LG.frames(sound, machines, 16), blocks, counts, hit, False)
+            at = LG.HIT_AT
+            got[label] = {"limit_at_hit": rows[at]["limit"], "limit_after": rows[at + 1]["limit"],
+                          "lost": rows[-1]["lost"], "period_after": round(rows[at + 1]["period"], 3)}
+            del init, img
+            gc.collect()
+    finally:
+        undo()
+    b, c = got["build"], got["control"]
+    checks = {f"one block of {hit} frames: LIMIT not raised after it, no frame lost": b["limit_after"] <= b["limit_at_hit"] and b["lost"] == 0,
+              "the control (the band before v1.05) raises LIMIT after the long block": c["limit_after"] > c["limit_at_hit"]}
+    return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
 def step_mtune(init, sound, machines, blocks=6) -> dict:

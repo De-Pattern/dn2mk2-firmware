@@ -391,3 +391,23 @@ def test_v042_a_voice_changing_machine_plays_as_a_fresh_one(y):
         for x in ("PI-BD", "PI-RS", "PI-SD", "PI-HH", "TRX-BD", "TRX-CP", "EFM-CY", "PI-ML"):
             if x != y:
                 assert _switch([(x, ring, True)], y) == fresh, (x, y, ring)
+
+
+def test_v106_every_machine_has_its_worst_block():
+    # audit F27, F29: the guard's worst-block table covers every PERC TYPE knob value and every Monomachine type,
+    # each at its machine's own figure, and every other index is FLOOR (as a machine with no known cost was before)
+    from dnfw.mnm import machines as MM
+    from dnfw.perc import costs as C
+    from dnfw.perc import guard as G
+    from dnfw.perc import machines as PM
+    from dnfw.perc import program as PP
+    t = C.table()
+    assert len(t) == C.WORDS and C.UNKNOWN == G.FLOOR
+    assert set(C.HEAVIEST) == set(PM.NAMES) | set(MM.NAMES)
+    for knob in range(128):
+        assert t[knob] == C.HEAVIEST[PM.NAMES[min((knob * len(PM.NAMES)) >> 7, len(PM.NAMES) - 1)]]
+    for typ, k in PP.MNM_TYPES.items():
+        assert t[C.MNM_BASE + typ] == C.HEAVIEST[MM.NAMES[k]]
+    known = set(range(128)) | {C.MNM_BASE + typ for typ in PP.MNM_TYPES}
+    assert all(t[i] == C.UNKNOWN for i in range(C.WORDS) if i not in known)
+    assert C.MNM_BASE + max(PP.MNM_TYPES) < C.WORDS

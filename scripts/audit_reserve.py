@@ -50,6 +50,7 @@ HEAVY = {**{t: ("perc", "TRX-CY") for t in PERC_T}, **{t: ("mnm", "VO-6") for t 
 STRIKES = dsp.MNM_SCRATCH_L2 + PP.STRIKES_OFF
 SWEEP = False        # --tracks sweep (F12): the Monomachine voices are DPRO-DENS, every knob swept 0..127..0 over 64 blocks
 POKE = None          # (block, value): audit F19, the slots' peaks forced to VALUE before BLOCK
+RELEASE = None       # audit F24 (pass 8): --entry-extra applies to blocks before RELEASE only
 
 
 def frames(sound, machines, struck_of):
@@ -81,8 +82,10 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
     after_total = [0]
     seen = {}
 
+    ex = {"v": extra}
+
     def cycles(r):
-        return int(getattr(r, "steps_n", 0) + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + extra
+        return int(getattr(r, "steps_n", 0) + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + ex["v"]
 
     def base():
         return (blk["b"] + 1) * P
@@ -104,6 +107,7 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
     i7 = m2.word_reg(init, "I7")             # every block on the same stack top (the runner's 0x120-a-block leak
     for b in range(blocks):                   # otherwise stops a run near block 357: QA's 2026-12-09 reply)
         blk["b"] = b
+        ex["v"] = extra if RELEASE is None or b < RELEASE else 0
         f = R.fixups(hooks)
         r = m4.unpack_call(state, fb(b), i7=i7)
         for k in ("L1", "L2", "DDR"):
@@ -117,7 +121,7 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
         counts["on"] = False
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
             raise SystemExit(f"block {b}: the run stopped: {res[0]} pc_sw={getattr(res[1], 'pc_sw', None)} {res[2:] if len(res) > 2 else ''}")
-        end = int(res[2] + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + extra
+        end = int(res[2] + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])) + ex["v"]
 
         def w(a):
             return m2.word(r.state, a) or 0
@@ -129,6 +133,9 @@ def run(init, fb, blocks: int, counts, extra: int) -> list[dict]:
                      "strikes": [w(STRIKES + 4 * t) for t in PERC_T + MNM_T],
                      "skipmask": w(G.SKIPMASK),
                      "owed": w(dsp.MNM_SCRATCH_L2 + PP.OWED_OFF) if hasattr(PP, "OWED_OFF") else None,
+                     "cost": [w(G.COST_PERC + 4 * t) for t in PERC_T + MNM_T],
+                     "ages": ([w(dsp.MNM_SCRATCH_L2 + PP.OWED_AGES_OFF + 4 * t) for t in PERC_T + MNM_T]
+                              if hasattr(PP, "OWED_AGES_OFF") else None),
                      "peaks": ([w(dsp.MNM_SCRATCH_L2 + PP.GPEAKS_OFF + 4 * t) for t in PERC_T + MNM_T]
                                if hasattr(PP, "GPEAKS_OFF") else None)})
         state = r
@@ -145,9 +152,11 @@ def main() -> None:
     ap.add_argument("--json", type=pathlib.Path)
     ap.add_argument("--tracks", choices=("cheap", "heavy", "sweep"), default="cheap")
     ap.add_argument("--storm", type=int, default=200, help="the storm scene's struck blocks")
+    ap.add_argument("--release", type=int, help="audit F24: --entry-extra stops at this block")
     ap.add_argument("--poke", help="BLOCK,VALUE: every PERC/MNM slot's peak set to VALUE before BLOCK (audit F19)")
     a = ap.parse_args()
-    global POKE, STORM, SWEEP
+    global POKE, STORM, SWEEP, RELEASE
+    RELEASE = a.release
     STORM = a.storm
     if a.tracks == "sweep":
         SWEEP = True
