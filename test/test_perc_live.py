@@ -404,12 +404,16 @@ def test_v106_every_machine_has_its_worst_block():
     t = C.table()
     assert len(t) == C.WORDS and C.UNKNOWN == G.FLOOR
     assert set(C.HEAVIEST) == set(PM.NAMES) | set(MM.NAMES)
+    # audit trial D (F32): each word also carries LINES when the machine keeps delay lines (P-I, VO-6) or is unknown
     for knob in range(128):
-        assert t[knob] == C.HEAVIEST[PM.NAMES[min((knob * len(PM.NAMES)) >> 7, len(PM.NAMES) - 1)]]
+        name = PM.NAMES[min((knob * len(PM.NAMES)) >> 7, len(PM.NAMES) - 1)]
+        assert t[knob] == C.HEAVIEST[name] | C.lines(name)
     for typ, k in PP.MNM_TYPES.items():
-        assert t[C.MNM_BASE + typ] == C.HEAVIEST[MM.NAMES[k]]
+        assert t[C.MNM_BASE + typ] == C.HEAVIEST[MM.NAMES[k]] | C.lines(MM.NAMES[k])
+    assert any(t[i] & C.LINES for i in range(128)) and not all(t[i] & C.LINES for i in range(128))
+    assert all(C.HEAVIEST[n] < C.LINES for n in C.HEAVIEST)
     known = set(range(128)) | {C.MNM_BASE + typ for typ in PP.MNM_TYPES}
-    assert all(t[i] == C.UNKNOWN for i in range(C.WORDS) if i not in known)
+    assert all(t[i] == C.UNKNOWN | C.LINES for i in range(C.WORDS) if i not in known)
     assert C.MNM_BASE + max(PP.MNM_TYPES) < C.WORDS
 
 

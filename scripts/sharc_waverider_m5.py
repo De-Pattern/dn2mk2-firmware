@@ -1927,6 +1927,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     F34: four TRX-CH tracks, six ringing samples and the loader's VERIFY of 20,000 words with a packet every block:
     no sample is ended (v1.05 ended five of six).
     F33: eight ONESHOT loops of one length wrapping on the same block beside four TRX-CH tracks: no loop is ended.
+    F32 (v1.08, trial D): four ringing TRX-BD tracks become TRX-SD at block 12 with no note, beside six samples: no
+    block of theirs is left out (the change is charged at the note). Its negative control is v1.07 STEADY.
     A sample is ended when its cost word is gone by the end; the sample voice-blocks left out are capped too. The negative controls are the
     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
     import tempfile as _tf
@@ -1934,7 +1936,7 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     import audit_guard_scenes as S
     a0 = argparse.Namespace(blocks=blocks, quiet=True)
     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
-             "loops samples=8 after=TRX-CH len=100")
+             "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6")
     m4.unpack_call = S.keep_smp
     img = Image(dk, dsp.section7(stock))
     counts, undo = _count_memory()
@@ -1966,7 +1968,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
               "F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)":
                   not got[cases[1]]["ended"] and got[cases[1]]["samples left out"] <= 30,
               "F33: eight loops wrapping together: none is ended, 10 sample voice-blocks left out at most (v1.05: 43)":
-                  not got[cases[2]]["ended"] and got[cases[2]]["samples left out"] <= 10}
+                  not got[cases[2]]["ended"] and got[cases[2]]["samples left out"] <= 10,
+              "F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block "
+              "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values())}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
