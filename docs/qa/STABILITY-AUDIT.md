@@ -2452,6 +2452,18 @@ This is fact 2 above seen from a player's side. Ten voices that a stock chord tr
 With that line's corrections (G13) and its snapshot, a note on FM TONE comes out of the amp as NaN from its second block on, and WAVETONE at 0.0001 against 0.16 on main's runner, FM DRUM and SWARMER at 0. Two NaNs are bit for bit the same, so the identity check passes. The bench knew a part of this (`notes/2026-12-09-v093-fuzz-mirror.md`: the
 snapshot builder's own check fails there, "to look at"); `docs/stereo-assessment.md` has the other half: with G12 kept narrow only voices 1, 5, 9 and 13 are set up.
 
+**Which half of G13 does it, run (`scripts/dbg_stock.py` style runs, FM TONE and WAVETONE on voice 1, 8 blocks; `docs/qa/data/stock-engines-runners-2026-12-17.txt`):**
+
+| runner | FM TONE out of the amp | WAVETONE |
+|---|---|---|
+| main's (no G13) | 0.10 | 0.16 |
+| G13 with its snapshot (the stereo line's) | **NaN** from block 2 | 0.0001 |
+| G13 and G12 everywhere, with that snapshot (built here, 8 minutes) | **0** | 0.0001 |
+| main's snapshot, only G13's Type 4b rule at run time | **NaN** | 0.16 |
+| main's snapshot, only G13's (lw) step | the run does not return | |
+
+So the Type 4b half alone turns FM TONE into NaN, and the other half, with the boot tables it changes, takes WAVETONE down 60 dB; G12 everywhere is not the answer. Either one of G13's rules is wrong for an instruction the engines use, or the engines' state was built under the old one. The next step is the list of Type 4b `(1, 1, 1)` and (lw) instructions inside the four render loops (`0x1c93e5..0x1c9448`), each run both ways. The snapshot builder's own "unarmed oscillator is silent" check fails with G12 everywhere too.
+
 **The sibling firmware:** only if its runner took G13 without G12 everywhere.
 
 **So please do not bring G13 to main as it stands, as I asked in F45.** And F45's 20,000 cycles were mostly the gate's weight for a DDR access: the corrected runner reads 830 more a block, which is 2,000 cycles on the fitted clock, 0.3 % of a frame.
