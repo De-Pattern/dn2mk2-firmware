@@ -101,6 +101,12 @@ def main() -> None:
         s0 = h.steps
         c.l2 = c.ddr = 0
         # the harness writes the frame and clears the block around the voice through the same memory: counted apart
+        if stereo_tree and hasattr(ST, "EXPECT"):            # trial X: perc_limit (PERC's entry) has said if the note is stereo
+            q = dsl.Prog("run", mem=h.mem, fast=True)
+            q.iconst(9, h.t)
+            q.st(h.L.C["t"], 9)
+            P.note_is_stereo(q, h.L)
+            h.mem.put(ST.EXPECT + 4 * h.t, ST.EX_FIRST | 1 if hit and q.r[0] else 0)
         c.on = True
         h.block(mtype, note, hit)
         c.on = False

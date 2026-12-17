@@ -1,0 +1,50 @@
+# scripts/audit_guard_scenes.py, F40, 72 blocks, 2026-12-16 (pass 14): v109-wt 84f81a63 (the first case on 84f81a63 too), so-wt trial V 41df100d, w-wt trial W. Per scene: the PERC tracks, then the summary
+== steady count=1 after=TRX-BD samples=8 again=24 (v109-wt)
+  track 1: ran 64, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (3211, 49), peak load 0.801, sample voice-blocks left out 4, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 'LOST', 12: 'LOST'}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 'LOST', 12: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [11, 12], 49: [11, 12]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+== steady count=4 after=TRX-CH samples=6 again=24 (v109-wt)
+  track 1: ran 55, of 64, notes heard 8, notes 8, first run 8
+  track 2: ran 37, of 64, notes heard 8, notes 8, first run 8
+  track 3: ran 42, of 64, notes heard 4, notes 8, first run 9
+  track 4: ran 53, of 64, notes heard 8, notes 8, first run 10
+  blocks 72, worst past LIMIT (-14396, 5), peak load 0.862, sample voice-blocks left out 2, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST'}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [10], 49: [10]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=12 again=24 (v109-wt)
+  track 1: ran 10, of 64, notes heard 0, notes 8, first run 8
+  track 2: ran 14, of 64, notes heard 0, notes 8, first run 11
+  track 3: ran 14, of 64, notes heard 0, notes 8, first run 13
+  track 4: ran 15, of 64, notes heard 0, notes 8, first run 14
+  blocks 72, worst past LIMIT (-1545, 5), peak load 0.882, sample voice-blocks left out 23, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST', 11: 'LOST', 12: 'LOST', 13: 'LOST', 14: 'LOST', 15: 'LOST', 16: 'LOST'}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST', 11: 'LOST', 12: 'LOST', 13: 'LOST', 14: 'LOST', 15: 'LOST', 16: 'LOST'}}, sample notes left out on their strike block {1: [16], 25: [10, 11, 12, 13, 14, 15, 16], 49: [10, 11, 12, 13, 14, 15, 16]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+== steady count=1 after=TRX-BD samples=8 again=24 (so-wt)
+  track 1: ran 64, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (3360, 49), peak load 0.802, sample voice-blocks left out 4, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 1, 12: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 1, 12: 1}}, sample notes left out on their strike block {1: [], 25: [11, 12], 49: [11, 12]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 again=24 (so-wt)
+  track 1: ran 60, of 64, notes heard 8, notes 8, first run 8
+  track 2: ran 39, of 64, notes heard 8, notes 8, first run 8
+  track 3: ran 37, of 64, notes heard 3, notes 8, first run 9
+  track 4: ran 53, of 64, notes heard 8, notes 8, first run 10
+  blocks 72, worst past LIMIT (-14348, 5), peak load 0.862, sample voice-blocks left out 2, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}}, sample notes left out on their strike block {1: [], 25: [10], 49: [10]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=12 again=24 (so-wt)
+  track 1: ran 11, of 64, notes heard 0, notes 8, first run 8
+  track 2: ran 8, of 64, notes heard 0, notes 8, first run 21
+  track 3: ran 7, of 64, notes heard 0, notes 8, first run 27
+  track 4: ran 6, of 64, notes heard 0, notes 8, first run 28
+  blocks 72, worst past LIMIT (1395, 49), peak load 0.882, sample voice-blocks left out 37, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1, 16: 2}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 1, 13: 1, 14: 1, 15: 1, 16: 1}}, sample notes left out on their strike block {1: [16], 25: [10, 11, 12, 13, 14, 15, 16], 49: [12, 13, 14, 15, 16]}, blocks over a frame 0, samples ended (on 1 -> 0) [10, 11]
+
+== steady count=1 after=TRX-BD samples=8 again=24 (w-wt)
+  track 1: ran 64, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (3436, 49), peak load 0.802, sample voice-blocks left out 4, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 1, 12: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 1, 12: 1}}, sample notes left out on their strike block {1: [], 25: [11, 12], 49: [11, 12]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 again=24 (w-wt)
+  track 1: ran 60, of 64, notes heard 8, notes 8, first run 8
+  track 2: ran 40, of 64, notes heard 8, notes 8, first run 8
+  track 3: ran 36, of 64, notes heard 3, notes 8, first run 9
+  track 4: ran 53, of 64, notes heard 8, notes 8, first run 10
+  blocks 72, worst past LIMIT (-14348, 5), peak load 0.862, sample voice-blocks left out 2, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}}, sample notes left out on their strike block {1: [], 25: [10], 49: [10]}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=12 again=24 (w-wt)
+  track 1: ran 8, of 64, notes heard 0, notes 8, first run 8
+  track 2: ran 5, of 64, notes heard 0, notes 8, first run 21
+  track 3: ran 4, of 64, notes heard 0, notes 8, first run 27
+  track 4: ran 3, of 64, notes heard 0, notes 8, first run 28
+  blocks 72, worst past LIMIT (-2707, 3), peak load 0.882, sample voice-blocks left out 41, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1, 16: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1, 16: 1}}, sample notes left out on their strike block {1: [16], 25: [10, 11, 12, 13, 14, 15, 16], 49: [11, 12, 13, 14, 15, 16]}, blocks over a frame 0, samples ended (on 1 -> 0) [9, 10]
+

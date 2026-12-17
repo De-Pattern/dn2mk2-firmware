@@ -22,7 +22,7 @@ import sys
 def dump(a) -> None:
     sys.path.insert(0, str(pathlib.Path(a.tree) / "src"))
     from dnfw.perc import machines as PM
-    from dnfw.perc.dsl import bits
+    from dnfw.perc.dsl import Prog, bits
     from dnfw.sampler import live as SL
     from dnfw.sampler import machines as SM
     from dnfw.sampler import program as P
@@ -74,6 +74,14 @@ def dump(a) -> None:
                     h.set(SM.LOOP_REC, rng.choice((0, 0, 50)))
                     if rng.random() < 0.2:
                         mt[t] = rng.choice(names)
+                if hasattr(ST, "EXPECT"):                  # trial X: perc_limit has said whether the note struck is stereo
+                    h.mem.put(ST.EXPECT + 4 * t, 0)
+                    if hit:
+                        q = Prog("run", mem=h.mem, fast=True)
+                        q.iconst(9, t)
+                        q.st(h.L.C["t"], 9)
+                        P.note_is_stereo(q, h.L)
+                        h.mem.put(ST.EXPECT + 4 * t, ST.EX_FIRST | 1 if q.r[0] else 0)
                 y = h.block(SM.TYPE_OF[mt[t]], note[t], hit)
                 assert len(y) == 32
                 # a free slot's words are nobody's: the next voice that takes it clears or overwrites them
