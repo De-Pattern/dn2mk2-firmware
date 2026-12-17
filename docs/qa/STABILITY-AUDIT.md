@@ -2247,7 +2247,7 @@ Twelve such voices are more than a block holds (12 x 17,000 cycles), so in the l
 
 **Trial W: V, and an owed note does not play the old note again.** On V the owed note runs as any note struck on a sounding voice does: the old note is rendered once more, fading out, under the new one. But the old note is already silent by then: the guard zeroed
 its block. So it jumps back in at full level for one block (0.7 ms), a click, and the block costs two renders. In the host model, with an old note at 0.800 before the block left out, the owed note's block starts at 0.795 on V and at 0.005 below zero on W, and takes 12,635 steps on V, 6,587 on W. W asks
-whether the frame itself has the trigger (the effective word less the frame's own) and renders the old note only then: 8 more instructions than V in `voice()`, no new DSP word. `docs/qa/data/sample-trial-W-owed-notes-no-old-note.patch` on `84f81a63` (V is in it). The sampler, relatch, guard and DSP layout tests pass (82).
+whether the frame itself has the trigger (the effective word less the frame's own) and renders the old note only then: 8 more instructions than V in `voice()`, no new DSP word. `docs/qa/data/sample-trial-W-owed-notes-no-old-note.patch` on `84f81a63` (V is in it). The sampler, relatch, guard and DSP layout tests pass (82). So do the runner's `slotedge`, `chords`, `smp` and `reserve` steps (33, none failing).
 
 **Please take W in V's place.** After applying: `gen_perc_asm.py`, `gen_smp_asm.py`, `gen_waverider_sharc.py --assemble`. `smp`'s memmap footprint gains `0x200a72d4` and `0x200a72e0..0x200a7320`, as for V. For the gate: the scene above with no `LOST` in `res["notes struck again"]`, v1.09 as the negative control.
 

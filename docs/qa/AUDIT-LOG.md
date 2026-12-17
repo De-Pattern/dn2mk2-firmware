@@ -426,4 +426,6 @@ scripts into it untracked.
 - New script: `audit_stereo_ended.py` (host only). `audit_guard_scenes.py` gained `stereo=`, `lock=`, `filter=`, "notes struck again" (begun so many blocks late, or LOST), the tail by stereo slots, and each sample's cost word in the rows. `audit_late_guard.py` gained `--first`. `audit_stereo_same.py` and `audit_stereo_cost.py` set `EXPECT` on trees that have it.
 - Traps: the stereo line's runner needs the `_g13` snapshot beside the plain one in `out/waverider`. **Do not regenerate a tree's code while a scene runs in it:** the clock's places are read from its `.json` at each case, and the PERC cost words then read 0 ("ran 52 of 52" for voices that never played). Block 0 of every scene starts with
   no frame measured: leave its load out.
-
+- Runner steps: trial W `slotedge`, `chords`, `smp`, `reserve` (33 PASS, no FAIL); trial S `stereo`, `smp`, `lateguard` (35 PASS, no FAIL), before its last one-line change.
+- Stopped at 00:58. **No long task under way. Next pass:** the decisions on F40 and F42 to F46; if trial S is taken, its `stereo`, `smp` and `scenes` steps again on the tree as ported, the memmap footprint, and the scenes of `docs/qa/data/stereo-scenes-2026-12-17.txt`; if G13 comes to main, the scenes of passes 11
+  and 12 again on that runner, since every load and drum count from main's runner is a little kind; then the six state copies of the chain's second pass (how much of the 35,000 cycles a slot they are).
