@@ -105,13 +105,30 @@ STW_R = DATA_L2 + 0x34
 STBUF = DATA_L2 + 0x38           # the voice's block, when not stock's (R's run: RBLK[slot])
 STSL = DATA_L2 + 0x3C            # the slot of the voice being rendered (-1: none)
 STMIX = DATA_L2 + 0x40           # 1: its L run read the mix (a new stereo note), run again
-STCTR = DATA_L2 + 0x44           # a loop counter
+STCTR = DATA_L2 + 0x44           # audit trial Y: 1, the fast reader reads one channel of a stereo sample (a loop counter before)
 STPASS = DATA_L2 + 0x48          # stereo_voice's pass: 0 first, 1 L again, 2 R; 3 done (4, 5: next is R, L again)
 VOICE = DATA_L2 + 0x50           # [slot]: the voice
 DUP = DATA_L2 + 0x60             # [slot]: test mode, R's block is L's as rendered
 MONO = DATA_L2 + 0x70            # [slot]: this block, R is L from here on (an unrecognised change)
 LADDR = DATA_L2 + 0x100          # [slot][0]: the voice's first stage's state (0: free); the wrappers
                                  # find the others from VOICE (base + voice x stride)
+# audit trial X (F41): what each sample voice is expected to cost this block when it is stereo, cycles on the DSP's
+# clock (0: the guard's own rule for a mono one); bit 0: the note struck this block is stereo. Written once a block for
+# every sample slot by perc.guard.perc_limit (perc.program.stereo_expect), read by the samples' guard.around
+EXPECT = DATA_L2 + 0x1A0         # 16 words
+EX_KEEP = DATA_L2 + 0x1E0        # perc_limit's own figure, kept while stereo_expect reads the frame
+STFSH = DATA_L2 + 0x1E4          # audit trial Y: what brings this pass's channel to a word's top half: 16 L, 0 R
+# audit trial R (F42): the right side of every voice with a slot runs through stock's chain again (filters, amp, pan, sum),
+# after our voices: cycles a block for each slot in use
+CHAIN_SLOT_SHIFTS = (15, 11)     # 32,768 + 2,048 = 34,816 a slot
+STNEXT = DATA_L2 + 0x1E8         # slots in use or promised to a note struck this block (perc_limit)
+STREF = DATA_L2 + 0x1EC          # slots refused for want of time (guard.tail_limit; 0 until a frame has been measured)
+DRUM_ROOM = 80_000               # audit pass 15: held for the voices that are not samples before a slot is promised
+SLOT_NEEDS = 80_000              # what one more slot takes of the block: its chain pass and the time held for its renders
+# measured in the runner with trial U (docs/qa/STABILITY-AUDIT.md, pass 14), + about 5 %
+EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 46_000, 78_000, 58_000, 40_000
+EX_SLACK = 8_000                 # how far past LIMIT a ringing stereo voice may end
+EX_MIX_FIRST, EX_MIX_AGAIN = 24_000, 42_000    # past the four slots: the mix
 SAVE_IN = DATA_L2 + 0x200        # 21 words: R0..R15, I0, I1, I3, I4, ASTAT as the body called
 SAVE_OUT = DATA_L2 + 0x280       # the same, as L's call returned
 SAVE_SUM = DATA_L2 + 0x300       # the sum hooks' register save
@@ -186,6 +203,7 @@ SUM_GAIN, SUM_STEP = 0x413A068E, 0x3EC006C4
 assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + DATA_BYTES
 assert max(SIZES) <= RBLK - PRE and LADDR + 4 * SLOTS * len(STAGES) <= SAVE_IN
 assert DMEM + 4 * SLOTS * 16 <= PRE and len(STAGES) <= 16 and SNAP_POST + 4 * 48 <= RST
+assert LADDR + 4 * SLOTS * len(STAGES) <= EXPECT and STREF + 4 <= SAVE_IN
 assert DATA_L2 + DATA_BYTES <= 0x200A0000 and CODE_L2 >= 0x2008823C + 0x10000
 # the comb wrapper's words: L's two before its call (CPRE, in the gap after SNAP_POST); per slot R's own
 # two (CRST) and L's as its last call left them (CLP), in the tail of each slot's R state copy; R's comb
@@ -202,6 +220,7 @@ assert CPRE + 8 <= RST and STATE_BYTES <= CRST_OFF and CLP_OFF + 8 <= SLOT_STRID
 # last 4 KB), where the ColdFire fetches it with SEND (csrc/sampler/diag.c) and shows it while FUNC
 # is held. Read-only towards everything else: it changes no block, table or track.
 POOL_DDR = 0x84000000           # dnfw.waverider.dsp.SMP_POOL_DDR
+DIAG = 0                         # 1: the owner's diagnostic build (audit F43: it ran in every build of the stereo line)
 DIAG_WORDS = 230                 # w0..101, then each peak's integer 128 words on (w186..229)
 DIAG_DECAY = 0x3F7FDF3B          # 0.9995 a block: a peak held about a second
 
@@ -904,12 +923,13 @@ def _pre_hook(a: _Asm) -> None:
     voice's entry, whatever the slots hold now). The blocks are already L and R (the pan
     hook; v0.54-t1 made them here, after the pan stage had read them)."""
     a.label("wr_st_spre")
-    DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
-    for k_, r_ in enumerate(DG_REGS):                # stereo-diag: the held peaks, then stock's own path
-        a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
-    _diag_peaks(a)
-    for k_, r_ in enumerate(DG_REGS):
-        a.e(f"{r_} = DM({SAVE_SUM + 4 * k_:#x});")
+    if DIAG:
+        DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
+        for k_, r_ in enumerate(DG_REGS):            # stereo-diag: the held peaks, then stock's own path
+            a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
+        _diag_peaks(a)
+        for k_, r_ in enumerate(DG_REGS):
+            a.e(f"{r_} = DM({SAVE_SUM + 4 * k_:#x});")
     a.e(f"DM({SAVE_SUM:#x}) = R0;")
     a.e(f"R0 = DM({PANRED:#x});")
     a.e("R0 = PASS R0;")
@@ -1034,7 +1054,8 @@ def _sum_hooks(a: _Asm) -> None:
     halves are never touched; with R == L every word added is exactly zero."""
     a.label("wr_st_spost")
     a.save(SAVE_SUM)
-    _diag(a)                                    # the stereo diagnostic (branch stereo-diag)
+    if DIAG:
+        _diag(a)                                # the stereo diagnostic (branch stereo-diag)
     a.e(f"R0 = DM({ANY:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_spost_out")

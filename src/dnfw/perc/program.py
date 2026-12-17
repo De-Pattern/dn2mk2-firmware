@@ -845,6 +845,171 @@ def _shift_by(p: Prog, d: int, s: int) -> None:
         p.setR(d, p.r[d] << n)
 
 
+def stereo_args() -> dict:
+    """audit trial X (F41): perc_limit's extra arguments on a build with stereo samples"""
+    from ..sampler import machines as SMx
+    if not SMx.STEREO:
+        return {}
+    from ..sampler import stereo as ST
+    stereo_expect.begin = lambda p: (p.ld(8, ST.ANY), p.st(ST.STNEXT, 8))
+    return {"special": stereo_expect, "special_at": ST.EXPECT}
+
+
+class Chain:
+    """audit trial R (F42): what the stereo slots add to stock's work after our voices, for perc.guard.entry. Emit only"""
+    @staticmethod
+    def cost(p: Prog, d: int, tmp: int) -> None:
+        """Rd = the slots in use x CHAIN_SLOT. Uses R9, R<TMP>"""
+        from ..sampler import stereo as ST
+        p.ld(tmp, ST.ANY)
+        p.iconst(d, 0)
+        for k in ST.CHAIN_SLOT_SHIFTS:
+            p.lsh(9, tmp, k)
+            p.iop(d, 9, "+", d)
+
+    @staticmethod
+    def limit(p: Prog, limit: int, tail: int) -> None:
+        """R13 P on entry: LIMIT at most P - TAIL - P/32 - the slots' cost (at least P/8), and STREF: how many of the slots
+        there is no time for, at SLOT_NEEDS each. Clobbers R8..R12"""
+        from ..sampler import stereo as ST
+        from .guard import MARK as G_MARK, MARK0 as G_MARK0
+        p.ld(8, tail)
+        p.iop(8, 13, "-", 8)
+        p.lsh(10, 13, -5)
+        p.iop(10, 8, "-", 10)                  # R10: what our voices, our entry and the slots have
+        Chain.cost(p, 12, 11)
+
+        def in_use():
+            p.iop(8, 10, "-", 12)
+            p.lsh(9, 13, -3)
+            p.iop(8, 8, "MAX", 9)
+            p.ld(9, limit)
+            p.iop(8, 8, "MIN", 9)
+            p.st(limit, 8)
+        p.ifz(12, "NE", in_use)
+        # audit pass 15 (F47): our entry as it is this block, not 20,000. Every voice that last played a stock machine
+        # puts 12,620 cycles before it, so it is 20,000 to 222,000 on a unit. And room for the drums, which give way
+        # to the samples: without it the slots took all there was and a TRX-BD beside four stereo voices never ran
+        p.ld(9, G_MARK)
+        p.ld(8, G_MARK0)
+        p.iop(9, 9, "-", 8)
+        p.iconst(8, ST.DRUM_ROOM)
+        p.iop(9, 9, "+", 8)
+        p.iconst(8, ST.SLOTS)
+        p.iconst(12, ST.SLOT_NEEDS)
+        p.iconst(11, 1)
+        for _ in range(ST.SLOTS):              # (IF GE on the comparison before: no branch)
+            p.iop(9, 9, "+", 12)
+            p.e("COMP(R10, R9);")
+            p.e("IF GE R8 = R8 - R11;")
+        p.st(ST.STREF, 8)
+
+
+def stereo_expect(p: Prog, res_i: int) -> None:
+    """audit trial X (F41), for perc.guard.perc_limit, a sample slot that sounds or is struck: R13 = what it will cost when
+    it is stereo, and EXPECT[t] the same for the samples' own admission (bit 0: the note struck now is stereo). The guard's
+    own rule guesses from the last block: 30,000 for a note from silence (a stereo one costs 44,500), x 2.125 of a mono
+    voice's 16,000 for a lock that brings a stereo sample (76,300), and at most 30,000 for a ringing voice (37,900).
+    In: RES_I - 1 the slot, R10 not 0: struck this block, R13 the rule's figure. Keeps R3. Clobbers R0, R1, R2, R4..R12,
+    I1, I4."""
+    from ..sampler import live as SL
+    from ..sampler import machines as SMx
+    from ..sampler import program as SP
+    from ..sampler import stereo as ST
+    from . import guard as G
+    L = SL.layout()
+    C = L.C
+    p.st(ST.EX_KEEP, 13)
+    p.ld(9, res_i)
+    p.iconst(12, -1)
+    p.iop(9, 12, "+", 9)
+    p.st(C["t"], 9)                            # the samples' own slot word (they run later and set it themselves)
+    p.lsh(12, 9, 7)
+    p.iconst(11, L.state)
+    p.iop(12, 11, "+", 12)
+    p.seti(4, 12, "the voice's state")
+    p.ldi(5, SP.V["on"], 4)
+    p.ldi(6, SP.V["fmt"], 4)
+    p.lsh(12, 9, 2)
+    p.iconst(11, G.COST_SMP)
+    p.iop(12, 11, "+", 12)
+    p.seti(4, 12)
+    p.ldi(7, 0, 4, "its last cost")
+    p.iconst(2, 0)                             # R2: the figure, 0 for the guard's own
+
+    def struck():
+        # a note owed from the block before (audit trial W): the old one is silent already, so it is not rendered
+        p.ld(4, TRIG_WORD)
+        p.iconst(11, 1 << 16)
+        _shift_by(p, 11, 9)
+        p.iop(4, 4, "AND", 11)
+        p.ifz(4, "EQ", lambda: p.iconst(5, 0))
+        SP._slot_of_t(p, L)                    # STSL (R0, R1, R9, R12)
+        SP.note_is_stereo(p, L)                # R0 (keeps R2, R3, R5..R8)
+
+        def stereo():
+            p.iconst(2, ST.EX_FIRST)
+            p.ifz(5, "NE", lambda: p.iconst(2, ST.EX_AGAIN))
+
+            def new():                         # no slot yet: one is promised (bit 0) if there is one, and time for it
+                p.ld(9, ST.STNEXT)
+                p.ld(12, ST.STREF)
+                p.iop(8, 9, "+", 12)
+                p.iconst(12, ST.SLOTS)
+
+                def promised():                # its renders, and its side of the chain after our voices
+                    p.iconst(12, sum(1 << k for k in ST.CHAIN_SLOT_SHIFTS) + 1)
+                    p.iop(2, 12, "+", 2)
+                    p.iconst(12, 1)
+                    p.iop(9, 9, "+", 12)
+                    p.st(ST.STNEXT, 9)
+
+                def mix():                     # L and R in one, until its next note
+                    p.iconst(2, ST.EX_MIX_FIRST)
+                    p.ifz(5, "NE", lambda: p.iconst(2, ST.EX_MIX_AGAIN))
+                p.if_(8, "LT", 12, promised, mix, kind="i")
+            p.ld(4, ST.STSL)
+            p.ifz(4, "LT", new)
+
+        def mono():                            # a mono note on a stereo voice: its two passes fade, and one new
+            def was():
+                p.iconst(2, G.SMP_FLOOR)
+                p.ifz(5, "NE", lambda: p.iconst(2, ST.EX_MONO_AFTER))
+            p.ld(4, ST.STSL)
+            p.ifz(4, "GE", was)
+        p.ifz(0, "NE", stereo, mono)
+        p.ifz(2, "NE", lambda: p.st(ST.EX_KEEP, 2))
+
+    def ringing():
+        def stereo():                          # steady from block to block (its strike block costs twice that): the
+            p.ipass(2, 7)                      # reserve a sixteenth more, its own admission EX_SLACK less, so that a PERC
+            p.iconst(12, ST.EX_RING_MAX)       # voice that costs more than it was let in at does not shut it out (LIMIT
+            p.iop(2, 2, "MIN", 12)             # with slots in use keeps P/32, 20,833, clear)
+            p.lsh(12, 2, -4)
+            p.iop(12, 12, "+", 2)
+            p.iconst(8, G.SMP_IDLE_FLOOR)
+            p.iop(12, 12, "MAX", 8)
+            p.st(ST.EX_KEEP, 12)
+            p.iconst(12, -ST.EX_SLACK)
+            p.iop(2, 12, "+", 2)
+            p.iop(2, 2, "MAX", 8)
+            p.iconst(12, -2)
+            p.iop(2, 2, "AND", 12)
+        p.iconst(12, SMx.FMT_I16S)
+        p.if_(6, "EQ", 12, stereo, kind="i")
+    p.ifz(10, "NE", struck, ringing)
+    p.ld(13, ST.EX_KEEP)
+
+    def use():
+        p.ld(9, C["t"])
+        p.lsh(12, 9, 2)
+        p.iconst(11, ST.EXPECT)
+        p.iop(12, 11, "+", 12)
+        p.seti(4, 12)
+        p.sti(0, 4, 2)
+    p.ifz(2, "NE", use)
+
+
 def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     """perc.asm: entered by the block counter's JUMP (in machine5_live's former place)."""
     p = Prog("emit", prefix=prefix, fast=True)
@@ -873,12 +1038,14 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.st(L.md.mnm.scratch + OWED_OFF, 1)
     mnm_ages(p, L)                             # v0.29: the newest Monomachine voices first
     from . import guard as G
-    G.entry(p)                                 # v0.27: the frame's length and the time our voices have
+    from ..sampler import machines as SMx0
+    G.entry(p, Chain if SMx0.STEREO else None)   # v0.27: the frame's length and the time our voices have
     from ..sampler import machines as SMx2
     from ..sampler.program import V as SV
     from ..waverider import dsp as DSPx
     G.perc_limit(p, [SMx2.TYPE_OF[n] for n in SMx2.ENGINED], DSPx.SMP_STATE_DM, DSPx.SMP_STATE_STRIDE,
-                 SV["on"], TRIG_WORD, lambda p, d, k: half(p, d, 148, k))   # v0.49: the samples' time first
+                 SV["on"], L.md.mnm.scratch + TRIG_EFF_OFF, lambda p, d, k: half(p, d, 148, k),   # (audit trial V, F40: an owed sample note too)
+                 **stereo_args())   # v0.49: the samples' time first
     p.iconst(0, 0)
     p.st(L.md.mnm.scratch + PERC_I, 0)
     top = p.label("slot")

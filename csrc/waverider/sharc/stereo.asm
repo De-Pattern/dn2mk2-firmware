@@ -2887,117 +2887,9 @@ wr_st_span_out.:
 .GLOBAL wr_st_spre.;
 wr_st_spre.:
       DM(0x2009bf00) = R0;
-      DM(0x2009bf04) = R1;
-      DM(0x2009bf08) = R2;
-      DM(0x2009bf0c) = R3;
-      DM(0x2009bf10) = R4;
-      DM(0x2009bf14) = R12;
-      DM(0x2009bf18) = R13;
-      DM(0x2009bf1c) = R15;
-      DM(0x2009bf20) = I1;
-      DM(0x2009bf24) = ASTAT;
-      R0 = 0x8beff0f8;
-      I1 = R0;
-      R0 = DM(0, I1);
-      R1 = 0x44494147;                  // 'DIAG'
-      COMP(R0, R1);
-      IF EQ JUMP 0xbcd88e;                   // -> wr_dg_zeroed.
-      DM(0, I1) = R1;
-      R0 = 0x8beff0e8;
-      I1 = R0;
-      R0 = 0;
-      R15 = 44;
-.GLOBAL wr_dg_zero.;
-wr_dg_zero.:
-      DM(I1, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcd883;                   // -> wr_dg_zero.
-      R0 = 0x44494147;
-      DM(0x8beff0f8) = R0;              // (the loop above passed over w62)
-.GLOBAL wr_dg_zeroed.;
-wr_dg_zeroed.:
-      R4 = 4;
-      R1 = 0x2009c280;
-      R2 = 0x8beff0e8;
-.GLOBAL wr_dg_rb.;
-wr_dg_rb.:
-      I1 = R1;
-      F3 = 0;
-      R15 = 32;
-.GLOBAL wr_dg_rb_s.;
-wr_dg_rb_s.:
-      F0 = DM(I1, M6);
-      F0 = F0 * F0;
-      F3 = MAX(F3, F0);
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcd89c;                   // -> wr_dg_rb_s.
-      I1 = R2;
-      F0 = DM(0, I1);                   // the held peak
-      R12 = 0x3f7fdf3b;
-      F0 = F0 * F12;
-      F0 = MAX(F0, F3);
-      DM(0, I1) = F0;
-      R12 = 0x501502f9;                 // 1e10
-      F0 = F0 * F12;
-      R0 = TRUNC F0;
-      R13 = 512;
-      R13 = R2 + R13;
-      I1 = R13;
-      DM(0, I1) = R0;                   // its integer, 128 words on
-      R12 = 0x80;
-      R1 = R1 + R12;
-      R12 = 4;
-      R2 = R2 + R12;
-      R4 = R4 - 1;
-      IF NE JUMP 0xbcd896;                   // -> wr_dg_rb.
-      R4 = 32;
-      R1 = 0x257ee8;
-      R2 = 0x8beff118;
-.GLOBAL wr_dg_sb.;
-wr_dg_sb.:
-      I1 = R1;
-      F3 = 0;
-      R15 = 32;
-.GLOBAL wr_dg_sb_s.;
-wr_dg_sb_s.:
-      F0 = DM(I1, M6);
-      F0 = F0 * F0;
-      F3 = MAX(F3, F0);
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcd8d6;                   // -> wr_dg_sb_s.
-      I1 = R2;
-      F0 = DM(0, I1);                   // the held peak
-      R12 = 0x3f7fdf3b;
-      F0 = F0 * F12;
-      F0 = MAX(F0, F3);
-      DM(0, I1) = F0;
-      R12 = 0x501502f9;                 // 1e10
-      F0 = F0 * F12;
-      R0 = TRUNC F0;
-      R13 = 512;
-      R13 = R2 + R13;
-      I1 = R13;
-      DM(0, I1) = R0;                   // its integer, 128 words on
-      R12 = 0x80;
-      R1 = R1 + R12;
-      R12 = 4;
-      R2 = R2 + R12;
-      R4 = R4 - 1;
-      IF NE JUMP 0xbcd8d0;                   // -> wr_dg_sb.
-      R0 = DM(0x2009bf00);
-      R1 = DM(0x2009bf04);
-      R2 = DM(0x2009bf08);
-      R3 = DM(0x2009bf0c);
-      R4 = DM(0x2009bf10);
-      R12 = DM(0x2009bf14);
-      R13 = DM(0x2009bf18);
-      R15 = DM(0x2009bf1c);
-      I1 = DM(0x2009bf20);
-      ASTAT = DM(0x2009bf24);
-      DM(0x2009bf00) = R0;
       R0 = DM(0x2009bc4c);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd98f;                   // -> wr_st_spre_out.
+      IF EQ JUMP 0xbcd8bb;                   // -> wr_st_spre_out.
       R0 = 0x257f68;
       DM(0x258eec) = R0;
       R0 = 0x258068;
@@ -3061,88 +2953,12 @@ wr_st_spost.:
       DM(0x2009bf48) = I3;
       DM(0x2009bf4c) = I4;
       DM(0x2009bf50) = ASTAT;
-      R0 = 0x8beff000;
-      I3 = R0;
-      R0 = DM(0, I3);
-      R0 = R0 + 1;                      // the block count
-      DM(I3, M6) = R0;
-      R0 = 0x257898;
-      I1 = R0;
-      R15 = 8;
-.GLOBAL wr_dg_trk.;
-wr_dg_trk.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcd9e7;                   // -> wr_dg_trk.
-      R0 = 0x2578b8;
-      I1 = R0;
-      R15 = 4;
-.GLOBAL wr_dg_fade.;
-wr_dg_fade.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcd9f4;                   // -> wr_dg_fade.
-      R0 = 0x257ea8;
-      I1 = R0;
-      R15 = 16;
-.GLOBAL wr_dg_sumblk.;
-wr_dg_sumblk.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcda01;                   // -> wr_dg_sumblk.
-      R0 = 0x254a60;
-      I1 = R0;
-      R15 = 16;
-.GLOBAL wr_dg_vblk.;
-wr_dg_vblk.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcda0e;                   // -> wr_dg_vblk.
-      R0 = 0x2009bc00;
-      I1 = R0;
-      R15 = 1;
-.GLOBAL wr_dg_w2009bc00.;
-wr_dg_w2009bc00.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcda1b;                   // -> wr_dg_w2009bc00.
-      R0 = 0x2009bc50;
-      I1 = R0;
-      R15 = 4;
-.GLOBAL wr_dg_w2009bc50.;
-wr_dg_w2009bc50.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcda28;                   // -> wr_dg_w2009bc50.
-      R0 = DM(0x2009bd00);
-      DM(I3, M6) = R0;
-      R0 = DM(0x2009bd28);
-      DM(I3, M6) = R0;
-      R0 = DM(0x2009bd50);
-      DM(I3, M6) = R0;
-      R0 = DM(0x2009bd78);
-      DM(I3, M6) = R0;
-      R0 = 0x2009bc70;
-      I1 = R0;
-      R15 = 4;
-.GLOBAL wr_dg_w2009bc70.;
-wr_dg_w2009bc70.:
-      R0 = DM(I1, M6);
-      DM(I3, M6) = R0;
-      R15 = R15 - 1;
-      IF NE JUMP 0xbcda45;                   // -> wr_dg_w2009bc70.
       R0 = DM(0x2009bc00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdc7a;                   // -> wr_st_spost_out.
+      IF EQ JUMP 0xbcdb32;                   // -> wr_st_spost_out.
       R0 = DM(0x2009bd00);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdadc;                   // -> wr_st_sp_next0.
+      IF EQ JUMP 0xbcd994;                   // -> wr_st_sp_next0.
       R14 = DM(0x2009bc50);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -3160,7 +2976,7 @@ wr_dg_w2009bc70.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbcda86;                   // -> wr_st_sp_even0.
+      IF EQ JUMP 0xbcd93e;                   // -> wr_st_sp_even0.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even0.;
 wr_st_sp_even0.:
@@ -3169,7 +2985,7 @@ wr_st_sp_even0.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbcda99;                   // -> wr_st_sp_pos0.
+      IF EQ JUMP 0xbcd951;                   // -> wr_st_sp_pos0.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos0.;
@@ -3193,7 +3009,7 @@ wr_st_sp_pos0.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdac7;                   // -> wr_st_sp_flat0.
+      IF EQ JUMP 0xbcd97f;                   // -> wr_st_sp_flat0.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat0.;
 wr_st_sp_flat0.:
@@ -3211,12 +3027,12 @@ wr_st_sp_s0.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcdacc;                   // -> wr_st_sp_s0.
+      IF NE JUMP 0xbcd984;                   // -> wr_st_sp_s0.
 .GLOBAL wr_st_sp_next0.;
 wr_st_sp_next0.:
       R0 = DM(0x2009bd28);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdb66;                   // -> wr_st_sp_next1.
+      IF EQ JUMP 0xbcda1e;                   // -> wr_st_sp_next1.
       R14 = DM(0x2009bc54);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -3234,7 +3050,7 @@ wr_st_sp_next0.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbcdb10;                   // -> wr_st_sp_even1.
+      IF EQ JUMP 0xbcd9c8;                   // -> wr_st_sp_even1.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even1.;
 wr_st_sp_even1.:
@@ -3243,7 +3059,7 @@ wr_st_sp_even1.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbcdb23;                   // -> wr_st_sp_pos1.
+      IF EQ JUMP 0xbcd9db;                   // -> wr_st_sp_pos1.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos1.;
@@ -3267,7 +3083,7 @@ wr_st_sp_pos1.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdb51;                   // -> wr_st_sp_flat1.
+      IF EQ JUMP 0xbcda09;                   // -> wr_st_sp_flat1.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat1.;
 wr_st_sp_flat1.:
@@ -3285,12 +3101,12 @@ wr_st_sp_s1.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcdb56;                   // -> wr_st_sp_s1.
+      IF NE JUMP 0xbcda0e;                   // -> wr_st_sp_s1.
 .GLOBAL wr_st_sp_next1.;
 wr_st_sp_next1.:
       R0 = DM(0x2009bd50);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdbf0;                   // -> wr_st_sp_next2.
+      IF EQ JUMP 0xbcdaa8;                   // -> wr_st_sp_next2.
       R14 = DM(0x2009bc58);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -3308,7 +3124,7 @@ wr_st_sp_next1.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbcdb9a;                   // -> wr_st_sp_even2.
+      IF EQ JUMP 0xbcda52;                   // -> wr_st_sp_even2.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even2.;
 wr_st_sp_even2.:
@@ -3317,7 +3133,7 @@ wr_st_sp_even2.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbcdbad;                   // -> wr_st_sp_pos2.
+      IF EQ JUMP 0xbcda65;                   // -> wr_st_sp_pos2.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos2.;
@@ -3341,7 +3157,7 @@ wr_st_sp_pos2.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdbdb;                   // -> wr_st_sp_flat2.
+      IF EQ JUMP 0xbcda93;                   // -> wr_st_sp_flat2.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat2.;
 wr_st_sp_flat2.:
@@ -3359,12 +3175,12 @@ wr_st_sp_s2.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcdbe0;                   // -> wr_st_sp_s2.
+      IF NE JUMP 0xbcda98;                   // -> wr_st_sp_s2.
 .GLOBAL wr_st_sp_next2.;
 wr_st_sp_next2.:
       R0 = DM(0x2009bd78);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdc7a;                   // -> wr_st_sp_next3.
+      IF EQ JUMP 0xbcdb32;                   // -> wr_st_sp_next3.
       R14 = DM(0x2009bc5c);             // the voice
       R12 = LSHIFT R14 BY 2;
       R13 = 0x254a60;
@@ -3382,7 +3198,7 @@ wr_st_sp_next2.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbcdc24;                   // -> wr_st_sp_even3.
+      IF EQ JUMP 0xbcdadc;                   // -> wr_st_sp_even3.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even3.;
 wr_st_sp_even3.:
@@ -3391,7 +3207,7 @@ wr_st_sp_even3.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbcdc37;                   // -> wr_st_sp_pos3.
+      IF EQ JUMP 0xbcdaef;                   // -> wr_st_sp_pos3.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos3.;
@@ -3415,7 +3231,7 @@ wr_st_sp_pos3.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbcdc65;                   // -> wr_st_sp_flat3.
+      IF EQ JUMP 0xbcdb1d;                   // -> wr_st_sp_flat3.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat3.;
 wr_st_sp_flat3.:
@@ -3433,7 +3249,7 @@ wr_st_sp_s3.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcdc6a;                   // -> wr_st_sp_s3.
+      IF NE JUMP 0xbcdb22;                   // -> wr_st_sp_s3.
 .GLOBAL wr_st_sp_next3.;
 wr_st_sp_next3.:
 .GLOBAL wr_st_spost_out.;

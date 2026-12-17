@@ -104,9 +104,13 @@ AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
 # 198,315 to 490,074 and made two more blocks run over). The frame does not vary (1 GHz / 1,500 = 666,667):
 # a reading outside 0.9..1.1 of it is a late frame, not a new frame length, and the last LIMIT stands (gkeep)
 PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
+# audit trial L (F44): a frame over PERIOD_MAX is not measured, so while every block runs that late the last LIMIT
+# stands; if that is LIMIT_DEFAULT (nothing measured yet) it stands for good and every block is late. A late frame
+# holds LIMIT to about what a measured one gives at most
+LATE_LIMIT = 200_000
 
 
-def entry(p) -> None:
+def entry(p, chain=None) -> None:
     """Once a frame, at PERC's entry: the frame's length, and the limit from it."""
     p.comment("v0.27: the frame's length (MARK0 - the last MARK0) and the limit, 0.6 of it")
     keep = p.label("gkeep")
@@ -120,7 +124,14 @@ def entry(p) -> None:
     p.jump("LT", keep)
     p.iconst(10, PERIOD_MAX)
     p.e("COMP(R9, R10);")
-    p.jump("GT", keep)
+    fine = p.label("gfine")
+    p.jump("LE", fine)
+    p.ld(8, LIMIT)
+    p.iconst(10, LATE_LIMIT)
+    p.iop(8, 8, "MIN", 10)                     # (0, nothing at all yet: the default below)
+    p.st(LIMIT, 8)
+    p.jump("", keep)
+    p.place(fine)
     p.st(PERIOD, 9)
     p.lsh(8, 9, -1)                            # 1/2 + 1/16 + 1/32 + 1/128 = 0.6016
     p.lsh(10, 9, -4)
@@ -130,7 +141,7 @@ def entry(p) -> None:
     p.lsh(10, 9, -7)
     p.iop(8, 8, "+", 10)
     p.st(LIMIT, 8)
-    tail_limit(p)
+    tail_limit(p, chain)
     p.place(keep)
     p.ld(8, LIMIT)
     p.e("R8 = PASS R8;")
@@ -140,7 +151,7 @@ def entry(p) -> None:
     p.place(ok)
 
 
-def tail_limit(p) -> None:
+def tail_limit(p, chain=None) -> None:
     """v0.32: LIMIT = min(0.6 P, max(P - TAIL - P/8, P/4)), P the frame's length (R9 on entry).
     TAIL: the last frame's busy stretch after our entry (idle_load's AFTER moved on: the idle
     task ran since) less our own time then (OURS_END - PREV_MARK), held at its peak and eased
@@ -161,6 +172,13 @@ def tail_limit(p) -> None:
     p.e("R10 = R10 - R11;", "our own time then")
     p.e("R8 = R8 - R10;", "the stock's tail")
     p.jump("LE", no)
+    if chain is not None:
+        # audit trial R (F42): less the second pass of the stereo slots it ran: TAIL is the tail without them. Before,
+        # four slots made a tail over 0.6875 P, so the reading was not taken and LIMIT knew nothing of them
+        chain.cost(p, 12, 11)                  # R12 = what the slots in use cost (the last block's: they end in our own code)
+        p.iop(8, 8, "-", 12)
+        p.e("R8 = PASS R8;")
+        p.jump("LE", no)
     p.lsh(10, 13, -1)                          # 0.7 P = P/2 + P/8 + P/16 (0.6875)
     p.lsh(11, 13, -3)
     p.iop(10, 10, "+", 11)
@@ -192,6 +210,8 @@ def tail_limit(p) -> None:
     p.jump("GE", keep)
     p.st(LIMIT, 10)
     p.place(keep)
+    if chain is not None:
+        chain.limit(p, LIMIT, TAIL)            # R13: P
 
 
 def meter(p, dst: int) -> None:
@@ -245,7 +265,7 @@ def end_mark(p) -> None:
 
 
 def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig_word: int,
-               frame_type) -> None:
+               frame_type, special=None, special_at: int | None = None) -> None:
     """v0.49, once a frame after entry(): RESERVE = the expected cost of every sample voice that
     is sounding (its state's ON word) or triggered this block (v0.91: struck this block, its last
     cost x 1.5, at least SMP_FLOOR; ringing on, x 1.25, at least SMP_IDLE_FLOOR), at most 3/4 of
@@ -254,6 +274,8 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
     starved by them. A sample slot's new note clears its STRUCK bit. FRAME_TYPE(p, d, k2):
     Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4."""
     p.comment("v0.49: the sample voices' time held back from PERC's")
+    if special is not None and hasattr(special, "begin"):
+        special.begin(p)
     p.ld(3, trig_word)
     p.lsh(3, 3, -16)                           # R3: this block's note triggers, bit t
     p.ld(8, STRUCK)                            # a new note: no strikes
@@ -300,6 +322,13 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
             p.seti(4, 12)
             p.ldi(5, on_word, 4, "sounding")
             p.iop(5, 5, "OR", 10)
+            if special is not None:            # audit trial X (F41): this slot's own figure, if it has one (a stereo voice)
+                p.lsh(12, 9, 2)
+                p.iconst(11, special_at)
+                p.iop(12, 11, "+", 12)
+                p.seti(4, 12)
+                p.iconst(12, 0)
+                p.sti(0, 4, 12)
 
             def expect():
                 p.lsh(12, 9, 2)
@@ -330,6 +359,8 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                     p.iconst(12, SMP_IDLE_FLOOR)
                 p.ifz(10, "NE", struck_now, ringing)
                 p.iop(13, 13, "MAX", 12)
+                if special is not None:
+                    special(p, RES_I)          # R10 (not 0: struck), R13 (the figure so far, may be replaced); keeps R3
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)
                 p.st(RESERVE, 8)
@@ -401,7 +432,8 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
-           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None) -> None:
+           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None,
+           special_at: int | None = None) -> None:
     """
     v1.02 (audit F21): OWED given (with TRIG, the block's effective trigger word), a voice left out on a block
     its trigger is set keeps the note owed: OWED's bit 16 + t is set, and the next block's TRIG has it again
@@ -504,6 +536,16 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         else:
             p.ifz(11, "EQ", lambda: p.iconst(10, idle_floor))
     p.iop(9, 9, "MAX", 10)
+    if special_at is not None:
+        assert struck is not None              # the skip path sets I5 on the cost word again
+        p.comment("audit trial X (F41): a stereo voice: what perc_limit expects of it (dnfw.sampler.stereo.EXPECT)")
+        p.ld(10, t_word)
+        p.lsh(10, 10, 2)
+        p.iconst(11, special_at)
+        p.iop(10, 11, "+", 10)
+        p.seti(5, 10)
+        p.ldi(10, 0, 5)
+        p.ifz(10, "NE", lambda: p.ipass(9, 10))
     p.iop(8, 8, "+", 9)
     p.ld(10, limit)
     p.e("COMP(R8, R10);")

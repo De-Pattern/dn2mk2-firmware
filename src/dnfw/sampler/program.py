@@ -206,8 +206,8 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.iconst(11, L.state)
     p.iop(12, 11, "+", 12)
     p.seti(2, 12, "this slot's state")
-    # the trigger bit
-    p.ld(0, PP.TRIG_WORD)
+    # the trigger bit (audit trial V, F40: PERC's word of this block, the frame's triggers and the notes owed)
+    p.ld(0, PP.MNM_SCRATCH + PP.TRIG_EFF_OFF)
     p.lsh(0, 0, -16)
     p.iconst(1, 1)
     p.ld(9, C["t"])
@@ -268,7 +268,17 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.st(C["pass"], 0)
     p.st(C["segnext"], 0)
     p.ld(0, C["trig"])
-    p.ifz(0, "NE", lambda: (v(p, 0, "on"), p.ifz(0, "NE", lambda: (p.iconst(0, 1), p.st(C["kill"], 0)))),
+
+    def again():                             # (audit trial W, F40) only a note struck this block fades the old one out: an owed
+        p.ld(0, PP.MNM_SCRATCH + PP.TRIG_EFF_OFF)      # note's slot was left out, so the old note is silent already
+        p.ld(1, PP.TRIG_WORD)
+        p.iop(0, 0, "-", 1)                  # the notes owed (EFF is the frame's triggers and them)
+        p.iconst(1, 1 << 16)
+        p.ld(9, C["t"])
+        PP._shift_by(p, 1, 9)
+        p.iop(0, 0, "AND", 1)
+        p.ifz(0, "EQ", lambda: (p.iconst(0, 1), p.st(C["kill"], 0)))
+    p.ifz(0, "NE", lambda: (v(p, 0, "on"), p.ifz(0, "NE", again)),
           lambda: werp_clock(p, L))
 
     def a_pass():
@@ -1269,6 +1279,22 @@ def _batch_i16(p: Prog, L: Layout) -> None:
     v(p, 1, "fmt")
     p.iconst(12, SM.FMT_I16)
     p.iop(1, 1, "-", 12)
+    if SM.STEREO:                             # audit trial Y (F41): a pass of one channel of a stereo sample too
+        p.st(ST.STCTR, 1)                     # 0 an int16 mono sample, 1 (FMT_I16S - FMT_I16) a stereo one
+
+        def one_channel():
+            p.ld(9, ST.STW_L)                 # 1.0 L, -1.0 R; 0 the mix (the slow reader's)
+
+            def pass_():
+                p.iconst(1, 0)
+                p.lsh(9, 9, -31)              # 0 L, 1 R
+                p.lsh(9, 9, 4)
+                p.iconst(12, 16)
+                p.iop(9, 12, "-", 9)
+                p.st(ST.STFSH, 9)
+            p.ifz(9, "NE", pass_)
+        p.iconst(12, SM.FMT_I16S - SM.FMT_I16)
+        p.if_(1, "EQ", 12, one_channel, kind="i")
     p.iop(0, 0, "OR", 1)
     v(p, 1, "mode")
     p.iconst(12, 2)
@@ -1304,6 +1330,9 @@ def _batch_i16(p: Prog, L: Layout) -> None:
         v(p, 8, "pos")
         vs(p, "pos", 9)                           # exactly 64 advances, frac remains zero
         p.lsh(8, 8, 1)
+        if SM.STEREO:                         # a stereo sample's frame is a word
+            p.ld(12, ST.STCTR)
+            p.ifz(12, "NE", lambda: p.lsh(8, 8, 1))
         v(p, 12, "base")
         p.iop(8, 8, "+", 12)
         p.iconst(10, L.T["poly"])
@@ -1321,7 +1350,7 @@ def _batch_i16(p: Prog, L: Layout) -> None:
         p.iconst(12, PHASE_TICKS)
         p.seti(1, 12)
 
-        def position():
+        def mono_taps():
             p.iconst(12, -4)
             p.iop(12, 8, "AND", 12)
             p.seti(0, 12)
@@ -1342,6 +1371,26 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                         p.lsh(k, 6, 16)
                     p.float_(k, k, 12)
             p.ifz(13, "EQ", lambda: pcm(0), lambda: pcm(1))
+
+        def stereo_taps():                    # audit trial Y: six words, this pass's channel of each
+            p.seti(0, 8)
+            p.iconst(12, 4)
+            p.iop(8, 8, "+", 12)
+            p.iconst(10, -65536)
+            p.iconst(12, -31)
+            p.ld(9, ST.STFSH)
+            for k in range(POLY_TAPS):
+                p.ldi(k, k, 0)
+                PP._shift_by(p, k, 9)
+                p.iop(k, k, "AND", 10)
+                p.float_(k, k, 12)
+
+        def position():
+            if SM.STEREO:
+                p.ld(13, ST.STCTR)
+                p.ifz(13, "EQ", mono_taps, stereo_taps)
+            else:
+                mono_taps()
             p.iconst(13, PHASE_ROWS)
             p.ipass(15, 14)
 
@@ -3507,7 +3556,9 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (stereo_voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded (L here, R in stereo_voice: r_guard)
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
-             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
+             **({"special_at": ST.EXPECT} if SM.STEREO else {}),     # audit trial X (F41)
+             trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
+             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD)   # audit trial V (F40)
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)
@@ -4117,47 +4168,32 @@ def _assign(p: Prog, L: Layout) -> None:
         p.ifz(0, "EQ", free_here)
 
 
-def _early_slot(p: Prog, L: Layout) -> None:
-    """audit trial U: a note struck this block on a voice without a slot: if its SAMP's entry says stereo, the slot is
-    taken now (after SNAP_PRE, which _assign reads), so the first pass is L's and there is no mix to render and throw
-    away. Only a guess: start() still reads and checks the entry, and after_first() frees the slot of a note that turns
-    out mono, ended() that of a note that does not sound. Clobbers R0..R2, R4, R7, R9..R13, I1, I2."""
+def note_is_stereo(p: Prog, L: Layout) -> None:
+    """audit trial X (F41): R0 = 1 when the SAMP of slot C['t'] names a pool entry whose format is stereo, else 0. Only a
+    guess: start() still reads and checks the entry. Clobbers R1, R4, R9..R13, I1 and C['tmp']; keeps R2, R3, R5..R8."""
     C = L.C
-    p.ld(0, PP.TRIG_WORD)
-    p.lsh(0, 0, -16)
-    p.iconst(1, 1)
     p.ld(9, C["t"])
-    PP._shift_by(p, 1, 9)
-    p.iop(0, 0, "AND", 1)
+    PP.t146(p, 10, 9)
+    bank_page(p, L)                           # C['tmp']
+    ctl(p, 4, SM.SAMP_REC, 10)
+    p.iconst(12, -1)
+    p.iop(4, 12, "+", 4)                      # the slot; SAMP 0 is OFF
+    p.iconst(0, 0)
 
-    def struck():
-        p.ld(9, C["t"])
-        PP.t146(p, 10, 9)
-        ctl(p, 4, SM.SAMP_REC, 10)
-        p.st(C["samp"], 4)
-        bank_page(p, L)                       # C['tmp']
-        p.ld(4, C["samp"])
-        p.iconst(12, -1)
-        p.iop(4, 12, "+", 4)                  # the slot; SAMP 0 is OFF
-        p.iconst(12, SM.REC_FIRST)            # the recorder's slots and the buffers are int16 mono
-        p.iconst(2, 0)
-        p.if_(4, "LT", 12, lambda: p.iconst(2, 1), kind="i")
-        p.ifz(4, "LT", lambda: p.iconst(2, 0))
-
-        def entry():
-            p.lsh(4, 4, 4)
-            p.iconst(12, L.pool + 8)
-            p.iop(4, 12, "+", 4)
-            p.ld(12, C["tmp"])
-            p.iop(4, 12, "+", 4)
-            p.seti(1, 4)
-            p.ldi(0, 3, 1)
-            p.iconst(12, 0xFF)
-            p.iop(0, 0, "AND", 12)
-            p.iconst(12, SM.FMT_I16S)
-            p.if_(0, "EQ", 12, lambda: _assign(p, L), kind="i")
-        p.ifz(2, "NE", entry)
-    p.ifz(0, "NE", struck)
+    def entry():
+        p.lsh(4, 4, 4)
+        p.iconst(12, L.pool + 8)
+        p.iop(4, 12, "+", 4)
+        p.ld(12, C["tmp"])
+        p.iop(4, 12, "+", 4)
+        p.seti(1, 4)
+        p.ldi(1, 3, 1)
+        p.iconst(12, 0xFF)
+        p.iop(1, 1, "AND", 12)
+        p.iconst(12, SM.FMT_I16S)
+        p.if_(1, "EQ", 12, lambda: p.iconst(0, 1), kind="i")
+    p.iconst(12, SM.BUF_SLOT0)                # (a buffer half has no entry: int16 mono)
+    p.ifz(4, "GE", lambda: p.if_(4, "LT", 12, entry, kind="i"))
 
 
 def _free(p: Prog) -> None:
@@ -4259,38 +4295,21 @@ def stereo_voice(p: Prog, L: Layout) -> None:
     def snap():
         _own(p, L, ST.SNAP_PRE, back=False)
 
-    def no_slot():
-        p.ld(0, PP.TRIG_WORD)
-        p.lsh(0, 0, -16)
-        p.iconst(1, 1)
-        p.ld(9, C["t"])
-        PP._shift_by(p, 1, 9)
-        p.iop(0, 0, "AND", 1)
-
-        def playing_on():                         # this voice's fmt word
-            p.ld(9, C["t"])
-            p.lsh(12, 9, 7)
-            p.iconst(11, L.state)
-            p.iop(12, 11, "+", 12)
-            p.seti(2, 12)
-            v(p, 0, "fmt")
-            p.iconst(12, SM.FMT_I16S)
-            p.if_(0, "EQ", 12, snap, kind="i")
-        p.ifz(0, "NE", snap, playing_on)
+    def no_slot():                                # audit trials U, X, R: a note promised a slot (perc_limit: its sample is
+        p.ld(9, C["t"])                           # stereo and there is time) takes it now, so its first pass is L's
+        p.lsh(12, 9, 2)
+        p.iconst(11, ST.EXPECT)
+        p.iop(12, 11, "+", 12)
+        p.seti(1, 12)
+        p.ldi(0, 0, 1)
+        p.iconst(12, 1)
+        p.iop(0, 0, "AND", 12)
+        p.ifz(0, "NE", lambda: (snap(), _assign(p, L)))
     p.ld(0, ST.STSL)
     p.ifz(0, "GE", snap, no_slot)
-    p.ld(0, ST.STSL)
-    p.ifz(0, "LT", lambda: _early_slot(p, L))
     _weights(p, 0.0, 0.0)
-    p.iconst(0, 1)
-    p.st(ST.STMIX, 0)
-
-    def l_only():                                 # a slot already: L from the left channel
-        _weights(p, 1.0, -1.0)
-        p.iconst(0, 0)
-        p.st(ST.STMIX, 0)
     p.ld(0, ST.STSL)
-    p.ifz(0, "GE", l_only)
+    p.ifz(0, "GE", lambda: _weights(p, 1.0, -1.0))    # a slot: L from the left channel
     p.iconst(0, 0)
     p.st(ST.STPASS, 0)
 
@@ -4307,16 +4326,9 @@ def stereo_voice(p: Prog, L: Layout) -> None:
 
     def after_first():                            # pass 0 ran: what next (3, 4 or 5)
         def stereo():
+            setp(3)                               # no slot: the mix it read stands
             p.ld(0, ST.STSL)
-            p.ifz(0, "LT", lambda: _assign(p, L))
-            setp(3)                               # past the cap: the mix it read stands
-
-            def have():
-                setp(4)
-                p.ld(0, ST.STMIX)
-                p.ifz(0, "NE", lambda: setp(5))   # its first block read the mix: L again
-            p.ld(0, ST.STSL)
-            p.ifz(0, "GE", have)
+            p.ifz(0, "GE", lambda: setp(4))       # L ran: R next
 
         def mono():
             setp(3)
@@ -4341,17 +4353,6 @@ def stereo_voice(p: Prog, L: Layout) -> None:
         def not_r():
             p.ld(0, ST.STPASS)
             p.ifz(0, "EQ", after_first)
-            p.ld(0, ST.STPASS)
-            p.iconst(12, 1)
-            p.if_(0, "EQ", 12, lambda: setp(4), kind="i")   # L again ran: R next
-            p.ld(0, ST.STPASS)
-            p.iconst(12, 5)
-
-            def again():
-                _own(p, L, ST.SNAP_PRE, back=True)
-                _weights(p, 1.0, -1.0)
-                setp(1)
-            p.if_(0, "EQ", 12, again, kind="i")
             p.ld(0, ST.STPASS)
             p.iconst(12, 4)
 
@@ -4395,6 +4396,13 @@ def stereo_voice(p: Prog, L: Layout) -> None:
     def ended():
         state_i2()
         v(p, 0, "on")
-        p.ifz(0, "EQ", lambda: _free(p))
+
+        def silent():                             # (audit trial R: WERP between two segments of a run keeps its slot: the
+            v(p, 1, "mach")                       # next one starts without a note, so nothing would promise it another)
+            p.iconst(12, SM.TYPE_OF["WERP"])
+            p.iconst(0, 0)
+            p.if_(1, "EQ", 12, lambda: v(p, 0, "walive"), kind="i")
+            p.ifz(0, "EQ", lambda: _free(p))
+        p.ifz(0, "EQ", silent)
     p.ld(0, ST.STSL)
     p.ifz(0, "GE", ended)

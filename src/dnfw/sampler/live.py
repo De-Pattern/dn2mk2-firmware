@@ -8,7 +8,7 @@ import struct
 
 from ..perc import machines as PM
 from ..perc import program as PP
-from ..perc.dsl import Mem, bits, flt
+from ..perc.dsl import Mem, Prog, bits, flt
 from . import machines as SM
 from . import program as P
 
@@ -253,6 +253,16 @@ class Harness:
         self.mem.put(a & ~3, (w & 0xFFFF) | (mtype << 16) if a & 2 else (w & 0xFFFF0000) | mtype)
         self.mem.put(PP.NOTE_CELLS + 4 * t, bits(note))
         self.mem.put(PP.TRIG_WORD, (1 << (16 + t)) if trig else 0)
+        self.mem.put(PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, (1 << (16 + t)) if trig else 0)   # as PERC's entry leaves it
+        if SM.STEREO:                             # and perc_limit (audit trials X, R): a stereo note without a slot is promised one
+            from . import stereo as ST
+            q = Prog("run", mem=self.mem, fast=True)
+            q.iconst(9, t)
+            q.st(self.L.C["t"], 9)
+            P._slot_of_t(q, self.L)
+            P.note_is_stereo(q, self.L)
+            new = trig and q.r[0] and self.mem.get(ST.STSL) == 0xFFFFFFFF and self.mem.get(ST.ANY) < ST.SLOTS
+            self.mem.put(ST.EXPECT + 4 * t, ST.EX_FIRST | 1 if new else 0)
         self.mem.put(PP.BUFFERS + 4 * t, BUF)
         for k in range(32):
             self.mem.put(BUF + 4 * k, bits(0.0))
