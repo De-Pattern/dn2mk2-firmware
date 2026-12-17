@@ -2371,7 +2371,7 @@ October's unit readings had stock's work before our voices at 33.3 % of a frame 
 
 1. **A voice keeps the machine of the last note it played.** Stock's ColdFire code, run in the emulator (`ui800M-v014`, stock OS, the audio interrupt at its real rate): after power-on all sixteen voices carried track 1's machine; six notes on one track took voices 1 to 6 in turn, and each kept that track's machine after the note had ended. MACHINE SEL on
    the track changed the track and not the voices that had played it. By reading: the type byte is copied from the sound to the voice at a note (`0x40026bbc`, `0x40026bfe` to `0x4002549c`), and not at all for a MIDI track (`0x400dc19a` is 0 for type 4). So setting a track to MIDI frees nothing.
-2. **The DSP renders every voice of a stock machine on every block**, sounding or not. In the runner, for each such voice: FM TONE 11,087 instructions and 408 DDR reads, WAVETONE 8,740, FM DRUM 8,170, SWARMER 8,890. A voice of ours or a MIDI one: none.
+2. **The DSP renders every voice of a stock machine on every block**, sounding or not. In the runner, for each such voice: FM TONE 11,087 instructions and 408 DDR accesses, WAVETONE 8,740, FM DRUM 8,170, SWARMER 8,890. A voice of ours or a MIDI one: none.
 3. **On a unit that is 12,620 cycles a voice.** A unit's readings of 2026-12-16 (1,214 polls, the sibling firmware, the same stock engine in front of it) put our entry at 20,700 + 12,620 x the voices on a stock machine: 121,700 at 8, 146,800 at 10, 159,400 at 11, 197,400 at 14, with or without notes sounding.
 4. **October's two states are that line's two ends:** sixteen voices make 222,600, 33.4 % of a frame (33.3 % read); 10.6 % is four voices, the other twelve having gone to the one track of ours that was playing.
 
@@ -2478,10 +2478,21 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 
 - **A slot's second pass through stock's chain costs 27,000 cycles on the fitted clock** (28,000 to 39,000 on the gate's), so F42 stands: it is mostly instructions. So does the 34,816 held for it.
 - **Two or three stereo voices at once beside drums** is still the answer; it now follows from the kit, and not from a constant.
-- **Checked on S2:** the scenes above; the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the runner's steps, the memmap footprint, the full runner. S's own `stereo`, `smp` and `lateguard` passes (pass 14) were on the code without these four instructions.
+- **Checked on S2:** the scenes above; the runner's `stereo`, `smp` and `lateguard` steps (35 PASS, none failing, 890 s); the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the memmap footprint, the full runner.
+- **Ported** as `0e693d91` on `stab/stereo-u` while this pass ran: byte for byte S2, generated code included.
+
+### Checked, as this pass ran: the decisions on passes 14 and 15 (bench `7c3fe42`, reply of 18:50)
+
+- **v1.10, `2f1516ed` on `stab/owednotes`:** the source is trial W file for file. Not run here: its runner is the build session's, running now.
+- **Trial S2, `0e693d91` on `stab/stereo-u`:** byte for byte (above).
+
+### F50. v1.10's new gate case for F40 cannot pass on any tree (the gate: a check that always fails, so its negative control proves nothing). From reading; not run
+
+`step_scenes` (`2f1516ed`) keeps `tracks`, `ended` and `samples left out` of each case in `got[text]`, and the F40 check reads `got[cases[6]].get("notes struck again")`: always `None`, so `bool(None)` fails it on W as on v1.09. And `S.SMP_POS` is not cleared between cases as `SMP_COSTS`, `SMP_ON` and `VDONE` are; `report()` reads it by block to say where a new note began, so the seventh case would read the first case's positions.
+**Fix, two lines:** `docs/qa/data/gate-scenes-f40-case.patch` (it compiles; not run). Then the control should fail for LOST on tracks 11 and 12, and for nothing else.
 
 ### Where the findings stand
 
-**Waiting for a decision: F40** (trial W; less pressing than I said), **F42** (now trial S2), **F43**, **F44** (the clamp counted from our entry), **F46**, **F47**, **F48** (a proposal) and **F49**: eight, the limit. F45's ask is withdrawn (F49). F4 is closed. F38 deferred to January.
+**Decided this evening** (bench `7c3fe42`): F40 taken as v1.10 (trial W); F42, F43 and F46 taken as trial S2; F44 deferred until the clamp counts from our entry; F45's ask withdrawn; F47 accepted (no kit limits from the runner's numbers); F48 for January; F49 accepted (G12 everywhere first). F4 closed.
 
-In order of what a player meets: F47 before any kit limit is set from the runner; S2 before the next stereo test build; F49 before that line's gate is trusted on stock's sound; F40 when its turn comes.
+**Waiting for a decision: F50** (one). F38 deferred to January.
