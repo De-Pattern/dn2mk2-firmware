@@ -2308,7 +2308,7 @@ The stereo line's runner has "G13" (2026-12-01): one addressing form steps by a 
 | `LIMIT` | 200,000 | 195,000 |
 
 So the stereo line's 30,500 cycles more than main, with no stereo sample in the kit, are 20,000 of runner, 9,200 of diagnostic (F43) and 1,300 of hooks. It also brings the runner nearer the 182,000 I worked out for a unit's `LIMIT` in pass 11. Every "blocks over a frame" figure from main's runner, mine included, is up to 0.03 of a frame low.
-F40's scene on the corrected runner loses the same notes.
+F40's scene with six sample tracks beside four TRX-CH loses the same sample note on the corrected runner, and more drums: 15 of 24 notes heard, against 28 of 32.
 
 **Ask:** port G13 and its snapshot (`m2_init_..._g13`, in the bench) to main before the strict kit limits are set from the runner's numbers.
 
@@ -2352,7 +2352,7 @@ The sampler's code gets smaller: `smp.asm` 28,914 bytes of 30,720 (trial U 30,17
 | 2 locked from mono to stereo, 8 TRX-CH | 1 lost at one strike; 0.90 | both; 0.88 | both notes, one stopped later; 0.92 |
 
 - **The price is the drums**, as on main: the samples' time comes first. Beside 3 or 4 stereo voices one of four TRX-CH never gets in, and beside two stereo and four mono ones all four nearly never. On `int/stereo-usb` they all play, because the samples do not.
-- **The sound:** on the host, trials X and Y give the same samples as U bit for bit over 4,800 random voice blocks. S differs from U where a voice has no slot, as it should. The sampler, relatch, PERC, guard and layout tests pass (140).
+- **The sound:** on the host, trials X and Y give the same samples as U bit for bit over 4,800 random voice blocks. S differs from U where a voice has no slot, as it should. The runner's `stereo`, `smp` and `lateguard` steps pass (35, none failing), and the sampler, relatch, PERC, guard and layout tests (140). After those runs I changed one line, so that stereo samples in slots 124 to 127 of banks B to D get a slot too; that was checked by the unit tests and not by the runner. Not run: the full runner, memmap, USB MULTI beside it.
 - **Two stereo voices at once is what there is time for** in a kit with drums, by these numbers and more so by a unit's. Worth saying in the next test build's notes. The way to more is the chain's second pass: its six copies of the stage states, up to 358 words each, go through L2.
 
 ### Where the findings stand

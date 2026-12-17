@@ -413,3 +413,17 @@ scripts into it untracked.
   The fast reader needs a step of exactly 1, 1/2, 1/4 or 1/8.
 - **Under way: F40 and F41 in the runner.** Next pass, if the emulator can be had: `audit_guard_scenes.py` with `steady count=1 after=TRX-BD samples=8 again=24` (72 blocks; also samples=5 and 6) on `0b7fee09`, then on trial V; the `smp`, `chords`, `reserve`, `scenes` and `slotedge` parts on V; `smp` and `stereo`
   on trial U. If not: the decisions on F38 to F41, and v1.09's gate result.
+
+### Pass 14, 2026-12-16 22:47 to 2026-12-17 00:50 (scheduled task)
+- Push access and the bench (both clones were there; `add_repo` was not among the tools and not needed). **The runner is back:** the bench's bundles let `setup.sh` run whole (0 problems, about 8 minutes). Stock files from the project's files. Worktrees under `/home/claude/dn2` (gone with the container):
+  `v109-wt` `84f81a63`, `vg-wt` the same on the G13 runner, `so-wt` `41df100d` (trial V), `w-wt` (trial W), `int-wt` `6f88a73c`, `su-wt` `bf9f7338`, `t8-wt` `70925d3f`, and the stereo trials' trees.
+- Read: the pass 13 reply, the two handoffs of 12-16 (F40's scene; the stereo line's `LIMIT`), v1.09's release commits, `int/stereo-usb`'s merge of it (its own changes are the same lines as before the merge), `stab/stereo-u`, the bench's worklog, decisions and QA of 12-16.
+- **Answered:** F40's scene (v1.09 loses the notes, trial V plays them a block late; take trial W, which does not play the old note again); why the stereo line's `LIMIT` reads 401,040 (F44, F43, F45).
+- **New: F42** (a stereo voice's second pass through stock's chain is not counted), **F43** (the stereo diagnostic runs in every build of that line), **F44** (a late frame is never measured), **F45** (main's runner lacks G13: stock's time 20,000 cycles short), **F46** (a stereo sample that has ended costs
+  19,300 cycles a block).
+- **A correction to pass 13:** four stereo voices do not "ring alone" with trial U and the reserve by format; I had left out stock's chain. In the handoff, with the ask to hold that step.
+- Trials, DSP code, no image built: `sample-trial-W-owed-notes-no-old-note.patch` on `84f81a63`; `guard-trial-L-late-limit.patch` on `84f81a63` or `6f88a73c`; `stereo-f43-no-diagnostic.patch` on `6f88a73c`; `stereo-f46-ended-voice-no-slot.patch` and `stereo-trial-S.patch` (all of them together) on `bf9f7338`.
+- New script: `audit_stereo_ended.py` (host only). `audit_guard_scenes.py` gained `stereo=`, `lock=`, `filter=`, "notes struck again" (begun so many blocks late, or LOST), the tail by stereo slots, and each sample's cost word in the rows. `audit_late_guard.py` gained `--first`. `audit_stereo_same.py` and `audit_stereo_cost.py` set `EXPECT` on trees that have it.
+- Traps: the stereo line's runner needs the `_g13` snapshot beside the plain one in `out/waverider`. **Do not regenerate a tree's code while a scene runs in it:** the clock's places are read from its `.json` at each case, and the PERC cost words then read 0 ("ran 52 of 52" for voices that never played). Block 0 of every scene starts with
+  no frame measured: leave its load out.
+

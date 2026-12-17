@@ -358,7 +358,7 @@ index 9c939874..a5a1c1df 100644
          for k in range(32):
              self.mem.put(BUF + 4 * k, bits(0.0))
 diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
-index 0f811346..96ef7d52 100644
+index 0f811346..ccab8d49 100644
 --- a/src/dnfw/sampler/program.py
 +++ b/src/dnfw/sampler/program.py
 @@ -206,8 +206,8 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
@@ -537,7 +537,7 @@ index 0f811346..96ef7d52 100644
 +        p.iop(1, 1, "AND", 12)
 +        p.iconst(12, SM.FMT_I16S)
 +        p.if_(1, "EQ", 12, lambda: p.iconst(0, 1), kind="i")
-+    p.iconst(12, SM.REC_FIRST)                # the recorder's slots and the buffers are int16 mono
++    p.iconst(12, SM.BUF_SLOT0)                # (a buffer half has no entry: int16 mono)
 +    p.ifz(4, "GE", lambda: p.if_(4, "LT", 12, entry, kind="i"))
  
  
