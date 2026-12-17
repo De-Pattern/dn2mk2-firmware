@@ -2216,3 +2216,19 @@ Closed once v1.09 is out: F32, F33, F34/F36, F37. F35 done.
 **Waiting for a decision: F38** (cosmetic), **F39** (stereo, two instructions), **F40** (main; trial V, after its scene has been run), **F41** (stereo; trial U, then the reserve by format). F4 waits for unit readings.
 
 In order of what a player meets: F40 on the main line; F39, then F41, on the stereo line before its test build.
+
+## Pass 14, 2026-12-16, 22:47 (F40 settled in the runner; the stereo line's note costs)
+
+The emulator is back (the bench's bundles): `setup.sh` ran with 0 problems, so this pass runs things again.
+
+### F40, run: v1.09 loses the notes, trial V plays them one block late. The build session's question answered
+
+`audit_guard_scenes.py` now says, for every sample track struck again, how many blocks later its new note began (the voice's position fell back to its start), or LOST if it had not within 8 blocks. Eight ONESHOT tracks
+struck together every 24 blocks with their last notes still ringing, beside one TRX-BD (`steady count=1 after=TRX-BD samples=8 again=24`, 72 blocks):
+
+| | v1.09 (`84f81a63`) | trial V (`41df100d`) |
+|---|---|---|
+| tracks 5 to 10 | new note on its own block | the same |
+| tracks 11 and 12, at both strikes | **LOST**: the old note goes on | **1 block late** (0.7 ms) |
+| worst past `LIMIT` | 3,211 | 3,360 |
+| TRX-BD's notes heard, samples ended | 8 of 8, none | the same |

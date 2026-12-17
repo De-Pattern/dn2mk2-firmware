@@ -21,8 +21,14 @@ loader's real sequence for 64 KB chunks, 212 blocks each; one start-up for all)
                  the sample's own pitch, so every loop wraps on the same block (LEN knob: len=, 1 to 120)
   alternate      (pass 12) COUNT tracks whose every other note brings the other machine, --before and --after: a pattern with
                  sound locks or a p-locked TYPE. every= blocks between notes
-again=BLOCKS (pass 13, F40; written without the runner, not run yet): every sample track struck again, all on one block, every
-so many blocks, its last note still ringing: "steady count=1 after=TRX-BD samples=8 again=24" (72 blocks)
+again=BLOCKS (pass 13, F40; pass 14): every sample track struck again, all on one block, every so many blocks, its last note
+still ringing: "steady count=1 after=TRX-BD samples=8 again=24" (72 blocks). For every strike it says, track by track, how
+many blocks later the new note began (the voice's position went back to its start: V['pos'] fell), or LOST if it had not
+within 8 blocks: a note left out on its own block is lost on v1.09 and late with the samples' owed notes
+stereo=N (pass 14, F41; a tree of the stereo line): the first N sample tracks play a stereo sample (the same frames as the others',
+another right side) from a pool slot of its own; lock=1: at every second AGAIN they bring the mono one, so half the strikes are
+a lock from a ringing mono sample to a stereo one. The summary then has each sample track's cost word: ringing (the median), the
+most on a strike block, the most on any other
 (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
 """
 from __future__ import annotations
@@ -30,6 +36,8 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import statistics
+import struct
 import sys
 import tempfile
 
@@ -67,6 +75,9 @@ def scene(a):
     def kinds(b):
         loop = {SM.SAMP_REC: 3, SM.PLAY_REC: 64, SM.LEN_REC: a.len} if a.scene == "loops" else None
         out = {t: (EC.smp("ONESHOT"), loop) for t in ring}
+        if a.stereo:
+            mono = a.lock and a.again and (b - 1) // a.again % 2 == 0
+            out.update({t: (EC.smp("ONESHOT"), {SM.SAMP_REC: 4 if mono else 5}) for t in ring[:a.stereo]})
         if a.scene in ("steady", "loops"):
             out.update({t: (machine(a.after or "DPRO-DENS"), None) for t in tr})
         elif a.scene == "kit":
@@ -109,7 +120,21 @@ def frames(sound, machines, kinds, struck, same_note=False):
     return fb
 
 
-SMP_COSTS, SMP_ON, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
+STEREO_AT = dsp.SMP_POOL_DDR + 0x100000                     # (as the runner's stereo step: past the test sounds)
+
+
+def stereo_slot(state) -> None:
+    """the pool's fifth slot: BEAT's frames on the left, the same a quarter of the sample later on the right, its rate"""
+    pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
+    for k, x in enumerate(pcm):
+        m2.poke(state, STEREO_AT + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
+    rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
+    for k, w in enumerate((STEREO_AT, len(pcm), rate, 2)):      # 2: SM.FMT_I16S (not on main)
+        m2.poke(state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
+    m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
+
+
+SMP_COSTS, SMP_ON, SMP_POS, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
 
 
 def keep_smp(state, frame, i7=None):
@@ -117,6 +142,7 @@ def keep_smp(state, frame, i7=None):
     st = getattr(state, "state", state)
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
     SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
+    SMP_POS.append([m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["pos"]) or 0 for t in range(16)])
     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
@@ -159,6 +185,16 @@ def mark_left(rows, tr, ring) -> None:
             x["left"] += [t for t in ring if was[t] and now[t] == was[t] - (was[t] >> 2)]
 
 
+def began(t: int, b: int, within: int = 8):
+    """how many blocks after its strike on block B track T's new note began: the first block whose end has the voice on and
+    its position behind where the block started (a fresh voice: it came on). None: not within so many blocks, or the run ended"""
+    s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x      # noqa: E731
+    for c in range(b, min(b + within, len(SMP_POS) - 1)):
+        if SMP_ON[c + 1][t] and (not SMP_ON[c][t] or s32(SMP_POS[c + 1][t]) < s32(SMP_POS[c][t])):
+            return c - b
+    return None
+
+
 def report(rows, tr, ring, struck, a) -> dict:
     mark_left(rows, tr, ring)
     limit_over = []
@@ -184,8 +220,18 @@ def report(rows, tr, ring, struck, a) -> dict:
                                 "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
     if a.again:                                             # (F40: a sample note left out on its own block is lost)
+        res["notes struck again"] = {}
+        for b in [x["b"] for x in rows if x["b"] > 1 and set(ring) & struck(x["b"]) and x["b"] + 8 < len(SMP_POS)]:
+            res["notes struck again"][b] = {t + 1: ("LOST" if (c := began(t, b)) is None else c) for t in ring if t in struck(b)}
         res["sample notes left out on their strike block"] = {x["b"]: [t + 1 for t in ring if t in x["left"]] for x in rows
                                                               if set(ring) & struck(x["b"])}
+    if a.stereo:
+        hit = {x["b"] for x in rows if set(ring) & struck(x["b"])}
+        res["cost words"] = {}
+        for t in ring:
+            ran = [(x["b"], SMP_COSTS[i + 1][t]) for i, x in enumerate(rows) if i + 1 < len(SMP_COSTS) and t not in x["left"]]
+            res["cost words"][t + 1] = (round(statistics.median(c for b, c in ran if b not in hit)), max((c for b, c in ran if b in hit), default=0),
+                                        max(c for b, c in ran if b not in hit))
     if a.link or a.load:
         res["packets good, bad (by the last block's start)"] = tuple(LINK_SEEN)
     if a.verify or a.load:
@@ -199,7 +245,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -230,12 +276,15 @@ def main() -> None:
         with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
             snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
             init = R.init_on(snap, mach, img, warm=True)
+            if "stereo=" in a.cases:
+                stereo_slot(init.state)
             for text in a.cases.split(";"):
                 c = case(text, a)
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
                 SMP_ON.clear()
+                SMP_POS.clear()
                 VDONE.clear()
                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
                                  LINK=c.change if c.link else None, SLIP=c.slip, LOAD=c.change if c.load else None)
