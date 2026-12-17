@@ -152,7 +152,7 @@ Every flash, every version:
 
 `DN2mod_v1.09_LINK_OS1.11.syx` (on `builds` under `v1.09-LINK/`)
 sha256 `3ffb81bc7f39c84bf4c70573172a2eb897e11903f63cd0a49f8491efefae3e63`
-Gate: CLEARED TO FLASH, GATE_DATE on the laptop runner (run 49770220919, every step). Source: commit `0b7fee09`
+Gate: CLEARED TO FLASH, 2026-12-16 on the laptop runner (run 49770220919, every step). Source: commit `0b7fee09`
 (branch `stab/linkregs`).
 
 v1.07 and v1.08 were never published: v1.07 LIGHTER cleared its gate but carried v1.06 FLOOR's lock-out and was held;
