@@ -2369,7 +2369,7 @@ In order of what a player meets: F40 on the main line; F46, F42 and F43 on the s
 
 October's unit readings had stock's work before our voices at 33.3 % of a frame in one state and 10.6 % in another, "the same instructions, probably memory stalls" (`docs/sharc-load.md`), and I made it my suspect for Q-D-17. It is neither memory nor a state. Four facts, each checked:
 
-1. **A voice keeps the machine of the last note it played.** Stock's ColdFire code, run in the emulator (`ui800M-v014`, stock OS, the audio interrupt at its real rate): after power-on all sixteen voices carried one stock machine; six notes on one track took voices 1 to 6 in turn, and each kept that track's machine after the note had ended. MACHINE SEL on
+1. **A voice keeps the machine of the last note it played.** Stock's ColdFire code, run in the emulator (`ui800M-v014`, stock OS, the audio interrupt at its real rate): after power-on all sixteen voices carried track 1's machine; six notes on one track took voices 1 to 6 in turn, and each kept that track's machine after the note had ended. MACHINE SEL on
    the track changed the track and not the voices that had played it. By reading: the type byte is copied from the sound to the voice at a note (`0x40026bbc`, `0x40026bfe` to `0x4002549c`), and not at all for a MIDI track (`0x400dc19a` is 0 for type 4). So setting a track to MIDI frees nothing.
 2. **The DSP renders every voice of a stock machine on every block**, sounding or not. In the runner, for each such voice: FM TONE 11,087 instructions and 408 DDR reads, WAVETONE 8,740, FM DRUM 8,170, SWARMER 8,890. A voice of ours or a MIDI one: none.
 3. **On a unit that is 12,620 cycles a voice.** A unit's readings of 2026-12-16 (1,214 polls, the sibling firmware, the same stock engine in front of it) put our entry at 20,700 + 12,620 x the voices on a stock machine: 121,700 at 8, 146,800 at 10, 159,400 at 11, 197,400 at 14, with or without notes sounding.
@@ -2377,7 +2377,8 @@ October's unit readings had stock's work before our voices at 33.3 % of a frame 
 
 It also explains what was odd then: the load fell while our note played, went on falling as more notes took more voices, stayed down after it stopped, and came back "not every time" when a stock machine was picked, because only its notes bring the voices back.
 
-**For Q-D-17:** this is not its cause. The state does not outlast a pattern of notes, and it makes less time, not distortion. I withdraw it as a suspect.
+**For Q-D-17:** it fits the report's oddest part, and no more. A project load does not touch the voices' machines (a kit change only clears each voice's pointer to its sound, `0x400261da`, so the next note copies it again), and a power-on sets all sixteen to track 1's, so with one of our machines on track 1 the room is largest after a reboot and shrinks as stock
+tracks play. But what a player would hear is missing hits, not distortion, and stock notes bring it back within a bar. A weak suspect now; the incoming-CC lead in the ledger is the better one.
 
 ### F47. The gate's clock was fitted on a frame without a single stock engine in it, so it puts stock's time after our voices, where a unit has it before them, and nearly doubles it. The room for our voices does not depend on the kit in the runner; on a unit it runs from about 160,000 to 360,000 cycles (the firmware is not affected; every limit, count and "does not fit" from the runner is, mine included). Measured
 
@@ -2391,3 +2392,20 @@ It also explains what was odd then: the load fell while our note played, went on
 | after our voices | 192,800 (October, our own idle code taken off) | **362,900** | 202,900 |
 
 **The fitted clock** (`scripts/audit_unit_clock.py`): 3,600 + instructions + 3.6 x L2 + 3.76 x DDR up to our end, and instructions + 3.6 x L2 + 2.4 x DDR after it. The first three figures are fitted to the line above (two numbers, five points, all within 0.3 %); 2.4 makes October's 29.2 %; 3.6 for L2 is the gate's own, since nothing from a unit tells it yet.
+
+### Trial S does not stand as I gave it: with stock voices before ours it shuts the drums out. Trial S2 (a correction to pass 14). Measured
+
+Trial S works out how many stereo voices there is time for from an entry of 20,000 cycles, a constant of mine, and keeps nothing back for the drums. Behind eleven stock voices our entry is at 159,000, above what trial S then leaves as the drums' limit (158,000), so a TRX-BD that costs 2,400 never runs while a fifth of the frame is free.
+
+**Trial S2** (`docs/qa/data/stereo-trial-S2.patch`, on `stab/stereo-u`, `bf9f7338`; S is in it): the entry as it is that block (`MARK` less `MARK0`), and 80,000 cycles for the drums before a slot is promised. Six instructions more; `perc.asm` 146,084 of 147,456 bytes. On the fitted clock, 44 blocks, the other voices on FM TONE (`docs/qa/data/stereo-unit-clock-2026-12-17.txt`):
+
+| scene | `int/stereo-usb` today | trial S | **trial S2** |
+|---|---|---|---|
+| 4 stereo, 1 TRX-BD | 2 samples of 4 play; the drum all its blocks; highest load 0.89 | 4 play, all in stereo; **the drum 0 blocks of 36**; 0.91 | 4 play, two in stereo; the drum all 36; 0.78 |
+| 4 stereo, 4 TRX-CH | none plays on; drums all; one block at **1.005** | 4, all in stereo; **drums 7, 6, 14 and 12 of 36, no hit heard** | 4, two in stereo; drums all 36 each; 0.87 |
+| 2 stereo and 4 mono, 4 TRX-CH | 3 of 6 play; drums all; 0.89 | all 6, drums all; 0.85 | the same; 0.85 |
+| 4 stereo and 4 mono, 4 TRX-CH | 1 of 8 plays; drums all; one block at **1.067** | 8; **drums 3, 2, 2 and 1 of 36** | 8, three in stereo; drums 22, 14, 31 and 18 of 36; 0.87 |
+
+- **A slot's second pass through stock's chain costs 27,000 cycles on the fitted clock** (28,000 to 39,000 on the gate's), so F42 stands: it is mostly instructions. So does the 34,816 held for it.
+- **Two or three stereo voices at once beside drums** is still the answer; it now follows from the kit, and not from a constant.
+- **Checked on S2:** the scenes above; the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the runner's steps, the memmap footprint, the full runner. S's own `stereo`, `smp` and `lateguard` passes (pass 14) were on the code without these six instructions.

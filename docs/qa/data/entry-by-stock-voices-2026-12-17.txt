@@ -1,0 +1,21 @@
+# What stock costs before our voices, by the voices on a stock machine (audit pass 15, 2026-12-17, v1.09 84f81a63)
+# scripts/audit_entry_clock.py; B: the per-block routine's entry to our code; ours; C: our end to the routine's end. No block struck unless 'note'.
+
+## the runner with G13 (scripts/sharc_dn2_fixups.py and the _g13 snapshot of int/stereo-usb)
+midi                     B   16669 instr      0 L2    112 DDR  ours    7621 instr    472 L2      2 DDR  C  144297 instr     58 L2  24265 DDR
+fm=1                     B   27782 instr      0 L2    464 DDR  ours    7621 instr    472 L2      2 DDR  C  144286 instr     58 L2  24266 DDR
+fm=16                    B  194083 instr      0 L2   6640 DDR  ours    7621 instr    472 L2      2 DDR  C  144286 instr     58 L2  24266 DDR
+fm=2                     B   38895 instr      0 L2    816 DDR  ours    7621 instr    472 L2      2 DDR  C  144284 instr     58 L2  24266 DDR
+fm=4                     B   61089 instr      0 L2   1648 DDR  ours    7621 instr    472 L2      2 DDR  C  144284 instr     58 L2  24266 DDR
+fm=8                     B  105405 instr      0 L2   3312 DDR  ours    7621 instr    472 L2      2 DDR  C  144284 instr     58 L2  24266 DDR
+wave=16                  B  156451 instr   1024 L2    624 DDR  ours    7621 instr    472 L2      2 DDR  C  144279 instr     58 L2  24265 DDR
+drum=16                  B  147383 instr   3072 L2   1648 DDR  ours    7621 instr    472 L2      2 DDR  C  145005 instr     58 L2  24265 DDR
+swarm=16                 B  158941 instr      0 L2    784 DDR  ours    7621 instr    472 L2      2 DDR  C  144279 instr     58 L2  24265 DDR
+fm=16 note               B  194307 instr      0 L2   6640 DDR  ours    7621 instr    472 L2      2 DDR  C  144704 instr     58 L2  24522 DDR
+perc=16                  B   16589 instr      0 L2     96 DDR  ours   58477 instr   5000 L2   2114 DDR  C  144279 instr     58 L2  24265 DDR
+fm=8 perc=8              B  105365 instr      0 L2   3304 DDR  ours   33049 instr   2736 L2   1058 DDR  C  144284 instr     58 L2  24266 DDR
+fm=8 smp=8               B  105365 instr      0 L2   3304 DDR  ours   15689 instr    504 L2   1058 DDR  C  144284 instr     58 L2  24266 DDR
+
+## main's own runner
+midi                     B   16669 instr      0 L2    112 DDR  ours    7621 instr    472 L2      2 DDR  C  143870 instr     58 L2  23438 DDR
+fm=16                    B  194083 instr      0 L2   6640 DDR  ours    7621 instr    472 L2      2 DDR  C  143870 instr     58 L2  23438 DDR

@@ -1,0 +1,43 @@
+# The machine each voice carries, on the ColdFire (stock OS 1.11, ui800M-v014, the audio interrupt at its real rate; audit pass 15)
+# frame types: the frame's sixteen machine words (0x80005e60 + 148); voice track: 0x80005308; voice sound: 0x800052a8 (the track whose sound; 0 also: none)
+# scripts/emu_waverider_menu.py --stock --isr-frame 75000; notes: press:26,wait:1,release:26,wait:1 (track 2)
+
+## one, two, three, six notes on track 2, then one on track 3
+track types [1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 2, 0]
+
+frame types  [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+frame types  [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+frame types  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+frame types  [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+frame types  [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 1, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 1, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+## a note on track 2, then MACHINE SEL on track 2 (FM TONE to FM DRUM), then TRIG 1
+track types [1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 2, 0]
+
+frame types  [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+track types [1, 2, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 2, 0]
+
+frame types  [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+track types [1, 2, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 2, 0]
+
+frame types  [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+voice track  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+voice sound  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
