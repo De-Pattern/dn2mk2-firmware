@@ -203,8 +203,8 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.iconst(11, L.state)
     p.iop(12, 11, "+", 12)
     p.seti(2, 12, "this slot's state")
-    # the trigger bit
-    p.ld(0, PP.TRIG_WORD)
+    # the trigger bit (audit trial V, F40: PERC's word of this block, the frame's triggers and the notes owed)
+    p.ld(0, PP.MNM_SCRATCH + PP.TRIG_EFF_OFF)
     p.lsh(0, 0, -16)
     p.iconst(1, 1)
     p.ld(9, C["t"])
@@ -265,7 +265,17 @@ def voice(p: Prog, L: Layout, t: int | None = None) -> None:
     p.st(C["pass"], 0)
     p.st(C["segnext"], 0)
     p.ld(0, C["trig"])
-    p.ifz(0, "NE", lambda: (v(p, 0, "on"), p.ifz(0, "NE", lambda: (p.iconst(0, 1), p.st(C["kill"], 0)))),
+
+    def again():                             # (audit trial W, F40) only a note struck this block fades the old one out: an owed
+        p.ld(0, PP.MNM_SCRATCH + PP.TRIG_EFF_OFF)      # note's slot was left out, so the old note is silent already
+        p.ld(1, PP.TRIG_WORD)
+        p.iop(0, 0, "-", 1)                  # the notes owed (EFF is the frame's triggers and them)
+        p.iconst(1, 1 << 16)
+        p.ld(9, C["t"])
+        PP._shift_by(p, 1, 9)
+        p.iop(0, 0, "AND", 1)
+        p.ifz(0, "EQ", lambda: (p.iconst(0, 1), p.st(C["kill"], 0)))
+    p.ifz(0, "NE", lambda: (v(p, 0, "on"), p.ifz(0, "NE", again)),
           lambda: werp_clock(p, L))
 
     def a_pass():
@@ -3411,7 +3421,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         vs(p, "on", 0)
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
-             trig=PP.TRIG_WORD, idle_floor=G.SMP_IDLE_FLOOR)   # audit trial E (F33): ringing on, not 30,000   # v0.91: its own floor
+             trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
+             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD)   # audit trial V (F40)
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)

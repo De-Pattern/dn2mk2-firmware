@@ -1931,6 +1931,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     block of theirs is left out (the change is charged at the note). Its negative control is v1.07 STEADY.
     F36 (v1.09, trial T): the loader's real sequence for a 64 KB chunk, from block 10 over 235 blocks (the auditor's scene), beside six and
     eight ringing samples: no sample ended or left out. Its negative control is v1.08 CHANGE.
+    F40 (v1.10, trial W): eight ringing sample tracks struck again at block 24 and 48 beside a TRX-BD, 72 blocks: every
+    new note begins within 8 blocks (owed, not lost). Its negative control is v1.09 LINK.
     A sample is ended when its voice's `on` word is 0 by the end (audit F36); the sample voice-blocks left out are capped too. The negative controls are the
     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
     import tempfile as _tf
@@ -1939,7 +1941,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     a0 = argparse.Namespace(blocks=blocks, quiet=True)
     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
              "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
-             "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10")
+             "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10",
+             "steady count=1 after=TRX-BD samples=8 again=24")
     m4.unpack_call = S.keep_smp
     img = Image(dk, dsp.section7(stock))
     counts, undo = _count_memory()
@@ -1949,7 +1952,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
             snap, mach = snapshot_path(dk, stock, pathlib.Path(tmp))
             init = init_on(snap, mach, img, warm=True)
             for text in cases:
-                c = S.case(text, argparse.Namespace(blocks=235, quiet=True) if "load=1" in text else a0)
+                c = S.case(text, argparse.Namespace(blocks=235, quiet=True) if "load=1" in text
+                                else argparse.Namespace(blocks=72, quiet=True) if "again=" in text else a0)
                 tr, ring, kinds, struck = S.scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 S.SMP_COSTS.clear()
@@ -1976,6 +1980,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
               "F36: the loader's real sequence (133 packets, 6 periods, VERIFY over 64 blocks) beside six, then eight, ringing "
               "samples and four TRX-CH tracks ends none and leaves none out (v1.07 STEADY: ends 2 and 2)":
                   all(not got[c]["ended"] and got[c]["samples left out"] == 0 for c in cases[4:6]),
+              "F40: eight ringing sample tracks struck again beside a TRX-BD: every new note begins within 8 blocks "
+              "(v1.09: tracks 11 and 12 lost at both strikes)":
+                  bool(got[cases[6]].get("notes struck again"))
+                  and all(v and "LOST" not in json.dumps(v) for v in got[cases[6]]["notes struck again"].values()),
               "F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block "
               "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values())}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
