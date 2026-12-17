@@ -1,3 +1,5 @@
+"""Stability audit (pass 15, F49): a note on FM TONE and on WAVETONE on voice 1 of whatever runner this tree has; the peak a block
+after the machine and out of the amp. Run from a worktree beside the bench: pypy scripts/dbg_stock.py"""
 import sys, pathlib, tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import sharc_waverider_m5 as R
