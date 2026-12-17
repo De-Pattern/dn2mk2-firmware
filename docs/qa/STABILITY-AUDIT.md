@@ -2270,7 +2270,8 @@ By the sample tracks' filter type, two slots against none: 37,300, 34,400, 38,70
 
 **I wrote in pass 13 (F41) that with trial U and the reserve by format "four stereo voices ring alone on both windows" and "nothing goes past `LIMIT`". The second is true and not enough: past `LIMIT` is our own end, and the frame ends after stock's chain, which I had left out.** Do not add that reserve without the chain. Trial U by itself stands.
 
-What the stereo line does today, for comparison (`int/stereo-usb`, `docs/qa/data/stereo-scenes-2026-12-17.txt`): two stereo and four mono samples struck together beside four TRX-CH: the four mono ones are left out on their own block and never play, and the two stereo ones are stopped within 6 blocks and then come back in mono.
+What the stereo line does today, for comparison (`int/stereo-usb`, `docs/qa/data/stereo-scenes-2026-12-17.txt`): two stereo and four mono samples struck together beside four TRX-CH. **None of the six plays past its first block.** The two stereo ones cost 81,400 each on the strike block, the four mono ones are left
+out on it and lost (F40), and the two stereo ones are left out on blocks 2 and 3 and stopped.
 
 ### F43. The owner's stereo diagnostic runs in every build of the stereo line, the published v0.84-t8 among them: 9,200 cycles a block in every kit, and 130 words written into the recordings' area every block (costs time; can spoil the end of a take). Measured
 
@@ -2312,3 +2313,19 @@ F40's scene on the corrected runner loses the same notes.
 **Ask:** port G13 and its snapshot (`m2_init_..._g13`, in the bench) to main before the strict kit limits are set from the runner's numbers.
 
 **The sibling firmware:** the same question to its runner.
+
+### F46. On the stereo line a stereo sample that has ended goes on costing more than a mono voice that rings, until the track's next note: 19,300 cycles a block against 600 (costs time: other voices are left out). Also in the published v0.84-t8. Measured
+
+After the first pass `after_first()` asks whether the voice's sample is stereo, not whether it still sounds. A voice whose sample has ended, or that the guard has stopped, so takes a free slot, renders L and R of nothing, finds itself silent and gives the slot back, and does it again on the next block. Host count
+(`scripts/audit_stereo_ended.py`), cycles a block on the gate's clock for a one-shot that has run out:
+
+| | ringing | ended, mono | ended, stereo |
+|---|---|---|---|
+| v0.84-t8 | 48,700 | 600 | **18,800** |
+| `int/stereo-usb` | 42,500 | 600 | **19,300** |
+| trial U, `stab/stereo-u` | 34,900 | 600 | 9,400 |
+| `stab/stereo-u` with the fix | 34,900 | 600 | 1,000 |
+
+The runner's cost words say the same: 20,960 for a stopped stereo voice on `int/stereo-usb`. Eight tracks that have each played one stereo hit cost 150,000 cycles a block while silent, nearly the whole window, so everything else of ours is left out. A tester would call it "stereo samples make the machine run out of voices".
+
+**Fix:** a slot only for a voice that sounds (`docs/qa/data/stereo-f46-ended-voice-no-slot.patch` on `bf9f7338`, applies to `6f88a73c` too). Over 4,800 random voice blocks the sound is the same but for 2, where a voice without a slot used to be given one for the very block it ended in.

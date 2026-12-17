@@ -1,0 +1,16 @@
+diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
+index 0f811346..8f6f2e4b 100644
+--- a/src/dnfw/sampler/program.py
++++ b/src/dnfw/sampler/program.py
+@@ -4307,8 +4307,10 @@ def stereo_voice(p: Prog, L: Layout) -> None:
+ 
+     def after_first():                            # pass 0 ran: what next (3, 4 or 5)
+         def stereo():
++            # audit F46: a slot only for a voice that sounds. One whose stereo sample had ended took a slot, rendered
++            # L and R of nothing and gave the slot back, every block until its next note (19,300 cycles; a mono one 600)
+             p.ld(0, ST.STSL)
+-            p.ifz(0, "LT", lambda: _assign(p, L))
++            p.ifz(0, "LT", lambda: (v(p, 0, "on"), p.ifz(0, "NE", lambda: _assign(p, L))))
+             setp(3)                               # past the cap: the mix it read stands
+ 
+             def have():
