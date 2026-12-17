@@ -75,7 +75,8 @@ def frames(sound, machines, tracks, states, park):
         f = R.base_frame(sound, machines, t0=0, trigger=False)
         for v in range(16):
             k = st["tracks"][v]
-            typ, w = (0, {}) if k is None else EC.words_of(tracks[k]["kind"])
+            kind = None if k is None else tracks[k]["kind"]
+            typ, w = (0, {}) if kind is None else (kind[1], {}) if kind[0] == "fm" else EC.words_of(kind)
             if park and typ < 4 and st["idle"][v] >= park:
                 typ = 4
             f.header(FR.MACHINE, v, typ)

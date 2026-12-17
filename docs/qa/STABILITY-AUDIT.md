@@ -2377,7 +2377,7 @@ October's unit readings had stock's work before our voices at 33.3 % of a frame 
 
 It also explains what was odd then: the load fell while our note played, went on falling as more notes took more voices, stayed down after it stopped, and came back "not every time" when a stock machine was picked, because only its notes bring the voices back.
 
-**For Q-D-17:** it fits the report's oddest part, and no more. A project load does not touch the voices' machines (a kit change only clears each voice's pointer to its sound, `0x400261da`, so the next note copies it again), and a power-on sets all sixteen to track 1's, so with one of our machines on track 1 the room is largest after a reboot and shrinks as stock
+**For Q-D-17:** it fits the report's oddest part, and no more. A project load does not touch the voices' machines (a kit change only clears each voice's pointer to its sound, `0x400261da`, so the next note copies it again), and after a power-on the emulator had all sixteen on track 1's machine, so with one of our machines on track 1 the room is largest after a reboot and shrinks as stock
 tracks play. But what a player would hear is missing hits, not distortion, and stock notes bring it back within a bar. A weak suspect now; the incoming-CC lead in the ledger is the better one.
 
 ### F47. The gate's clock was fitted on a frame without a single stock engine in it, so it puts stock's time after our voices, where a unit has it before them, and nearly doubles it. The room for our voices does not depend on the kit in the runner; on a unit it runs from about 160,000 to 360,000 cycles (the firmware is not affected; every limit, count and "does not fit" from the runner is, mine included). Measured
@@ -2408,14 +2408,14 @@ tracks play. But what a player would hear is missing hits, not distortion, and s
 
 | kit | clock | notes lost | late | voice-blocks left out of notes that had begun |
 |---|---|---|---|---|
-| TRX-BD, TRX-SD, TRX-CH, ONESHOT, two FM TONE, one WAVETONE (23 notes of ours) | the gate's | **6** | 13 | 160 |
+| TRX-BD, TRX-SD, TRX-CH, ONESHOT, three FM TONE (23 notes of ours) | the gate's | **6** | 13 | 160 |
 | | fitted | 0 | 1, by one block | 0 |
 | TRX-CY, EFM-SD, TRX-CH, TRX-OH, VO-6, ONESHOT, two FM TONE (30 notes) | the gate's | **5** | 11 | 214 |
 | | fitted | 0 | 2, by one block | 53 |
 
-A light kit of three drums, one sample and three stock tracks does not lose a quarter of its notes on a unit, and nobody has reported that it does. The fitted clock is the one that agrees with the players.
+(Every stock track of these kits ran FM TONE: the script sent type 0 for any stock machine; fixed since.) A light kit of three drums, one sample and three stock tracks does not lose a quarter of its notes on a unit, and nobody has reported that it does. The fitted clock is the one that agrees with the players.
 
-**A second check from units:** load readings of 42 to 52 % with our voices sounding (v0.32, v0.33; `docs/timing-model.md` 3.2, the bench's legacy reports). On the gate's clock the part after our voices is 49 to 54 % by itself, so no kit could read under 52 %. On the fitted one a project whose voices are all ours reads 35 to 40 % at rest.
+**A second check from units:** load readings of 42 to 52 % with our voices sounding (v0.32, v0.33; `docs/timing-model.md` 3.2, the bench's legacy reports). On the gate's clock the part after our voices is 49 to 54 % by itself, so no kit could read under 52 %. On the fitted one a project whose sixteen voices are all ours reads 37 % at rest (sixteen TRX-BD voices resting: 242,000 cycles a block).
 
 **What I do not know:** the part after our voices on today's build. 192,800 is October's reading. The code there has hardly changed since (168,000 instructions a block in all then and now, in the runner, with the plate off), but the plate, full chains and the recorder add to it on a unit, and nobody has read `TAIL` from one. **One reading settles it:** `tools/dn2diag.py guard` on any unit, or the load on the FUNC line in a new project with nothing playing (I expect 65 %).
 

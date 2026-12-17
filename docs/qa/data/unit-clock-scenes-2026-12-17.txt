@@ -109,7 +109,7 @@ clock unit, free slots on type 0
   track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
   blocks 34, worst past LIMIT (-77293, 2), peak load 0.716, sample voice-blocks left out 0, tail (206964, 198450), guard's TAIL, LIMIT (231970, 351364), blocks over a frame 0, samples ended (on 1 -> 0) []
 
-## every note on the next voice, 112 blocks (the free voices on FM TONE on both), the gate's clock
+## every note on the next voice, 112 blocks (the free voices on FM TONE on both; every stock track ran FM TONE: the script sent type 0 for any stock machine, fixed since), the gate's clock
 == TRX-BD:24 TRX-SD:24:12 TRX-CH:12 ONESHOT:24 fm:24 fm:24:12 wave:12:6 (clock gate, vg-wt)
   TRX-BD    notes  5: blocks late ['LOST', 1, 1, 1, 1]; voice-blocks left out later 20
   TRX-SD    notes  4: blocks late ['LOST', 1, 1, 0]; voice-blocks left out later 18

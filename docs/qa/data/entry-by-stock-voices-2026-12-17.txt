@@ -19,3 +19,6 @@ fm=8 smp=8               B  105365 instr      0 L2   3304 DDR  ours   15689 inst
 ## main's own runner
 midi                     B   16669 instr      0 L2    112 DDR  ours    7621 instr    472 L2      2 DDR  C  143870 instr     58 L2  23438 DDR
 fm=16                    B  194083 instr      0 L2   6640 DDR  ours    7621 instr    472 L2      2 DDR  C  143870 instr     58 L2  23438 DDR
+
+## sixteen PERC voices (TRX-BD) resting, 74 blocks after their notes; and the same struck at block 1
+perc=16                  B   16589 instr      0 L2     96 DDR  ours   19973 instr   1000 L2   1058 DDR  C  141775 instr    410 L2  21201 DDR
