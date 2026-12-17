@@ -116,6 +116,7 @@ def main() -> None:
     ap.add_argument("--voices", type=int, default=16)
     ap.add_argument("--link", action="store_true", help="pass 12: the loader at work from block 4 on (a packet and a VERIFY every block)")
     ap.add_argument("--built-only", action="store_true")
+    ap.add_argument("--first", action="store_true", help="pass 14: every block from the first one on, not from two before the long one")
     a = ap.parse_args()
     if a.link:
         import audit_guard_scenes as S
@@ -140,8 +141,8 @@ def main() -> None:
                     rows = run(init, fb, a.blocks, counts, hit, true_period)
                     print(f"== {'the loader at work; ' if a.link else ''}one block of {hit} frames at block {HIT_AT}; the guard's frame length "
                           + ("held at the true one" if true_period else "as built"))
-                    prev = rows[HIT_AT - 3]["skips"]
-                    for x in rows[HIT_AT - 2:]:
+                    prev = 0 if a.first else rows[HIT_AT - 3]["skips"]
+                    for x in rows if a.first else rows[HIT_AT - 2:]:
                         print(f"  b{x['b']:3d} starts {x['late']:5.2f} frames late, takes {x['took']:.3f}; PERIOD {x['period']:.3f} "
                               f"LIMIT {x['limit']:7d}; left out {x['skips'] - prev:2d}; frames lost {x['lost']}")
                         prev = x["skips"]

@@ -2252,3 +2252,63 @@ whether the frame itself has the trigger (the effective word less the frame's ow
 **Please take W in V's place.** After applying: `gen_perc_asm.py`, `gen_smp_asm.py`, `gen_waverider_sharc.py --assemble`. `smp`'s memmap footprint gains `0x200a72d4` and `0x200a72e0..0x200a7320`, as for V. For the gate: the scene above with no `LOST` in `res["notes struck again"]`, v1.09 as the negative control.
 
 **The sibling firmware:** the same two points, if its samples read the frame's trigger word: owe the note, and do not fade the old one a second time.
+
+### F42. On the stereo line each stereo voice also takes 28,000 to 39,000 cycles after our voices, and the guard does not count them: with trial U and the reserve by format, four stereo voices run over the frame (frames lost). Measured. A correction to pass 13
+
+A stereo voice with a slot runs twice through stock's voice chain (filters, amp, pan, sum), after our own voices have ended. Stock's time after our voices ("the tail"), from block 20 on, on the gate's clock:
+
+| stereo slots in use | 0 | 1 | 2 | 4 |
+|---|---|---|---|---|
+| cycles a block | 356,600 | 390,950 | 427,000 | 491,700 |
+
+By the sample tracks' filter type, two slots against none: 37,300, 34,400, 38,700, 32,300, 34,400 and 27,800 a slot (the runner's types 0 to 5); 35,000 with no filter. The doc of 2026-11-14 had expected 55,000 to 60,000 instructions for it, so the cost was known; the guard was never told.
+
+- **The guard cannot see it coming.** `LIMIT` is the frame less the tail it last measured, less an eighth (83,333). Four slots taken on one block add 140,000.
+- **Nor learn it after.** A tail over 0.6875 of a frame (458,333) is not taken (`tail_limit`), and four slots make 490,000 to 520,000.
+- **Today it seldom shows**, because the voices are so dear that the guard loses or ends them first: on `int/stereo-usb` one block of one scene reached 1.002 frames. Cheaper voices make it show. With trial U, the reserve by format and the fast reader together (trial Z), four ringing stereo
+  voices and one TRX-BD ran 14 of the first 16 blocks at 1.00 to 1.02 frames; with four TRX-CH up to 1.05.
+
+**I wrote in pass 13 (F41) that with trial U and the reserve by format "four stereo voices ring alone on both windows" and "nothing goes past `LIMIT`". The second is true and not enough: past `LIMIT` is our own end, and the frame ends after stock's chain, which I had left out.** Do not add that reserve without the chain. Trial U by itself stands.
+
+What the stereo line does today, for comparison (`int/stereo-usb`, `docs/qa/data/stereo-scenes-2026-12-17.txt`): two stereo and four mono samples struck together beside four TRX-CH: the four mono ones are left out on their own block and never play, and the two stereo ones are stopped within 6 blocks and then come back in mono.
+
+### F43. The owner's stereo diagnostic runs in every build of the stereo line, the published v0.84-t8 among them: 9,200 cycles a block in every kit, and 130 words written into the recordings' area every block (costs time; can spoil the end of a take). Measured
+
+`stereo.py`'s `_diag` and `_diag_peaks` were written for one build on the owner's unit ("never released"). v0.84-t7 turned off the ColdFire half, the page shown while FUNC is held (`DG_ENABLE 0`), and not the DSP half: it runs in `wr_st_spre` and `wr_st_spost` before either asks whether any stereo voice plays.
+It squares every sample of the sixteen voices' stereo buffers and four R blocks, and writes into the last 4 KB of the recordings' area (pool byte `0x7eff000`), which recordings may use: a take that fills the area to its end (338 s of them) gets noise in its last 43 ms.
+
+**Fix:** a switch, `DIAG = 0` (`docs/qa/data/stereo-f43-no-diagnostic.patch` on `6f88a73c`). Stock's tail falls by 9,200 cycles, `stereo.asm` by 656 bytes, and the gate's `lateguard` part passes (next finding). `diag.c` can go with it.
+
+### F44. A frame that runs late is never measured, so a guard that has measured nothing yet stays at 0.6 of a frame and every block is late (frames lost). Why `lateguard` fails on the stereo line. Measured; on a unit I see no ordinary way into it
+
+The build session asked why that step reads `LIMIT` 401,040 there and loses three frames. 401,040 is 0.6 of a frame, the value before a frame has been measured. Since v1.05 (F30) a frame over 733,000 cycles, 1.10 frames, is not measured and the last `LIMIT` stands. In this scene sixteen TRX-CY start on block 0:
+
+| | block 0 takes | taken as a measurement | then |
+|---|---|---|---|
+| main v1.09, its own runner | 1.077 frames | yes | `LIMIT` 197,000, 0 frames lost |
+| main v1.09, the corrected runner (F45) | 1.089 | yes | 190,000, 0 lost |
+| the stereo line | **1.106** | **no** | 401,040 for good, every block 1.12 to 1.20 frames, 3 lost of 18 |
+| the stereo line without the diagnostic (F43) | 1.092 | yes | 188,000, 0 lost |
+| the stereo line as it is, with trial L | 1.106 | no | 200,000 at once, 0 lost |
+
+On a unit the blocks after power-on are silent and one of them is measured. But the rule has no way down by itself, and main passes by one part in a hundred.
+
+**Fix, trial L:** a frame over `PERIOD_MAX` holds `LIMIT` to 200,000, about what a measured frame gives at most (`docs/qa/data/guard-trial-L-late-limit.patch`, six instructions, no new word; it applies to `84f81a63` and to `6f88a73c`).
+
+**The sibling firmware:** yes, if it took F30's band.
+
+### F45. Main's gate counts stock's time 20,000 cycles short, 3 % of a frame: its runner lacks a correction the stereo line's has (the gate's margins are too kind; the firmware is not affected). Measured
+
+The stereo line's runner has "G13" (2026-12-01): one addressing form steps by a word and not by two. Without it stock's own start-up code fills only half of its table of the sixteen voices' blocks, so stock's chain works on half of them. Main's `sharc_dn2_fixups.py` does not have it. The same build and scene (v1.09, one TRX-BD and two samples):
+
+| | main's runner | with G13 |
+|---|---|---|
+| stock's time after our voices | 326,460 | **346,450** |
+| `LIMIT` | 200,000 | 195,000 |
+
+So the stereo line's 30,500 cycles more than main, with no stereo sample in the kit, are 20,000 of runner, 9,200 of diagnostic (F43) and 1,300 of hooks. It also brings the runner nearer the 182,000 I worked out for a unit's `LIMIT` in pass 11. Every "blocks over a frame" figure from main's runner, mine included, is up to 0.03 of a frame low.
+F40's scene on the corrected runner loses the same notes.
+
+**Ask:** port G13 and its snapshot (`m2_init_..._g13`, in the bench) to main before the strict kit limits are set from the runner's numbers.
+
+**The sibling firmware:** the same question to its runner.

@@ -29,6 +29,9 @@ stereo=N (pass 14, F41; a tree of the stereo line): the first N sample tracks pl
 another right side) from a pool slot of its own; lock=1: at every second AGAIN they bring the mono one, so half the strikes are
 a lock from a ringing mono sample to a stereo one. The summary then has each sample track's cost word: ringing (the median), the
 most on a strike block, the most on any other
+filter=K (pass 14, F42): the sample tracks' filter type, K as the runner's FILTER_TO_DSP counts them
+"tail" in the summary: stock's time after our voices, cycles: the median of blocks 2 to 16, and from block 20 on (a stereo
+voice's right side goes through stock's chain there)
 (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
 """
 from __future__ import annotations
@@ -101,7 +104,7 @@ def scene(a):
     return tr, ring, kinds, struck
 
 
-def frames(sound, machines, kinds, struck, same_note=False):
+def frames(sound, machines, kinds, struck, same_note=False, filt=()):
     def fb(b):
         ks, hit = kinds(b), struck(b)
         t0, w0 = words(*ks[0])
@@ -114,6 +117,8 @@ def frames(sound, machines, kinds, struck, same_note=False):
                 f.param(t, slot, x)
         for i, t in enumerate(sorted(ks)):
             f.header(FR.NOTE, t, EC.NOTES[0 if same_note else i % 4])
+            if t in filt:
+                f.header(FR.FILTER, t, FR.FILTER_TO_DSP[filt[t]])
             if t and t in hit:
                 f.trigger(t)
         return f.to_bytes()
@@ -134,6 +139,11 @@ def stereo_slot(state) -> None:
     m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
 
 
+try:
+    from dnfw.sampler.stereo import ANY as ST_ANY            # noqa: E402  (the stereo line only)
+except ImportError:
+    ST_ANY = None
+SLOTS_USED = []                                                # the stereo slots in use at each block's start
 SMP_COSTS, SMP_ON, SMP_POS, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
 
 
@@ -143,6 +153,7 @@ def keep_smp(state, frame, i7=None):
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
     SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
     SMP_POS.append([m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["pos"]) or 0 for t in range(16)])
+    SLOTS_USED.append((m2.word(st, ST_ANY) or 0) if ST_ANY else 0)
     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
@@ -198,7 +209,9 @@ def began(t: int, b: int, within: int = 8):
 def report(rows, tr, ring, struck, a) -> dict:
     mark_left(rows, tr, ring)
     limit_over = []
-    for x in rows:
+    for i, x in enumerate(rows):
+        x["sample costs"] = [SMP_COSTS[i + 1][t] for t in ring] if i + 1 < len(SMP_COSTS) else None
+        x["slots"] = SLOTS_USED[i + 1] if i + 1 < len(SLOTS_USED) else None
         out = [t + 1 for t in tr if t in x["left"]]
         sout = [t + 1 for t in ring if t in x["left"]]
         over = x["ours_end"] - x["limit"]
@@ -206,7 +219,8 @@ def report(rows, tr, ring, struck, a) -> dict:
         if not a.quiet:
             print(f"  b{x['b']:3d}{'*' if struck(x['b']) & set(tr) else ' '} load {x['load']:.3f} entry {x['entry']:6d} limit "
                   f"{x['limit']:6d} for ours {x['limit_perc']:6d} our end {x['ours_end']:6d} ({over:+7d}) left out "
-                  f"{out or '-'} samples out {sout or '-'} cost {x['cost']} peak {x['peaks']}")
+                  f"{out or '-'} samples out {sout or '-'} cost {x['cost']} peak {x['peaks']}"
+                  + (f" samples {x['sample costs']} slots {x['slots']}" if a.stereo else ""))
     n = len(rows)
     res = {"blocks": n, "worst past LIMIT": max(limit_over), "peak load": max(x["load"] for x in rows), "tracks": {}}
     start = a.change if a.scene.startswith("change") else 8
@@ -237,6 +251,15 @@ def report(rows, tr, ring, struck, a) -> dict:
     if a.verify or a.load:
         asked = a.change + (139 if a.load else 0)
         res["VERIFY's answer, blocks after it was asked"] = next((b - asked for b in range(asked + 1, len(VDONE)) if VDONE[b] != VDONE[asked]), None)
+    tail = [round(x["load"] * P - x["ours_end"]) for x in rows]
+    res["tail"] = tuple(round(statistics.median(w)) for w in (tail[2:17], tail[20:]) if w)
+    if ST_ANY:                                              # (in use at the block's end; a strike's block and the 16 after it apart)
+        by = {}
+        for i, x in enumerate(rows[:len(SLOTS_USED) - 1]):
+            if i >= 20:
+                by.setdefault(SLOTS_USED[i + 1], []).append(tail[i])
+        res["tail by stereo slots in use, from block 20"] = {n: (round(statistics.median(w)), max(w), len(w)) for n, w in sorted(by.items())}
+    res["guard's TAIL, LIMIT"] = (rows[-1]["tail"], rows[-1]["limit"])
     res["blocks over a frame"] = sum(1 for x in rows if x["load"] >= 1.0)
     if ring and len(SMP_ON) > a.change:                     # (the state each block starts from: the last block's is not in it)
         res["samples ended (on 1 -> 0)"] = [t + 1 for t in ring if SMP_ON[a.change][t] and not SMP_ON[-1][t]]
@@ -245,7 +268,7 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -285,11 +308,12 @@ def main() -> None:
                 SMP_COSTS.clear()
                 SMP_ON.clear()
                 SMP_POS.clear()
+                SLOTS_USED.clear()
                 VDONE.clear()
                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
                                  LINK=c.change if c.link else None, SLIP=c.slip, LOAD=c.change if c.load else None)
                 LINK_SEEN[:] = [0, 0]
-                rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
+                rows = A.run(init, frames(sound, machines, kinds, struck, c.scene == "loops", {t: c.filter for t in ring} if c.filter >= 0 else ()), c.blocks, counts, c.extra)
                 print(f"== {c.text} ({HERE.parent.name})")
                 res = report(rows, tr, ring, struck, c)
                 for k, v in res["tracks"].items():

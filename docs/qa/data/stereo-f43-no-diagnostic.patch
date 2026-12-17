@@ -1,0 +1,42 @@
+diff --git a/src/dnfw/sampler/stereo.py b/src/dnfw/sampler/stereo.py
+index 2c24bebc..b7685aff 100644
+--- a/src/dnfw/sampler/stereo.py
++++ b/src/dnfw/sampler/stereo.py
+@@ -202,6 +202,7 @@ assert CPRE + 8 <= RST and STATE_BYTES <= CRST_OFF and CLP_OFF + 8 <= SLOT_STRID
+ # last 4 KB), where the ColdFire fetches it with SEND (csrc/sampler/diag.c) and shows it while FUNC
+ # is held. Read-only towards everything else: it changes no block, table or track.
+ POOL_DDR = 0x84000000           # dnfw.waverider.dsp.SMP_POOL_DDR
++DIAG = 0                         # 1: the owner's diagnostic build (audit F43: it ran in every build of the stereo line)
+ DIAG_WORDS = 230                 # w0..101, then each peak's integer 128 words on (w186..229)
+ DIAG_DECAY = 0x3F7FDF3B          # 0.9995 a block: a peak held about a second
+ 
+@@ -904,12 +905,13 @@ def _pre_hook(a: _Asm) -> None:
+     voice's entry, whatever the slots hold now). The blocks are already L and R (the pan
+     hook; v0.54-t1 made them here, after the pan stage had read them)."""
+     a.label("wr_st_spre")
+-    DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
+-    for k_, r_ in enumerate(DG_REGS):                # stereo-diag: the held peaks, then stock's own path
+-        a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
+-    _diag_peaks(a)
+-    for k_, r_ in enumerate(DG_REGS):
+-        a.e(f"{r_} = DM({SAVE_SUM + 4 * k_:#x});")
++    if DIAG:
++        DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
++        for k_, r_ in enumerate(DG_REGS):            # stereo-diag: the held peaks, then stock's own path
++            a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
++        _diag_peaks(a)
++        for k_, r_ in enumerate(DG_REGS):
++            a.e(f"{r_} = DM({SAVE_SUM + 4 * k_:#x});")
+     a.e(f"DM({SAVE_SUM:#x}) = R0;")
+     a.e(f"R0 = DM({PANRED:#x});")
+     a.e("R0 = PASS R0;")
+@@ -1034,7 +1036,8 @@ def _sum_hooks(a: _Asm) -> None:
+     halves are never touched; with R == L every word added is exactly zero."""
+     a.label("wr_st_spost")
+     a.save(SAVE_SUM)
+-    _diag(a)                                    # the stereo diagnostic (branch stereo-diag)
++    if DIAG:
++        _diag(a)                                # the stereo diagnostic (branch stereo-diag)
+     a.e(f"R0 = DM({ANY:#x});")
+     a.e("R0 = PASS R0;")
+     a.jump("EQ", "wr_st_spost_out")
