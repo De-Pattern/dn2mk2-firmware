@@ -383,7 +383,7 @@ LINK_WORDS = ("u", "v", "w", "sum", "bad", "good", "lseq", "nbad", "sbusy", "spo
 # ColdFire keeps the latest of each window (link.c smp_gwin) for SysEx 37 GUARDW, read only.
 GUARD_WIN_WORDS = 16
 GUARD_WINS = 5
-VERIFY_CHUNK = 1024                          # words a block VERIFY adds up
+VERIFY_CHUNK = 256                           # audit trial G (F34): 1024 until now
 
 # v0.33: SLCE at NOTE picks slice (note - SLICE_NOTE_BASE) mod the slices: from C1 (MIDI 24),
 # as the DT2's manual ("slices play from C1 and upwards, wrapping around after the last

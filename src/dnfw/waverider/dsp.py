@@ -82,6 +82,7 @@ L2_NOCACHE = 0x200FA000                      # the startup's non-cacheable L2 wi
 PERC_SCRATCH_DM = 0x2DDE80                   # 55 words (dnfw.perc.machines.SC_WORDS)
 PERC_STATE_DM, PERC_STATE_STRIDE = 0x2DE180, 128             # 16 voices x 32 words
 PERC_TABLES_DDR = 0x81216000                 # dnfw.perc.machines.tables_bytes
+WORST_DDR = 0x81218000                       # v1.06 (audit F27, F29): dnfw.perc.costs, each machine's worst block
 # the Machinedrum machines (v0.17, docs/md.md): their tables (the sine, which the DSP fills
 # itself, then the host's and DSP2's tables, read from the owner's MD firmware at build
 # time), and 16 slots x 1 KB of words
@@ -106,12 +107,8 @@ MAIN_TAP_BYTES = 0x200
 MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 # the sample machines (v0.13, docs/sampler.md): code in L2 after PERC's span, voices and
 # scratch in L1 (Waverider's former loop room), the sample pool in DDR from 64 MB in
-# stereo: the sample program is 27 KB with the L and R render (24 KB held it until v0.73), so it
-# moves below PERC, to 0x200b0000 (32 KB): L2 between the room proven on units (to 0x200b0000)
-# and PERC (from 0x200c0000, on units since v0.11), 64 KB clear of the stock image as _check_l2
-# asks. 0x200e4000..0x200ea000, where it was, is free. ON THE UNIT: the first build with code there.
-SMP_L2_LOAD = 0x200B0000                     # (PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v0.73)
-SMP_L2_SPAN = 0x8000                         # stereo: 32 KB (24 KB v0.28..v0.73)
+SMP_L2_LOAD = 0x200B0000                     # v1.08: the stereo line's place (its test builds on units since v0.76-t5); PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v1.07
+SMP_L2_SPAN = 0x8000                         # v1.08: 32 KB, as the stereo line (the fast PCM reader; 24 KB v0.28..v1.07)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
 PVMIX_ROOM = 0x800                           # its place: the last 2 KB of the sample machines' L2 span (t9: stereo + the stepped preview; 1.5 KB v0.85, 1 KB before)
 PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB
@@ -370,6 +367,11 @@ def _perc_tables() -> bytes:
     return perc_machines.tables_bytes()[0]
 
 
+def _worst() -> bytes:
+    from ..perc import costs
+    return costs.table_bytes()
+
+
 def ddr_spans() -> list[tuple[str, int, bytes]]:
     """(what, load address, payload) of each DDR span (load address = address): the
     machines' and filters' state (zeros, so fill blocks) and tables."""
@@ -382,6 +384,7 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
         # is loaded by a span.
         ("PERC's amp-modulation sine (SHFT's table, kept for AMD)", SHFT_TABLES_DDR, _perc_sine()),
         ("PERC tables", PERC_TABLES_DDR, _perc_tables()),
+        ("each PERC and Monomachine machine's worst block, cycles (v1.06; dnfw.perc.costs)", WORST_DDR, _worst()),
         ("Machinedrum sine and tables (zeros: the DSP decodes them; v0.24)", MD_TABLES_DDR,
          bytes(_md_core().TABLE_LAYOUT[_md_core().SHIPPED][0])),
         # v0.26: what ships (the host's pitch table and zpack) comes over the fast link from

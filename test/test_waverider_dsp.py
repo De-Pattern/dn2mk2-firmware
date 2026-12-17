@@ -180,13 +180,18 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     # v0.45: PING's tables went with PING
     assert [a for _, a, _ in ddr] == [dsp.SHFT_TABLES_DDR,                      # v0.31: AMD's sine
                                       dsp.PERC_TABLES_DDR,
+                                      dsp.WORST_DDR,                            # v1.06: the machines' worst blocks
                                       dsp.MD_TABLES_DDR,
                                       dsp.MD_DELAY_DDR,                         # v0.32: P-I's lines, zeroed
                                       dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8,   # v0.17: the MD's
                                       dsp.PLATE_DDR]                            # v0.91: the plate's state header
     assert not any(ddr[-1][2]) and not any(ddr[-2][2])   # the plate's header; the pool's rest
-    assert not any(ddr[2][2]) and not any(ddr[3][2])      # the MD's tables (the DSP fills them), P-I's lines
-    assert dsp.MD_TABLES_DDR + len(ddr[2][2]) <= dsp.MD_DELAY_DDR
+    assert not any(ddr[3][2]) and not any(ddr[4][2])      # the MD's tables (the DSP fills them), P-I's lines
+    assert dsp.MD_TABLES_DDR + len(ddr[3][2]) <= dsp.MD_DELAY_DDR
+    # v1.06 (audit F27, F29): the worst-block table, after PERC's tables and before the MD's
+    from dnfw.perc import costs as PC
+    assert ddr[2][2] == PC.table_bytes() and dsp.PERC_TABLES_DDR + len(ddr[1][2]) <= dsp.WORST_DDR
+    assert dsp.WORST_DDR + 4 * PC.WORDS <= dsp.MD_TABLES_DDR
     # v0.32: the voices' working state in L2 (zeros), inside the room proven on units
     from dnfw.perc import live as PL
     L = PL.layout()
@@ -235,7 +240,9 @@ def test_perc_code_is_in_l2_above_the_stock_image_and_below_the_uncached_window(
     for _w, at, payload in data:
         assert dsp.L2_IMAGE_END + 0x10000 <= at and at + len(payload) <= dsp.PERC_L2_LOAD
         assert bootstream.read_span(built, at, len(payload)) == payload
-    assert dsp.SMP_L2_LOAD == 0x200B0000 and dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN <= dsp.PERC_L2_LOAD   # stereo: below PERC
+    assert dsp.SMP_L2_LOAD == 0x200B0000 and dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN <= dsp.PERC_L2_LOAD   # v1.08: the stereo line's place
+    for _w, at, payload in data:                 # v1.08: no data span inside the sample machines' code
+        assert at + len(payload) <= dsp.SMP_L2_LOAD or at >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN
     for (what, at, payload), name in zip(spans, ("perc", "smp")):
         code = dsp.objects()[name]
         if name == "smp":                        # v0.25: wr_pvmix in the span's last 1 KB
@@ -253,7 +260,7 @@ def test_perc_code_is_in_l2_above_the_stock_image_and_below_the_uncached_window(
         if b.count and 0x20000000 <= b.target < 0x20100000:
             assert b.target + b.count <= dsp.L2_IMAGE_END
     assert dsp.PERC_SW == 0xBE0000 and dsp.l2_sw_to_load(dsp.PERC_SW) == dsp.PERC_L2_LOAD
-    assert dsp.SMP_SW == 0xBD8000 and dsp.l2_sw_to_load(dsp.SMP_SW) == dsp.SMP_L2_LOAD   # v0.59 (0xbf1800 before)
+    assert dsp.SMP_SW == 0xBD8000 and dsp.l2_sw_to_load(dsp.SMP_SW) == dsp.SMP_L2_LOAD   # v1.08 (0xbf2000 v0.59..v1.07, 0xbf1800 before)
 
 
 def test_the_region_is_written_end_to_end_and_code_is_nop_padded():
