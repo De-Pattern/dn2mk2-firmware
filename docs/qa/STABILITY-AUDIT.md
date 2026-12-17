@@ -2360,3 +2360,34 @@ The sampler's code gets smaller: `smp.asm` 28,914 bytes of 30,720 (trial U 30,17
 **Waiting for a decision: F40** (take trial W in V's place), **F41 and F42** (trial S, or U with F43's and F46's fixes until it is taken), **F43**, **F44**, **F45**, **F46**. F39 is on `stab/stereo-u`. F38 deferred to January. F32 to F37 closed with v1.09. F4 waits for unit readings.
 
 In order of what a player meets: F40 on the main line; F46, F42 and F43 on the stereo line before its test build. F45 before any number from main's runner is used as a limit.
+
+## Pass 15, 2026-12-17, 16:47 (F4 explained; the gate's clock is fitted to the wrong frame: F47 on)
+
+**New since pass 14:** nothing. No commit on `main`, `stab/*` or `int/stereo-usb` after `bf9f7338` (2026-12-16 22:49), no reply to pass 14's two handoffs, no question. So this pass is the auditor's own work. F40 and F42 to F46 still wait for a decision (six; the limit is eight).
+
+### F4 explained: the "two states" are how many of the sixteen voices last played a stock machine. Each one costs 12,600 cycles on every block, sounding or not. Closed
+
+October's unit readings had stock's work before our voices at 33.3 % of a frame in one state and 10.6 % in another, "the same instructions, probably memory stalls" (`docs/sharc-load.md`), and I made it my suspect for Q-D-17. It is neither memory nor a state. Four facts, each checked:
+
+1. **A voice keeps the machine of the last note it played.** Stock's ColdFire code, run in the emulator (`ui800M-v014`, stock OS, the audio interrupt at its real rate): after power-on all sixteen voices carried one stock machine; six notes on one track took voices 1 to 6 in turn, and each kept that track's machine after the note had ended. MACHINE SEL on
+   the track changed the track and not the voices that had played it. By reading: the type byte is copied from the sound to the voice at a note (`0x40026bbc`, `0x40026bfe` to `0x4002549c`), and not at all for a MIDI track (`0x400dc19a` is 0 for type 4). So setting a track to MIDI frees nothing.
+2. **The DSP renders every voice of a stock machine on every block**, sounding or not. In the runner, for each such voice: FM TONE 11,087 instructions and 408 DDR reads, WAVETONE 8,740, FM DRUM 8,170, SWARMER 8,890. A voice of ours or a MIDI one: none.
+3. **On a unit that is 12,620 cycles a voice.** A unit's readings of 2026-12-16 (1,214 polls, the sibling firmware, the same stock engine in front of it) put our entry at 20,700 + 12,620 x the voices on a stock machine: 121,700 at 8, 146,800 at 10, 159,400 at 11, 197,400 at 14, with or without notes sounding.
+4. **October's two states are that line's two ends:** sixteen voices make 222,600, 33.4 % of a frame (33.3 % read); 10.6 % is four voices, the other twelve having gone to the one track of ours that was playing.
+
+It also explains what was odd then: the load fell while our note played, went on falling as more notes took more voices, stayed down after it stopped, and came back "not every time" when a stock machine was picked, because only its notes bring the voices back.
+
+**For Q-D-17:** this is not its cause. The state does not outlast a pattern of notes, and it makes less time, not distortion. I withdraw it as a suspect.
+
+### F47. The gate's clock was fitted on a frame without a single stock engine in it, so it puts stock's time after our voices, where a unit has it before them, and nearly doubles it. The room for our voices does not depend on the kit in the runner; on a unit it runs from about 160,000 to 360,000 cycles (the firmware is not affected; every limit, count and "does not fit" from the runner is, mine included). Measured
+
+**How it happened.** `docs/timing-model.md` 3.2 solves instructions + S x (4 L2 + 10 DDR) = 416,000, the unit's silent frame, for S, and gets 0.898. The runner's silent frame is `base_frame(trigger=False)`: track 1 on type 5 and tracks 2 to 16 on MIDI (`init_frame`: "no render"), so **no stock engine runs**. The unit's frame had sixteen. Their
+200,000 cycles were put down to memory, almost all of which is read after our voices.
+
+| cycles a block | a unit | the gate's clock, its own scenes (free voices on MIDI) | a clock fitted to the parts |
+|---|---|---|---|
+| before our entry, 16 voices on FM TONE | 222,000 | 17,700 | 222,600 |
+| 14, 11, 10 and 8 of them | 197,400, 159,400, 146,800, 121,700 | 17,700 | 197,400, 159,500, 146,900, 121,700 |
+| after our voices | 192,800 (October, our own idle code taken off) | **362,900** | 202,900 |
+
+**The fitted clock** (`scripts/audit_unit_clock.py`): 3,600 + instructions + 3.6 x L2 + 3.76 x DDR up to our end, and instructions + 3.6 x L2 + 2.4 x DDR after it. The first three figures are fitted to the line above (two numbers, five points, all within 0.3 %); 2.4 makes October's 29.2 %; 3.6 for L2 is the gate's own, since nothing from a unit tells it yet.
