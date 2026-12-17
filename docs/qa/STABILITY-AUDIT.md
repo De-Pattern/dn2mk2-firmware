@@ -2393,11 +2393,69 @@ tracks play. But what a player would hear is missing hits, not distortion, and s
 
 **The fitted clock** (`scripts/audit_unit_clock.py`): 3,600 + instructions + 3.6 x L2 + 3.76 x DDR up to our end, and instructions + 3.6 x L2 + 2.4 x DDR after it. The first three figures are fitted to the line above (two numbers, five points, all within 0.3 %); 2.4 makes October's 29.2 %; 3.6 for L2 is the gate's own, since nothing from a unit tells it yet.
 
+**What it makes of a kit.** v1.09, the same scenes as passes 11 and 14, on both clocks. Each track is struck every 8 blocks and has a voice of its own; the other voices are MIDI on the gate's clock, as in the gate, and FM TONE on the fitted one, as on a unit (`docs/qa/data/unit-clock-scenes-2026-12-17.txt`):
+
+| scene, 34 blocks | the gate's clock | the fitted clock |
+|---|---|---|
+| 4 TRX-CH beside 6 ringing samples | 6 of 12 drum notes heard; blocks run 14, 8, 21, 17 of 26 | 12 of 12; all |
+| 4 TRX-CY beside 6 | 9 of 12; 17, 21, 11, 13 | 12 of 12; 26, 26, 25, 23 |
+| 4 VO-6 beside 6 | 4 of 12; 11, 5, 11, 14 | 12 of 12; all |
+| 4 TRX-CH beside 12 | **0 of 12**; 3, 1, 2, 1 | 12 of 12; all |
+| 8 TRX-CH | 21 of 24; three tracks with gaps | 24 of 24; all |
+| 15 TRX-CH | 19 of 45; seven tracks never heard | 42 of 45; eleven tracks all, four with gaps |
+
+**And of a kit played as a unit plays it**, every note on the next voice (`scripts/audit_rotate.py`, new; no gate step has such a scene). Two kits, one note in 12 to 48 blocks on each track, 112 blocks:
+
+| kit | clock | notes lost | late | voice-blocks left out of notes that had begun |
+|---|---|---|---|---|
+| TRX-BD, TRX-SD, TRX-CH, ONESHOT, two FM TONE, one WAVETONE (23 notes of ours) | the gate's | **6** | 13 | 160 |
+| | fitted | 0 | 1, by one block | 0 |
+| TRX-CY, EFM-SD, TRX-CH, TRX-OH, VO-6, ONESHOT, two FM TONE (30 notes) | the gate's | **5** | 11 | 214 |
+| | fitted | 0 | 2, by one block | 53 |
+
+A light kit of three drums, one sample and three stock tracks does not lose a quarter of its notes on a unit, and nobody has reported that it does. The fitted clock is the one that agrees with the players.
+
+**A second check from units:** load readings of 42 to 52 % with our voices sounding (v0.32, v0.33; `docs/timing-model.md` 3.2, the bench's legacy reports). On the gate's clock the part after our voices is 49 to 54 % by itself, so no kit could read under 52 %. On the fitted one a project whose voices are all ours reads 35 to 40 % at rest.
+
+**What I do not know:** the part after our voices on today's build. 192,800 is October's reading. The code there has hardly changed since (168,000 instructions a block in all then and now, in the runner, with the plate off), but the plate, full chains and the recorder add to it on a unit, and nobody has read `TAIL` from one. **One reading settles it:** `tools/dn2diag.py guard` on any unit, or the load on the FUNC line in a new project with nothing playing (I expect 65 %).
+
+**What to change:**
+
+1. **Do not set the strict kit limits from the gate's clock.** The rule a unit follows, by these figures: a voice of ours takes the place of a stock one, so it costs what it costs **less 12,620**, and all of ours together may take 22.5 % of a frame, 150,000 cycles, more than the stock voices they replace (87.5 % less the load of a new project at rest). Sixteen TRX-CH fit that rule
+   nearly (21,600 - 12,620 = 9,000 each); the gate's clock stops at eight.
+2. **The gate:** the scenes' free voices on type 0, and the fitted clock beside the old one. Keep the old one for the steps that ask whether a frame is ever lost: it is the harsher there.
+3. `docs/timing-model.md` 3.2: the silent frame with sixteen stock voices, and the two marks as two equations.
+
+### F48. A stock voice that has finished goes on taking 12,620 cycles a block from ours until a note of ours takes its place (changes how notes play: a busy stock pattern leaves our tracks less room for as long as nothing of ours plays on its voices). Stock's own behaviour; measured
+
+This is fact 2 above seen from a player's side. Ten voices that a stock chord track has used cost 126,000 cycles a block, sounding or not. Our own voices rest when they have gone silent (v0.29); stock's never do.
+
+**A proposal, for the build session to weigh (not a fix, and not for December unless it is wanted): park a stock voice that has gone silent.** Send the DSP type 4 for it, which no engine renders, until its next note.
+
+- **Where:** `entry_mark.asm` already runs just before stock reads the frame. It can write 4 into the frame's machine word of each parked voice, unless that voice's note bit is set in the same frame, so a note is never a block late. Which voices are silent is the test `mnm_ages` already makes for ours (`listen`: the block as the chain left it, under 2^-16 for so many blocks), plus the note's gate
+  off, so that a held note under a closed filter is not parked (F7's lesson).
+- **What it gives:** 12,620 cycles for each voice parked. The kit figures follow.
+- **What it does to the sound:** nothing I could measure. FM TONE and WAVETONE on their default sounds, a note, silence, twelve blocks on type 4, another note (`scripts/audit_park.py`, main's runner): the second note is the same as without the park to 1e-26 (FM TONE) and to the four places I printed (WAVETONE). The same holds when another stock machine had the voice in between, which is what stock itself does all the time. Not tried: sounds whose phases run free, FM DRUM and SWARMER (silent in the runner at their defaults)
+
+### F49. The stereo line's runner does not play stock's engines, so its "types 0 to 4 as stock" checks compare nothing with nothing (the gate; that line only). Measured. A correction to F45
+
+With that line's corrections (G13) and its snapshot, a note on FM TONE comes out of the amp as NaN from its second block on, and WAVETONE at 0.0001 against 0.16 on main's runner, FM DRUM and SWARMER at 0. Two NaNs are bit for bit the same, so the identity check passes. The bench knew a part of this (`notes/2026-12-09-v093-fuzz-mirror.md`: the
+snapshot builder's own check fails there, "to look at"); `docs/stereo-assessment.md` has the other half: with G12 kept narrow only voices 1, 5, 9 and 13 are set up.
+
+**So please do not bring G13 to main as it stands, as I asked in F45.** And F45's 20,000 cycles were mostly the gate's weight for a DDR access: the corrected runner reads 830 more a block, which is 2,000 cycles on the fitted clock, 0.3 % of a frame.
+
+### Corrections to earlier passes, from F47
+
+- **Pass 11's and 14's "a unit's `LIMIT` is about 182,000" (or 164,000)** holds only with all sixteen voices on stock machines.
+- **F31, F33, F36 and F40 were found with the gate's clock.** The faults in the rules are real and their fixes stand. How many voices it takes to meet them does not: on the fitted clock v1.09 plays every note of F40's first two scenes and loses one of 24 in the third (twelve sample tracks and four TRX-CH), where the gate's clock lost 2 of 8, 1 of 6 and 7 of 12 at a strike. Take trial W all the same: a note left out on its block is still lost; but it is not the hurry I made it
+- **F44's clamp (trial L), 200,000,** is under our entry when fifteen or more voices are stock, so a late frame would leave every voice of ours out for a block. It should count from our entry (`MARK` less `MARK0`, plus 100,000, say; not tried).
+- **v0.95-t1 CUSHION's "12 to 17 % fewer voices left out"** was measured with `LIMIT` at 0.31 of a frame. A unit's is about 0.55.
+
 ### Trial S does not stand as I gave it: with stock voices before ours it shuts the drums out. Trial S2 (a correction to pass 14). Measured
 
-Trial S works out how many stereo voices there is time for from an entry of 20,000 cycles, a constant of mine, and keeps nothing back for the drums. Behind eleven stock voices our entry is at 159,000, above what trial S then leaves as the drums' limit (158,000), so a TRX-BD that costs 2,400 never runs while a fifth of the frame is free.
+Trial S works out how many stereo voices there is time for from an entry of 20,000 cycles, a constant of mine, and keeps nothing back for the drums. Behind eleven stock voices our entry is at 159,000, above what trial S then leaves as the drums' limit (158,000), so a TRX-BD that costs 2,400 never runs while a tenth of the frame is free.
 
-**Trial S2** (`docs/qa/data/stereo-trial-S2.patch`, on `stab/stereo-u`, `bf9f7338`; S is in it): the entry as it is that block (`MARK` less `MARK0`), and 80,000 cycles for the drums before a slot is promised. Six instructions more; `perc.asm` 146,084 of 147,456 bytes. On the fitted clock, 44 blocks, the other voices on FM TONE (`docs/qa/data/stereo-unit-clock-2026-12-17.txt`):
+**Trial S2** (`docs/qa/data/stereo-trial-S2.patch`, on `stab/stereo-u`, `bf9f7338`; S is in it): the entry as it is that block (`MARK` less `MARK0`), and 80,000 cycles for the drums before a slot is promised. Four instructions more; `perc.asm` 146,084 of 147,456 bytes. On the fitted clock, 44 blocks, the other voices on FM TONE (`docs/qa/data/stereo-unit-clock-2026-12-17.txt`):
 
 | scene | `int/stereo-usb` today | trial S | **trial S2** |
 |---|---|---|---|
@@ -2408,4 +2466,4 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 
 - **A slot's second pass through stock's chain costs 27,000 cycles on the fitted clock** (28,000 to 39,000 on the gate's), so F42 stands: it is mostly instructions. So does the 34,816 held for it.
 - **Two or three stereo voices at once beside drums** is still the answer; it now follows from the kit, and not from a constant.
-- **Checked on S2:** the scenes above; the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the runner's steps, the memmap footprint, the full runner. S's own `stereo`, `smp` and `lateguard` passes (pass 14) were on the code without these six instructions.
+- **Checked on S2:** the scenes above; the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the runner's steps, the memmap footprint, the full runner. S's own `stereo`, `smp` and `lateguard` passes (pass 14) were on the code without these four instructions.

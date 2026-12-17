@@ -66,7 +66,7 @@ def main() -> None:
             for m in list(got)[1:]:
                 d = [max(abs(x - y) for x, y in zip(got["kept"][32 * b:32 * b + 32], got[m][32 * b:32 * b + 32])) for b in range(a.blocks)]
                 print(f"   {m}: peak in the gap {pk(m, a.park, a.second):.2e}; second note's peak {pk(m, a.second, a.blocks):.4f}, the most it differs "
-                      f"{max(d[a.second:]):.4f}; first different block {next((b for b in range(a.blocks) if d[b]), None)}", flush=True)
+                      f"{max(d[a.second:]):.1e}; first different block {next((b for b in range(a.blocks) if d[b]), None)}", flush=True)
 
 
 if __name__ == "__main__":

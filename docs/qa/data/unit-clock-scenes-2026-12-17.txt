@@ -1,0 +1,160 @@
+# v1.09 (84f81a63) on two clocks (audit pass 15, 2026-12-17). scripts/audit_unit_clock.py and audit_rotate.py, the runner with G13
+# gate: instructions + 0.9 x (4 L2 + 10 DDR), the free voices on MIDI in the steady scenes; unit: the clock fitted to a unit's split, the free voices on FM TONE
+
+## steady scenes, 34 blocks, the gate's clock
+clock gate, free slots on type 4
+== steady after=TRX-CH samples=6 (vg-wt)
+  track 1: ran 14, of 26, notes heard 1, notes 3, first run 8
+  track 2: ran 8, of 26, notes heard 0, notes 3, first run 8
+  track 3: ran 21, of 26, notes heard 3, notes 3, first run 10
+  track 4: ran 17, of 26, notes heard 2, notes 3, first run 8
+  blocks 34, worst past LIMIT (-8176, 9), peak load 0.874, sample voice-blocks left out 1, tail (377180, 348534), guard's TAIL, LIMIT (390883, 192451), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CY samples=6 (vg-wt)
+  track 1: ran 17, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 21, of 26, notes heard 3, notes 3, first run 10
+  track 3: ran 11, of 26, notes heard 0, notes 3, first run 8
+  track 4: ran 13, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-17857, 10), peak load 0.874, sample voice-blocks left out 2, tail (377299, 348438), guard's TAIL, LIMIT (390884, 192450), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=VO-6 samples=6 (vg-wt)
+  track 1: ran 11, of 26, notes heard 1, notes 3, first run 8
+  track 2: ran 5, of 26, notes heard 0, notes 3, first run 10
+  track 3: ran 11, of 26, notes heard 1, notes 3, first run 11
+  track 4: ran 14, of 26, notes heard 2, notes 3, first run 8
+  blocks 34, worst past LIMIT (-7426, 5), peak load 0.874, sample voice-blocks left out 1, tail (377227, 348504), guard's TAIL, LIMIT (390884, 192450), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH count=8 samples=0 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 5: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 6: ran 18, of 26, notes heard 3, notes 3, first run 8
+  track 7: ran 19, of 26, notes heard 3, notes 3, first run 10
+  track 8: ran 15, of 26, notes heard 0, notes 3, first run 8
+  blocks 34, worst past LIMIT (8124, 4), peak load 1.072, sample voice-blocks left out 0, tail (366185, 337618), guard's TAIL, LIMIT (390883, 192451), blocks over a frame 1
+== steady after=TRX-CH count=15 samples=0 (vg-wt)
+  track 1: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 2: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 3: ran 8, of 26, notes heard 0, notes 3, first run 9
+  track 4: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 5: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 6: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 7: ran 9, of 26, notes heard 0, notes 3, first run 8
+  track 8: ran 22, of 26, notes heard 3, notes 3, first run 8
+  track 9: ran 22, of 26, notes heard 3, notes 3, first run 8
+  track 10: ran 22, of 26, notes heard 3, notes 3, first run 8
+  track 11: ran 21, of 26, notes heard 3, notes 3, first run 10
+  track 12: ran 14, of 26, notes heard 2, notes 3, first run 8
+  track 13: ran 13, of 26, notes heard 1, notes 3, first run 8
+  track 14: ran 15, of 26, notes heard 2, notes 3, first run 8
+  track 15: ran 15, of 26, notes heard 2, notes 3, first run 8
+  blocks 34, worst past LIMIT (23970, 2), peak load 1.139, sample voice-blocks left out 0, tail (366532, 349043), guard's TAIL, LIMIT (390884, 192450), blocks over a frame 1
+== steady count=4 after=TRX-CH samples=12 (vg-wt)
+  track 1: ran 3, of 26, notes heard 0, notes 3, first run 8
+  track 2: ran 1, of 26, notes heard 0, notes 3, first run 29
+  track 3: ran 2, of 26, notes heard 0, notes 3, first run 8
+  track 4: ran 1, of 26, notes heard 0, notes 3, first run 31
+  blocks 34, worst past LIMIT (-10643, 10), peak load 0.894, sample voice-blocks left out 5, tail (377422, 348674), guard's TAIL, LIMIT (390883, 192451), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## the same, the fitted clock
+clock unit, free slots on type 0
+== steady after=TRX-CH samples=6 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-75405, 2), peak load 0.718, sample voice-blocks left out 0, tail (203939, 195363), guard's TAIL, LIMIT (231971, 351363), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CY samples=6 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 25, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 23, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-29473, 17), peak load 0.782, sample voice-blocks left out 0, tail (204002, 195446), guard's TAIL, LIMIT (231970, 351364), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=VO-6 samples=6 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-42600, 17), peak load 0.767, sample voice-blocks left out 0, tail (203885, 195235), guard's TAIL, LIMIT (231971, 351363), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady after=TRX-CH count=8 samples=0 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 5: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 6: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 7: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 8: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-28145, 2), peak load 0.848, sample voice-blocks left out 0, tail (204048, 195558), guard's TAIL, LIMIT (231970, 351364), blocks over a frame 0
+== steady after=TRX-CH count=15 samples=0 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 5: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 6: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 7: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 8: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 9: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 10: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 11: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 12: ran 22, of 26, notes heard 3, notes 3, first run 8
+  track 13: ran 17, of 26, notes heard 2, notes 3, first run 8
+  track 14: ran 21, of 26, notes heard 3, notes 3, first run 8
+  track 15: ran 18, of 26, notes heard 1, notes 3, first run 8
+  blocks 34, worst past LIMIT (8492, 9), peak load 0.872, sample voice-blocks left out 0, tail (205068, 196257), guard's TAIL, LIMIT (231970, 351364), blocks over a frame 0
+== steady count=4 after=TRX-CH samples=12 (vg-wt)
+  track 1: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 2: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 3: ran 26, of 26, notes heard 3, notes 3, first run 8
+  track 4: ran 26, of 26, notes heard 3, notes 3, first run 8
+  blocks 34, worst past LIMIT (-77293, 2), peak load 0.716, sample voice-blocks left out 0, tail (206964, 198450), guard's TAIL, LIMIT (231970, 351364), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## every note on the next voice, 112 blocks (the free voices on FM TONE on both), the gate's clock
+== TRX-BD:24 TRX-SD:24:12 TRX-CH:12 ONESHOT:24 fm:24 fm:24:12 wave:12:6 (clock gate, vg-wt)
+  TRX-BD    notes  5: blocks late ['LOST', 1, 1, 1, 1]; voice-blocks left out later 20
+  TRX-SD    notes  4: blocks late ['LOST', 1, 1, 0]; voice-blocks left out later 18
+  TRX-CH    notes  9: blocks late ['LOST', 'LOST', 2, 2, 2, 2, 2, 1, 2]; voice-blocks left out later 81
+  ONESHOT   notes  5: blocks late ['LOST', 'LOST', 0, 0, 0]; voice-blocks left out later 41
+  late 13, lost 6, notes 23, left out later 160, entry (120292, 180433), limit (190836, 199787), worst past LIMIT (24629, 32), peak load 0.838, blocks over a frame 0
+== TRX-CY:48 EFM-SD:24:12 TRX-CH:12 TRX-OH:24:6 VO-6:24 ONESHOT:24 fm:24 fm:24:12 (clock gate, vg-wt)
+  TRX-CY    notes  3: blocks late ['LOST', 0, 0]; voice-blocks left out later 25
+  EFM-SD    notes  4: blocks late [3, 0, 0, 0]; voice-blocks left out later 36
+  TRX-CH    notes  9: blocks late ['LOST', 4, 1, 1, 1, 0, 0, 0, 1]; voice-blocks left out later 61
+  TRX-OH    notes  4: blocks late [7, 0, 0, 0]; voice-blocks left out later 33
+  VO-6      notes  5: blocks late ['LOST', 2, 2, 1, 2]; voice-blocks left out later 42
+  ONESHOT   notes  5: blocks late ['LOST', 'LOST', 0, 0, 0]; voice-blocks left out later 17
+  late 11, lost 5, notes 30, left out later 214, entry (76950, 150172), limit (190836, 199787), worst past LIMIT (31479, 18), peak load 0.853, blocks over a frame 0
+
+## the same, the fitted clock
+== TRX-BD:24 TRX-SD:24:12 TRX-CH:12 ONESHOT:24 fm:24 fm:24:12 wave:12:6 (clock unit, vg-wt)
+  TRX-BD    notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-CH    notes  9: blocks late [1, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 0
+  ONESHOT   notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  late 1, lost 0, notes 23, left out later 0, entry (108764, 160164), limit (350412, 355701), worst past LIMIT (-29816, 86), peak load 0.779, blocks over a frame 0
+== TRX-CY:48 EFM-SD:24:12 TRX-CH:12 TRX-OH:24:6 VO-6:24 ONESHOT:24 fm:24 fm:24:12 (clock unit, vg-wt)
+  TRX-CY    notes  3: blocks late [0, 0, 0]; voice-blocks left out later 4
+  EFM-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 5
+  TRX-CH    notes  9: blocks late [1, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 15
+  TRX-OH    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 3
+  VO-6      notes  5: blocks late [1, 0, 0, 0, 0]; voice-blocks left out later 25
+  ONESHOT   notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 1
+  late 2, lost 0, notes 30, left out later 53, entry (71306, 134273), limit (350412, 355701), worst past LIMIT (-9214, 78), peak load 0.809, blocks over a frame 0
+
+## F40's scenes on the fitted clock, v1.09, 72 blocks
+clock unit, free slots on type 0
+== steady count=1 after=TRX-BD samples=8 again=24 (vg-wt)
+  track 1: ran 62, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (-46957, 25), peak load 0.749, sample voice-blocks left out 0, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, tail (203362, 194694), guard's TAIL, LIMIT (229843, 353491), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 again=24 (vg-wt)
+  track 1: ran 64, of 64, notes heard 8, notes 8, first run 8
+  track 2: ran 64, of 64, notes heard 8, notes 8, first run 8
+  track 3: ran 63, of 64, notes heard 8, notes 8, first run 8
+  track 4: ran 62, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (-61369, 49), peak load 0.73, sample voice-blocks left out 0, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, tail (203939, 195246), guard's TAIL, LIMIT (229843, 353491), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=12 again=24 (vg-wt)
+  track 1: ran 63, of 64, notes heard 8, notes 8, first run 8
+  track 2: ran 62, of 64, notes heard 8, notes 8, first run 8
+  track 3: ran 62, of 64, notes heard 8, notes 8, first run 8
+  track 4: ran 62, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (-13364, 49), peak load 0.808, sample voice-blocks left out 1, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [], 49: [16]}, tail (206964, 198326), guard's TAIL, LIMIT (229842, 353492), blocks over a frame 0, samples ended (on 1 -> 0) []
