@@ -158,3 +158,45 @@ clock unit, free slots on type 0
   track 3: ran 62, of 64, notes heard 8, notes 8, first run 8
   track 4: ran 62, of 64, notes heard 8, notes 8, first run 8
   blocks 72, worst past LIMIT (-13364, 49), peak load 0.808, sample voice-blocks left out 1, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [], 49: [16]}, tail (206964, 198326), guard's TAIL, LIMIT (229842, 353492), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## the rotating kits with 110,000 cycles more after our voices, the fitted clock (the stock tracks as named: script fixed)
+== TRX-BD:24 TRX-SD:24:12 TRX-CH:12 ONESHOT:24 fm:24 fm:24:12 wave:12:6 (clock unit, tail + 110000, vg-wt)
+  TRX-BD    notes  5: blocks late [1, 0, 0, 0, 0]; voice-blocks left out later 11
+  TRX-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 3
+  TRX-CH    notes  9: blocks late [2, 1, 1, 0, 1, 0, 1, 1, 1]; voice-blocks left out later 42
+  ONESHOT   notes  5: blocks late ['LOST', 0, 0, 0, 0]; voice-blocks left out later 2
+  late 8, lost 1, notes 23, left out later 58, entry (97638, 155649), limit (240837, 248644), worst past LIMIT (-4059, 38), peak load 0.82, blocks over a frame 0
+== TRX-CY:48 EFM-SD:24:12 TRX-CH:12 TRX-OH:24:6 VO-6:24 ONESHOT:24 fm:24 fm:24:12 (clock unit, tail + 110000, vg-wt)
+  TRX-CY    notes  3: blocks late [2, 0, 0]; voice-blocks left out later 31
+  EFM-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 35
+  TRX-CH    notes  9: blocks late [1, 1, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 81
+  TRX-OH    notes  4: blocks late [1, 0, 0, 0]; voice-blocks left out later 38
+  VO-6      notes  5: blocks late [3, 1, 1, 1, 1]; voice-blocks left out later 59
+  ONESHOT   notes  5: blocks late ['LOST', 0, 0, 0, 0]; voice-blocks left out later 2
+  late 9, lost 1, notes 30, left out later 246, entry (71306, 134273), limit (240837, 248644), worst past LIMIT (-8268, 64), peak load 0.813, blocks over a frame 0
+
+## the same, stock voices parked after 6 blocks with their gate off
+== TRX-BD:24 TRX-SD:24:12 TRX-CH:12 ONESHOT:24 fm:24 fm:24:12 wave:12:6 (clock unit, park 6, tail + 110000, vg-wt)
+  TRX-BD    notes  5: blocks late [1, 0, 0, 0, 0]; voice-blocks left out later 1
+  TRX-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-CH    notes  9: blocks late [2, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 6
+  ONESHOT   notes  5: blocks late ['LOST', 0, 0, 0, 0]; voice-blocks left out later 0
+  late 2, lost 1, notes 23, left out later 7, entry (41991, 56544), limit (240837, 248644), worst past LIMIT (-18427, 38), peak load 0.793, blocks over a frame 0
+== TRX-CY:48 EFM-SD:24:12 TRX-CH:12 TRX-OH:24:6 VO-6:24 ONESHOT:24 fm:24 fm:24:12 (clock unit, park 6, tail + 110000, vg-wt)
+  TRX-CY    notes  3: blocks late [2, 0, 0]; voice-blocks left out later 11
+  EFM-SD    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 18
+  TRX-CH    notes  9: blocks late [1, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 55
+  TRX-OH    notes  4: blocks late [0, 0, 0, 0]; voice-blocks left out later 25
+  VO-6      notes  5: blocks late [3, 0, 0, 0, 1]; voice-blocks left out later 49
+  ONESHOT   notes  5: blocks late ['LOST', 0, 0, 0, 0]; voice-blocks left out later 14
+  late 4, lost 1, notes 30, left out later 172, entry (33339, 48041), limit (240837, 248644), worst past LIMIT (-4169, 42), peak load 0.817, blocks over a frame 0
+
+## parking (scripts/audit_park.py, main's runner, voice 1)
+FM TONE: first note's peak 0.1044; the two blocks before the park 1.15e-15; second note's peak 0.1044
+   parked: peak in the gap 2.97e-17; second note's peak 0.1044, the most it differs 0.0000; first different block 29
+   other: peak in the gap 2.97e-17; second note's peak 0.1044, the most it differs 0.0000; first different block 29
+WAVETONE: first note's peak 0.1604; the two blocks before the park 2.52e-15; second note's peak 0.1604
+   parked: peak in the gap 6.51e-17; second note's peak 0.1604, the most it differs 0.0000; first different block 29
+   other: peak in the gap 6.51e-17; second note's peak 0.1604, the most it differs 0.0000; first different block 29
+FM TONE: first note's peak 0.1044; the two blocks before the park 1.15e-15; second note's peak 0.1044
+   parked: peak in the gap 2.97e-17; second note's peak 0.1044, the most it differs 1.4e-26; first different block 29

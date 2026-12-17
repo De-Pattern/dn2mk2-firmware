@@ -2413,11 +2413,11 @@ tracks play. But what a player would hear is missing hits, not distortion, and s
 | TRX-CY, EFM-SD, TRX-CH, TRX-OH, VO-6, ONESHOT, two FM TONE (30 notes) | the gate's | **5** | 11 | 214 |
 | | fitted | 0 | 2, by one block | 53 |
 
-(Every stock track of these kits ran FM TONE: the script sent type 0 for any stock machine; fixed since.) A light kit of three drums, one sample and three stock tracks does not lose a quarter of its notes on a unit, and nobody has reported that it does. The fitted clock is the one that agrees with the players.
+(Every stock track of these kits ran FM TONE: the script sent type 0 for any stock machine; fixed since.) A light kit of three drums, one sample and three stock tracks losing a quarter of its notes on a unit is nothing the bench's reports describe. The fitted clock agrees with what players report; the gate's does not.
 
 **A second check from units:** load readings of 42 to 52 % with our voices sounding (v0.32, v0.33; `docs/timing-model.md` 3.2, the bench's legacy reports). On the gate's clock the part after our voices is 49 to 54 % by itself, so no kit could read under 52 %. On the fitted one a project whose sixteen voices are all ours reads 37 % at rest (sixteen TRX-BD voices resting: 242,000 cycles a block).
 
-**What I do not know:** the part after our voices on today's build. 192,800 is October's reading. The code there has hardly changed since (168,000 instructions a block in all then and now, in the runner, with the plate off), but the plate, full chains and the recorder add to it on a unit, and nobody has read `TAIL` from one. **One reading settles it:** `tools/dn2diag.py guard` on any unit, or the load on the FUNC line in a new project with nothing playing (I expect 65 %).
+**What I do not know:** the part after our voices on today's build. 192,800 is October's reading. The code there has hardly changed since (168,000 instructions a block in all then and now, in the runner, with the plate off), but the plate, full chains and the recorder add to it on a unit, and nobody has read `TAIL` from one. With 110,000 more (as heavy as the sibling firmware's unit reads its own, 342,000 to 356,000), the two rotating kits lose one note each, play 8 and 9 late by a block or so and leave out 58 and 246 voice-blocks: worse than above, far better than the gate's clock. **One reading settles it:** `tools/dn2diag.py guard` on any unit, or the load on the FUNC line in a new project with nothing playing (I expect 65 %).
 
 **What to change:**
 
@@ -2434,7 +2434,14 @@ This is fact 2 above seen from a player's side. Ten voices that a stock chord tr
 
 - **Where:** `entry_mark.asm` already runs just before stock reads the frame. It can write 4 into the frame's machine word of each parked voice, unless that voice's note bit is set in the same frame, so a note is never a block late. Which voices are silent is the test `mnm_ages` already makes for ours (`listen`: the block as the chain left it, under 2^-16 for so many blocks), plus the note's gate
   off, so that a held note under a closed filter is not parked (F7's lesson).
-- **What it gives:** 12,620 cycles for each voice parked. The kit figures follow.
+- **What it gives:** 12,620 cycles for each voice parked. The two rotating kits with 110,000 cycles more after our voices (`audit_rotate.py --tail 110000 --park 6`; six blocks only to keep the run short, a real one would wait longer):
+
+  | kit | our entry | late notes | voice-blocks left out |
+  |---|---|---|---|
+  | the light one | 98,000 to 156,000; parked 42,000 to 57,000 | 8; parked 2 | 58; parked 7 |
+  | the heavy one | 71,000 to 134,000; parked 33,000 to 48,000 | 9; parked 4 | 246; parked 172 |
+
+  Each loses its first sample note either way: it comes at block 2, with all sixteen voices still on FM TONE from power-on and none parked yet.
 - **What it does to the sound:** nothing I could measure. FM TONE and WAVETONE on their default sounds, a note, silence, twelve blocks on type 4, another note (`scripts/audit_park.py`, main's runner): the second note is the same as without the park to 1e-26 (FM TONE) and to the four places I printed (WAVETONE). The same holds when another stock machine had the voice in between, which is what stock itself does all the time. Not tried: sounds whose phases run free, FM DRUM and SWARMER (silent in the runner at their defaults)
 
 ### F49. The stereo line's runner does not play stock's engines, so its "types 0 to 4 as stock" checks compare nothing with nothing (the gate; that line only). Measured. A correction to F45
