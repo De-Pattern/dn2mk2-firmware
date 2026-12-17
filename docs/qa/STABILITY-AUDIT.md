@@ -2329,3 +2329,34 @@ After the first pass `after_first()` asks whether the voice's sample is stereo, 
 The runner's cost words say the same: 20,960 for a stopped stereo voice on `int/stereo-usb`. Eight tracks that have each played one stereo hit cost 150,000 cycles a block while silent, nearly the whole window, so everything else of ours is left out. A tester would call it "stereo samples make the machine run out of voices".
 
 **Fix:** a slot only for a voice that sounds (`docs/qa/data/stereo-f46-ended-voice-no-slot.patch` on `bf9f7338`, applies to `6f88a73c` too). Over 4,800 random voice blocks the sound is the same but for 2, where a voice without a slot used to be given one for the very block it ended in.
+
+### The stereo line, all of it together: trial S (F41 to F44, F46, and F40's owed notes). Measured
+
+`docs/qa/data/stereo-trial-S.patch` on `stab/stereo-u` (`bf9f7338`), then `gen_perc_asm.py`, `gen_smp_asm.py`, `gen_waverider_sharc.py --assemble`. Runner only, no image built. What it does:
+
+1. **What a stereo voice will cost, by the format of its note** (`perc.program.stereo_expect`, called by `perc_limit` for each sample slot that sounds or is struck): 46,000 from silence, 78,000 struck again or a lock from mono, and for a ringing one what it cost last, with no x 1.5. The samples' own admission reads the same figure (`EXPECT`, 16 words).
+2. **The chain counted.** `TAIL` is kept without the slots' share, `LIMIT` is at most the frame less `TAIL`, less 34,816 a slot, less a 32nd. How many slots there is time for is worked out once a block, at 80,000 a slot; in these kits that is two.
+3. **A slot only by promise, at the note.** A stereo note that gets none plays L and R in one for the length of the note, at 20,000 instead of 39,000 and nothing after our voices. No voice takes a slot in the middle of a note any more, which also closes F46, and one of the three passes is never needed.
+4. **The fast reader for L and for R** (trial Y): 48 kHz samples at their own pitch or the octaves F40 names. A ringing stereo voice there costs 19,300 to 20,600, off it 39,200.
+5. Trial W, the diagnostic out (F43), and trial L (F44).
+
+The sampler's code gets smaller: `smp.asm` 28,914 bytes of 30,720 (trial U 30,170). `perc.asm` 146,066 of 147,456. New words: 20, in the stereo data's own gap (`0x2009bda0..0x2009bdf0`), none on main. `perc`'s memmap footprint gains them, and the sample voices' `t` and `STSL`.
+
+| scene, 60 blocks | `int/stereo-usb` today | trial Z (no chain in the guard) | trial S |
+|---|---|---|---|
+| 4 stereo, 1 TRX-BD | 2 notes lost, 1 stopped; highest load 0.96 | all 4 play; **1.02, 14 blocks over the frame** | all 4 play, two of them in stereo; 0.85 |
+| 3 stereo, 4 TRX-CH | 1 lost, 2 stopped; 0.98 | 1 stopped; 0.99 | all 3, two in stereo; 0.94 |
+| 4 stereo, 4 TRX-CH | 2 lost, 2 stopped; 0.97 | 1 stopped; **1.05, 7 over** | all 4, two in stereo; 0.95 |
+| 2 stereo struck every 24 blocks, 4 TRX-CH | 1 lost at each strike, the other stopped; 0.98 | both; 0.93 | both, no note late; 0.95 |
+| 2 stereo and 4 mono, 4 TRX-CH | 4 lost, 2 stopped; 0.96 | 1 stopped; 0.92 | all 6; 0.93 |
+| 2 locked from mono to stereo, 8 TRX-CH | 1 lost at one strike; 0.90 | both; 0.88 | both notes, one stopped later; 0.92 |
+
+- **The price is the drums**, as on main: the samples' time comes first. Beside 3 or 4 stereo voices one of four TRX-CH never gets in, and beside two stereo and four mono ones all four nearly never. On `int/stereo-usb` they all play, because the samples do not.
+- **The sound:** on the host, trials X and Y give the same samples as U bit for bit over 4,800 random voice blocks. S differs from U where a voice has no slot, as it should. The sampler, relatch, PERC, guard and layout tests pass (140).
+- **Two stereo voices at once is what there is time for** in a kit with drums, by these numbers and more so by a unit's. Worth saying in the next test build's notes. The way to more is the chain's second pass: its six copies of the stage states, up to 358 words each, go through L2.
+
+### Where the findings stand
+
+**Waiting for a decision: F40** (take trial W in V's place), **F41 and F42** (trial S, or U with F43's and F46's fixes until it is taken), **F43**, **F44**, **F45**, **F46**. F39 is on `stab/stereo-u`. F38 deferred to January. F32 to F37 closed with v1.09. F4 waits for unit readings.
+
+In order of what a player meets: F40 on the main line; F46, F42 and F43 on the stereo line before its test build. F45 before any number from main's runner is used as a limit.

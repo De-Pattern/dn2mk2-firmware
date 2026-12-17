@@ -1,0 +1,198 @@
+# scripts/audit_guard_scenes.py, stereo scenes, 60 blocks, 2026-12-17 (pass 14), on the G13 runner.
+# int = int/stereo-usb 6f88a73c; Z = with trial U, the reserve by format, the fast reader for L and R, owed notes (no chain in the guard); S = trial S (docs/qa/data/stereo-trial-S.patch on bf9f7338).
+# block 0 starts with no frame measured (LIMIT 0.6 of a frame): its load is not a result. 'samples ended' counts from block 12 on; cost words: median ringing, most on a strike block, most elsewhere
+
+## int
+== steady count=1 after=TRX-BD samples=2 stereo=1 again=24 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-6356, 49), peak load 0.829, sample voice-blocks left out 2, notes struck again {25: {5: 0, 6: 0}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {5: (46458, 88661, 46587), 6: (17447, 35202, 17491)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=1 again=24 lock=1 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-17353, 25), peak load 0.834, sample voice-blocks left out 3, notes struck again {25: {5: 0, 6: 'LOST'}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [6], 49: []}, cost words {5: (17483, 131154, 20960), 6: (17426, 35195, 17484)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=4 stereo=4 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (17056, 1), peak load 0.959, sample voice-blocks left out 4, cost words {5: (46452, 81380, 46587), 6: (20924, 81375, 20963), 7: (1823, 0, 1843), 8: (1824, 0, 1844)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=3 stereo=3 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (28650, 1), peak load 0.978, sample voice-blocks left out 50, cost words {5: (20921, 81375, 20960), 6: (20963, 81380, 20963), 7: (1829, 0, 1843)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=4 stereo=4 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (22560, 1), peak load 0.97, sample voice-blocks left out 74, cost words {5: (20920, 81374, 20960), 6: (20962, 81381, 20962), 7: (1829, 0, 1843), 8: (1830, 0, 1844)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=4 stereo=4 again=24 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (40871, 49), peak load 1.002, sample voice-blocks left out 15, notes struck again {25: {5: 0, 6: 0, 7: 'LOST', 8: 'LOST'}, 49: {5: 0, 6: 'LOST', 7: 0, 8: 'LOST'}}, sample notes left out on their strike block {1: [7, 8], 25: [7, 8], 49: [6, 8]}, cost words {5: (46461, 88668, 46593), 6: (46374, 81375, 46590), 7: (1836, 81364, 20960), 8: (1834, 0, 1844)}, blocks over a frame 1, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=2 stereo=2 again=24 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 51, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 50, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (28217, 1), peak load 0.978, sample voice-blocks left out 43, notes struck again {25: {5: 0, 6: 'LOST'}, 49: {5: 0, 6: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [6], 49: [6]}, cost words {5: (20959, 81374, 20960), 6: (20962, 81380, 20963)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=8 after=TRX-CH samples=2 stereo=2 again=24 lock=1 (int-wt)
+  track 1: ran 50, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 48, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 39, of 52, notes heard 4, notes 6, first run 8
+  track 4: ran 35, of 52, notes heard 4, notes 6, first run 8
+  track 5: ran 19, of 52, notes heard 1, notes 6, first run 8
+  track 6: ran 38, of 52, notes heard 6, notes 6, first run 8
+  track 7: ran 45, of 52, notes heard 6, notes 6, first run 8
+  track 8: ran 45, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (34907, 25), peak load 1.097, sample voice-blocks left out 45, notes struck again {25: {9: 0, 10: 'LOST'}, 49: {9: 0, 10: 0}}, sample notes left out on their strike block {1: [], 25: [10], 49: []}, cost words {9: (8800, 104740, 20959), 10: (1831, 18618, 17485)}, blocks over a frame 1, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 stereo=2 (int-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (16901, 1), peak load 0.962, sample voice-blocks left out 99, cost words {5: (20920, 81374, 20960), 6: (20963, 81380, 20963), 7: (1829, 0, 1843), 8: (1830, 0, 1844), 9: (1829, 0, 1843), 10: (1830, 0, 1844)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## Z
+== steady count=1 after=TRX-BD samples=2 stereo=1 again=24 (intz-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-20091, 49), peak load 0.808, sample voice-blocks left out 0, notes struck again {25: {5: 0, 6: 0}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {5: (39221, 76254, 39350), 6: (17496, 34815, 17540)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=1 again=24 lock=1 (intz-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-35666, 25), peak load 0.807, sample voice-blocks left out 0, notes struck again {25: {5: 0, 6: 0}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {5: (17532, 78076, 39350), 6: (17492, 34815, 17540)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=4 stereo=4 (intz-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-15047, 2), peak load 1.019, sample voice-blocks left out 1, cost words {5: (39232, 44970, 39369), 6: (39228, 44965, 39366), 7: (20616, 26297, 20739), 8: (19334, 0, 25037)}, blocks over a frame 14, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=3 stereo=3 (intz-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 33, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 32, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 44, of 52, notes heard 6, notes 6, first run 10
+  blocks 60, worst past LIMIT (1998, 4), peak load 0.987, sample voice-blocks left out 28, cost words {5: (19316, 25036, 19470), 6: (39225, 44970, 39358), 7: (11082, 44965, 39165)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=4 stereo=4 (intz-wt)
+  track 1: ran 28, of 52, notes heard 5, notes 6, first run 9
+  track 2: ran 21, of 52, notes heard 3, notes 6, first run 8
+  track 3: ran 45, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 30, of 52, notes heard 5, notes 6, first run 8
+  blocks 60, worst past LIMIT (369, 5), peak load 1.052, sample voice-blocks left out 37, cost words {5: (19322, 25036, 19476), 6: (39232, 44970, 39365), 7: (11082, 44965, 39332), 8: (20618, 0, 26297)}, blocks over a frame 7, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=4 stereo=4 again=24 (intz-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-15047, 2), peak load 1.019, sample voice-blocks left out 7, notes struck again {25: {5: 0, 6: 1, 7: 1, 8: 1}, 49: {5: 0, 6: 1, 7: 1, 8: 1}}, sample notes left out on their strike block {1: [8], 25: [6, 7, 8], 49: [6, 7, 8]}, cost words {5: (39241, 76274, 39370), 6: (39252, 44965, 40032), 7: (20628, 26297, 21365), 8: (19362, 0, 25037)}, blocks over a frame 14, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=2 stereo=2 again=24 (intz-wt)
+  track 1: ran 47, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 29, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 32, of 52, notes heard 5, notes 6, first run 8
+  track 4: ran 43, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-1121, 21), peak load 0.927, sample voice-blocks left out 1, notes struck again {25: {5: 0, 6: 0}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {5: (19339, 36245, 19467), 6: (39226, 76273, 39358)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=8 after=TRX-CH samples=2 stereo=2 again=24 lock=1 (intz-wt)
+  track 1: ran 46, of 52, notes heard 5, notes 6, first run 8
+  track 2: ran 42, of 52, notes heard 5, notes 6, first run 8
+  track 3: ran 30, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 24, of 52, notes heard 1, notes 6, first run 8
+  track 5: ran 23, of 52, notes heard 1, notes 6, first run 8
+  track 6: ran 39, of 52, notes heard 5, notes 6, first run 8
+  track 7: ran 44, of 52, notes heard 6, notes 6, first run 8
+  track 8: ran 43, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (9898, 43), peak load 1.097, sample voice-blocks left out 29, notes struck again {25: {9: 0, 10: 0}, 49: {9: 0, 10: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {9: (8925, 40673, 19463), 10: (1873, 44970, 39157)}, blocks over a frame 1, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 stereo=2 (intz-wt)
+  track 1: ran 9, of 52, notes heard 0, notes 6, first run 9
+  track 2: ran 9, of 52, notes heard 0, notes 6, first run 10
+  track 3: ran 20, of 52, notes heard 1, notes 6, first run 11
+  track 4: ran 19, of 52, notes heard 0, notes 6, first run 8
+  blocks 60, worst past LIMIT (-9229, 43), peak load 0.918, sample voice-blocks left out 4, cost words {5: (19316, 25037, 19467), 6: (39220, 44970, 39358), 7: (17476, 18224, 17546), 8: (9266, 10003, 9342), 9: (8846, 9600, 8939), 10: (1874, 18225, 17548)}, blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## S
+== steady count=1 after=TRX-BD samples=4 stereo=4 (intq-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-61361, 2), peak load 0.85, sample voice-blocks left out 0, cost words {5: (20002, 20340, 20073), 6: (19992, 20341, 20073), 7: (20556, 26238, 20679), 8: (19272, 24977, 19423)}, tail (446877, 418262), tail by stereo slots in use, from block 20 {2: (418284, 419085, 39)}, guard's TAIL, LIMIT (389762, 186440), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=3 stereo=3 (intq-wt)
+  track 1: ran 31, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 21, of 52, notes heard 0, notes 6, first run 8
+  track 3: ran 45, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 26, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (1037, 3), peak load 0.944, sample voice-blocks left out 0, cost words {5: (19984, 20340, 20073), 6: (39174, 44912, 39312), 7: (39166, 44905, 39304)}, tail (436666, 408475), tail by stereo slots in use, from block 20 {2: (408514, 420489, 39)}, guard's TAIL, LIMIT (389762, 186440), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=4 stereo=4 (intq-wt)
+  track 1: ran 29, of 52, notes heard 5, notes 6, first run 8
+  track 2: ran 22, of 52, notes heard 0, notes 6, first run 9
+  track 3: ran 45, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 25, of 52, notes heard 4, notes 6, first run 10
+  blocks 60, worst past LIMIT (3235, 4), peak load 0.948, sample voice-blocks left out 1, cost words {5: (19984, 20340, 20073), 6: (20002, 20341, 20074), 7: (39166, 44905, 39304), 8: (20562, 0, 26238)}, tail (437327, 409135), tail by stereo slots in use, from block 20 {2: (409210, 421725, 39)}, guard's TAIL, LIMIT (389763, 186439), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=2 stereo=2 again=24 (intq-wt)
+  track 1: ran 50, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 50, of 52, notes heard 6, notes 6, first run 8
+  track 3: ran 37, of 52, notes heard 6, notes 6, first run 8
+  track 4: ran 38, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (5027, 4), peak load 0.949, sample voice-blocks left out 0, notes struck again {25: {5: 0, 6: 0}, 49: {5: 0, 6: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {5: (19293, 36199, 19420), 6: (39183, 76214, 39312)}, tail (434610, 411562), tail by stereo slots in use, from block 20 {2: (416978, 419086, 39)}, guard's TAIL, LIMIT (389763, 186439), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 stereo=2 (intq-wt)
+  track 1: ran 12, of 52, notes heard 0, notes 6, first run 8
+  track 2: ran 15, of 52, notes heard 0, notes 6, first run 8
+  track 3: ran 16, of 52, notes heard 1, notes 6, first run 11
+  track 4: ran 14, of 52, notes heard 0, notes 6, first run 12
+  blocks 60, worst past LIMIT (-7994, 5), peak load 0.929, sample voice-blocks left out 1, cost words {5: (19270, 24977, 19420), 6: (39174, 44911, 39312), 7: (17427, 17794, 17498), 8: (9218, 9573, 9294), 9: (8798, 9171, 8891), 10: (17434, 17794, 17500)}, tail (435509, 407088), tail by stereo slots in use, from block 20 {2: (407114, 419108, 39)}, guard's TAIL, LIMIT (389763, 186439), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=8 after=TRX-CH samples=2 stereo=2 again=24 lock=1 (intq-wt)
+  track 1: ran 34, of 52, notes heard 6, notes 6, first run 8
+  track 2: ran 26, of 52, notes heard 3, notes 6, first run 8
+  track 3: ran 26, of 52, notes heard 3, notes 6, first run 8
+  track 4: ran 27, of 52, notes heard 2, notes 6, first run 8
+  track 5: ran 39, of 52, notes heard 4, notes 6, first run 8
+  track 6: ran 42, of 52, notes heard 6, notes 6, first run 8
+  track 7: ran 43, of 52, notes heard 6, notes 6, first run 8
+  track 8: ran 32, of 52, notes heard 3, notes 6, first run 8
+  blocks 60, worst past LIMIT (7487, 42), peak load 1.083, sample voice-blocks left out 11, notes struck again {25: {9: 0, 10: 0}, 49: {9: 0, 10: 0}}, sample notes left out on their strike block {1: [], 25: [], 49: []}, cost words {9: (8877, 40614, 19420), 10: (28274, 44911, 39312)}, tail (367670, 405990), tail by stereo slots in use, from block 20 {0: (350152, 352840, 15), 2: (407702, 420584, 24)}, guard's TAIL, LIMIT (389762, 193572), blocks over a frame 1, samples ended (on 1 -> 0) [10]
+== steady count=1 after=TRX-BD samples=4 stereo=4 again=24 (intq-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-61361, 2), peak load 0.85, sample voice-blocks left out 4, notes struck again {25: {5: 0, 6: 0, 7: 1, 8: 1}, 49: {5: 0, 6: 0, 7: 1, 8: 1}}, sample notes left out on their strike block {1: [], 25: [7, 8], 49: [7, 8]}, cost words {5: (19986, 39652, 20073), 6: (20002, 39524, 20074), 7: (20569, 26238, 21305), 8: (19303, 24977, 20045)}, tail (446877, 418230), tail by stereo slots in use, from block 20 {2: (418239, 421888, 39)}, guard's TAIL, LIMIT (389762, 186440), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 again=24 (intq-wt)
+  track 1: ran 18, of 52, notes heard 1, notes 6, first run 8
+  track 2: ran 21, of 52, notes heard 2, notes 6, first run 8
+  track 3: ran 33, of 52, notes heard 4, notes 6, first run 10
+  track 4: ran 35, of 52, notes heard 3, notes 6, first run 9
+  blocks 60, worst past LIMIT (-12858, 25), peak load 0.878, sample voice-blocks left out 3, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 1}}, sample notes left out on their strike block {1: [], 25: [10], 49: [10]}, tail (378443, 349690), tail by stereo slots in use, from block 20 {0: (349682, 350881, 39)}, guard's TAIL, LIMIT (389763, 193571), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## the chain by filter type (S before the diagnostic was taken out), 30 blocks
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=0 (intq-wt)
+  blocks 30, worst past LIMIT (-103617, 2), peak load 0.719, sample voice-blocks left out 0, tail (388398, 359728), tail by stereo slots in use, from block 20 {0: (359729, 360864, 9)}, guard's TAIL, LIMIT (405207, 178127), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=0 (intq-wt)
+  blocks 30, worst past LIMIT (-51944, 2), peak load 0.87, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (451735, 434266), tail by stereo slots in use, from block 20 {2: (434319, 434876, 9)}, guard's TAIL, LIMIT (405207, 170995), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=1 (intq-wt)
+  blocks 30, worst past LIMIT (-101533, 2), peak load 0.722, sample voice-blocks left out 0, tail (390229, 361540), tail by stereo slots in use, from block 20 {0: (361803, 362412, 9)}, guard's TAIL, LIMIT (406836, 176498), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=1 (intq-wt)
+  blocks 30, worst past LIMIT (-49860, 2), peak load 0.865, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (448148, 430590), tail by stereo slots in use, from block 20 {2: (430647, 431090, 9)}, guard's TAIL, LIMIT (406836, 169366), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=2 (intq-wt)
+  blocks 30, worst past LIMIT (-105559, 2), peak load 0.716, sample voice-blocks left out 0, tail (386487, 357798), tail by stereo slots in use, from block 20 {0: (358061, 358670, 9)}, guard's TAIL, LIMIT (403092, 180242), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=2 (intq-wt)
+  blocks 30, worst past LIMIT (-53886, 2), peak load 0.872, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (452759, 435405), tail by stereo slots in use, from block 20 {2: (435458, 436015, 9)}, guard's TAIL, LIMIT (403092, 173110), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=3 (intq-wt)
+  blocks 30, worst past LIMIT (-104607, 2), peak load 0.718, sample voice-blocks left out 0, tail (387271, 358630), tail by stereo slots in use, from block 20 {0: (358681, 359151, 9)}, guard's TAIL, LIMIT (403850, 179484), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=3 (intq-wt)
+  blocks 30, worst past LIMIT (-52934, 2), peak load 0.854, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (440573, 423219), tail by stereo slots in use, from block 20 {2: (423272, 423829, 9)}, guard's TAIL, LIMIT (403850, 172352), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=4 (intq-wt)
+  blocks 30, worst past LIMIT (-101531, 2), peak load 0.722, sample voice-blocks left out 0, tail (390227, 361538), tail by stereo slots in use, from block 20 {0: (361801, 362410, 9)}, guard's TAIL, LIMIT (406836, 176498), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=4 (intq-wt)
+  blocks 30, worst past LIMIT (-49858, 2), peak load 0.865, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (448146, 430588), tail by stereo slots in use, from block 20 {2: (430645, 431088, 9)}, guard's TAIL, LIMIT (406836, 169366), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=0 filter=5 (intq-wt)
+  blocks 30, worst past LIMIT (-109498, 2), peak load 0.71, sample voice-blocks left out 0, tail (382961, 354272), tail by stereo slots in use, from block 20 {0: (354535, 355144, 9)}, guard's TAIL, LIMIT (399648, 183686), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 filter=5 (intq-wt)
+  blocks 30, worst past LIMIT (-57825, 2), peak load 0.833, sample voice-blocks left out 0, cost words {5: (39182, 44912, 39310), 6: (39158, 44906, 39306)}, tail (427547, 409988), tail by stereo slots in use, from block 20 {2: (410045, 410489, 9)}, guard's TAIL, LIMIT (399648, 176554), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 (intq-wt)
+  blocks 30, worst past LIMIT (-106749, 2), peak load 0.714, sample voice-blocks left out 0, tail (385524, 356934), tail by stereo slots in use, from block 20 {0: (356985, 357455, 9)}, guard's TAIL, LIMIT (402023, 181311), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## int without the diagnostic, 30 blocks
+== steady count=1 after=TRX-BD samples=2 (intd-wt)
+  blocks 30, worst past LIMIT (-116366, 2), peak load 0.7, sample voice-blocks left out 0, tail (376470, 347750), tail by stereo slots in use, from block 20 {0: (347800, 348269, 9)}, guard's TAIL, LIMIT (392613, 190721), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=2 stereo=2 (intd-wt)
+  blocks 30, worst past LIMIT (6719, 1), peak load 0.943, sample voice-blocks left out 2, cost words {5: (46458, 81380, 46586), 6: (20963, 81374, 20963)}, tail (410948, 382274), tail by stereo slots in use, from block 20 {1: (382329, 382703, 9)}, guard's TAIL, LIMIT (431397, 166666), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=1 after=TRX-BD samples=4 stereo=4 (intd-wt)
+  blocks 30, worst past LIMIT (7584, 1), peak load 0.946, sample voice-blocks left out 4, cost words {5: (46458, 81380, 46587), 6: (20963, 81375, 20963), 7: (1836, 0, 1843), 8: (1837, 0, 1844)}, tail (411578, 382904), tail by stereo slots in use, from block 20 {1: (382959, 383359, 9)}, guard's TAIL, LIMIT (432177, 166666), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## main 84f81a63 on the G13 runner, 60 blocks
+== steady count=1 after=TRX-BD samples=2 (vg-wt)
+  track 1: ran 52, of 52, notes heard 6, notes 6, first run 8
+  blocks 60, worst past LIMIT (-119036, 2), peak load 0.697, sample voice-blocks left out 0, tail (375109, 346451), guard's TAIL, LIMIT (388420, 194914), blocks over a frame 0, samples ended (on 1 -> 0) []
+== steady count=4 after=TRX-CH samples=6 again=24 (vg-wt)
+  track 1: ran 20, of 52, notes heard 3, notes 6, first run 8
+  track 2: ran 12, of 52, notes heard 1, notes 6, first run 8
+  track 3: ran 42, of 52, notes heard 6, notes 6, first run 10
+  track 4: ran 38, of 52, notes heard 5, notes 6, first run 8
+  blocks 60, worst past LIMIT (-8176, 9), peak load 0.874, sample voice-blocks left out 3, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST'}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [10], 49: [10]}, tail (377180, 348464), guard's TAIL, LIMIT (388420, 194914), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+## main 84f81a63 on its own runner, 30 blocks: tail from block 20 on 326,460
+== steady count=1 after=TRX-BD samples=2 (v109-wt)
+  blocks 30, worst past LIMIT (-126905, 2), peak load 0.685, sample voice-blocks left out 0, blocks over a frame 0, samples ended (on 1 -> 0) []
