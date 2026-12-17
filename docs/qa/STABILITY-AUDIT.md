@@ -2426,6 +2426,8 @@ tracks play. But what a player would hear is missing hits, not distortion, and s
 2. **The gate:** the scenes' free voices on type 0, and the fitted clock beside the old one. Keep the old one for the steps that ask whether a frame is ever lost: it is the harsher there.
 3. `docs/timing-model.md` 3.2: the silent frame with sixteen stock voices, and the two marks as two equations.
 
+**The sibling firmware:** its auditor found the line on its own unit and pokes `ENTRY` and `TAIL` in its scenes, so its numbers do not rest on this calibration. Whether its gate's own clock does, I cannot see from here.
+
 ### F48. A stock voice that has finished goes on taking 12,620 cycles a block from ours until a note of ours takes its place (changes how notes play: a busy stock pattern leaves our tracks less room for as long as nothing of ours plays on its voices). Stock's own behaviour; measured
 
 This is fact 2 above seen from a player's side. Ten voices that a stock chord track has used cost 126,000 cycles a block, sounding or not. Our own voices rest when they have gone silent (v0.29); stock's never do.
@@ -2434,6 +2436,7 @@ This is fact 2 above seen from a player's side. Ten voices that a stock chord tr
 
 - **Where:** `entry_mark.asm` already runs just before stock reads the frame. It can write 4 into the frame's machine word of each parked voice, unless that voice's note bit is set in the same frame, so a note is never a block late. Which voices are silent is the test `mnm_ages` already makes for ours (`listen`: the block as the chain left it, under 2^-16 for so many blocks), plus the note's gate
   off, so that a held note under a closed filter is not parked (F7's lesson).
+- **The sibling firmware:** the same, and more so: its heavier voices are the ones refused when twelve or more voices are stock (its F78).
 - **What it gives:** 12,620 cycles for each voice parked. The two rotating kits with 110,000 cycles more after our voices (`audit_rotate.py --tail 110000 --park 6`; six blocks only to keep the run short, a real one would wait longer):
 
   | kit | our entry | late notes | voice-blocks left out |
@@ -2448,6 +2451,8 @@ This is fact 2 above seen from a player's side. Ten voices that a stock chord tr
 
 With that line's corrections (G13) and its snapshot, a note on FM TONE comes out of the amp as NaN from its second block on, and WAVETONE at 0.0001 against 0.16 on main's runner, FM DRUM and SWARMER at 0. Two NaNs are bit for bit the same, so the identity check passes. The bench knew a part of this (`notes/2026-12-09-v093-fuzz-mirror.md`: the
 snapshot builder's own check fails there, "to look at"); `docs/stereo-assessment.md` has the other half: with G12 kept narrow only voices 1, 5, 9 and 13 are set up.
+
+**The sibling firmware:** only if its runner took G13 without G12 everywhere.
 
 **So please do not bring G13 to main as it stands, as I asked in F45.** And F45's 20,000 cycles were mostly the gate's weight for a DDR access: the corrected runner reads 830 more a block, which is 2,000 cycles on the fitted clock, 0.3 % of a frame.
 
@@ -2474,3 +2479,9 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 - **A slot's second pass through stock's chain costs 27,000 cycles on the fitted clock** (28,000 to 39,000 on the gate's), so F42 stands: it is mostly instructions. So does the 34,816 held for it.
 - **Two or three stereo voices at once beside drums** is still the answer; it now follows from the kit, and not from a constant.
 - **Checked on S2:** the scenes above; the sampler, relatch, PERC, guardrail and DSP layout tests (147 pass). **Not run:** the runner's steps, the memmap footprint, the full runner. S's own `stereo`, `smp` and `lateguard` passes (pass 14) were on the code without these four instructions.
+
+### Where the findings stand
+
+**Waiting for a decision: F40** (trial W; less pressing than I said), **F42** (now trial S2), **F43**, **F44** (the clamp counted from our entry), **F46**, **F47**, **F48** (a proposal) and **F49**: eight, the limit. F45's ask is withdrawn (F49). F4 is closed. F38 deferred to January.
+
+In order of what a player meets: F47 before any kit limit is set from the runner; S2 before the next stereo test build; F49 before that line's gate is trusted on stock's sound; F40 when its turn comes.
