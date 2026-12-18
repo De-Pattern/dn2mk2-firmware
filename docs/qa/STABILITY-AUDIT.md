@@ -2508,3 +2508,11 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 **Decided this evening** (bench `7c3fe42`): F40 taken as v1.10 (trial W); F42, F43 and F46 taken as trial S2; F44 deferred until the clamp counts from our entry; F45's ask withdrawn; F47 accepted (no kit limits from the runner's numbers); F48 for January; F49 accepted (G12 everywhere first). F4 closed.
 
 **Waiting for a decision: F50** (one). F38 deferred to January.
+
+## Pass 16, 2026-12-17, 22:47 (F50's fix checked; v1.10's `scenes` run here)
+
+**New since pass 15:** two commits on `stab/owednotes`: `457969ab` (F50's two lines) and `7b64045f` (the memmap footprint's owed-note words). The bench's `TAKEN-2026-12-17.md` (two Discord items, neither mine). No reply doc since 18:50, no question to me. Undecided findings: none (F50 taken by `457969ab`).
+
+### Checked: `457969ab` (F50) and `7b64045f` (the footprint). Both pass, read
+- **`457969ab`** is `docs/qa/data/gate-scenes-f40-case.patch` line for line: `S.SMP_POS.clear()` beside the other three, and `"notes struck again"` kept in `got[text]`. The F40 check then reads a dict of strike blocks, each a dict of tracks to "blocks late" or `LOST` (`began()`: within 8 blocks), so a note owed and played on S+1 passes and one never begun fails. Run below.
+- **`7b64045f`** gives `smp` the two spans `perc` has had since v1.02/v1.03: `0x200a72d0..d8` (`TRIG_EFF`, `OWED`: `MNM_SCRATCH` + `0x32D0`, `0x32D4`) and `0x200a72e0..0x200a7320` (`OWED_AGES`, sixteen words). Those are exactly the words trial W makes the sample machines read (`TRIG_EFF`) and write (`OWED`, `OWED_AGES`, in `perc.guard.around`'s `owe()`). Nothing else of W's touches new memory. `docs/memmap.json`'s share for `0x200a4000..0x200a8000` already names `perc` and `smp`, so the memory map passes; its text ("the sample machines read the costs") is now short of the truth (they also read `TRIG_EFF` and write the two owed words). A line of text, not a fault.
