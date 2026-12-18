@@ -463,7 +463,7 @@ scripts into it untracked.
 - **No long task under way. Next pass:** the decisions on AA (its port as v1.11: reread it, run its `scenes` and the three F51 cases, check the footprint the memmap trace gives against mine) and on F52; the stereo line's re-merge at v1.10 (`int/stereo-usb`) when its reread is asked, AA's two hunks there included; Q-D-33 if the reporter answers (FM+ DYN's 2FB, FM+ alone or every track, v1.10); F49's writer search (one worker, `--max-states 512`) or the ColdFire emulator loading an FM TONE sound; the rotating-voices gate scene.
 - 12:20: the firing message (the build session, 10:43, fired early at the owner's request) arrived after the pass. Its two asks, the S2 merge with its questions and F51 option 2 as a trial on `4c66b8d9`, are the ones this pass took up above. Nothing new on main or `stab/*` since and no reply doc, so nothing more this firing.
 
-### Pass 18, 2026-12-18 16:47 to (in progress) (scheduled task)
+### Pass 18, 2026-12-18 16:47 to 18:45 (scheduled task)
 - **Setup.** Both clones there; `add_repo` is not among the tools and was not needed. The stock files came from the project's files (the Machinedrum image saved as `md_uw_os1.63.bin`); `setup.sh` gave 162 OK, 0 problems, in about 6 minutes.
 - **Worktrees** under `/home/claude/dn2` (gone with the container):
   - `v111-wt`: `82d56512` + trial AB;
@@ -491,7 +491,7 @@ scripts into it untracked.
   - every machine's worst block on both clocks on v1.11 (42 machines);
   - the gate's unit list: 698 pass, 9 skip, 1 fail (`test_mnm`'s golden);
   - the runner's `stock` step (PASS with park.asm running) and `park` step (its last check corrected, then PASS, four of four);
-  - F32's case on v1.10 with the stereo rules and on `433541f1` (running).
+  - F32's case on v1.10 with the stereo rules and on `433541f1`: 2,301 of F52's 2,724 cycles remain (stock's tail +940, the samples' reserve +1,361).
 - **Answers:**
   - Q1: a custom track on DYN holds no costly stock voice. The mono default fixes 16 - k stock voices for good, and F48 removes that.
   - Q2: `rec.c` already has the voice setting.
@@ -506,10 +506,11 @@ scripts into it untracked.
   - **The record's machine word (`+0x1b4`) follows the frame one block later at every change**, so check a park by its mask, not by the record.
   - In the runner, a voice that has not played since the snapshot starts on the snapshot's tail (2e-4), so it does not park early.
   - The cost of reading buffers adds up: read until the first loud sample only.
+  - The stereo tree wants its snapshot under its own `_g13` name; a tree of main's runner with the stereo line's fixups wants it under the plain name.
 - **No long task under way. Next pass:**
   - the decision on trial AB; if ported, its full runner and `memmap` step;
   - the slide (portamento) case once its frame parameter is known; SWARMER;
   - whether a never-played voice is silent on a unit (the runner's snapshot tail);
-  - F52's rest (below);
+  - F52's rest: an instruction count by PC over one mono voice's block on both DSPs;
   - the unit's FUNC reading, which sets the budget;
   - F49's writer search; the rotating-voices gate scene.

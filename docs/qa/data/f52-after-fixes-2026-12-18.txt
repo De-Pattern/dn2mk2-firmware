@@ -1,0 +1,31 @@
+# pass 18 (2026-12-18): F32's case (change after=TRX-SD samples=6, 60 blocks), audit_guard_scenes.py, the gate's clock, both on the stereo line's runner rules (433541f1's sharc_dn2_fixups.py, the _g13 snapshot)
+# v1.10 = 4c66b8d9 with those rules; the stereo line = 433541f1 (S2 at v1.10 with F52 fixes 1 and 2 and its bounds)
+
+== v1.10 on the stereo rules
+  b 59  load 0.758 entry  17677 limit 194914 for ours  95087 our end 156832 ( -38082) left out - samples out - cost [11522, 11523, 11522, 11523] peak [12406, 12406, 12406, 12406]
+  track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 4: ran 48, of 48, notes heard 5, notes 5, first run 12
+  blocks 60, worst past LIMIT (-24566, 17), peak load 0.874, sample voice-blocks left out 0, tail (377318, 348375), guard's TAIL, LIMIT (388420, 194914), blocks over a frame 0, samples ended (on 1 -> 0) []
+== the stereo line, 433541f1
+  b 59  load 0.763 entry  17677 limit 193981 for ours  92793 our end 159286 ( -34695) left out - samples out - cost [11522, 11523, 11522, 11523] peak [12406, 12406, 12406, 12418]
+  track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+  track 4: ran 47, of 48, notes heard 5, notes 5, first run 12
+  blocks 60, worst past LIMIT (-27124, 18), peak load 0.877, sample voice-blocks left out 0, tail (378211, 349279), tail by stereo slots in use, from block 20 {0: (349256, 350718, 39)}, guard's TAIL, LIMIT (389353, 193981), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+== the stereo line minus v1.10, medians from block 12
+  entry      stereo line minus v1.10 (same runner): median      +0  min      +0  max      +0
+  tail       stereo line minus v1.10 (same runner): median    +940  min    +933  max    +947
+  limit      stereo line minus v1.10 (same runner): median    -940  min    -947  max    -933
+  reserve    stereo line minus v1.10 (same runner): median   +1361  min   +1358  max   +1364
+  limit_perc stereo line minus v1.10 (same runner): median   -2301  min   -2306  max   -2294
+  ours_end   stereo line minus v1.10 (same runner): median   +2454  min  -11173  max  +10550
+== sample voices' cost words (six mono voices), blocks 20, 30, 40: v1.10 | the stereo line
+20 [8635, 16992, 17114, 8850, 8636, 16992] | [8841, 17355, 17477, 9088, 8841, 17354]  difference [206, 363, 363, 238, 205, 362]
+30 [8622, 16978, 17105, 8837, 8623, 16978] | [8828, 17341, 17468, 9075, 8828, 17340]  difference [206, 363, 363, 238, 205, 362]
+40 [8494, 17105, 16977, 8837, 8495, 17105] | [8700, 17468, 17340, 9075, 8700, 17467]  difference [206, 363, 363, 238, 205, 362]
+block 17 (track 4's first TRX-SD note): v1.10 LIMIT 190931 reserve 100033 PERC's limit 90898 our end 166365 left out []
+block 17: the stereo line LIMIT 189989 reserve 101393 PERC's limit 88596 our end 155192 left out [3]

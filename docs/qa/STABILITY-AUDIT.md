@@ -2643,7 +2643,7 @@ QA's assessment (bench, 12-18) asks for a runner scene. What I ran (`docs/qa/dat
 
 - **`d4fb1375` is trial AA line for line.** Every file of my patch is the same in the commit; the generated `sharc_code.json` is not in the patch, and its hashes are the ones the reply gives.
 - **`7ed6bc1d`:** `vc_one_voice` now also answers for 8..13 and BOUNCE's 17; the setter still runs only on a change into one of these from another kind. Right. What it does to the stock voices' cost is in Q1 below.
-- **F52's two fixes** (`e7d9a88d`, `6259c865`) are being measured: F32's case on `433541f1` against v1.10 on the same runner rules. That section follows.
+- **F52's two fixes** (`e7d9a88d`, `6259c865`): measured. Of the 2,724 cycles, 2,301 are still there; see the section after the budget.
 
 ### F48 made: trial AB, `park.asm` (measured)
 
@@ -2797,4 +2797,17 @@ The reverse is what matters for v1.11's mono default. With VOICES 1, a custom tr
 
 At 16,000 a track, 29 of 42 machines are over (FM+PAR by 10 cycles); at 23,000, 18 are. The six heaviest (VO-6, TRX-CY, TRX-CP, DPRO-DENS, EFM-CY, TRX-MA) are 1.9 to 2.4 times 16,000. The cost-down order in the plan stands. The sample machines are not in the table. A sounding mono sample voice costs about 8,500 a block on the fast reader and 17,000 off it (the runner's cost words on v1.07, `docs/qa/data/loader-scenes-2026-12-16.txt`), under both figures. But the guard reserves a struck one at no less than `SMP_FLOOR`, 30,000, and a ringing one at its last cost x 1.25 (at least 12,000). Set against a per-track budget, the floor is what is over, not the voice.
 
-**Taken since pass 17:** F51 (`d4fb1375`), F52 (fixes 1 and 2 on the stereo line, `433541f1`'s bounds). **New, waiting for a decision:** none. F48 is now a trial (AB) at the build session's request. F38 is deferred to January; F44 waits until its clamp counts from our entry.
+### F52 after its two fixes: 2,301 of the 2,724 cycles are still there (measured; the stereo line only)
+
+F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) on `433541f1`, against v1.10 (`4c66b8d9`), both on the stereo line's runner rules. The data is `docs/qa/data/f52-after-fixes-2026-12-18.txt`; medians from block 12, the gate's clock. v1.10's run repeats pass 17's to the cycle.
+
+- **PERC's limit is 2,301 lower** (pass 17, before the fixes: 2,724). Track 4 is still left out on block 17, its first TRX-SD note, and runs 47 of 48, as the build session saw.
+- **Stock's tail is 940 longer** (pass 17: 1,350). Fix 1 took 410 off. What remains is the wrappers being there at all: ten chain sites, each called for sixteen voices, each call a jump out, a test of the L1 word and a jump back, about 6 cycles 160 times a block. A wrapper that costs nothing with no stereo slot in use must not be reached: one test before stock's per-voice loop, or the sites patched only while a slot is in use. Both are larger changes than the bound `433541f1` took.
+- **The samples' reserve is 1,361 higher** (pass 17: 1,374), because the mono voices still cost more, the same on every block:
+  - the fast reader's voices +205, +206 and +238 (2.4 % of their 8,640);
+  - the other three +362 and +363 (2.1 % of 16,990);
+  - the six together +1,737 (pass 17: +1,884). Fix 2 took about 150 off.
+- **Where the per-voice part is:** a fixed share of each voice's work, so it is still something done at every source position. My estimate is one or two instructions in the per-position loop that v1.10's mono path did not have. An instruction count by PC over one mono voice's block on both DSPs, lined up by the generator's labels, would name it. I have not done that this pass.
+- The bounds `433541f1` gave the stereo line's scenes stay right until then: notes are heard at most one block late, and nothing is lost.
+
+**Taken since pass 17:** F51 (`d4fb1375`), F52 (fixes 1 and 2 on the stereo line, `433541f1`'s bounds; 2,301 of its 2,724 cycles remain, above). **New, waiting for a decision:** none. F48 is now a trial (AB) at the build session's request. F38 is deferred to January; F44 waits until its clamp counts from our entry.
