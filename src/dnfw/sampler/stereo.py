@@ -110,7 +110,9 @@ STW_R = DATA_L2 + 0x34
 STBUF = DATA_L2 + 0x38           # the voice's block, when not stock's (R's run: RBLK[slot])
 STSL = DATA_L2 + 0x3C            # the slot of the voice being rendered (-1: none)
 STMIX = DATA_L2 + 0x40           # 1: its L run read the mix (a new stereo note), run again
-STCTR = DATA_L2 + 0x44           # audit trial Y: 1, the fast reader reads one channel of a stereo sample (a loop counter before)
+STCTR = 0x2E00AC                 # audit trial Y: 1, the fast reader reads one channel of a stereo sample (a loop counter before).
+#                                  audit F52 (fix 2): in L1, after ANY_L1 (was DATA_L2 + 0x44): the reader read it from L2 at
+#                                  every source position of every voice, mono ones too (about 320 cycles a voice a block)
 STPASS = DATA_L2 + 0x48          # stereo_voice's pass: 0 first, 1 L again, 2 R; 3 done (4, 5: next is R, L again)
 VOICE = DATA_L2 + 0x50           # [slot]: the voice
 DUP = DATA_L2 + 0x60             # [slot]: test mode, R's block is L's as rendered

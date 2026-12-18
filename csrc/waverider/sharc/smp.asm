@@ -6565,7 +6565,7 @@ wr_sm_sub_batch_i16.:
       R1 = DM(13, I2);                  // fmt
       R12 = 0x1;
       R1 = R1 - R12;
-      DM(0x2009bc44) = R1;
+      DM(0x2e00ac) = R1;
       COMP(R1, R12);
       IF NE JUMP 0xbdae95;                   // -> wr_sm_else_551.
       R9 = DM(0x2009bc30);
@@ -6654,7 +6654,7 @@ wr_sm_else_562.:
       R8 = DM(2, I2);                   // pos
       DM(2, I2) = R9;                   // pos
       R8 = LSHIFT R8 BY 1;
-      R12 = DM(0x2009bc44);
+      R12 = DM(0x2e00ac);
       R12 = PASS R12;
       IF EQ JUMP 0xbdaf16;                   // -> wr_sm_else_564.
       R8 = LSHIFT R8 BY 1;
@@ -6688,7 +6688,7 @@ wr_sm_loop_565.:
       I1 = R12;
 .GLOBAL wr_sm_loop_566.;
 wr_sm_loop_566.:
-      R13 = DM(0x2009bc44);
+      R13 = DM(0x2e00ac);
       R13 = PASS R13;
       IF NE JUMP 0xbdafa5;                   // -> wr_sm_else_567.
       R12 = -0x4;

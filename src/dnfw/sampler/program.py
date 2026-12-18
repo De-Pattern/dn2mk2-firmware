@@ -4062,7 +4062,7 @@ def _addr(p: Prog, L: Layout, i: int, base: int, shift: int) -> None:
 def _copy_words(p: Prog, n: int) -> None:
     """N words from I1 on to I2 on (I1 I2 move on; never I0 I3 I5 post-modified: their L
     registers are stock's). Clobbers R0, R7, R12."""
-    # audit trial U: the count in R7; STCTR is an L2 word, two accesses for each word copied
+    # audit trial U: the count in R7 (STCTR was an L2 word then, two accesses for each word copied)
     p.loop_r(7, n, lambda: (p.ldpost(0, 1), p.stpost(2, 0)))
 
 
