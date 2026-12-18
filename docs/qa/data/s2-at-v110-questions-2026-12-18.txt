@@ -1,0 +1,72 @@
+# Pass 17 (2026-12-18): the build session's questions on S2 at v1.10. scripts/audit_guard_scenes.py, the gate's clock.
+# v1.10 = 4c66b8d9 (main's runner); v1.10 on G13 = 4c66b8d9 with 8699f094's sharc_dn2_fixups.py and the _g13 snapshot; S2 = 8699f094 (its own runner).
+
+== q2-v110-eight
+  == steady after=TRX-CH samples=8 load=1 change=10 (v110-wt)
+    track 1: ran 85, of 227, notes heard 12, notes 28, first run 9
+    track 2: ran 69, of 227, notes heard 3, notes 28, first run 9
+    track 3: ran 119, of 227, notes heard 14, notes 28, first run 10
+    track 4: ran 130, of 227, notes heard 14, notes 28, first run 8
+    blocks 235, worst past LIMIT (-12318, 9), peak load 0.869, sample voice-blocks left out 0, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, tail (357931, 328842), guard's TAIL, LIMIT (364814, 218520), blocks over a frame 0, samples ended (on 1 -> 0) []
+== q2-v110g-eight
+  == steady after=TRX-CH samples=8 load=1 change=10 (v110g-wt)
+    track 1: ran 45, of 227, notes heard 3, notes 28, first run 8
+    track 2: ran 47, of 227, notes heard 2, notes 28, first run 10
+    track 3: ran 72, of 227, notes heard 3, notes 28, first run 8
+    track 4: ran 123, of 227, notes heard 8, notes 28, first run 12
+    blocks 235, worst past LIMIT (-12940, 169), peak load 0.881, sample voice-blocks left out 0, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, tail (377323, 336667), guard's TAIL, LIMIT (372257, 211077), blocks over a frame 0, samples ended (on 1 -> 0) []
+== q2-s2-eight
+  == steady after=TRX-CH samples=8 load=1 change=10 (s2-wt)
+    track 1: ran 40, of 227, notes heard 1, notes 28, first run 9
+    track 2: ran 52, of 227, notes heard 3, notes 28, first run 10
+    track 3: ran 65, of 227, notes heard 5, notes 28, first run 11
+    track 4: ran 106, of 227, notes heard 4, notes 28, first run 8
+    blocks 235, worst past LIMIT (-10328, 193), peak load 0.885, sample voice-blocks left out 0, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, tail (378732, 338582), tail by stereo slots in use, from block 20 {0: (338598, 351858, 214)}, guard's TAIL, LIMIT (373545, 209789), blocks over a frame 0, samples ended (on 1 -> 0) []
+== q1-v110g-f32
+  == change after=TRX-SD samples=6 (v110g-wt)
+    track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 4: ran 48, of 48, notes heard 5, notes 5, first run 12
+    blocks 60, worst past LIMIT (-24566, 17), peak load 0.874, sample voice-blocks left out 0, tail (377318, 348375), guard's TAIL, LIMIT (388420, 194914), blocks over a frame 0, samples ended (on 1 -> 0) []
+== q1-s2-f32
+  == change after=TRX-SD samples=6 (s2-wt)
+    track 1: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 2: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 3: ran 48, of 48, notes heard 5, notes 5, first run 12
+    track 4: ran 47, of 48, notes heard 5, notes 5, first run 12
+    blocks 60, worst past LIMIT (-26563, 18), peak load 0.878, sample voice-blocks left out 0, tail (378731, 349754), guard's TAIL, LIMIT (389763, 193571), blocks over a frame 0, samples ended (on 1 -> 0) []
+== q1-v110g-six
+  == steady after=TRX-CH samples=6 load=1 change=10 (v110g-wt)
+    track 1: ran 168, of 227, notes heard 23, notes 28, first run 8
+    track 2: ran 116, of 227, notes heard 17, notes 28, first run 8
+    track 3: ran 154, of 227, notes heard 26, notes 28, first run 10
+    track 4: ran 193, of 227, notes heard 27, notes 28, first run 8
+    blocks 235, worst past LIMIT (-8128, 9), peak load 0.874, sample voice-blocks left out 1, packets good, bad (by the last block's start) (224, 0), VERIFY's answer, blocks after it was asked 65, tail (377167, 337261), guard's TAIL, LIMIT (372258, 211076), blocks over a frame 0, samples ended (on 1 -> 0) []
+
+== guard numbers, medians from block 12 (entry, stock's tail, LIMIT, the samples' reserve, PERC's limit, our end):
+q2-v110-eight.json {'entry': 17674, 'tail': 374785, 'limit': 208549, 'reserve': 133068, 'limit_perc': 75662, 'ours_end': 167489} sample costs med 102820 drums heard [12, 3, 14, 14] ran [85, 69, 119, 130]
+q2-v110g-eight.json {'entry': 17677, 'tail': 382431, 'limit': 200903, 'reserve': 133067, 'limit_perc': 68017, 'ours_end': 167409} sample costs med 102820 drums heard [3, 2, 3, 8] ran [45, 47, 72, 123]
+q2-s2-eight.json {'entry': 17677, 'tail': 383752, 'limit': 199582, 'reserve': 134899, 'limit_perc': 64864, 'ours_end': 170604} sample costs med 105375 drums heard [1, 3, 5, 4] ran [40, 52, 65, 106]
+q1-v110g-f32.json {'entry': 17677, 'tail': 390645, 'limit': 192688, 'reserve': 99961, 'limit_perc': 92807, 'ours_end': 157086} sample costs med 77187 drums heard [5, 5, 5, 5] ran [48, 48, 48, 48]
+q1-s2-f32.json {'entry': 17677, 'tail': 391995, 'limit': 191338, 'reserve': 101335, 'limit_perc': 90083, 'ours_end': 159660} sample costs med 79071 drums heard [5, 5, 5, 5] ran [48, 48, 48, 47]
+
+== S2 minus v1.10, both on the stereo line's runner rules, eight samples during a load:
+  entry      S2 minus v1.10 (same runner): median      +0  min      +0  max      +0
+  tail       S2 minus v1.10 (same runner): median   +1321  min   +1288  max   +1360
+  limit      S2 minus v1.10 (same runner): median   -1321  min   -1360  max   -1288
+  reserve    S2 minus v1.10 (same runner): median   +1832  min   +1828  max   +1836
+  limit_perc S2 minus v1.10 (same runner): median   -3154  min   -3191  max   -3120
+  ours_end   S2 minus v1.10 (same runner): median   +3277  min  -21350  max  +23227
+  sample cost words (sum) median +2555
+== the same, F32's case (six samples, four TRX-BD become TRX-SD at block 12):
+  entry      S2 minus v1.10 (same runner): median      +0  min      +0  max      +0
+  tail       S2 minus v1.10 (same runner): median   +1350  min   +1343  max   +1361
+  limit      S2 minus v1.10 (same runner): median   -1350  min   -1361  max   -1343
+  reserve    S2 minus v1.10 (same runner): median   +1374  min   +1372  max   +1377
+  limit_perc S2 minus v1.10 (same runner): median   -2724  min   -2735  max   -2717
+  ours_end   S2 minus v1.10 (same runner): median   +2601  min  -11025  max  +10698
+  sample cost words (sum) median +1884
+== F32's case, block 17 (the first TRX-SD note; track 4):
+  v1.10 on G13: LIMIT 190931, samples' reserve 100033, PERC's limit 90898, our end 166365, left out []
+  S2: LIMIT 189575, samples' reserve 101407, PERC's limit 88168, our end 155340, left out [4]
