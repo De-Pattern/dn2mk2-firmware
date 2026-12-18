@@ -190,9 +190,17 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     l2 = {a: p for _, a, p in dsp.l2_spans()}
     assert L.md.state == dsp.MD_STATE_L2 and L.md.mnm.scratch == dsp.MNM_SCRATCH_L2
     assert L.md.delay == dsp.MD_DELAY_DDR                 # not state + 1 MB: L2 has no room for it
-    assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
-    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2
-    assert 0x20088400 <= dsp.MD_STATE_L2 and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
+    if dsp.MD_STATE_L1:                        # fresh-eyes: the slots in L1, zeros in the shared tail's padded span
+        l1 = {n: (a, p) for n, a, p in dsp.spans()}
+        ta, tp = l1["ping.asm (wr_ping: the shared tail)"]
+        lo = dsp.dm_to_load(dsp.MD_STATE_L2) - ta
+        assert 0 < lo and lo + 16 * MDK.MD_STRIDE <= len(tp) and not any(tp[lo:lo + 16 * MDK.MD_STRIDE])
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_RENDER_DM and dsp.MD_STATE_L2 not in l2
+        assert any(tp[:lo]) and not any(tp[lo - 64:lo])       # the tail's code ends well below them
+    else:
+        assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2 and 0x20088400 <= dsp.MD_STATE_L2
+    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
     # v0.43: the Monomachine render scratch in L1, after GRAN's state, inside the region (zeros
     # at boot: the region's tail is padding), its bookkeeping still in L2
     from dnfw.mnm import core as MNC

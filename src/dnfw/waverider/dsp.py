@@ -94,7 +94,15 @@ MD_TABLES_DDR = 0x82000000
 # keep theirs in the same slots), then the Monomachine's shared scratch (and the voice order
 # in its tail). The P-I delay lines (128 KB, too big for the room) stay in DDR, at the
 # address they always had, now loaded with zeros at power-on too.
-MD_STATE_L2 = 0x200A0000
+# fresh-eyes, 2026-12-18 (MD_STATE_L1): the sixteen 1 KB slots out of L2 into L1, in the room PING's, GRAN's and
+# SHFT's state left when they were removed (0x2e1400..0x2e5400, zeros: the shared tail's span is padded to
+# REGION's end, so it loads as zeros as before). Addresses only: every instruction and value is the same.
+# Every Machinedrum and Monomachine voice reads and writes its slot all through its block (TRX-CY about 3,500
+# accesses a block, EFM-CY 3,200, TRX-CP 2,900: docs/fresh-eyes/machines/COST-PROFILE.md), and on the gate's
+# clock an L2 access costs 3.6 and an L1 access nothing over its instruction (as v0.43 and v0.75 moved the
+# render scratches). MD_STATE_L1 = 0 puts them back at 0x200a0000. The name MD_STATE_L2 is kept for its users.
+MD_STATE_L1 = 1
+MD_STATE_L2 = 0x2E1400 if MD_STATE_L1 else 0x200A0000
 MNM_SCRATCH_L2 = 0x200A4000
 MNM_SCRATCH_BYTES = 0x4000
 # v0.36: the DPRO tables (DDRW's and DENS's busiest DDR reads, dnfw.mnm.core DP_TABLES: 976
@@ -445,8 +453,13 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
             raise DspError(f"{name}.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 span")
         out.append((what, at, code + bytes(span - len(code))))
     # v0.32: the voices' working state (zeros)
-    out.append(("Machinedrum voices: 16 slots x 1 KB, in L2 (zeros; v0.32)", MD_STATE_L2,
-                bytes(16 * _md_core().MD_STRIDE)))
+    if MD_STATE_L1:                             # in L1: zeros from the shared tail's padded span
+        if not (PING_CODE_DM + len(obj["ping"]) + 64 <= MD_STATE_L2
+                and MD_STATE_L2 + 16 * _md_core().MD_STRIDE <= MNM_RENDER_DM):
+            raise DspError("the Machinedrum voices' slots do not fit between the shared tail and the Monomachine's render scratch")
+    else:
+        out.append(("Machinedrum voices: 16 slots x 1 KB, in L2 (zeros; v0.32)", MD_STATE_L2,
+                    bytes(16 * _md_core().MD_STRIDE)))
     out.append(("Monomachine scratch and the voice order, in L2 (zeros; v0.32)", MNM_SCRATCH_L2,
                 bytes(MNM_SCRATCH_BYTES)))
     out.append(("the DPRO tables' room in L2 (zeros, filled by the build; v0.36)", MNM_DT_L2,
