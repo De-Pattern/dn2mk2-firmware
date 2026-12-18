@@ -153,7 +153,7 @@ Every flash, every version:
 
 `DN2mod_v1.10_OWED_OS1.11.syx` (on `builds` under `v1.10-OWED/`)
 sha256 `2d72edeb5ee67e8b786d44325abfb82a4034ad618b7d743835d0e5e915ec2fb6`
-Gate: CLEARED TO FLASH, GATE_DATE on the laptop runner (run 50205268486, every step). Source: commit `7b64045f`
+Gate: CLEARED TO FLASH, 2026-12-18 on the laptop runner (run 50205268486, every step). Source: commit `7b64045f`
 (branch `stab/owednotes`).
 
 **What changes** (v1.09 underneath):
