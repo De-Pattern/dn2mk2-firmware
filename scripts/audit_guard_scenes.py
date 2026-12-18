@@ -30,6 +30,13 @@ another right side) from a pool slot of its own; lock=1: at every second AGAIN t
 a lock from a ringing mono sample to a stereo one. The summary then has each sample track's cost word: ringing (the median), the
 most on a strike block, the most on any other
 filter=K (pass 14, F42): the sample tracks' filter type, K as the runner's FILTER_TO_DSP counts them
+become=T,T to=MACHINE at=B (pass 17, F51, trial AA): tracks T (1-based) become MACHINE (a PERC, Monomachine or sample
+machine) at block B, with no note on them from B on; one of our tracks among them gets its only note on block B - 1. The
+summary's "changed tracks" says, for each, whether a note of its old machine was owed when it changed (OWED at the end of
+block B - 1: without it the case tests nothing) and the first block from B on that sounded a note on it ("sounded"): for a
+PERC or Monomachine MACHINE its buffer as PERC leaves it (at the sample machines' entry) not silent, for a sample machine its
+voice coming on or its position falling. None is right: a note owed on one machine is not struck on the next. (PERC's `on`
+word says only that the slot has become PERC and was reset, not that a note began)
 "tail" in the summary: stock's time after our voices, cycles: the median of blocks 2 to 16, and from block 20 on (a stereo
 voice's right side goes through stock's chain there)
 (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
@@ -73,7 +80,8 @@ def scene(a):
     assert lo + n <= 16
 
     def machine(name):
-        return (EC.perc if name in EC.PM.NAMES else EC.mnm)(name)
+        return (EC.perc if name in EC.PM.NAMES else EC.smp if name in SM.NAMES else EC.mnm)(name)
+    chg = tuple(int(x) - 1 for x in a.become.split(",") if x)  # (F51: tracks whose machine becomes A.TO at A.AT, no note)
 
     def kinds(b):
         loop = {SM.SAMP_REC: 3, SM.PLAY_REC: 64, SM.LEN_REC: a.len} if a.scene == "loops" else None
@@ -94,13 +102,20 @@ def scene(a):
             ch = tr if a.scene == "change" else (0,)
             for t in tr:
                 out[t] = (machine(a.after if b >= a.change and t in ch else a.before), None)
+        if chg and b >= a.at:
+            out.update({t: (machine(a.to), None) for t in chg})
         return out
 
     def struck(b):
         s = set(ring) if b == 1 or (a.again and b % a.again == 1) else set()
         if a.scene == "heavy-light":
             return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
-        return s | (set(tr) if b % a.every == 1 else set())
+        s |= set(tr) if b % a.every == 1 else set()
+        if chg:                                        # (F51) a changed track of ours: its only note on block AT - 1
+            s -= set(chg) & set(tr) if b != a.at - 1 else set()
+            s |= set(chg) & set(tr) if b == a.at - 1 else set()
+            s -= set(chg) if b >= a.at else set()
+        return s
     return tr, ring, kinds, struck
 
 
@@ -144,6 +159,38 @@ try:
 except ImportError:
     ST_ANY = None
 SLOTS_USED = []                                                # the stereo slots in use at each block's start
+WATCH, BUFS = (), []                                           # (F51) tracks whose buffer PERC leaves is read: {track: peak}, each block
+
+
+def _peak(st, t) -> float:
+    q, peak = m2.word(st, PP.BUFFERS + 4 * t) or 0, 0.0
+    for k in range(32):
+        x = struct.unpack("<f", struct.pack("<I", (m2.word(st, q + 4 * k) or 0) & 0xFFFFFFFF))[0]
+        if x == x:
+            peak = max(peak, abs(x))
+    return peak
+
+
+_real_fixups = R.fixups
+
+
+def _fixups(hooks=None):
+    """(F51) the runner's hooks, and at the sample machines' entry (PERC's tail) the WATCH tracks' buffer peaks"""
+    if not WATCH:                                         # (no F51 case: the runner's hooks as they are)
+        return _real_fixups(hooks)
+    h = dict(hooks or {})
+    prev = h.get(dsp.SMP_SW)
+
+    def at_smp(r):
+        if prev:
+            prev(r)
+        if WATCH and BUFS and BUFS[-1] is None:
+            BUFS[-1] = {t: _peak(r.state, t) for t in WATCH}
+    h[dsp.SMP_SW] = at_smp
+    return _real_fixups(h)
+
+
+R.fixups = _fixups
 SMP_COSTS, SMP_ON, SMP_POS, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
 
 
@@ -153,6 +200,8 @@ def keep_smp(state, frame, i7=None):
     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
     SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
     SMP_POS.append([m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["pos"]) or 0 for t in range(16)])
+    if WATCH:
+        BUFS.append(None)                                   # this block's row, filled at the sample machines' entry
     SLOTS_USED.append((m2.word(st, ST_ANY) or 0) if ST_ANY else 0)
     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
@@ -206,6 +255,19 @@ def began(t: int, b: int, within: int = 8):
     return None
 
 
+def sounded(t: int, at: int, sample: bool):
+    """(F51) the first block from AT on which track T sounded a note: for a sample machine its voice came on or its position
+    fell (SMP_ON, SMP_POS: index k is the start of block k), else its buffer as PERC leaves it was not silent (BUFS: index k is
+    block k). None: nothing by the run's end"""
+    s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x      # noqa: E731
+    if sample:
+        for c in range(at, len(SMP_POS) - 1):
+            if SMP_ON[c + 1][t] and (not SMP_ON[c][t] or s32(SMP_POS[c + 1][t]) < s32(SMP_POS[c][t])):
+                return c
+        return None
+    return next((k for k in range(at, len(BUFS)) if BUFS[k] and BUFS[k].get(t, 0.0) > 0.0), None)
+
+
 def report(rows, tr, ring, struck, a) -> dict:
     mark_left(rows, tr, ring)
     limit_over = []
@@ -233,6 +295,13 @@ def report(rows, tr, ring, struck, a) -> dict:
         res["tracks"][t + 1] = {"ran": len([b for b in ran if b >= start]), "of": n - start, "notes heard": len(heard),
                                 "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
+    chg = tuple(int(x) - 1 for x in a.become.split(",") if x)
+    if chg:                                                 # (F51: a note owed on one machine is struck on the next)
+        before = next((x for x in rows if x["b"] == a.at - 1), None)
+        res["changed tracks"] = {t + 1: {"owed when changed": bool(before and (before.get("owed") or 0) >> (16 + t) & 1),
+                                         "sounded": sounded(t, a.at, a.to in SM.NAMES),
+                                         "peaks from AT - 1": [round(BUFS[k].get(t, 0.0), 4) for k in range(a.at - 1, len(BUFS))
+                                                               if BUFS[k]] if a.to not in SM.NAMES else None} for t in chg}
     if a.again:                                             # (F40: a sample note left out on its own block is lost)
         res["notes struck again"] = {}
         for b in [x["b"] for x in rows if x["b"] > 1 and set(ring) & struck(x["b"]) and x["b"] + 8 < len(SMP_POS)]:
@@ -268,11 +337,11 @@ def report(rows, tr, ring, struck, a) -> dict:
 
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, become="", to="TRX-BD", at=0, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
-        setattr(c, k, v.replace("_", " ") if k in ("before", "after") else int(v))
+        setattr(c, k, v.replace("_", " ") if k in ("before", "after", "to") else v if k == "become" else int(v))
     return c
 
 
@@ -308,6 +377,8 @@ def main() -> None:
                 SMP_COSTS.clear()
                 SMP_ON.clear()
                 SMP_POS.clear()
+                BUFS.clear()
+                globals()["WATCH"] = tuple(int(x) - 1 for x in c.become.split(",") if x)
                 SLOTS_USED.clear()
                 VDONE.clear()
                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,

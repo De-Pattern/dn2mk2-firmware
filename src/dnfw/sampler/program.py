@@ -3558,7 +3558,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
              **({"special_at": ST.EXPECT} if SM.STEREO else {}),     # audit trial X (F41)
              trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
-             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD)   # audit trial V (F40)
+             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD,   # audit trial V (F40)
+             owed_keys=PP.MNM_SCRATCH + PP.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PP.owed_key(p)))   # audit trial AA (F51)
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)

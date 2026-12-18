@@ -1029,7 +1029,9 @@ int vc_track_voices(u32 t)
  * "voices1" can ask the compiled rule for every type */
 int vc_one_voice(int ty)
 {
-    return ty == 5 || ty == 13 || (ty >= 4 && mnm_index(ty - 4) >= 0);
+    /* fresh-eyes, 2026-12-18 (owner: every added track type may start on one voice; the user can
+     * raise it): the other sample machines (8..13) and FLEX too */
+    return ty == 5 || SAMP_MACHINE(ty) || ty == SMP_BOUNCE_KIND + 4 || (ty >= 4 && mnm_index(ty - 4) >= 0);
 }
 
 u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)

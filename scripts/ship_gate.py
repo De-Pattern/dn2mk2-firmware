@@ -188,7 +188,8 @@ TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py",
          "test/test_apopt.py", "test/test_banks.py",         # v0.65: the optimal packer; banks B..D on the DSP's model
          "test/test_usbmulti.py",                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
          "test/test_dpro_cursor.py",                        # v0.98 (audit F15): a garbage DIGIPRO cursor rebuilds inside the bank
-         "test/test_zero_at_load.py"]                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
+         "test/test_zero_at_load.py",                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
+         "test/test_owed_machine.py"]                       # audit trial AA (F51): an owed note only on its own machine
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
@@ -210,7 +211,7 @@ FIRST = (("preflight", "preflight (never reused)"),
 # hour-long dead link last
 EMU = (("meter", "DSP load meter (ColdFire)"),
        ("keepsamp", "SAMP kept across sample machines (ColdFire)"),
-       ("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)"),
+       ("voices1", "PERC, sample, FLEX and Monomachine tracks start on one voice (ColdFire)"),
        ("functurn", "FUNC + turn (ColdFire)"),
        ("flexpool", "FLEX buffers in every sample machine's SAMP (ColdFire)"),
        ("aniz", "start-up animation, every frame"),
@@ -2322,20 +2323,21 @@ def main() -> int:
                     got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
                 (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
                 from dnfw.mnm import machines as _mm                  # noqa: PLC0415
-                want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
+                from dnfw.sampler import machines as _sm                # noqa: PLC0415
+                want = {t: int(t == 5 or 8 <= t <= 13 or t == _sm.BOUNCE_TYPE or t in _mm.TYPES) for t in _order}
                 rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
                 facts = {"A: before, track 1 and 2 on DYN": ca[0] == 0 and ca[1] == 0,
                          "A: MACHINE SEL to PERC": ta == 5,
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want}
+                         "C: the rule: one voice for PERC, every sample machine, FLEX and every Monomachine machine, none for any stock machine": rule == want}
                 good = all(facts.values())
                 return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
                               "track on VOICES 3 keeps 3 when switched to another; the rule gives one voice to PERC, "
                               "SLICE and the Monomachine machines and to nothing else" if good else f"{facts} {got}")
-            later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
-                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
+            later("voices1", "PERC, sample, FLEX and Monomachine tracks start on one voice (ColdFire)",
+                  "PERC, sample, FLEX and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).
