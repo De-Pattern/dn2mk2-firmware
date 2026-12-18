@@ -1,0 +1,75 @@
+# audit pass 16, F51: scripts/audit_owed_change.py on stab/owednotes 457969ab (v1.10) and main 84f81a63 (v1.09); main's runner, the gate's clock
+# the F40 case; tracks 11 and 12 become TRX-BD at block 26 with no note; track 5 (not owed) the same, a control
+
+### v110 owed change 11,12 -> TRX-BD at 26
+Thu Dec 17 23:26:58 EST 2026
+== steady count=1 after=TRX-BD samples=8 again=24; tracks 11,12 become TRX-BD at block 26, no note (v110-wt)
+  {"b": 23, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.33343, "5": 0.03595}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.707}
+  {"b": 24, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.3998, "5": 0.01373}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.707}
+  {"b": 25, "struck": [1, 5, 6, 7, 8, 9, 10, 11, 12], "samples left out": [11, 12], "owed after": [11, 12], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.35248, "5": 0.03384}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.8}
+  {"b": 26, "struck": [], "samples left out": [], "owed after": [11, 12], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.96162, "5": 0.03443}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.685}
+  {"b": 27, "struck": [], "samples left out": [], "owed after": [12], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.10867, "5": 0.01809}, "their PERC cost word": {"11": 3879, "12": 0}, "load": 0.737}
+  {"b": 28, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.30423, "5": 0.02292}, "their PERC cost word": {"11": 3766, "12": 3879}, "load": 0.743}
+  {"b": 29, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.12782, "12": 0.0, "1": 1.06121, "5": 0.01932}, "their PERC cost word": {"11": 7052, "12": 3767}, "load": 0.698}
+  {"b": 30, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.3047, "12": 1.12782, "1": 0.4325, "5": 0.04556}, "their PERC cost word": {"11": 7052, "12": 7052}, "load": 0.703}
+  {"b": 31, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.03734, "12": 1.3047, "1": 1.06951, "5": 0.05525}, "their PERC cost word": {"11": 7052, "12": 7052}, "load": 0.703}
+  {"b": 32, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.45759, "12": 1.03734, "1": 1.3847, "5": 0.05455}, "their PERC cost word": {"11": 7052, "12": 7052}, "load": 0.703}
+  {"b": 33, "struck": [1], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.08641, "12": 0.45759, "1": 1.42381, "5": 0.03528}, "their PERC cost word": {"11": 7052, "12": 7053}, "load": 0.701}
+  {"b": 34, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.38825, "12": 1.08641, "1": 0.00571, "5": 0.03292}, "their PERC cost word": {"11": 7052, "12": 7053}, "load": 0.703}
+  {"b": 35, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.39978, "12": 1.38825, "1": 1.25897, "5": 0.0494}, "their PERC cost word": {"11": 7052, "12": 7053}, "load": 0.703}
+  {"b": 36, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 1.2658, "12": 1.39978, "1": 1.30512, "5": 0.04984}, "their PERC cost word": {"11": 7052, "12": 7053}, "load": 0.703}
+  {"b": 37, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.76221, "12": 1.2658, "1": 0.78805, "5": 0.0414}, "their PERC cost word": {"11": 7052, "12": 7053}, "load": 0.698}
+  {"b": 38, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.24007, "12": 0.76221, "1": 0.70292, "5": 0.01764}, "their PERC cost word": {"11": 10026, "12": 7053}, "load": 0.707}
+  {"b": 39, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.22667, "12": 0.24007, "1": 1.23495, "5": 0.04284}, "their PERC cost word": {"11": 10026, "12": 10027}, "load": 0.712}
+### v109 owed change 11,12 -> TRX-BD at 26
+Thu Dec 17 23:27:59 EST 2026
+== steady count=1 after=TRX-BD samples=8 again=24; tracks 11,12 become TRX-BD at block 26, no note (v109-wt)
+  {"b": 23, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.33343, "5": 0.03595}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.707}
+  {"b": 24, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.3998, "5": 0.01373}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.707}
+  {"b": 25, "struck": [1, 5, 6, 7, 8, 9, 10, 11, 12], "samples left out": [11, 12], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.35248, "5": 0.03384}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.8}
+  {"b": 26, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.96162, "5": 0.03443}, "their PERC cost word": {"11": 0, "12": 0}, "load": 0.686}
+  {"b": 27, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.10867, "5": 0.01809}, "their PERC cost word": {"11": 3879, "12": 0}, "load": 0.737}
+  {"b": 28, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.30423, "5": 0.02292}, "their PERC cost word": {"11": 3767, "12": 3879}, "load": 0.743}
+  {"b": 29, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.06121, "5": 0.01932}, "their PERC cost word": {"11": 4604, "12": 3767}, "load": 0.694}
+  {"b": 30, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.4325, "5": 0.04556}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.696}
+  {"b": 31, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.06951, "5": 0.05525}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+  {"b": 32, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.3847, "5": 0.05455}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+  {"b": 33, "struck": [1], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.42381, "5": 0.03528}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.694}
+  {"b": 34, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.00571, "5": 0.03292}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.696}
+  {"b": 35, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.25897, "5": 0.0494}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+  {"b": 36, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.30512, "5": 0.04984}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+  {"b": 37, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.78805, "5": 0.0414}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.69}
+  {"b": 38, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 0.70292, "5": 0.01764}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+  {"b": 39, "struck": [], "samples left out": [], "owed after": [], "peak after PERC (changed tracks; track 1 TRX-BD; a ringing sample)": {"11": 0.0, "12": 0.0, "1": 1.23495, "5": 0.04284}, "their PERC cost word": {"11": 4604, "12": 4605}, "load": 0.695}
+### done
+Thu Dec 17 23:29:01 EST 2026
+
+### v110 owed change 5 -> TRX-BD at 26 (not owed). NOTE: run with the script's first version, which read the buffers at the block's end
+### (always 0 for a PERC track there); read its cost word: an idle TRX-BD's 4,604, as v1.09's 11 and 12 above
+Thu Dec 17 23:23:25 EST 2026
+== steady count=1 after=TRX-BD samples=8 again=24; tracks 5 become TRX-BD at block 26, no note (v110-wt)
+  {"b": 23, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.01373}, "their PERC cost word": {"5": 0}, "load": 0.706}
+  {"b": 24, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.03384}, "their PERC cost word": {"5": 0}, "load": 0.706}
+  {"b": 25, "struck": [1, 5, 6, 7, 8, 9, 10, 11, 12], "samples left out": [11, 12], "owed after": [11, 12], "peak (changed tracks, and a ringing one)": {"5": 0.03443}, "their PERC cost word": {"5": 0}, "load": 0.798}
+  {"b": 26, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 0}, "load": 0.684}
+  {"b": 27, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 3879}, "load": 0.735}
+  {"b": 28, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 3767}, "load": 0.687}
+  {"b": 29, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 30, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 31, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 32, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 33, "struck": [1], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.686}
+  {"b": 34, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.688}
+  {"b": 35, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 36, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 37, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.682}
+  {"b": 38, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {"5": 0.0}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+  {"b": 39, "struck": [], "samples left out": [], "owed after": [], "peak (changed tracks, and a ringing one)": {}, "their PERC cost word": {"5": 4604}, "load": 0.687}
+### v109 owed change 11,12 -> TRX-BD at 26
+
+# the v1.09 control of the gate's F40 case (audit_guard_scenes.py, 72 blocks)
+### v109 F40 case
+Thu Dec 17 23:20:39 EST 2026
+== steady count=1 after=TRX-BD samples=8 again=24 (v109-wt)
+  track 1: ran 64, of 64, notes heard 8, notes 8, first run 8
+  blocks 72, worst past LIMIT (3211, 49), peak load 0.801, sample voice-blocks left out 4, notes struck again {25: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 'LOST', 12: 'LOST'}, 49: {5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 'LOST', 12: 'LOST'}}, sample notes left out on their strike block {1: [], 25: [11, 12], 49: [11, 12]}, tail (356527, 327398), guard's TAIL, LIMIT (379547, 203787), blocks over a frame 0, samples ended (on 1 -> 0) []

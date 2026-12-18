@@ -2526,3 +2526,22 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 | block 49 | 0 | 1, 1 |
 
 No `LOST`, four sample voice-blocks left out in 72 blocks, no sample ended. So F50 is fixed and the new case passes on W for the reason it should.
+
+### F51. A note owed on one machine is played by the next: a sample note left out on its strike block, with the track's machine changed to a PERC one within 8 blocks, strikes the PERC machine (changes how notes play: a note nobody played, a full drum hit). New with v1.10 between the sample machines and PERC; by reading since v1.02 between PERC and Monomachine machines. Measured
+- **Severity: low.** It needs a machine change on the track within 8 blocks (about 5 ms) of a note of its old machine that the guard left out on its strike block. I know of no pattern that makes that happen by itself: a sound lock or p-locked TYPE changes the machine on the locked step's own strike block, and the step before is about 90 blocks earlier at 120 BPM. It takes a machine chosen by hand at that moment, or a retrig or micro-timed trig in the last 5 ms before a pattern change whose kit has another machine on that track. Rare, but loud when it happens; not a reason to hold v1.10, whose F40 fix is worth more.
+- **Measured** (`scripts/audit_owed_change.py`, new; `docs/qa/data/owed-machine-change-2026-12-17.txt`; main's runner, the gate's clock): the gate's F40 case (eight ringing ONESHOT tracks struck again at block 25 beside a TRX-BD on track 1), with tracks 11 and 12 turned into TRX-BD at block 26 and no note on them. The track buffers are read where PERC leaves them (the sample machines' entry):
+
+  | | owed after block 25 | tracks 11, 12 from block 26 | their cost word |
+  |---|---|---|---|
+  | v1.09 (`84f81a63`) | none (the sample notes are lost, F40) | silent | 4,604 (an idle TRX-BD) |
+  | **v1.10** (`457969ab`) | 11, 12 | **a TRX-BD hit each, peak 1.13 to 1.40 from block 29 and 30** (track 1's real hits: 1.06 to 1.42) | 7,052, then 10,026 |
+  | v1.10, track 5 instead (its note was not left out) | 11, 12 | track 5: no hit | 4,604 |
+
+  The owed bits reach PERC's entry, which ORs them into `TRIG_EFF` (block 26), leaves the two new voices out once and owes them again, then strikes them (blocks 27 and 28).
+- **Cause.** One owed word for every object: `OWED` and `TRIG_EFF` (`MNM_SCRATCH` + `0x32D0`, `0x32D4`) carry no machine. PERC's entry builds `TRIG_EFF = TRIG_WORD | OWED`; PERC's and the Monomachine voices have read it since v1.02 (F21), and with trial W the sample voices read it and owe into it too (`sampler/program.py` `voice()`, `G.around(trig=, owed=)`; `perc/program.py:881`). So since v1.10 a PERC note owed and the track turned into a sample machine plays a sample (by reading: the same word, the other way), and since v1.02 a PERC note owed plays a Monomachine machine and the other way (by reading; not run).
+- **Suggested fix, two ways (the build session's choice):**
+  1. **Close what W opened, cheaply:** the sample machines keep an owed word of their own. PERC's entry builds a second effective word, `TRIG_WORD | OWED_S`, and clears `OWED_S` (five instructions in PERC), `perc_limit` reads that word instead of `TRIG_EFF`, and the sample voices read it and owe into `OWED_S` (`trig=` and `owed=` pointed at the new words; `OWED_AGES` can stay shared, a track has one machine at a time). Two words of new memory, in the footprint for `perc` and `smp`; I have not chosen addresses (check them against `stab/guardw`'s idle-packet units and the stereo line first). Leaves PERC and Monomachine sharing, as since v1.02.
+  2. **Close it for every object:** drop an owed bit whose track's machine changed. `owe()` records the frame's type half-word for the track (`FRAME + 148 + 2t`) beside its age; PERC's entry, only when `OWED` is not 0 (one branch on the common path), clears each owed bit whose type no longer matches. A short loop that runs only on blocks after a note was left out.
+
+  **The scene that holds either:** `audit_owed_change.py`'s case: tracks 11 and 12 silent after their change (peak 0 at the sample machines' entry from block 26 to 39), and the same with `--to DPRO-DENS` for way 2. Not run on a fix: I built none.
+- **The sibling firmware:** only if its owed notes share one word across machine kinds; I read nothing of it for this.
