@@ -99,9 +99,9 @@ typedef unsigned char u8;
 #define FLAG_B  W(0x4058ded4)
 #define START_P W(0x4058debc)
 #define TXPOS   W(0xfc045640)      /* the SSI DMA's place, as the block handler reads it */
-#define TXHALF  0x4e6e8900u
+#define TXHALF  0x4e6e0900u         /* OS 1.11: the block handler's cmpi at 0x40025e44 (1.12's is 0x4e6e8900: fresh-eyes, 2026-12-18) */
 
-#define SSI0  0x4e6e7100u
+#define SSI0  0x4e6df100u           /* OS 1.11: the channel reader's lea at 0x400253e2 (1.12's is 0x4e6e7100) */
 #define SPI0  0x800053c0u
 #define RING  0x80009700u
 

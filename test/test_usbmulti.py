@@ -55,3 +55,27 @@ def test_um_sites_on_stock_111():
         else:
             op = "4eb9" if kind == "jsr" else "4ef9"
             assert e["new"].startswith(op) and int(e["new"][4:12], 16) == code["layout"].get(sym, int(e["new"][4:12], 16))
+
+
+def test_um_dsp_buffers_are_stock_111s():
+    """fresh-eyes, 2026-12-18: the DSP buffers um.c reads are the ones stock 1.11's own block handler reads. They
+    are DDR addresses, which dnfw.osport does not move, and 1.12's are 0x8000 higher: um.c had 1.12's SSI0 and
+    TXHALF, so USB 1-12 (tracks 1-6) and 33-34 (the main mix) carried other memory (the testers' squeal)."""
+    import re
+    stock = ROOT.parent / "sec111" / "section_3_MAIN_OS.bin"
+    if not stock.exists():
+        pytest.skip("stock 1.11's MAIN OS section is not beside the tree")
+    img = stock.read_bytes()
+    src = (ROOT / "csrc" / "usbmulti" / "um.c").read_text()
+
+    def d(name):
+        return int(re.search(rf"#define\s+{name}\s+(?:W\()?(0x[0-9a-fA-F]+)", src).group(1), 16)
+
+    def at(va):
+        return int.from_bytes(img[va - 0x40000400:va - 0x40000400 + 4], "big")
+
+    assert at(0x400253e2 + 2) == d("SSI0")      # the channel reader: lea SSI0,%a0
+    assert at(0x40025e44 + 2) == d("TXHALF")    # the block handler: cmpi.l #TXHALF,%d0
+    assert at(0x40025e3e + 2) == d("TXPOS")     # move.l TXPOS,%d0
+    for old in ("4e6e7100", "4e6e8900"):        # 1.12's are nowhere in 1.11
+        assert bytes.fromhex(old) not in img
