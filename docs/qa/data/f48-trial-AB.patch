@@ -2151,7 +2151,7 @@ index 26d3b3b1..7b481ad4 100644
  }
 diff --git a/scripts/audit_park_trial.py b/scripts/audit_park_trial.py
 new file mode 100644
-index 00000000..af1e61ff
+index 00000000..8e458b6c
 --- /dev/null
 +++ b/scripts/audit_park_trial.py
 @@ -0,0 +1,142 @@
@@ -2225,7 +2225,7 @@ index 00000000..af1e61ff
 +        counts["on"] = False
 +        if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
 +            raise SystemExit(f"block {b}: the run stopped: {res[0]} {getattr(res[1], 'pc_sw', None)}")
-+        buf = m2.word(r.state, dsp.PARK_STATE_L2 * 0 + 0x254A60 + 4 * track) or 0
++        buf = m2.word(r.state, 0x254A60 + 4 * track) or 0             # its track buffer, as the chain left it
 +        out = [f32(m2.word(r.state, buf + 4 * k) or 0) for k in range(32)]
 +        rows.append({"b": b, "instr": res[2], "L2": counts["L2"], "DDR": counts["DDR"], "park": park,
 +                     "mask": m2.word(r.state, MASK) or 0, "n": m2.word(r.state, NPARK) or 0,
@@ -2595,7 +2595,7 @@ index caf5fe1f..59cc1ac9 100644
                                                "I6": i7, "I7": i7 - 16},
                                  return_address=UNPACK_CALLER)
 diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
-index 3b784d55..067a9da1 100644
+index 3b784d55..483a3fb7 100644
 --- a/scripts/sharc_waverider_m5.py
 +++ b/scripts/sharc_waverider_m5.py
 @@ -517,7 +517,7 @@ def main(argv=None):
@@ -2621,7 +2621,7 @@ index 3b784d55..067a9da1 100644
          if "pageslip" in steps:
              print("\nstep 4p: a skipped block flips the output page too (audit F28)")
              results["4p_pageslip"] = step_pageslip(snap, m2mach, m5, stock_img)
-@@ -1872,6 +1879,69 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
+@@ -1872,6 +1879,74 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
      return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
  
  
@@ -2632,7 +2632,8 @@ index 3b784d55..067a9da1 100644
 +    the voice is parked once its block after the chain has been under 2^-16 for PARK_BLOCKS blocks with its gate off;
 +    while parked the block costs at least 8,000 instructions less; the next note is the unparked one's to 1e-30 and
 +    sounds from the same block. A held note (no release) is never parked. A trigger with no note bit (masks 38 and 40
-+    alone, at SECOND - 4) gives a parked voice its machine back on that block."""
++    alone, at SECOND - 4) unparks the voice on that block (the frame keeps its machine; the record follows a block later,
++    as stock's unpack does for any machine change, and as it does for the note on a parked voice too)."""
 +    import audit_park_trial as PT
 +
 +    class Arg:
@@ -2673,10 +2674,14 @@ index 3b784d55..067a9da1 100644
 +        if held:
 +            bad.append(f"a held note was parked at blocks {held[:4]}")
 +        no, yes = both(0, lock_at=second - 4)
++        k = {r["b"]: r["mask"] & 1 for r in yes}
 +        t = {r["b"]: r["type"] for r in yes}
-+        nums["trigless"] = [t.get(second - 5), t.get(second - 4)]
-+        if t.get(second - 5) != 4 or t.get(second - 4) != 0:
-+            bad.append(f"a trigger with no note: the voice's machine was {t.get(second - 5)}, {t.get(second - 4)} (want 4, then 0)")
++        nums["trigless"] = {"parked": [k.get(second - 5), k.get(second - 4)], "record": [t.get(second - 4), t.get(second - 3)]}
++        # the unpack's record follows the frame's machine one block later, as for any machine change (and as for the
++        # note on a parked voice, whose sound is the same all the same): parked until the trigger's block, then MIDI no more
++        if k.get(second - 5) != 1 or k.get(second - 4) != 0 or t.get(second - 3) != 0:
++            bad.append(f"a trigger with no note: parked {k.get(second - 5)}, {k.get(second - 4)} (want 1, then 0), "
++                       f"the record's machine a block on {t.get(second - 3)} (want 0)")
 +    finally:
 +        undo()
 +        m4.PARK = True
@@ -2684,7 +2689,7 @@ index 3b784d55..067a9da1 100644
 +                  "parked" in b or "instructions" in b for b in bad),
 +              "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
 +              "a held note is never parked": not any("held" in b for b in bad),
-+              "a trigger with no note bit gives the machine back on its block": not any("trigger" in b for b in bad)}
++              "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}
 +    return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
 +
 +

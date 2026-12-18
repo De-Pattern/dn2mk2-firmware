@@ -2634,3 +2634,167 @@ QA's assessment (bench, 12-18) asks for a runner scene. What I ran (`docs/qa/dat
 
 ### Where the findings stand
 **Taken since pass 16:** F51 (option 2; trial AA made and measured this pass, to be ported as v1.11). **New, waiting for a decision: F52** (one; the limit is eight). F49 accepted, its next step begun above. F38 and F48 deferred to January, F44 until its clamp counts from our entry. Q-D-33: not a finding (not reproduced; three questions for the reporter through the build session).
+
+## Pass 18, 2026-12-18, 16:47 (F48 made as trial AB and measured; the owner's budget: the build session's questions answered)
+
+**New since pass 17:** on `stab/v111`, `d4fb1375` (F51, trial AA), `7ed6bc1d` (v1.11: the sample machines and FLEX start on one voice), `82d56512` (the footprint for AA's cases) and two USB MULTI fixes (`9bab376d`, `bfe2157e`; not mine to check). On `stab/stereo-u`, F52's two fixes (`e7d9a88d`, `6259c865`) and the stereo line's own bounds (`433541f1`). Three project docs: the owner's decision on kit limits with two questions for me (11:45), the reply to pass 17 (16:10), and the F48 trial ask (17:30, four items). Undecided findings at the start: none.
+
+### Checked
+
+- **`d4fb1375` is trial AA line for line.** Every file of my patch is the same in the commit; the generated `sharc_code.json` is not in the patch, and its hashes are the ones the reply gives.
+- **`7ed6bc1d`:** `vc_one_voice` now also answers for 8..13 and BOUNCE's 17; the setter still runs only on a change into one of these from another kind. Right. What it does to the stock voices' cost is in Q1 below.
+- **F52's two fixes** (`e7d9a88d`, `6259c865`) are being measured: F32's case on `433541f1` against v1.10 on the same runner rules. That section follows.
+
+### F48 made: trial AB, `park.asm` (measured)
+
+The patch is `docs/qa/data/f48-trial-AB.patch`, on `stab/v111` `82d56512`. The runs are in `docs/qa/data/f48-trial-AB-runs-2026-12-18.txt`.
+
+**What it does.** `entry_mark.asm` already runs in the handler just before the call of the per-block routine `sw 0x1c2712`, which copies the frame from R12 and unpacks it. Its last two instructions (the displaced `R4 = 0x268438` and the `JUMP` back) become `JUMP 0xbdc000`. There, `park.asm` writes 4 (MIDI, which no engine renders) into the frame's machine word of each parked voice, performs the displaced load, and jumps back to the `cjump`. The unpack then sees MIDI for that voice. A voice is parked when all of these hold at once:
+
+- its frame machine is a stock engine (0..3), now;
+- no trigger bit for it in this frame (any of the masks at frame bytes 34, 36, 38, 40);
+- its gate is off. The gate goes on with a note bit (mask 34) and off with a release bit (mask 36). In the runner, 36 alone releases the amp and 40 alone does not. A frame with both leaves the gate on;
+- the block the chain left in its track buffer (its 32 floats after the amp, read before this block's unpack) has been under 2^-16 for `PARK_BLOCKS` = 8 blocks in a row (5.3 ms), with the gate off throughout. The buffer is read only while the voice may be parked, and only up to its first sample at 2^-16 or over. 8 rather than 1: a sub-bass tail can dip under 2^-16 for a block near a zero crossing; for 8 blocks only an 8 Hz tail under -78 dB, or a 20 Hz one under -87 dB, does.
+
+A parked voice stays parked, with its word rewritten every block, until a trigger bit for it arrives or until its frame machine stops being a stock engine. On that block the frame is left alone, and the unpack takes the voice back to its own machine, as stock does each time it hands a voice from one machine to another. (The record's machine word follows a block later, as it does at every change; the note sounds the same. See below.)
+
+**Where it lives.**
+
+- Code: 3,746 bytes in L2 at `0x200b8000` (sw `0xbdc000`). That is between the sample machines' span (`0x200b0000..0x200b8000` since v1.08) and PERC's (`0x200c0000`), and nothing of ours or stock's is there on `stab/v111`, `stab/stereo-u` or `int/stereo-usb`. (`stab/guardw` is pre-v1.08 and had the sample code at `0x200e4000`.)
+- State: 0x100 bytes of zeros at `0x200b9000`: MAGIC, GATE, PARKED, the count this block, blocks run, AGE[16] and the saved registers. The code zeroes them itself until MAGIC is set, so a state that loads with something else in it cannot park a voice wrongly.
+- Registers: it reads R12 and checks that it is inside L1 block 1's `0x2c0000..0x2c2000` (else it does nothing), never writes R8 or R12, and saves and restores everything else it uses. A unit test checks that.
+- It runs after MARK0 is stamped, so the guard's frame accounting includes it.
+
+**The runner.** `m4.unpack_call` runs `park.asm` on the frame before the call when the image has it, as the handler does. `m4.PARK = False` skips it, which leaves the stock behaviour on the same image: that is the control in every run below.
+
+**Measured** (`scripts/audit_park_trial.py`, the new gate step `park`). One voice on its machine's default sound with release 2: a note at block 1, its release at block 5, the next note at block 56; the other fifteen voices are MIDI. The fitted clock is F47's (instructions + 3.6 L2 + 3.76 DDR).
+
+| machine | parked (PARK_BLOCKS 16; with 8, FM TONE from block 19) | given back a block while parked | of it, on the fitted clock | the gate's clock | the next note, against the run without parking |
+|---|---|---|---|---|---|
+| FM TONE | from block 27 to 55 | 11,107 instructions, 352 DDR | **12,431** | 14,275 | the same to 3.1e-42, strikes on the same block |
+| WAVETONE | 27 to 55 | 8,744 instructions, 256 L2, 32 DDR | **9,786** | 9,953 | the same to 9.3e-42, the same block |
+| FM DRUM | 26 to 55 | 8,642 instructions, 192 L2, 160 DDR | **9,935** | 10,773 | bit-identical (0), the same block |
+
+- **What it costs:** `park.asm` itself costs 461 cycles a block while it only rewrites words (274 instructions, 52 L2), and about 470 on the blocks it reads a quiet voice's buffer (405 instructions, 18 DDR; it stops at the first loud sample). A voice with its gate on, or one of ours, is never read.
+- **FM TONE's 12,431 is F47's unit figure (12,620) to 1.5 %.**
+- The parked voice's chain goes on decaying its last block (3e-19 at the park, under 1e-40 by the next note), so it is never exactly the unparked run before the note; it is under 2^-16 by 300 dB.
+- A held note (no release): never parked; identical to the run without, bit for bit.
+- A trigger with no note bit (masks 38 and 40 alone, at block 40): parked 27..39, unparked on 40.
+- **The record's machine word follows the frame one block later, every time:** at the park (block 19 still 0, 20 on 4), at that trigger (40 still 4, 41 on 0), and at the note (44 still 4, 45 on 0). The note's sound is the same all the same (above): the engine starts it from the note's state, not from the block before. The step checks the park's mask on the trigger's block, and the record a block on.
+- A long release (knob 100): still at -26 dB after 150 blocks, never parked. (The held, trigless and long-release runs were made with `PARK_BLOCKS` 16; the step below runs the first two with 8.)
+- SWARMER: not run. Its default sound is silent in the runner, as pass 15 found.
+
+**In a kit** (`audit_rotate.py`, the pass 15 heavy kit, every note on the next voice as stock allocates them, the fitted clock with 110,000 cycles more after our voices, 112 blocks, v1.11 with trial AB). The free voices start on FM TONE, as after power-on:
+
+| voices | trial AB | our entry, cycles (fewest, most) | stock voices parked (mean, most) | `park.asm` a block | late notes | voice-blocks left out |
+|---|---|---|---|---|---|---|
+| DYN | off | 71,275 to 134,254 | none | none | 10 | 276 |
+| DYN | the first version (16 blocks, every sample read) | 59,749 to 111,857 | not counted | 1,070 to 2,417 | 10 | 259 |
+| DYN | on | **59,136 to 110,018** | 0.5, 2 | 457 to 578 | 9 | 264 |
+| ours locked on one voice each, stock release 20 | off | 147,238 to 148,715 | none | none | 10 | 165 |
+| the same | on | **135,158 to 148,418** | 0.9, 1 | 554 to 983 | 7 | 145 |
+
+- **The first version cost too much to run:** with ours locked and the stock sound's own release, it parked no voice in 112 blocks and spent 3,000 to 3,400 cycles a block reading buffers (202 voice-blocks left out against 165). The trial now waits 8 quiet blocks, not 16, and stops reading a buffer at its first sample at 2^-16 or over. Only a quiet voice is read through.
+- **Few voices park in this kit:** at most two at a time. Its stock notes are long (half their period) with long tails. In the runner, the voices no note has reached since the snapshot start on a tail the snapshot left (2e-4 at block 0 in the trial's runs), so they too ring for the whole run. On a unit I expect a voice that has not played since power-on to be silent and parked within 8 blocks, but I have not measured it.
+- What the kit does show is the size of each park: 12,000 to 24,000 cycles off our entry.
+
+**What must never be parked (the ask's item 3), and how the trial keeps each:**
+
+- **A voice whose release still rings.** It must sit under 2^-16 after its amp for 8 blocks, and any louder block starts the count again.
+- **A held note**, even a silent one (a closed filter, a decayed sustain): the gate is tracked from the note and release bits, as F7 taught.
+- **A voice something may restart without a note:** any trigger bit unparks it on that block.
+- **The effects sends:** nothing to keep. A voice reaches the delay, reverb and chorus only through its track buffer. The 16-channel scatter reads it with a gain pair per track (`docs/sharc-voice-path.md`), so a parked voice sends what an unparked silent one sends, nothing. The effects' own tails are in their own state and go on.
+- **A stock voice a custom track holds on DYN:** not a thing. A custom track's note writes its own machine (5, the Monomachine's, 8..13, 17) into the voice it takes, and the trial parks frame machines 0..3 only (Q1).
+
+**Not covered by the trial:**
+
+- **A slide (portamento) into a parked voice's next note.** If the unpack's machine change resets the voice's pitch state, the slide starts from another pitch. Stock already does the same whenever a voice changes machine, but a mono stock track on one voice would hear it every time. I did not find the slide's parameter in the frame this pass. A case for the gate step once it is known.
+- **SWARMER** (silent in the runner).
+- **The rest of the gate:** the runner now runs `park.asm` before every block of every step. `stock` (bit-identity with the stock image) holds its notes and runs a few blocks, so nothing is parked there. Run here with `park.asm` running: PASS, every track buffer bit-identical to the stock image's, and `4b` (the stock filters) too. A step whose stock voice sat quiet with its gate off for 8 blocks and then compared its buffer to the stock image's would see a difference under 2^-16; I know of none, and the full runner run will say.
+- **On a unit:** whether R12 holds the frame source at `0x1c9fb9`. `entry_mark.asm`'s header says it does: "R4, R8 and R12 are the call's arguments". If it does not, the range check makes `park.asm` do nothing, and the trial costs ~300 cycles a block.
+
+**The gate scene (item 2):** step `park` (3k), in `gate_sharc.GROUPS`, about eight minutes. FM TONE, WAVETONE and FM DRUM are each parked once quiet, give back at least 8,000 instructions a block, and their next note is the unparked one's to 1e-30 and strikes on the same block. A held note is never parked. A trigger with no note bit unparks the voice on its block. **Run here: PASS, four of four, 490 s.**
+
+- FM TONE, WAVETONE and FM DRUM were parked from blocks 19, 19 and 18 to 43, giving back 11,107, 8,748 and 8,643 instructions a block. Their next notes differ by 1.3e-32, 3.1e-32 and 0, and strike on block 45 like the unparked runs.
+- A held note: 0 blocks parked. The trigless check: parked 1 then 0, the record 4 then 0.
+- My first version of the last check wanted the record on the trigger's own block and failed, because of the one-block lag above. It is corrected in the patch.
+
+**Its memmap lines (item 4)**, in the patch (by reading; the gate's `memmap` step will confirm them):
+
+- `park`'s footprint: its state `0x200b9000..0x200b90c0`.
+- It reads the frame source's masks and machine words on both pages (`0x2c0498..0x2c04a4`, `0x2c050c..0x2c052c`, and the same `+0x100`), the 16 buffer pointers (`0x254a60..0x254aa0`), the 16 records' machine words (`0x25566c + 0x234 t`) and the track buffers (`0x804acf90..0x804ad790`).
+- One new shared entry, the frame source's machine words, owners `park` and `stock`: `park` writes them, stock's unpack reads them. Its other reads are of what stock alone writes, which `sharc_memmap.clash` does not count.
+- Unit tests: 698 pass, 9 skip, 1 fail (`test_mnm`'s golden is missing here; the same on v1.10 and AA).
+
+**Applies to RIFT:** the same mechanism. The sibling firmware's F78 refuses its heavier voices when twelve or more are stock; parking would give it the same room. Its handler and frame offsets must be checked on its own image.
+
+### The owner's budget: the build session's two questions, and the figure
+
+**Q1: does a custom track on DYN, or with several voices, hold stock voices that cost 12,620?** No. A voice costs stock's render only while its frame machine is 0..3: the machine of the last note it played (F4, fact 1). A custom track's note writes its own machine into the voice it takes, and from then on stock renders nothing for it (F4, fact 2: "a voice of ours or a MIDI one: none"). Ours render it only while it sounds; PERC and the Monomachine voices rest when quiet (v0.29). So on DYN, every voice a custom track's notes take from a stock machine stops costing 12,620.
+
+The reverse is what matters for v1.11's mono default. With VOICES 1, a custom track keeps one voice of its own, and the stock tracks' notes go round the other 16 - k. After a bar, each of those carries a stock machine and costs 12,620 a block, sounding or not, for good. On DYN, the custom tracks' notes would have taken some of them back. Measured in the heavy kit (the table above). With our six tracks locked on one voice each, our entry sat at 147,000 to 149,000 cycles every block: ten voices on FM TONE for good. On DYN it ran from 71,000 to 134,000. Yet fewer of our voice-blocks were left out (165 against 276), because a mono track's next note restarts its one voice instead of adding a second ringing one. Both effects are real. **Parking removes the difference**: with trial AB, a stock voice costs only while it sounds, whatever the voice setup. So the mono default is right for our own voice count, and F48 is what makes it free of the stock cost.
+
+**Q2: where a track's voice setting is kept.** The build session's own code has it (`csrc/sampler/rec.c`, v0.78): the pattern's VoiceConfig through VoiceMenuView's calls (`VC_OF(VC_PATTERN(VC_UI()))`, `VC_VOICES` 0x40029054, `VC_SET_VOICES` 0x40029094: 0 DYN, n locked). Nothing to add.
+
+**(1) The figure.** On a unit (F47's fitted clock), with `G.tail_limit`'s rule LIMIT = min(0.6 P, P - TAIL - P/8), P = 666,667:
+
+| TAIL (the stock after our voices) | LIMIT | before our entry, every stock voice parked or ours | room for our voices | a track, 16 of ours |
+|---|---|---|---|---|
+| 192,800 (October's reading) | 390,500 | 21,200 (20,700 + `park.asm`) | 369,300 | **23,100** |
+| 302,800 (today's, if as heavy as the sibling's) | 280,500 | 21,200 | 259,300 | **16,200** |
+
+- Each stock voice that sounds takes 12,620 from that room (8,700 to 11,000 for the other engines), but its track is not one of ours. So a kit of k tracks of ours beside 16 - k sounding stock voices gives each of ours more than a 16-track kit does: 12 of ours beside 4 sounding FM TONE voices get 26,600 or 17,400 each.
+- **Proposal: the budget is 16,000 cycles on the unit's clock, the worst block of one voice at its heaviest settings, until the unit's tail is read. 23,000 if it reads October's.** The owner's FUNC check (A, B, C on his page) settles it; nothing else does.
+- The plan's 10,400 bound was F47's "22.5 % of a frame, more than the stock voices they replace" without the last part. With it, 150,000 / 16 + 12,620 = 22,000 a track: the October row.
+- The 25,000 bound is the 0.6 P limit with no stock voice, no `P/8` and no entry.
+
+**(3) The machines against it**, re-measured this pass on v1.11 (`audit_cost_blocks.py`, the heaviest setting, 10 blocks, one voice). The worst block is on the gate's clock and on the fitted one. The fitted clock lowers every machine by 0 to 12 % (most for the DDR-heavy ones: PI-, VO-6, DPRO-DENS) and changes the order very little. They are bound by instructions, not memory (VO-6: 35,469 instructions in its worst block; DPRO-DENS 26,080; TRX-CP 25,272; PI-SD 24,014), so the cost-down is per-sample work. One lead for PERC: with every track effect on, a voice costs about 4,200 to 4,600 a block before its first note (blocks 0 and 1 of every `fx` row in the data file).
+
+| machine | worst block, the gate's clock | the fitted clock | that block: instructions, L2, DDR | / 16,000 | / 23,000 |
+|---|---|---|---|---|---|
+| VO-6 | 40,889 | 38,861 | 35,469, 538, 387 | 2.43 | 1.69 |
+| TRX-CY | 39,254 | 37,273 | 23,385, 3,463, 378 | 2.33 | 1.62 |
+| TRX-CP | 36,857 | 35,987 | 25,272, 2,803, 166 | 2.25 | 1.56 |
+| DPRO-DENS | 39,306 | 34,653 | 26,080, 1,454, 888 | 2.17 | 1.51 |
+| EFM-CY | 35,334 | 33,239 | 20,679, 3,071, 400 | 2.08 | 1.45 |
+| TRX-MA | 31,563 | 30,714 | 18,344, 3,267, 162 | 1.92 | 1.34 |
+| PI-ML | 30,248 | 29,006 | 22,791, 1,479, 237 | 1.81 | 1.26 |
+| TRX-S2 | 29,412 | 28,353 | 18,378, 2,560, 202 | 1.77 | 1.23 |
+| EFM-CB | 29,632 | 28,196 | 18,479, 2,413, 274 | 1.76 | 1.23 |
+| EFM-RS | 28,662 | 27,226 | 17,963, 2,287, 274 | 1.70 | 1.18 |
+| PI-MT | 29,425 | 27,030 | 22,630, 745, 457 | 1.69 | 1.18 |
+| PI-SD | 28,811 | 26,500 | 24,014, 230, 441 | 1.66 | 1.15 |
+| PI-RS | 28,441 | 26,141 | 23,684, 224, 439 | 1.63 | 1.14 |
+| PI-BD | 26,215 | 23,946 | 19,748, 714, 433 | 1.50 | 1.04 |
+| EFM-CP | 25,012 | 23,912 | 16,635, 1,802, 210 | 1.49 | 1.04 |
+| TRX-OH | 25,355 | 23,490 | 15,736, 1,782, 356 | 1.47 | 1.02 |
+| TRX-CH | 25,305 | 23,440 | 15,686, 1,782, 356 | 1.47 | 1.02 |
+| EFM-SD | 24,402 | 23,301 | 15,355, 1,988, 210 | 1.46 | 1.01 |
+| EFM-XT | 24,025 | 22,925 | 16,037, 1,694, 210 | 1.43 | 1.00 |
+| TRX-CB | 22,172 | 21,113 | 12,920, 2,065, 202 | 1.32 | 0.92 |
+| EFM-HH | 22,281 | 21,013 | 14,336, 1,602, 242 | 1.31 | 0.91 |
+| EFM-BD | 21,490 | 20,390 | 14,463, 1,427, 210 | 1.27 | 0.89 |
+| PI-CC | 22,871 | 19,869 | 16,523, 331, 573 | 1.24 | 0.86 |
+| DPRO-DDRW | 20,487 | 18,936 | 14,720, 862, 296 | 1.18 | 0.82 |
+| PI-RC | 21,521 | 18,692 | 15,646, 282, 540 | 1.17 | 0.81 |
+| PI-HH | 21,227 | 18,235 | 14,904, 329, 571 | 1.14 | 0.79 |
+| PI-MA | 18,388 | 17,592 | 14,277, 762, 152 | 1.10 | 0.76 |
+| DPRO-WAVE | 18,757 | 17,405 | 14,945, 414, 258 | 1.09 | 0.76 |
+| FM+PAR | 18,734 | 16,010 | 13,068, 274, 520 | 1.00 | 0.70 |
+| SID 6581 | 12,407 | 12,397 | 11,835, 154, 2 | 0.77 | 0.54 |
+| TRX-SD | 12,910 | 11,632 | 9,188, 424, 244 | 0.73 | 0.51 |
+| TRX-CL | 12,188 | 11,266 | 8,045, 711, 176 | 0.70 | 0.49 |
+| FM+DYN | 12,944 | 11,246 | 9,153, 243, 324 | 0.70 | 0.49 |
+| FM+STAT | 12,784 | 11,076 | 9,037, 226, 326 | 0.69 | 0.48 |
+| TRX-RS | 12,039 | 10,949 | 9,224, 262, 208 | 0.68 | 0.48 |
+| TRX-B2 | 11,081 | 10,148 | 8,579, 250, 178 | 0.63 | 0.44 |
+| GND-SN | 8,025 | 7,103 | 5,599, 234, 176 | 0.44 | 0.31 |
+| TRX-XC | 7,992 | 7,101 | 5,929, 148, 170 | 0.44 | 0.31 |
+| TRX-XT | 7,965 | 7,074 | 5,902, 148, 170 | 0.44 | 0.31 |
+| GND-NS | 7,666 | 6,933 | 5,395, 281, 140 | 0.43 | 0.30 |
+| TRX-BD | 7,759 | 6,700 | 5,390, 153, 202 | 0.42 | 0.29 |
+| GND-IM | 7,137 | 6,414 | 5,168, 202, 138 | 0.40 | 0.28 |
+
+At 16,000 a track, 29 of 42 machines are over (FM+PAR by 10 cycles); at 23,000, 18 are. The six heaviest (VO-6, TRX-CY, TRX-CP, DPRO-DENS, EFM-CY, TRX-MA) are 1.9 to 2.4 times 16,000. The cost-down order in the plan stands. The sample machines are not in the table. A sounding mono sample voice costs about 8,500 a block on the fast reader and 17,000 off it (the runner's cost words on v1.07, `docs/qa/data/loader-scenes-2026-12-16.txt`), under both figures. But the guard reserves a struck one at no less than `SMP_FLOOR`, 30,000, and a ringing one at its last cost x 1.25 (at least 12,000). Set against a per-track budget, the floor is what is over, not the voice.
+
+**Taken since pass 17:** F51 (`d4fb1375`), F52 (fixes 1 and 2 on the stereo line, `433541f1`'s bounds). **New, waiting for a decision:** none. F48 is now a trial (AB) at the build session's request. F38 is deferred to January; F44 waits until its clamp counts from our entry.

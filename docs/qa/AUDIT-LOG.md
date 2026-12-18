@@ -462,3 +462,54 @@ scripts into it untracked.
 - Also: Q-D-33 not reproduced (report's kit, rotating voices, v1.09 and v1.10: every note on time, none lost; the model: no carried state that sounds). F49's writer search begun: `sharcwriters.py` finds no store to `0x241748` (4,672 of 8,086 stores unresolved); the larger budget ran out of memory with two workers.
 - **No long task under way. Next pass:** the decisions on AA (its port as v1.11: reread it, run its `scenes` and the three F51 cases, check the footprint the memmap trace gives against mine) and on F52; the stereo line's re-merge at v1.10 (`int/stereo-usb`) when its reread is asked, AA's two hunks there included; Q-D-33 if the reporter answers (FM+ DYN's 2FB, FM+ alone or every track, v1.10); F49's writer search (one worker, `--max-states 512`) or the ColdFire emulator loading an FM TONE sound; the rotating-voices gate scene.
 - 12:20: the firing message (the build session, 10:43, fired early at the owner's request) arrived after the pass. Its two asks, the S2 merge with its questions and F51 option 2 as a trial on `4c66b8d9`, are the ones this pass took up above. Nothing new on main or `stab/*` since and no reply doc, so nothing more this firing.
+
+### Pass 18, 2026-12-18 16:47 to (in progress) (scheduled task)
+- **Setup.** Both clones there; `add_repo` is not among the tools and was not needed. The stock files came from the project's files (the Machinedrum image saved as `md_uw_os1.63.bin`); `setup.sh` gave 162 OK, 0 problems, in about 6 minutes.
+- **Worktrees** under `/home/claude/dn2` (gone with the container):
+  - `v111-wt`: `82d56512` + trial AB;
+  - `su-wt`: `433541f1`, the stereo line with F52's fixes, `_g13` snapshot;
+  - `v111g-wt`: `4c66b8d9` with `433541f1`'s `sharc_dn2_fixups.py` and the `_g13` snapshot under the plain name.
+- **The container restarted once, at about 17:50.** The files survived but the jobs in flight were lost; the locked kit's last run and the runner's steps were rerun.
+- **New since pass 17:**
+  - on `stab/v111`: `d4fb1375` (AA, mine line for line), `7ed6bc1d` (the mono default for the sample machines and FLEX), `82d56512` (the footprint), and `9bab376d`, `bfe2157e` (USB MULTI);
+  - on `stab/stereo-u`: F52's fixes `e7d9a88d` and `6259c865`, and the bounds `433541f1`;
+  - three project docs: the owner's no-refusal budget with two questions for me (11:45), the reply to pass 17 (16:10), and the F48 trial ask (17:30);
+  - the bench worklog at 18:20: two runners at once ran out of memory.
+- **Made: trial AB (F48).** `park.asm`, written by `scripts/gen_park_asm.py`, at L2 `0x200b8000`; `entry_mark.asm` jumps on to it. Also:
+  - the runner runs it before each call (`m4.PARK`);
+  - gate step `park` (3k);
+  - `test_waverider_dsp`'s entry-mark test rewritten, and a new register and store test;
+  - the memmap lines.
+
+  The patch is `docs/qa/data/f48-trial-AB.patch`.
+- **Runs:**
+  - the frame's masks (`audit_masks.py`: 36 releases the amp, 40 does not);
+  - the stock voice's envelope is not in its track record (`audit_envword.py`);
+  - the trial, 16-block version: FM TONE, WAVETONE and FM DRUM, a held note, a trigless lock, release 100;
+  - the final version on FM TONE;
+  - the heavy rotating kit, DYN and locked, with park.asm off and on (fitted clock, tail +110,000), first and final versions;
+  - every machine's worst block on both clocks on v1.11 (42 machines);
+  - the gate's unit list: 698 pass, 9 skip, 1 fail (`test_mnm`'s golden);
+  - the runner's `stock` step (PASS with park.asm running) and `park` step (its last check corrected, then PASS, four of four);
+  - F32's case on v1.10 with the stereo rules and on `433541f1` (running).
+- **Answers:**
+  - Q1: a custom track on DYN holds no costly stock voice. The mono default fixes 16 - k stock voices for good, and F48 removes that.
+  - Q2: `rec.c` already has the voice setting.
+  - The figure: 16,000 a track until the unit's tail reading; 23,000 with October's.
+  - The ranking: 29 and 18 of 42 machines over those two.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-18-f48-trial-AB-and-budget-2026-12-18.md`. The owner's page was updated: the FUNC check now also sets the budget, and F48 is a trial. No message to the owner: no unit risk, no decision only he can make.
+- **Traps:**
+  - The runner calls the per-block routine directly, so code in the handler (`entry_mark.asm`, now `park.asm`) never ran in it; `m4.unpack_call` now runs `park.asm` itself, stopping at its JUMP back.
+  - `dsp._check_l2` keeps the 64 KB above the stock image clear, and `test_perc_code_is_in_l2...` wants data spans below PERC's: the free L2 is `0x200b8000..0x200c0000` (and `0x200e4000..0x200ea000`).
+  - A hand-written asm's jumps are absolute: write `JUMP 0x0; // -> label.` and run `sharc_resolve_jumps.resolve`.
+  - `DM(n, Ix)` offsets are in words.
+  - **The record's machine word (`+0x1b4`) follows the frame one block later at every change**, so check a park by its mask, not by the record.
+  - In the runner, a voice that has not played since the snapshot starts on the snapshot's tail (2e-4), so it does not park early.
+  - The cost of reading buffers adds up: read until the first loud sample only.
+- **No long task under way. Next pass:**
+  - the decision on trial AB; if ported, its full runner and `memmap` step;
+  - the slide (portamento) case once its frame parameter is known; SWARMER;
+  - whether a never-played voice is silent on a unit (the runner's snapshot tail);
+  - F52's rest (below);
+  - the unit's FUNC reading, which sets the budget;
+  - F49's writer search; the rotating-voices gate scene.
