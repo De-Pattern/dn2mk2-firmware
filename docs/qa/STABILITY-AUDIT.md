@@ -2516,3 +2516,13 @@ Trial S works out how many stereo voices there is time for from an entry of 20,0
 ### Checked: `457969ab` (F50) and `7b64045f` (the footprint). Both pass, read
 - **`457969ab`** is `docs/qa/data/gate-scenes-f40-case.patch` line for line: `S.SMP_POS.clear()` beside the other three, and `"notes struck again"` kept in `got[text]`. The F40 check then reads a dict of strike blocks, each a dict of tracks to "blocks late" or `LOST` (`began()`: within 8 blocks), so a note owed and played on S+1 passes and one never begun fails. Run below.
 - **`7b64045f`** gives `smp` the two spans `perc` has had since v1.02/v1.03: `0x200a72d0..d8` (`TRIG_EFF`, `OWED`: `MNM_SCRATCH` + `0x32D0`, `0x32D4`) and `0x200a72e0..0x200a7320` (`OWED_AGES`, sixteen words). Those are exactly the words trial W makes the sample machines read (`TRIG_EFF`) and write (`OWED`, `OWED_AGES`, in `perc.guard.around`'s `owe()`). Nothing else of W's touches new memory. `docs/memmap.json`'s share for `0x200a4000..0x200a8000` already names `perc` and `smp`, so the memory map passes; its text ("the sample machines read the costs") is now short of the truth (they also read `TRIG_EFF` and write the two owed words). A line of text, not a fault.
+
+### Run: v1.10's `scenes` step on `457969ab`. PASS, all six checks (980 s)
+`sharc_waverider_m5.py --steps scenes` on the tree as it stands (`stab/owednotes` `457969ab`, main's runner, the gate's clock): F31, F34, F33, F36, **F40** and F32 all PASS. F40's table, strike block to "blocks late" per track:
+
+| strike | tracks 5 to 10 | tracks 11, 12 |
+|---|---|---|
+| block 25 | 0 | 1, 1 (owed, played on the next block) |
+| block 49 | 0 | 1, 1 |
+
+No `LOST`, four sample voice-blocks left out in 72 blocks, no sample ended. So F50 is fixed and the new case passes on W for the reason it should.
