@@ -1,0 +1,504 @@
+diff --git a/docs/memmap-footprint.json b/docs/memmap-footprint.json
+index 86c63031..7b981045 100644
+--- a/docs/memmap-footprint.json
++++ b/docs/memmap-footprint.json
+@@ -268,7 +268,7 @@
+    ],
+    [
+     "0x200a7340",
+-    "0x200a7380"
++    "0x200a73c0"
+    ],
+    [
+     "0x200a8000",
+@@ -534,6 +534,10 @@
+     "0x200a72e0",
+     "0x200a7320"
+    ],
++   [
++    "0x200a7380",
++    "0x200a73c0"
++   ],
+    [
+     "0x200a9000",
+     "0x200a9100"
+diff --git a/scripts/audit_guard_scenes.py b/scripts/audit_guard_scenes.py
+index dc5dd0d6..798990f7 100644
+--- a/scripts/audit_guard_scenes.py
++++ b/scripts/audit_guard_scenes.py
+@@ -30,6 +30,13 @@ another right side) from a pool slot of its own; lock=1: at every second AGAIN t
+ a lock from a ringing mono sample to a stereo one. The summary then has each sample track's cost word: ringing (the median), the
+ most on a strike block, the most on any other
+ filter=K (pass 14, F42): the sample tracks' filter type, K as the runner's FILTER_TO_DSP counts them
++become=T,T to=MACHINE at=B (pass 17, F51, trial AA): tracks T (1-based) become MACHINE (a PERC, Monomachine or sample
++machine) at block B, with no note on them from B on; one of our tracks among them gets its only note on block B - 1. The
++summary's "changed tracks" says, for each, whether a note of its old machine was owed when it changed (OWED at the end of
++block B - 1: without it the case tests nothing) and the first block from B on that sounded a note on it ("sounded"): for a
++PERC or Monomachine MACHINE its buffer as PERC leaves it (at the sample machines' entry) not silent, for a sample machine its
++voice coming on or its position falling. None is right: a note owed on one machine is not struck on the next. (PERC's `on`
++word says only that the slot has become PERC and was reset, not that a note began)
+ "tail" in the summary: stock's time after our voices, cycles: the median of blocks 2 to 16, and from block 20 on (a stereo
+ voice's right side goes through stock's chain there)
+ (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
+@@ -73,7 +80,8 @@ def scene(a):
+     assert lo + n <= 16
+ 
+     def machine(name):
+-        return (EC.perc if name in EC.PM.NAMES else EC.mnm)(name)
++        return (EC.perc if name in EC.PM.NAMES else EC.smp if name in SM.NAMES else EC.mnm)(name)
++    chg = tuple(int(x) - 1 for x in a.become.split(",") if x)  # (F51: tracks whose machine becomes A.TO at A.AT, no note)
+ 
+     def kinds(b):
+         loop = {SM.SAMP_REC: 3, SM.PLAY_REC: 64, SM.LEN_REC: a.len} if a.scene == "loops" else None
+@@ -94,13 +102,20 @@ def scene(a):
+             ch = tr if a.scene == "change" else (0,)
+             for t in tr:
+                 out[t] = (machine(a.after if b >= a.change and t in ch else a.before), None)
++        if chg and b >= a.at:
++            out.update({t: (machine(a.to), None) for t in chg})
+         return out
+ 
+     def struck(b):
+         s = set(ring) if b == 1 or (a.again and b % a.again == 1) else set()
+         if a.scene == "heavy-light":
+             return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
+-        return s | (set(tr) if b % a.every == 1 else set())
++        s |= set(tr) if b % a.every == 1 else set()
++        if chg:                                        # (F51) a changed track of ours: its only note on block AT - 1
++            s -= set(chg) & set(tr) if b != a.at - 1 else set()
++            s |= set(chg) & set(tr) if b == a.at - 1 else set()
++            s -= set(chg) if b >= a.at else set()
++        return s
+     return tr, ring, kinds, struck
+ 
+ 
+@@ -144,6 +159,38 @@ try:
+ except ImportError:
+     ST_ANY = None
+ SLOTS_USED = []                                                # the stereo slots in use at each block's start
++WATCH, BUFS = (), []                                           # (F51) tracks whose buffer PERC leaves is read: {track: peak}, each block
++
++
++def _peak(st, t) -> float:
++    q, peak = m2.word(st, PP.BUFFERS + 4 * t) or 0, 0.0
++    for k in range(32):
++        x = struct.unpack("<f", struct.pack("<I", (m2.word(st, q + 4 * k) or 0) & 0xFFFFFFFF))[0]
++        if x == x:
++            peak = max(peak, abs(x))
++    return peak
++
++
++_real_fixups = R.fixups
++
++
++def _fixups(hooks=None):
++    """(F51) the runner's hooks, and at the sample machines' entry (PERC's tail) the WATCH tracks' buffer peaks"""
++    if not WATCH:                                         # (no F51 case: the runner's hooks as they are)
++        return _real_fixups(hooks)
++    h = dict(hooks or {})
++    prev = h.get(dsp.SMP_SW)
++
++    def at_smp(r):
++        if prev:
++            prev(r)
++        if WATCH and BUFS and BUFS[-1] is None:
++            BUFS[-1] = {t: _peak(r.state, t) for t in WATCH}
++    h[dsp.SMP_SW] = at_smp
++    return _real_fixups(h)
++
++
++R.fixups = _fixups
+ SMP_COSTS, SMP_ON, SMP_POS, VDONE, real_call, HOOK, VERIFY, REC, LINK, LOAD, SLIP, LINK_SEEN = [], [], [], [], m4.unpack_call, None, None, None, None, None, 0, [0, 0]
+ 
+ 
+@@ -153,6 +200,8 @@ def keep_smp(state, frame, i7=None):
+     SMP_COSTS.append([m2.word(st, G.COST_SMP + 4 * t) or 0 for t in range(16)])
+     SMP_ON.append([bool(m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"])) for t in range(16)])
+     SMP_POS.append([m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["pos"]) or 0 for t in range(16)])
++    if WATCH:
++        BUFS.append(None)                                   # this block's row, filled at the sample machines' entry
+     SLOTS_USED.append((m2.word(st, ST_ANY) or 0) if ST_ANY else 0)
+     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
+     r = real_call(state, frame, i7=i7)
+@@ -206,6 +255,19 @@ def began(t: int, b: int, within: int = 8):
+     return None
+ 
+ 
++def sounded(t: int, at: int, sample: bool):
++    """(F51) the first block from AT on which track T sounded a note: for a sample machine its voice came on or its position
++    fell (SMP_ON, SMP_POS: index k is the start of block k), else its buffer as PERC leaves it was not silent (BUFS: index k is
++    block k). None: nothing by the run's end"""
++    s32 = lambda x: x - (1 << 32) if x & 0x80000000 else x      # noqa: E731
++    if sample:
++        for c in range(at, len(SMP_POS) - 1):
++            if SMP_ON[c + 1][t] and (not SMP_ON[c][t] or s32(SMP_POS[c + 1][t]) < s32(SMP_POS[c][t])):
++                return c
++        return None
++    return next((k for k in range(at, len(BUFS)) if BUFS[k] and BUFS[k].get(t, 0.0) > 0.0), None)
++
++
+ def report(rows, tr, ring, struck, a) -> dict:
+     mark_left(rows, tr, ring)
+     limit_over = []
+@@ -233,6 +295,13 @@ def report(rows, tr, ring, struck, a) -> dict:
+         res["tracks"][t + 1] = {"ran": len([b for b in ran if b >= start]), "of": n - start, "notes heard": len(heard),
+                                 "notes": len(notes), "first run": next((b for b in ran if b >= start), None)}
+     res["sample voice-blocks left out"] = sum(1 for x in rows for t in x["left"] if t in ring)
++    chg = tuple(int(x) - 1 for x in a.become.split(",") if x)
++    if chg:                                                 # (F51: a note owed on one machine is struck on the next)
++        before = next((x for x in rows if x["b"] == a.at - 1), None)
++        res["changed tracks"] = {t + 1: {"owed when changed": bool(before and (before.get("owed") or 0) >> (16 + t) & 1),
++                                         "sounded": sounded(t, a.at, a.to in SM.NAMES),
++                                         "peaks from AT - 1": [round(BUFS[k].get(t, 0.0), 4) for k in range(a.at - 1, len(BUFS))
++                                                               if BUFS[k]] if a.to not in SM.NAMES else None} for t in chg}
+     if a.again:                                             # (F40: a sample note left out on its own block is lost)
+         res["notes struck again"] = {}
+         for b in [x["b"] for x in rows if x["b"] > 1 and set(ring) & struck(x["b"]) and x["b"] + 8 < len(SMP_POS)]:
+@@ -268,11 +337,11 @@ def report(rows, tr, ring, struck, a) -> dict:
+ 
+ def case(text: str, a) -> argparse.Namespace:
+     name, *opts = text.split()
+-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
++    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, become="", to="TRX-BD", at=0, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
+                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
+     for o in opts:
+         k, v = o.split("=", 1)
+-        setattr(c, k, v.replace("_", " ") if k in ("before", "after") else int(v))
++        setattr(c, k, v.replace("_", " ") if k in ("before", "after", "to") else v if k == "become" else int(v))
+     return c
+ 
+ 
+@@ -308,6 +377,8 @@ def main() -> None:
+                 SMP_COSTS.clear()
+                 SMP_ON.clear()
+                 SMP_POS.clear()
++                BUFS.clear()
++                globals()["WATCH"] = tuple(int(x) - 1 for x in c.become.split(",") if x)
+                 SLOTS_USED.clear()
+                 VDONE.clear()
+                 globals().update(VERIFY=(c.change, c.verify) if c.verify else None, REC=(c.change, c.rec) if c.rec >= 0 else None,
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 590e268a..3b784d55 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -1933,6 +1933,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+     eight ringing samples: no sample ended or left out. Its negative control is v1.08 CHANGE.
+     F40 (v1.10, trial W): eight ringing sample tracks struck again at block 24 and 48 beside a TRX-BD, 72 blocks: every
+     new note begins within 8 blocks (owed, not lost). Its negative control is v1.09 LINK.
++    F51 (audit trial AA): a note owed on one machine is not struck on the next. Three cases of 40 blocks: tracks whose note
++    was left out on block 25 become another machine at block 26 with no note (sample to TRX-BD; eight TRX-BD tracks, their
++    only note on block 25, to ONESHOT, then to DPRO-DENS); each changed track that had a note owed then stays silent (its
++    buffer as PERC leaves it, or its sample voice), and each case has one at least. Its negative control is v1.10 OWED.
+     A sample is ended when its voice's `on` word is 0 by the end (audit F36); the sample voice-blocks left out are capped too. The negative controls are the
+     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
+     import tempfile as _tf
+@@ -1942,7 +1946,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
+              "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
+              "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10",
+-             "steady count=1 after=TRX-BD samples=8 again=24")
++             "steady count=1 after=TRX-BD samples=8 again=24",
++             "steady count=1 after=TRX-BD samples=8 again=24 become=11,12 to=TRX-BD at=26",          # (audit trial AA, F51)
++             "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=ONESHOT at=26",
++             "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=DPRO-DENS at=26")
+     m4.unpack_call = S.keep_smp
+     img = Image(dk, dsp.section7(stock))
+     counts, undo = _count_memory()
+@@ -1953,12 +1960,15 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+             init = init_on(snap, mach, img, warm=True)
+             for text in cases:
+                 c = S.case(text, argparse.Namespace(blocks=235, quiet=True) if "load=1" in text
++                                else argparse.Namespace(blocks=40, quiet=True) if "become=" in text
+                                 else argparse.Namespace(blocks=72, quiet=True) if "again=" in text else a0)
+                 tr, ring, kinds, struck = S.scene(c)
+                 A.PERC_T, A.MNM_T = tr, ()
+                 S.SMP_COSTS.clear()
+                 S.SMP_ON.clear()
+                 S.SMP_POS.clear()                  # (audit pass 15: report()'s "notes struck again" reads it by block)
++                S.BUFS.clear()                     # (audit trial AA, F51: the changed tracks' buffers as PERC leaves them)
++                S.WATCH = tuple(int(x) - 1 for x in c.become.split(",") if x)
+                 S.VDONE.clear()
+                 S.VERIFY = (c.change, c.verify) if c.verify else None
+                 S.REC = None
+@@ -1969,11 +1979,18 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+                 ended = [t + 1 for t in ring if first[t] and not last[t]]        # audit F36: its `on` word (an ended voice's cost word is about 1,600, never 0)
+                 got[text] = {"tracks": res["tracks"], "ended": ended,
+                              "samples left out": res["sample voice-blocks left out"],
+-                             "notes struck again": res.get("notes struck again")}     # (audit pass 15: the F40 check reads it)
++                             "notes struck again": res.get("notes struck again"),     # (audit pass 15: the F40 check reads it)
++                             "changed tracks": res.get("changed tracks")}             # (audit trial AA: the F51 check reads it)
+     finally:
+         undo()
+         m4.unpack_call = S.real_call
++        S.WATCH = ()
+     f31 = got[cases[0]]["tracks"]
++
++    def f51(text):                             # (audit trial AA) one owed at least, and every owed one silent
++        ch = got[text].get("changed tracks") or {}
++        owed = [v for v in ch.values() if v["owed when changed"]]
++        return bool(owed) and all(v["sounded"] is None for v in owed)
+     checks = {"F31: one VO-6 beside six ringing samples plays every note": all(v["notes heard"] == v["notes"] for v in f31.values()),
+               "F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)":
+                   not got[cases[1]]["ended"] and got[cases[1]]["samples left out"] <= 30,
+@@ -1987,7 +2004,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
+                   bool(got[cases[6]].get("notes struck again"))
+                   and all(v and "LOST" not in json.dumps(v) for v in got[cases[6]]["notes struck again"].values()),
+               "F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block "
+-              "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values())}
++              "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values()),
++              "F51: a note owed on one machine is not struck on the next: sample to TRX-BD, TRX-BD to ONESHOT, TRX-BD to "
++              "DPRO-DENS (v1.10: TRX-BD hits on tracks 11 and 12; ONESHOT notes on 5 to 8; DPRO-DENS notes on 5 and 6)":
++                  all(f51(c) for c in cases[7:10])}
+     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
+ 
+ 
+diff --git a/scripts/ship_gate.py b/scripts/ship_gate.py
+index 81076df6..21395512 100644
+--- a/scripts/ship_gate.py
++++ b/scripts/ship_gate.py
+@@ -187,7 +187,8 @@ TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py",
+          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
+          "test/test_apopt.py", "test/test_banks.py",         # v0.65: the optimal packer; banks B..D on the DSP's model
+          "test/test_dpro_cursor.py",                        # v0.98 (audit F15): a garbage DIGIPRO cursor rebuilds inside the bank
+-         "test/test_zero_at_load.py"]                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
++         "test/test_zero_at_load.py",                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
++         "test/test_owed_machine.py"]                       # audit trial AA (F51): an owed note only on its own machine
+ HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
+ 
+ # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
+diff --git a/src/dnfw/perc/guard.py b/src/dnfw/perc/guard.py
+index 21c276c4..6e030c1f 100644
+--- a/src/dnfw/perc/guard.py
++++ b/src/dnfw/perc/guard.py
+@@ -401,8 +401,14 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
+            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
+            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
+            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
+-           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None) -> None:
++           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None,
++           owed_keys: int | None = None, owed_key=None) -> None:
+     """
++    audit trial AA (F51): OWED_KEYS given (with OWED_KEY(), which leaves the slot's machine key in R8 from the slot in
++    R9), a note owed also keeps the machine it was owed on, at OWED_KEYS[t]; PERC's entry drops it if the track's
++    machine is another by the next block. Before, one owed bit carried no machine, so a sample note left out and the
++    track turned into PERC (or PERC into a Monomachine or sample machine) struck the new machine: a note nobody played.
++
+     v1.02 (audit F21): OWED given (with TRIG, the block's effective trigger word), a voice left out on a block
+     its trigger is set keeps the note owed: OWED's bit 16 + t is set, and the next block's TRIG has it again
+     (perc.program builds TRIG = the frame's trigger word | OWED at PERC's entry, then clears OWED). Before, the
+@@ -572,6 +578,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
+     p.comment("and its expected cost eased by a quarter, so it is tried again")
+     if owed is not None and trig is not None:
+         assert owed_ages is not None and frame_trig is not None
++        assert (owed_keys is None) == (owed_key is None)
+         p.comment("v1.02 (audit F21): a note struck this block and left out is owed to the next")
+         p.ld(9, t_word)
+         p.iconst(10, 1 << 16)
+@@ -606,6 +613,15 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
+                 p.ld(8, owed)
+                 p.iop(8, 8, "OR", 10)
+                 p.st(owed, 8)
++                if owed_keys is not None:      # audit trial AA (F51): and the machine it is owed on
++                    p.ld(9, t_word)
++                    owed_key()
++                    p.ld(9, t_word)
++                    p.lsh(9, 9, 2)
++                    p.iconst(10, owed_keys)
++                    p.iop(9, 10, "+", 9)
++                    p.seti(4, 9)
++                    p.sti(0, 4, 8)
+ 
+             def drop():
+                 p.iconst(9, 0)
+diff --git a/src/dnfw/perc/program.py b/src/dnfw/perc/program.py
+index 54af4f15..2de10260 100644
+--- a/src/dnfw/perc/program.py
++++ b/src/dnfw/perc/program.py
+@@ -83,6 +83,7 @@ STEAL_STRIKES = 3
+ GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
+ #                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
+ OWED_AGES_OFF = 0x32E0                       # v1.03 (audit F24): each slot's owed note's age (16 words, ..+0x3320)
++OWED_KEYS_OFF = 0x3380                       # audit trial AA (F51): each slot's owed note's machine (16 words, ..+0x33C0)
+ TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
+ #                                              the notes left out on their strike block (bit 16 + t), owed to the next
+ LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
+@@ -180,6 +181,57 @@ def raw_type(p: Prog, d: int) -> None:
+     half(p, d, 148, 10)
+ 
+ 
++def owed_key(p: Prog) -> None:
++    """audit trial AA (F51): R8 = this slot's machine, as an owed note keeps it: the frame's type word << 8, and for PERC
++    its TYPE as well (TRX-BD and TRX-SD are two machines; each Monomachine and sample machine has a type word of its own).
++    A note left out on its strike block is owed with its key (perc.guard.around's OWED_KEYS); PERC's entry drops it if
++    the track's key differs on the next block, so a note owed on one machine is never struck on the next. The PERC
++    half is the high byte of GKEY_NOW's. Needs C['t'] in R9 (kept); clobbers R0, R1, R4, R10, R12, R13, I1."""
++    raw_type(p, 4)
++    p.lsh(8, 4, 8)
++    p.iconst(12, MACHINE_TYPE)
++
++    def perc():
++        t146(p, 10, 9)
++        half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
++        p.lsh(4, 4, -8)
++        p.iop(8, 8, "+", 4)
++    p.if_(4, "EQ", 12, perc, kind="i")
++
++
++def drop_changed_owed(p: Prog, L: M.Layout) -> None:
++    """audit trial AA (F51): before TRIG_EFF is built, each owed note whose track's machine is no longer the one it was
++    owed on (owed_key against OWED_KEYS[t]) is dropped from OWED, as a note left out was before v1.02. Run only on a
++    block that has an owed note. Clobbers R0, R1, R4, R8 to R13, I1, I4; PERC_I (the slot loop sets it after)."""
++    owed = L.md.mnm.scratch + OWED_OFF
++
++    def one():
++        p.ld(9, L.md.mnm.scratch + PERC_I)
++        p.dec(9)                               # t: 15 down to 0
++        p.iconst(10, 1 << 16)
++        _shift_by(p, 10, 9)
++        p.ld(11, owed)
++        p.iop(11, 11, "AND", 10)
++
++        def check():
++            p.call("owed_key", lambda: owed_key(p))
++            p.lsh(11, 9, 2)
++            p.iconst(12, L.md.mnm.scratch + OWED_KEYS_OFF)
++            p.iop(11, 12, "+", 11)
++            p.seti(4, 11)
++            p.ldi(11, 0, 4, "the machine it was owed on")
++
++            def drop():
++                p.iconst(10, 1 << 16)
++                _shift_by(p, 10, 9)
++                p.ld(11, owed)
++                p.iop(11, 11, "-", 10)         # the bit is set: take it away
++                p.st(owed, 11)
++            p.if_(8, "NE", 11, drop, kind="i")
++        p.ifz(11, "NE", check)
++    p.loop(L.md.mnm.scratch + PERC_I, 16, one)
++
++
+ def mnm_ages(p: Prog, L: M.Layout) -> None:
+     """v0.29: every slot's key and Monomachine cost for this block (MNM_KEYS_OFF), and the
+     slots in key order (ORDER_OFF). Clobbers R0-R14, I1."""
+@@ -865,6 +917,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
+     MNP.build(p, L.md.mnm)                     # v0.26: then DENS's and DDRW's Digibank stand-in, 8 words a block
+     p.iconst(0, 0)
+     p.st(L.C["mcost"], 0)                      # v0.26: no Monomachine voice rendered yet this block
++    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # audit trial AA (F51): a note owed on a machine the track has left is
++    p.ifz(1, "NE", lambda: drop_changed_owed(p, L))   # dropped (only on a block with an owed note)
+     p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
+     p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block: a note to the
+     p.iop(0, 0, "OR", 1)                       # ages (a new note: no strikes, not resting) and to the voice
+@@ -958,6 +1012,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
+              trig=L.md.mnm.scratch + TRIG_EFF_OFF,                                  # v0.94: and fades back in
+              owed=L.md.mnm.scratch + OWED_OFF,                                      # v1.02 (audit F21): a note left out is owed
+              owed_ages=L.md.mnm.scratch + OWED_AGES_OFF, frame_trig=TRIG_WORD,      # v1.03 (audit F24): for OWED_LIFE blocks
++             owed_keys=L.md.mnm.scratch + OWED_KEYS_OFF,                            # audit trial AA (F51): on its machine
++             owed_key=lambda: p.call("owed_key", lambda: owed_key(p)),
+              idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
+              keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
+              key_word=L.md.mnm.scratch + GKEY_NOW_OFF)
+diff --git a/src/dnfw/sampler/program.py b/src/dnfw/sampler/program.py
+index 72c31b8f..a5e55a7e 100644
+--- a/src/dnfw/sampler/program.py
++++ b/src/dnfw/sampler/program.py
+@@ -3422,7 +3422,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
+     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
+              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
+              trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
+-             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD)   # audit trial V (F40)
++             owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD,   # audit trial V (F40)
++             owed_keys=PP.MNM_SCRATCH + PP.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PP.owed_key(p)))   # audit trial AA (F51)
+     p.jump("", nxt)
+     if any(ty not in ours for ty in SM.TYPES):
+         p.place(mute)
+diff --git a/test/test_owed_machine.py b/test/test_owed_machine.py
+new file mode 100644
+index 00000000..120b4bb0
+--- /dev/null
++++ b/test/test_owed_machine.py
+@@ -0,0 +1,84 @@
++"""audit trial AA (F51): a note owed on one machine is never struck on the next.
++
++A voice left out on its strike block owes its note to the next block (v1.02, F21; the sample machines since v1.10, F40),
++and the owed word carries no machine. perc.guard.around now keeps each owed note's machine (perc.program.owed_key) at
++OWED_KEYS[t], and PERC's entry drops an owed note whose track's machine is another by then. Run here in the model
++(dnfw.perc.dsl's run mode): the same calls that emit the DSP's code."""
++from __future__ import annotations
++
++import pytest
++
++from dnfw.perc import live as PL
++from dnfw.perc import machines as M
++from dnfw.perc import program as PP
++from dnfw.perc.dsl import Mem, Prog
++from dnfw.sampler import machines as SM
++
++L = PL.layout()
++OWED = L.md.mnm.scratch + PP.OWED_OFF
++KEYS = L.md.mnm.scratch + PP.OWED_KEYS_OFF
++PERC = PP.MACHINE_TYPE
++MNM_A, MNM_B = sorted(PP.MNM_TYPES)[:2]
++SMP = SM.TYPES[0]
++
++
++def _half(mem: Mem, at: int, v: int) -> None:
++    w = mem.get(at & ~3)
++    mem.put(at & ~3, (w & 0xFFFF) | (v << 16) if at & 2 else (w & 0xFFFF0000) | v)
++
++
++def _machine(mem: Mem, t: int, typ: int, perc_type: int = 0) -> None:
++    """track T's frame: its type word (148 + 2t) and PERC's TYPE record (DRIF, its high byte the machine)"""
++    _half(mem, M.FRAME + 148 + 2 * t, typ)
++    _half(mem, M.FRAME + M.frame_offset(M.TYPE_REC[1]) + 146 * t, perc_type)
++
++
++def _key(mem: Mem, t: int) -> int:
++    p = Prog("run", mem=mem)
++    p.setR(9, t)
++    PP.owed_key(p)
++    assert p.r[9] == t, "owed_key keeps R9"
++    return p.r[8]
++
++
++# (owed on, now): (type word, PERC TYPE high byte)
++CASES = {
++    "PERC TRX-BD, still": ((PERC, 0), (PERC, 0), True),
++    "PERC TRX-BD to TRX-SD": ((PERC, 0), (PERC, 1), False),
++    "a sample machine to PERC (F51 as measured)": ((SMP, 0), (PERC, 0), False),
++    "PERC to a sample machine": ((PERC, 0), (SMP, 0), False),
++    "PERC to a Monomachine machine": ((PERC, 0), (MNM_A, 0), False),
++    "a Monomachine machine to PERC": ((MNM_A, 0), (PERC, 0), False),
++    "a Monomachine machine to another": ((MNM_A, 0), (MNM_B, 0), False),
++    "a sample machine, still, its DRIF slot moved": ((SMP, 0x10), (SMP, 0x22), True),
++    "a Monomachine machine, still, its DRIF slot moved": ((MNM_B, 0x05), (MNM_B, 0x40), True),
++}
++
++
++@pytest.mark.parametrize("name", list(CASES))
++def test_an_owed_note_is_kept_only_on_its_machine(name):
++    (t0, d0), (t1, d1), kept = CASES[name]
++    mem = Mem()
++    tracks = (2, 7, 15)                            # three owed tracks, the same change on each
++    for t in range(16):
++        _machine(mem, t, PERC)
++    for t in tracks:
++        _machine(mem, t, t0, d0 << 8)
++        mem.put(KEYS + 4 * t, _key(mem, t))        # as owe() records it on the strike block
++    other = 5                                      # an owed note whose track keeps its machine
++    mem.put(KEYS + 4 * other, _key(mem, other))
++    owed = (sum(1 << t for t in tracks) | 1 << other) << 16
++    mem.put(OWED, owed)
++    for t in tracks:
++        _machine(mem, t, t1, d1 << 8)              # the next block's frame
++    p = Prog("run", mem=mem)
++    PP.drop_changed_owed(p, L)
++    want = owed if kept else 1 << (16 + other)
++    assert mem.get(OWED) == want, f"{name}: OWED {mem.get(OWED):#x}, want {want:#x}"
++
++
++def test_owed_key_is_one_subroutine_called_from_the_entry_and_owe():
++    """one copy of owed_key in PERC's program, called twice (the entry's check, owe()); the sample program has its own"""
++    text = PP.program(L, 0xBD8000)
++    assert text.count(".GLOBAL wr_pk_sub_owed_key.;") == 1
++    assert text.count("// -> wr_pk_sub_owed_key.") == 2

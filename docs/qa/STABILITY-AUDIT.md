@@ -2563,3 +2563,35 @@ Pass 15 left two readings open: one of G13's rules is wrong for an instruction t
 
 ### Where the findings stand
 **Taken since pass 15:** F50 (`457969ab`, checked and run above). **New, waiting for a decision: F51** (one; the limit is eight). F49 is accepted; this pass's work on it is a correction of how to fix it (keep G13; find the voice block's `+0x7c`), not a new finding. F38 and F48 are deferred to January, F44 until its clamp counts from our entry.
+
+## Pass 17, 2026-12-18, 10:45 (F51's fix made as trial AA and measured in three directions; the stereo merge reread; the build session's two questions on S2 at v1.10)
+
+**New since pass 16:** v1.10 OWED released (main `4c66b8d9`, tree `7b64045f` and docs; checked in pass 16). `stab/stereo-u` `8699f094`: S2 merged with main at v1.10, VERSION 1.10-t1. Two handoffs from the build session: F51 decided (option 2, "drop an owed bit whose track's machine changed"), with a request that I make it as a trial patch on `4c66b8d9`; and S2's first runner run at v1.10 with two questions. Undecided findings: none.
+
+### Trial AA: F51's option 2 (an owed note keeps its machine; PERC's entry drops it if the track's machine changed). Measured: all three directions fixed, the F40 behaviour kept
+(Letters X, Y and Z are taken on the stereo line, hence AA.) `docs/qa/data/f51-trial-AA.patch`, on `4c66b8d9` (applies cleanly there).
+
+- **The key** (`perc.program.owed_key`): the frame's type word for the track << 8, plus, for PERC only, its TYPE (the DRIF record's high byte, as `GKEY_NOW` takes it). So TRX-BD to TRX-SD is a change; a Monomachine or sample machine is its type word alone, so a knob on whatever sits in the DRIF slot of a Monomachine or sample sound never drops a note. One leaf subroutine in each program (`p.call`).
+- **Recorded** where the note is owed: `perc.guard.around`'s `owe()`, in `keep()`, writes the key beside the age in a new 16-word table `OWED_KEYS` (`MNM_SCRATCH` + `0x3380`, `0x200A7380..0x200A73C0`). PERC's and the sample machines' `around` calls both pass it (`owed_keys=`, `owed_key=`).
+- **Checked** at PERC's entry, before `TRIG_EFF` is built: if `OWED` is not 0 (one load and one branch on the common path), `drop_changed_owed()` loops over the sixteen tracks and clears each owed bit whose track's key now differs from `OWED_KEYS[t]`. The loop borrows `PERC_I` as its counter (the slot loop sets it after). It runs only on a block after a note was left out.
+- **Memory:** `0x200A7380..0x200A73C0` is in no object's footprint on main or on `stab/stereo-u`, and no code on main, `stab/stereo-u` or `stab/guardw` names it. The patch adds it to `perc`'s span (`0x200a7340..0x200a73c0`, joined to the own-record words) and gives `smp` the same sixteen words. It is never read before it is written (the entry reads `OWED_KEYS[t]` only for an owed bit, which `owe()` set with the key), so it needs no zero at load.
+- **Size:** PERC 144,908 to 145,268 bytes of 147,456 (+360, 60 instructions); on the stereo line about 146,444 (146,084 today). The sample program 23,548 bytes.
+- **Regenerated objects** (to check a port against): `perc.json` `c6e5910c`, `smp.json` `77700066`, `sharc_code.json` `b1049f09`; the ColdFire chunk does not change.
+- **On the stereo line** two hunks will not apply as they are (`around()`'s signature beside `special_at`, and the sample program's `around` call): a hand merge of a few lines when that line takes v1.11.
+
+**Measured** (`docs/qa/data/f51-trial-AA-runs-2026-12-18.txt`; main's runner, the gate's clock, 40 blocks): the scene script's new `become=T,T to=MACHINE at=B` (tracks T become MACHINE at block B with no note; one of our tracks among them gets its only note on block B - 1). For each changed track: was a note owed when it changed, and did a note sound on it from block 26 on (for a PERC or Monomachine machine its buffer as PERC leaves it; for a sample machine its voice coming on or its position falling).
+
+| case (block 25: every sample struck again; the changed PERC tracks' only note) | v1.10 | **trial AA** |
+|---|---|---|
+| tracks 11, 12 (samples) become TRX-BD (F51 as found) | owed: 11, 12. **TRX-BD hits from blocks 29 and 30**, peaks 1.13 to 1.40 | owed: 11, 12; **dropped at block 26's entry; silent to block 39** |
+| eight TRX-BD tracks become ONESHOT | owed: 5 to 8. **A sample note begins on all four on block 26** | owed: 5 to 8; **none begins** |
+| eight TRX-BD tracks become DPRO-DENS | owed: 5 to 8. **DPRO-DENS sounds on 5 from block 28 and on 6 from block 32** (7 and 8 not within 40 blocks) | owed: 5 to 8; **all four silent** |
+
+- **So the reverse directions are now measured, not only read:** on v1.10 a PERC note owed and the track turned into a sample machine plays the sample, and turned into a Monomachine machine plays that.
+- **F40 kept:** in the two eight-track cases samples 14, 15 and 16 (left out on block 25, machine unchanged) are owed and begin one block late on both trees. Tracks whose note was not owed are not touched by AA.
+- **Gate case** (in the patch): the three cases in `step_scenes`, 40 blocks each, and one check: in each case at least one changed track had a note owed when it changed (without one the case tests nothing), and every such track stays silent. v1.10 fails it in all three (the table); its negative control is v1.10 OWED. `audit_guard_scenes.py` watches the changed tracks' buffers at the sample machines' entry only when a case asks for it (`WATCH`); every other case and step runs with the runner's hooks as before.
+- **Unit:** a new `test/test_owed_machine.py` (in the gate's list): the entry's check run in the model for ten pairs (still TRX-BD; TRX-BD to TRX-SD; sample to PERC; PERC to sample; PERC to Monomachine; Monomachine to PERC; Monomachine to another; a sample or Monomachine machine whose DRIF slot moved: kept), and one copy of `owed_key` called twice in PERC. The gate's unit list on the patched tree: 697 pass, 9 skip, 1 fails (`test_mnm`'s golden `FMSTAT.json` is not in this container; the same test fails the same way on v1.10 here).
+
+### The stereo merge `8699f094`, reread: right as it stands
+- **The DSP is S2's, byte for byte.** Against `0e693d91` the merge changes no file under `src/` or `csrc/` but the ColdFire chunk (VERSION 1.10-t1). S2 already carried W's and V's lines (`TRIG_EFF` for the samples' trigger, the `again()` rule, `owed=`/`owed_ages=`/`frame_trig=` in the sample program's `around`, PERC's `perc_limit` reading `TRIG_EFF`), so main's W had nothing left to bring in.
+- **Scripts:** main's F40 case (`again=`), its `SMP_POS` clear and `"notes struck again"` (F50) came into `step_scenes` whole; `audit_guard_scenes.py` is the pass 15 version, which carries both lines' options (`stereo=`, `again=`). S2's `stereo_args()`, the promise in `live.py` and `special_at` kept, as the build session says.

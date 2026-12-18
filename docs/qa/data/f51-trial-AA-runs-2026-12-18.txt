@@ -1,0 +1,58 @@
+# F51 / trial AA, pass 17 (2026-12-18). scripts/audit_guard_scenes.py (become= to= at=), 40 blocks, main's runner, the gate's clock.
+# v1.10 = 4c66b8d9 as released; AA = 4c66b8d9 + docs/qa/data/f51-trial-AA.patch, regenerated (perc.json c6e5910c, smp.json 77700066).
+# 'owed when changed': OWED's bit for the track at the end of block AT-1. 'sounded': first block from AT on with a note on the
+# track (a PERC/Monomachine machine: its buffer as PERC leaves it not silent; a sample machine: its voice came on or its position fell).
+
+== sample to TRX-BD (F51 as measured): "steady count=1 after=TRX-BD samples=8 again=24 become=11,12 to=TRX-BD at=26"
+  v1.10: owed after block 25 = 0xc000000 (tracks 11, 12); left out on 25: [11, 12]
+    track 11: owed when changed True, sounded 29, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 1.1278, 1.3047, 1.0373, 0.4576, 1.0864, 1.3883, 1.3998, 1.2658, 0.7622, 0.2401, 0.2267]
+    track 12: owed when changed True, sounded 30, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 1.1278, 1.3047, 1.0373, 0.4576, 1.0864, 1.3883, 1.3998, 1.2658, 0.7622, 0.2401]
+    OWED at the end of blocks 25..28: 0xc000000, 0xc000000, 0x8000000, 0 (PERC left the new voices out and owed them again)
+  AA: owed after block 25 = 0xc000000 (tracks 11, 12); left out on 25: [11, 12]
+    track 11: owed when changed True, sounded None, peaks from block 25: all 0.0 to block 39
+    track 12: owed when changed True, sounded None, peaks from block 25: all 0.0 to block 39
+    OWED at the end of blocks 25..28: 0xc000000, 0, 0, 0 (dropped at block 26's entry)
+
+== TRX-BD to ONESHOT: "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=ONESHOT at=26"
+  v1.10: owed after block 25 = 0xe0f00000; left out on 25: [5, 6, 7, 8, 14, 15, 16]
+    track 1: owed when changed False, sounded None
+    track 2: owed when changed False, sounded None
+    track 3: owed when changed False, sounded None
+    track 4: owed when changed False, sounded None
+    track 5: owed when changed True, sounded 26
+    track 6: owed when changed True, sounded 26
+    track 7: owed when changed True, sounded 26
+    track 8: owed when changed True, sounded 26
+    notes struck again (F40): {'25': {'9': 0, '10': 0, '11': 0, '12': 0, '13': 0, '14': 1, '15': 1, '16': 1}}
+  AA: owed after block 25 = 0xe0f00000; left out on 25: [5, 6, 7, 8, 14, 15, 16]
+    track 1: owed when changed False, sounded None
+    track 2: owed when changed False, sounded None
+    track 3: owed when changed False, sounded None
+    track 4: owed when changed False, sounded None
+    track 5: owed when changed True, sounded None
+    track 6: owed when changed True, sounded None
+    track 7: owed when changed True, sounded None
+    track 8: owed when changed True, sounded None
+    notes struck again (F40): {'25': {'9': 0, '10': 0, '11': 0, '12': 0, '13': 0, '14': 1, '15': 1, '16': 1}}
+
+== TRX-BD to DPRO-DENS: "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=DPRO-DENS at=26"
+  v1.10: owed after block 25 = 0xe0f00000; left out on 25: [5, 6, 7, 8, 14, 15, 16]
+    track 1: owed when changed False, sounded 27, peaks from block 25: [0.0, 0.0, 1.5838, 1.8632, 1.516, 0.6179, 1.5279, 1.9781, 1.9997, 1.8239, 1.1205, 0.355]
+    track 2: owed when changed False, sounded 29, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 1.5838, 1.8632, 1.4992, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 3: owed when changed False, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 4: owed when changed False, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 5: owed when changed True, sounded 28, peaks from block 25: [0.0, 0.0, 0.0, 0.006, 0.0058, 0.0, 0.4562, 0.1379, 0.0, 0.0, 0.0, 0.0]
+    track 6: owed when changed True, sounded 32, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.6375, 0.168, 0.8726, 0.8533, 0.1815]
+    track 7: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 8: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    notes struck again (F40): {'25': {'9': 0, '10': 0, '11': 0, '12': 0, '13': 0, '14': 1, '15': 1, '16': 1}}
+  AA: owed after block 25 = 0xe0f00000; left out on 25: [5, 6, 7, 8, 14, 15, 16]
+    track 1: owed when changed False, sounded 27, peaks from block 25: [0.0, 0.0, 1.5838, 1.8632, 1.516, 0.6179, 1.5279, 1.9781, 1.9997, 1.8239, 1.1205, 0.355]
+    track 2: owed when changed False, sounded 28, peaks from block 25: [0.0, 0.0, 0.0, 1.5838, 1.8632, 1.516, 0.6179, 1.5279, 1.9781, 1.9997, 1.8239, 1.1205]
+    track 3: owed when changed False, sounded 28, peaks from block 25: [0.0, 0.0, 0.0, 1.5838, 1.8632, 1.516, 0.6179, 1.5279, 1.9781, 1.9997, 1.8239, 1.1205]
+    track 4: owed when changed False, sounded 29, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 1.6507, 1.8627, 1.427, 0.7108, 1.5892, 1.99, 1.9997, 1.741]
+    track 5: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 6: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 7: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    track 8: owed when changed True, sounded None, peaks from block 25: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    notes struck again (F40): {'25': {'9': 0, '10': 0, '11': 0, '12': 0, '13': 0, '14': 1, '15': 1, '16': 1}}
