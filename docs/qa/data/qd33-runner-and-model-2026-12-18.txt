@@ -1,0 +1,18 @@
+# Pass 17 (2026-12-18): Q-D-33 in the runner. scripts/audit_rotate.py (pass 15): every note on the next free voice, as stock gives them out; the fitted clock (--clock unit, F47); 120 blocks.
+# Kit (close to the report's: four PERC, one FM+ DYN, four stock FM TONE, one ONESHOT): TRX-BD:24 TRX-SD:24:12 TRX-CH:12 TRX-CH:12:6 FM+DYN:24:3:20 fm:24 fm:24:12 fm:48 fm:48:24 ONESHOT:24:9:20
+
+== v1.10 (4c66b8d9)
+  b119 load 0.726 entry  70812 limit 358497 for ours 320541 our end 291403 ( -67094) stock slots  4 struck [] owed 0x0000
+  TRX-BD    notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-SD    notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-CH    notes 10: blocks late [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 0
+  TRX-CH    notes  9: blocks late [0, 0, 0, 0, 0, 0, 0, 0, 0]; voice-blocks left out later 4
+  FM+DYN    notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  ONESHOT   notes  5: blocks late [0, 0, 0, 0, 0]; voice-blocks left out later 0
+  late 0, lost 0, notes 39, left out later 4, entry (70795, 134169), limit (352819, 358497), worst past LIMIT (-12379, 26), peak load 0.8, blocks over a frame 0
+
+== v1.09 (84f81a63), the reporter's version: the same, note for note
+
+== the PERC model (dnfw.perc.live.Harness), FM+ DYN at its defaults on a fresh voice and on a voice whose last note was another machine:
+  first six blocks' peaks after DPRO-DENS, DPRO-DDRW, FM+STAT, SID 6581: [0.0, 0.175, 0.106, 0.116, 0.175, 0.175] for each; fresh: [0.0, 0.175, 0.106, 0.101, 0.175, 0.175]
+  after FM+STAT then a TRX-BD note, 64 blocks, aligned: same level, the samples differ (the carrier's phase: words 246..254 are not cleared on a machine change)
