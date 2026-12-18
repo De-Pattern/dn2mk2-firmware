@@ -1,0 +1,94 @@
+# audit pass 16, F49: which Type 4b (l,x,w)=(1,1,1) site turns FM TONE to NaN under G13's 4b rule; main's runner (457969ab), main's snapshot
+# scripts/dbg_4b.py (log, g13, var), dbg_watch.py, the bisection driver's log
+
+## the 28 sites (dbg_4b.py log)
+type 0 log - machine ['0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000'] amp ['0.0007', '0.0036', '0.0317', '0.0610', '0.0831', '0.1044', '0.0993', '0.0943']
+type 1 log - machine ['1.0000', '1.0000', '1.0000', '1.0000', '1.0000', '1.0000', '1.0000', '1.0000'] amp ['0.0046', '0.0050', '0.0444', '0.0941', '0.1511', '0.1604', '0.1599', '0.1594']
+  0x1c2a2c store R2  I5 =0x2554f4 off +2 post cond 31 simd ['True'] decodes 16
+  0x1c2ab1 store R2  I5 =0x25554c off +2 post cond 31 simd ['True'] decodes 16
+  0x1c90f4 store R1  I4 =0x24fa20 off +24 post cond 31 simd ['False'] decodes 512
+  0x1c9114 store R1  I4 =0x250020 off +5 post cond 31 simd ['False'] decodes 512
+  0xb808b3 store R2  I4 =0x2502d0 off +9 post cond 31 simd ['False'] decodes 12
+  0xb82653 store R1  I5 =0x804ad008 off +2 post cond 31 simd ['True'] decodes 32
+  0x1c99f3 load  R2  I5 =0x254bf4 off +7 post cond 31 simd ['False'] decodes 512
+  0x1c9aef load  R2  I4 =0x254db4 off +7 post cond 31 simd ['False'] decodes 512
+  0x1c1b9d load  R0  I0 =0x0 off +2 post cond 31 simd ['True'] decodes 512
+  0xb84131 store R1  I2 =0x80459138 off +2 post cond 31 simd ['True'] decodes 32
+  0xb8361e load  R2  I2 =0x2cddd8 off +2 post cond 31 simd ['True'] decodes 32
+  0xb83629 load  R1  I2 =0x2cddf8 off +2 post cond 31 simd ['True'] decodes 32
+  0xb8362e store R2  I4 =0x80010220 off +2 post cond 31 simd ['True'] decodes 32
+  0xb83630 store R1  I4 =0x80010230 off +2 post cond 31 simd ['True'] decodes 32
+  0xb82a9a load  R2  I4 =0x80010074 off +13 post cond 31 simd ['False'] decodes 256
+  0xb80c0d store R2  I5 =0x257ab4 off +7 post cond 31 simd ['False'] decodes 64
+  0xb80c1c store R0  I5 =0x257aec off +7 post cond 31 simd ['False'] decodes 64
+  0xb80c28 store R1  I5 =0x257b24 off +7 post cond 31 simd ['False'] decodes 64
+  0x1c2169 load  R2  I5 =0x25bb68 off +2 post cond 31 simd ['True'] decodes 32
+  0x1c2180 load  R1  I5 =0x25bb78 off +2 post cond 31 simd ['True'] decodes 32
+  0xb8120f load  R0  I4 =0x252520 off +31 post cond 31 simd ['False'] decodes 4
+  0x1c55a9 store R2  I4 =0x2412dc off +30 post cond 31 simd ['False'] decodes 2
+  0x1c55b5 store R2  I4 =0x2413d8 off +30 post cond 31 simd ['False'] decodes 2
+  0x1c55ba store R9  I4 =0x2414c8 off +3 post cond 31 simd ['False'] decodes 2
+  0x1c55be store R1  I4 =0x2414e0 off +30 post cond 31 simd ['False'] decodes 2
+  0x1c55cb store R1  I4 =0x2415dc off +30 post cond 31 simd ['False'] decodes 2
+  0x1c6ded store R1  I4 =0x266980 off +2 post cond 31 simd ['True'] decodes 16
+  0x1c6df1 store R2  I4 =0x266990 off +2 post cond 31 simd ['True'] decodes 16
+
+## bisection (G13's rule at the listed sites only; FM TONE out of the amp, 8 blocks)
+BAD 0x1c2a2c,0x1c2ab1,0x1c90f4,0x1c9114,0xb808b3,0xb82653,0x1c99f3,0x1c9aef,0x1c1b9d,0xb84131,0xb8361e,0xb83629,0xb8362e,0xb83630,0xb82a9a,0xb80c0d,0xb80c1c,0xb80c28,0x1c2169,0x1c2180,0xb8120f,0x1c55a9,0x1c55b5,0x1c55ba,0x1c55be,0x1c55cb,0x1c6ded,0x1c6df1 | amp ['0.0000', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+BAD 0x1c2a2c,0x1c2ab1,0x1c90f4,0x1c9114,0xb808b3,0xb82653,0x1c99f3,0x1c9aef,0x1c1b9d,0xb84131,0xb8361e,0xb83629,0xb8362e,0xb83630 | amp ['0.0000', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+BAD 0x1c2a2c,0x1c2ab1,0x1c90f4,0x1c9114,0xb808b3,0xb82653,0x1c99f3 | amp ['0.0000', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+BAD 0x1c2a2c,0x1c2ab1,0x1c90f4 | amp ['0.0000', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+ok  0x1c2a2c | amp ['0.0009', '0.0036', '0.0317', '0.0610', '0.0831', '0.1044', '0.0993', '0.0943']
+BAD 0x1c2ab1,0x1c90f4 | amp ['0.0005', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+ok  0x1c2ab1 | amp ['0.0007', '0.0036', '0.0317', '0.0610', '0.0831', '0.1044', '0.0993', '0.0943']
+BAD 0x1c90f4 | amp ['0.0005', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+ok  0x1c9114,0xb808b3,0xb82653,0x1c99f3 | amp ['0.0005', '0.0035', '0.0326', '0.0617', '0.0828', '0.0817', '0.0764', '0.0713']
+ok  0x1c9aef,0x1c1b9d,0xb84131,0xb8361e,0xb83629,0xb8362e,0xb83630 | amp ['0.0007', '0.0036', '0.0317', '0.0610', '0.0831', '0.1044', '0.0993', '0.0943']
+ok  0xb82a9a,0xb80c0d,0xb80c1c,0xb80c28,0x1c2169,0x1c2180,0xb8120f,0x1c55a9,0x1c55b5,0x1c55ba,0x1c55be,0x1c55cb,0x1c6ded,0x1c6df1 | amp ['0.0007', '0.0036', '0.0317', '0.0610', '0.0831', '0.1044', '0.0993', '0.0943']
+CULPRITS ['0x1c90f4']
+
+## 0x1c90f4 alone: PAIR (1 = long-word pair, main's; 0 = normal word, G13's) and the post-modify STRIDE in bytes
+1:192 OK (main) | 0:96 NaN (G13) | 1:96 NaN | 0:192 OK: the stride decides, not the pair
+
+## who touches 0x24fa20..0x250020 (16 x 0x60), main's runner
+  write pc 0x1c90f4 4b w8: 8 offsets 0x0, 0xc0, 0x180, 0x240, 0x300, 0x3c0, 0x480, 0x540
+  write pc 0x1c90f4 4b w4: 16 offsets 0x0, 0x4, 0xc0, 0xc4, 0x180, 0x184, 0x240, 0x244, 0x300, 0x304, 0x3c0, 0x3c4, 0x480, 0x484, 0x540, 0x544
+  write pc 0x1c90f9 15b w4: 8 offsets 0x68, 0x128, 0x1e8, 0x2a8, 0x368, 0x428, 0x4e8, 0x5a8
+  read  pc 0x1cdb85 3a w4: 16 offsets 0x0, 0x60, 0xc0, 0x120, 0x180, 0x1e0, 0x240, 0x2a0, 0x300, 0x360, 0x3c0, 0x420, 0x480, 0x4e0, 0x540, 0x5a0
+  read  pc 0x1cdb88 3b w4: 16 offsets 0x4, 0x64, 0xc4, 0x124, 0x184, 0x1e4, 0x244, 0x2a4, 0x304, 0x364, 0x3c4, 0x424, 0x484, 0x4e4, 0x544, 0x5a4
+  read  pc 0x1cdb8a 4a w4: 16 offsets 0x8, 0x68, 0xc8, 0x128, 0x188, 0x1e8, 0x248, 0x2a8, 0x308, 0x368, 0x3c8, 0x428, 0x488, 0x4e8, 0x548, 0x5a8
+  read  pc 0x1cdb92 4a w4: 16 offsets 0x14, 0x74, 0xd4, 0x134, 0x194, 0x1f4, 0x254, 0x2b4, 0x314, 0x374, 0x3d4, 0x434, 0x494, 0x4f4, 0x554, 0x5b4
+  read  pc 0x1cdb95 4a w4: 16 offsets 0x30, 0x90, 0xf0, 0x150, 0x1b0, 0x210, 0x270, 0x2d0, 0x330, 0x390, 0x3f0, 0x450, 0x4b0, 0x510, 0x570, 0x5d0
+  write pc 0x1cdb98 4a w4: 16 offsets 0x14, 0x74, 0xd4, 0x134, 0x194, 0x1f4, 0x254, 0x2b4, 0x314, 0x374, 0x3d4, 0x434, 0x494, 0x4f4, 0x554, 0x5b4
+  write pc 0x1cdb9b 4a w4: 16 offsets 0x10, 0x70, 0xd0, 0x130, 0x190, 0x1f0, 0x250, 0x2b0, 0x310, 0x370, 0x3d0, 0x430, 0x490, 0x4f0, 0x550, 0x5b0
+  write pc 0x1cdb9e 4a w4: 16 offsets 0x2c, 0x8c, 0xec, 0x14c, 0x1ac, 0x20c, 0x26c, 0x2cc, 0x32c, 0x38c, 0x3ec, 0x44c, 0x4ac, 0x50c, 0x56c, 0x5cc
+  write pc 0x1cdba1 4a w4: 16 offsets 0x30, 0x90, 0xf0, 0x150, 0x1b0, 0x210, 0x270, 0x2d0, 0x330, 0x390, 0x3f0, 0x450, 0x4b0, 0x510, 0x570, 0x5d0
+  write pc 0x1cdba7 4a w4: 16 offsets 0x18, 0x78, 0xd8, 0x138, 0x198, 0x1f8, 0x258, 0x2b8, 0x318, 0x378, 0x3d8, 0x438, 0x498, 0x4f8, 0x558, 0x5b8
+  write pc 0x1cdbaa 15b w4: 16 offsets 0x34, 0x94, 0xf4, 0x154, 0x1b4, 0x214, 0x274, 0x2d4, 0x334, 0x394, 0x3f4, 0x454, 0x4b4, 0x514, 0x574, 0x5d4
+
+## trial H (the pair kept, every (lw) modifier x4, its own snapshot): the builder's check and FM TONE / WAVETONE
+  PASS  control: without the 17a companion the sine table's odd half is wrong
+  PASS  init's sine table = sin((k+.5)2pi/1024) with it, max err < 1e-6
+  PASS  sinf in the runner is within 1 ulp of math.sin (A1)
+  PASS  additive loops: native = emulated, word for word (A2)
+  PASS  init returns
+  PASS  block size (DM 0x257e6c) = 32
+  PASS  16 track buffers, 32 floats apart
+  PASS  dispatch sw 0x1c8ef1 returns with track 0 = WaveTone
+  PASS  WaveTone osc 1 has a table pointer
+  PASS  stage-5 table is a monotone -1..1 shaper, not a waveform
+  PASS  stock run returns every block
+  PASS  oscillator 1 is non-silent when armed
+  FAIL  control: unarmed oscillator 1 is silent
+  PASS  its phase advances 2 x 32 x the armed increment every block
+  PASS  substituted run returns every block
+  PASS  track buffer after the call = float32 reference, bit for bit
+  PASS  the stages before the amp keep our wavetable (correlation > 0.9)
+  FAIL  (report: out/waverider/m2_report.json)
+type 0 log - machine ['0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000'] amp ['0.0000', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan', 'nan']
+type 1 log - machine ['0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000'] amp ['0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000']
+
+## voice 1's entry (0x24fa80..0x24fae0), first four values each site wrote or read; main's stride, then G13's (var 0x1c90f4:0:96)
+main (x8): every word 0 (0x1c90f4 never writes this entry; it writes 0x24fa20 + 0xc0 k)
+G13 (x4): +0x00 = 0x3e1d14e4 (0.1534, the constant 0x1c90eb loads), the walk then sets +0x14 = 0.1534 and +0x18 = 0.004794 (0.1534 / 32): a ramp to 0.1534 a voice
+voice 0's entry (0x24fa20): the same values on both strides

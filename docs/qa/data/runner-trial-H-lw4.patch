@@ -1,0 +1,49 @@
+diff --git a/scripts/sharc_dn2_fixups.py b/scripts/sharc_dn2_fixups.py
+index 404b2c17..4eb2b4e2 100644
+--- a/scripts/sharc_dn2_fixups.py
++++ b/scripts/sharc_dn2_fixups.py
+@@ -98,6 +98,28 @@ def bind(tools_dir: str) -> None:
+     ACCESS_WIDTHS, UREG_CODES = _aw, _uc
+     _dm_read, _dm_write, _simd_active = _r, _w, _sa
+     Const, _signed = _c, _s
++    _lw4()
++
++
++# -- AUDIT TRIAL H (stability audit pass 16, F49; not a runner change for the gate): G13's (lw) half alone --------
++# Type 4b's (l, x, w) = (1, 1, 1) stays this core's long-word pair (as digikit 6f812e9 decodes it), but every
++# (lw) access's modifier steps in normal words (x4), its immediate (4b) as its M register (3b) (PRM p.6-9's
++# "except in the case of (lw)"). Engine-init snapshots made under it live in this tree's out/ only.
++def _lw4() -> None:
++    import sharc_core.memory as _mem  # noqa: PLC0415
++    import sharc_core.forms_move as _fmv  # noqa: PLC0415
++    import sharc_core.forms_dag as _fdg  # noqa: PLC0415
++    import sharc_core.forms_compute as _fcp  # noqa: PLC0415
++    orig_scale = _mem._access_modifier_scale
++    if getattr(orig_scale, "_aud16", False):
++        return
++
++    def scale(access_width, assume_nw32, *rest):
++        return orig_scale("normal-word" if access_width == "long-word" else access_width, assume_nw32, *rest)
++    scale._aud16 = True
++    for mod in (_mem, _fmv, _fdg, _fcp):
++        if getattr(mod, "_access_modifier_scale", None) is orig_scale:
++            mod._access_modifier_scale = scale
+ 
+ 
+ def F(f, name):
+@@ -299,13 +321,13 @@ class Fixups:
+         if not isinstance(iv, Const):
+             return None
+         if t == "4b":
+-            off = _signed((F(f, "data[5:5]") << 5) | F(f, "data[4:0]"), 6) * 8
++            off = _signed((F(f, "data[5:5]") << 5) | F(f, "data[4:0]"), 6) * 4      # (audit trial H)
+             code = F(f, "dreg")
+         else:
+             mv = s.uregs[32 + F(f, "m")]
+             if not isinstance(mv, Const):
+                 return None
+-            off = _signed(mv.value, 32) * 8
++            off = _signed(mv.value, 32) * 4         # (audit trial H)
+             code = F(f, "ureg")
+         addr = iv.value if F(f, "u") else (iv.value + off) & 0xFFFFFFFF
+         if F(f, "d"):
