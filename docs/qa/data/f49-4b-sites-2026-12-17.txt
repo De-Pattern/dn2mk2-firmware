@@ -92,3 +92,13 @@ type 1 log - machine ['0.0000', '0.0000', '0.0000', '0.0000', '0.0000', '0.0000'
 main (x8): every word 0 (0x1c90f4 never writes this entry; it writes 0x24fa20 + 0xc0 k)
 G13 (x4): +0x00 = 0x3e1d14e4 (0.1534, the constant 0x1c90eb loads), the walk then sets +0x14 = 0.1534 and +0x18 = 0.004794 (0.1534 / 32): a ramp to 0.1534 a voice
 voice 0's entry (0x24fa20): the same values on both strides
+
+## the NaN, followed back (main's runner unless marked)
+- track 0's buffer: first NaN stored by 0xb827b1 (3a, a per-track filter), words 5.. (G13 stride at 0x1c90f4); its input R0 from DM(I5) at 0xb8279f, a scratch buffer at 0x804ace98..
+- that scratch gets NaN words (0xffffffff) from 0x1c577e / 0x1c578d on BOTH strides (words 39, 45, 46, 52, ...): the difference between the runners is only whether the filter that reads them runs
+- 0x1c577e stores R0 = f(R12), R12 loaded at 0x1c5775 from DM 0x25e3f4.. (written each block by 0x1c38af; snapshot 0)
+- 0x1c38af stores R4 = f(R5), R5 loaded at 0x1c388a (3c) from DM(I0): I0 = 0x38, 0x3c8, ... (an index with no base)
+- I0 = MODIFY(I4, M4) at 0x1c3885 with I4 = 0: I4 = R4 at 0x1c3869, R4 = DM(I1) at 0x1c3863 with I1 = 0x0, 0x4, 0x8 ... (a per-sample pointer buffer at address 0)
+- I1 = DM(I4 + 31) at 0x1c383d, I4 = 0x2416cc: the word 0x241748 is 0, and nothing writes it in 8 blocks (watched 0x241700..0x241760: read at 0x1c383d, never written)
+- the same I1 = 0x8.. at 0x1c3863 with the stereo line's runner rules (int/stereo-usb's sharc_dn2_fixups.py: G13, G12 narrow, the 6b fix) and its own snapshot: FM TONE NaN, WAVETONE 0.0001, as pass 15
+- main's runner with the stereo line's 6b_shiftimm SIMD fix alone: FM TONE as before (0.10); with G13's stride at 0x1c90f4 as well: NaN. The 6b fix is not it
