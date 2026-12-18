@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.11 | 2026-12-19 | **Switch** (an owed note is dropped when its track's machine changed, not played on the new machine; ONESHOT, WERP, STRETCH, REPITCH, GRID and FLEX start on one voice) | `builds/v1.11-SWITCH/` | yes |
 | v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
 | v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
 | v1.06 | 2026-12-16 | **OwnCost** (each machine's worst-case DSP cost is built in as a first guess and each track keeps its own record, so no dropouts on a changed machine's first notes and no heavy machine locked out beside ringing samples) | `builds/v1.06-OWNCOST/` | yes |
@@ -148,6 +149,34 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.11 — SWITCH (owed notes and machine changes; one voice for every added machine)
+
+`DN2mod_v1.11_SWITCH_OS1.11.syx` (on `builds` under `v1.11-SWITCH/`)
+sha256 `@SHA@`
+Gate: CLEARED TO FLASH, @DATE@ on the laptop runner (run 50382512931, every step). Source: commit `82d56512`
+(branch `stab/v111`).
+
+**What changes** (v1.10 underneath):
+- **An owed note is not played on the track's next machine** (audit F51, the auditor's trial AA). A note owed records
+  the machine it was owed on (the frame's type, and PERC's TYPE); PERC's entry drops it when the track's machine is
+  another by the next block. In the gate's three new scenes (sample tracks becoming TRX-BD, TRX-BD tracks becoming
+  ONESHOT and DPRO-DENS) v1.10 struck the new machine and v1.11 stays silent.
+- **ONESHOT, WERP, STRETCH, REPITCH, GRID and FLEX start on one voice** when a track is switched to them from another
+  kind of machine (the owner, 2026-12-18), as PERC, the Monomachine machines and SLICE have since v0.78. VOICES can be
+  raised on the VOICE SETUP page. A saved project keeps its pattern's voice setup. The gate's `voices1` step asks the
+  compiled rule for every type.
+
+**Tests**
+1. Your usual kits: everything sounds as on v1.10.
+2. Switch a track from FM TONE to ONESHOT, then to FLEX: VOICE SETUP shows 1 voice each time, and raising it works.
+3. A pattern change that turns busy drum tracks into sample tracks mid-bar: no stray drum hit on the new machine.
+
+**Known issues**
+- Everything listed for v1.10 except the owed note on the next machine.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.10 — OWED (sample notes under heavy load)
 
