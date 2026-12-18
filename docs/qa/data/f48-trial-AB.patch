@@ -1,0 +1,2817 @@
+diff --git a/csrc/waverider/sharc/entry_mark.asm b/csrc/waverider/sharc/entry_mark.asm
+index 11a361c7..f879fbb6 100644
+--- a/csrc/waverider/sharc/entry_mark.asm
++++ b/csrc/waverider/sharc/entry_mark.asm
+@@ -11,6 +11,7 @@
+ // block_count.asm's MARK (the machine dispatch's splice).
+ //
+ // It uses R9 only, saved to its own word: R4, R8 and R12 are the call's arguments.
++// Audit F48, trial AB: it then jumps to park.asm (L2), which performs the displaced load and jumps back to the cjump.
+ //
+ // PLACEMENT IS FIXED: this code loads at PM sw 0x16f680 (L1 block 1, byte 0x2ded00).
+ //
+@@ -26,6 +27,5 @@ wr_emark.:
+       R9 = EMUCLK;
+       DM(0x2de13c) = R9;                // MARK0
+       R9 = DM(0x2de138);
+-      R4 = 0x268438;                    // the displaced load
+-      JUMP 0x1c9fbc;                    // back to the call
++      JUMP 0xbdc000;                    // audit F48, trial AB: park.asm (wr_park) does the displaced load and goes back
+ .wr_emark..end:
+diff --git a/csrc/waverider/sharc/entry_mark.json b/csrc/waverider/sharc/entry_mark.json
+index 41918c08..46e2af00 100644
+--- a/csrc/waverider/sharc/entry_mark.json
++++ b/csrc/waverider/sharc/entry_mark.json
+@@ -1,16 +1,15 @@
+ {
+   "source": "csrc/waverider/sharc/entry_mark.asm",
+-  "source_sha256": "69501ce6b076c3b45ba90d9ba83fd1b64f65a2344a568c206bb6b60dd0cf53e3",
++  "source_sha256": "03da083d7e8d9998ff7dae318bff68e946cb2dfc4c19b34683a196ee9b24ed40",
+   "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
+   "section": "seg_pmco",
+   "load_sw": "0x16f680",
+-  "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de1380f0400268438063e001c9fbc",
++  "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de138063e00bdc000",
+   "instruction_offsets": [
+     0,
+     6,
+     10,
+     16,
+-    22,
+-    28
++    22
+   ]
+ }
+diff --git a/csrc/waverider/sharc/park.asm b/csrc/waverider/sharc/park.asm
+new file mode 100644
+index 00000000..e0f0f8b5
+--- /dev/null
++++ b/csrc/waverider/sharc/park.asm
+@@ -0,0 +1,1085 @@
++// park.asm -- stability audit F48, trial AB: park a silent stock voice (written by scripts/gen_park_asm.py).
++//
++// Our own code, assembled with selache's `selas` (GPL-3.0, used as a tool and never linked in).
++//
++//
++// A stock voice (frame machine 0..3: FM TONE, WAVETONE, FM DRUM, SWARMER) costs stock's render on every block, sounding or not,
++// until a note of another machine takes it (F4, F47: 12,620 cycles a block on a unit). wr_park runs where entry_mark.asm
++// already runs, in the handler just before it calls the per-block routine sw 0x1c2712 (which copies the frame from R12 and
++// unpacks it), and writes 4 (MIDI: no engine renders it) into the frame's machine word of each parked voice. So the frame
++// the unpack reads says MIDI for it, and the next note on it (any trigger bit) gives it back its own machine on the very
++// block of the note, as when stock itself hands a voice from one machine to another.
++//
++// A voice is parked when, all of these at once:
++// - the frame's machine for it is a stock engine (0..3), now;
++// - no trigger bit for it in this frame (the four masks at frame bytes 34, 36, 38, 40);
++// - its gate is off: the gate goes on with a note bit (mask 34) and off with a release bit (mask 36; the runner, pass 18:
++//   36 alone releases the amp, 40 alone does not); a frame with both leaves it on;
++// - the block the chain left in its track buffer (the 32 floats after its amp, read before this block's unpack) has been
++//   under 2^-16 (-96 dB, the Monomachine's rest level) for PARK_BLOCKS blocks in a row, with the gate off throughout
++//   (8 blocks, 5.3 ms: a sub-bass tail dips under 2^-16 for a block near a zero crossing; for 8 blocks only an 8 Hz tail
++//   under -78 dB, or a 20 Hz one under -87 dB, does).
++// A voice's buffer is read only while it may be parked (a stock engine last block, gate off, not parked), and only up to
++// its first sample at 2^-16 or over. A parked voice stays parked, its machine word rewritten every block, until a trigger bit for it, or a frame machine that
++// is not a stock engine. The unpark leaves the frame alone: that block's unpack sees the voice's own machine.
++//
++// Registers: R4, R8 and R12 are the call's arguments; R4 is the displaced load, done at the end; R8 and R12 are only read.
++// Everything else this uses is saved first and restored (R0-R3, R5-R7, R10, R11, R13-R15, I0, I4). M6 is 1 (the C runtime's).
++// It runs after MARK0 is stamped, so the guard's frame accounting has its time.
++//
++// PLACEMENT IS FIXED: this code loads at PM sw 0xbdc000 (L2 0x200b8000); entry_mark.asm jumps here.
++// State (L2, zeros at load; zeroed again by the code until MAGIC is set): 0x200b9000 MAGIC, 0x200b9004 GATE (bit t: held),
++// 0x200b9008 PARKED (bit t), 0x200b900c voices parked this block, 0x200b9010 blocks run, 0x200b9040 AGE[16] (quiet blocks),
++// 0x200b9080 the saved registers. PARK_BLOCKS = 8.
++
++.SECTION/PM seg_pmco;
++
++.GLOBAL wr_park.;
++wr_park.:
++      DM(0x200b9080) = R0;
++      DM(0x200b9084) = R1;
++      DM(0x200b9088) = R2;
++      DM(0x200b908c) = R3;
++      DM(0x200b9090) = R5;
++      DM(0x200b9094) = R6;
++      DM(0x200b9098) = R7;
++      DM(0x200b909c) = R10;
++      DM(0x200b90a0) = R11;
++      DM(0x200b90a4) = R13;
++      DM(0x200b90a8) = R14;
++      DM(0x200b90ac) = R15;
++      R0 = I0;
++      DM(0x200b90b0) = R0;
++      R0 = I4;
++      DM(0x200b90b4) = R0;
++      R0 = DM(0x200b9000);
++      R1 = 0x5041524b;
++      COMP(R0, R1);
++      IF EQ JUMP 0xbdc079;                 // -> wr_pa_ready.
++      R0 = 0x0;
++      DM(0x200b9004) = R0;
++      DM(0x200b9008) = R0;
++      DM(0x200b900c) = R0;
++      DM(0x200b9010) = R0;
++      DM(0x200b9040) = R0;
++      DM(0x200b9044) = R0;
++      DM(0x200b9048) = R0;
++      DM(0x200b904c) = R0;
++      DM(0x200b9050) = R0;
++      DM(0x200b9054) = R0;
++      DM(0x200b9058) = R0;
++      DM(0x200b905c) = R0;
++      DM(0x200b9060) = R0;
++      DM(0x200b9064) = R0;
++      DM(0x200b9068) = R0;
++      DM(0x200b906c) = R0;
++      DM(0x200b9070) = R0;
++      DM(0x200b9074) = R0;
++      DM(0x200b9078) = R0;
++      DM(0x200b907c) = R0;
++      DM(0x200b9000) = R1;
++.GLOBAL wr_pa_ready.;
++wr_pa_ready.:
++      R0 = DM(0x200b9010);
++      R0 = R0 + 1;
++      DM(0x200b9010) = R0;
++      R0 = 0x2c0000;                   // R12 must be the frame source in L1 block 1, or nothing is done
++      COMP(R12, R0);
++      IF LT JUMP 0xbdc71d;                 // -> wr_pa_out.
++      R0 = 0x2c2000;
++      COMP(R12, R0);
++      IF GE JUMP 0xbdc71d;                 // -> wr_pa_out.
++      I0 = R12;
++      R1 = DM(8, I0);                  // frame bytes 32..35: mask 34 in the high half
++      R1 = LSHIFT R1 BY -16;           // note bits
++      R2 = DM(9, I0);                  // bytes 36..39: mask 36 low, mask 38 high
++      R3 = DM(10, I0);                 // bytes 40..43: mask 40 low
++      R0 = 0xffff;
++      R5 = R2 AND R0;                  // release bits
++      R6 = LSHIFT R2 BY -16;
++      R3 = R3 AND R0;
++      R15 = R1 OR R5;
++      R15 = R15 OR R6;
++      R15 = R15 OR R3;                 // any trigger bit
++      R7 = R5 XOR R0;                  // not released
++      R14 = DM(0x200b9004);
++      R14 = R14 AND R7;
++      R14 = R14 OR R1;                 // held: a note bit wins over a release in the same frame
++      DM(0x200b9004) = R14;
++      R13 = DM(0x200b9008);
++      R11 = 0x0;
++      // voice 0
++      R0 = 0x1;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc113;                 // -> wr_pa_0_clear.
++      R2 = DM(37, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc113;                 // -> wr_pa_0_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc104;                 // -> wr_pa_0_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc116;                 // -> wr_pa_0_zero.
++      R2 = DM(0x25566c);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc116;                 // -> wr_pa_0_zero.
++      R2 = DM(0x254a60);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_0_peak.;
++wr_pa_0_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc116;                 // -> wr_pa_0_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc0e5;                 // -> wr_pa_0_peak.
++      R2 = DM(0x200b9040);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9040) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc11b;                 // -> wr_pa_0_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_0_write.;
++wr_pa_0_write.:
++      R11 = R11 + 1;
++      R2 = DM(37, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(37, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc11b;                 // -> wr_pa_0_next.
++.GLOBAL wr_pa_0_clear.;
++wr_pa_0_clear.:
++      R5 = 0xfffffffe;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_0_zero.;
++wr_pa_0_zero.:
++      R2 = 0x0;
++      DM(0x200b9040) = R2;
++.GLOBAL wr_pa_0_next.;
++wr_pa_0_next.:
++      // voice 1
++      R0 = 0x2;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc179;                 // -> wr_pa_1_clear.
++      R2 = DM(37, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc179;                 // -> wr_pa_1_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc169;                 // -> wr_pa_1_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc17c;                 // -> wr_pa_1_zero.
++      R2 = DM(0x2558a0);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc17c;                 // -> wr_pa_1_zero.
++      R2 = DM(0x254a64);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_1_peak.;
++wr_pa_1_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc17c;                 // -> wr_pa_1_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc14a;                 // -> wr_pa_1_peak.
++      R2 = DM(0x200b9044);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9044) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc181;                 // -> wr_pa_1_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_1_write.;
++wr_pa_1_write.:
++      R11 = R11 + 1;
++      R2 = DM(37, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(37, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc181;                 // -> wr_pa_1_next.
++.GLOBAL wr_pa_1_clear.;
++wr_pa_1_clear.:
++      R5 = 0xfffffffd;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_1_zero.;
++wr_pa_1_zero.:
++      R2 = 0x0;
++      DM(0x200b9044) = R2;
++.GLOBAL wr_pa_1_next.;
++wr_pa_1_next.:
++      // voice 2
++      R0 = 0x4;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc1df;                 // -> wr_pa_2_clear.
++      R2 = DM(38, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc1df;                 // -> wr_pa_2_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc1d0;                 // -> wr_pa_2_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc1e2;                 // -> wr_pa_2_zero.
++      R2 = DM(0x255ad4);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc1e2;                 // -> wr_pa_2_zero.
++      R2 = DM(0x254a68);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_2_peak.;
++wr_pa_2_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc1e2;                 // -> wr_pa_2_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc1b1;                 // -> wr_pa_2_peak.
++      R2 = DM(0x200b9048);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9048) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc1e7;                 // -> wr_pa_2_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_2_write.;
++wr_pa_2_write.:
++      R11 = R11 + 1;
++      R2 = DM(38, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(38, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc1e7;                 // -> wr_pa_2_next.
++.GLOBAL wr_pa_2_clear.;
++wr_pa_2_clear.:
++      R5 = 0xfffffffb;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_2_zero.;
++wr_pa_2_zero.:
++      R2 = 0x0;
++      DM(0x200b9048) = R2;
++.GLOBAL wr_pa_2_next.;
++wr_pa_2_next.:
++      // voice 3
++      R0 = 0x8;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc245;                 // -> wr_pa_3_clear.
++      R2 = DM(38, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc245;                 // -> wr_pa_3_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc235;                 // -> wr_pa_3_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc248;                 // -> wr_pa_3_zero.
++      R2 = DM(0x255d08);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc248;                 // -> wr_pa_3_zero.
++      R2 = DM(0x254a6c);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_3_peak.;
++wr_pa_3_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc248;                 // -> wr_pa_3_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc216;                 // -> wr_pa_3_peak.
++      R2 = DM(0x200b904c);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b904c) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc24d;                 // -> wr_pa_3_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_3_write.;
++wr_pa_3_write.:
++      R11 = R11 + 1;
++      R2 = DM(38, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(38, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc24d;                 // -> wr_pa_3_next.
++.GLOBAL wr_pa_3_clear.;
++wr_pa_3_clear.:
++      R5 = 0xfffffff7;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_3_zero.;
++wr_pa_3_zero.:
++      R2 = 0x0;
++      DM(0x200b904c) = R2;
++.GLOBAL wr_pa_3_next.;
++wr_pa_3_next.:
++      // voice 4
++      R0 = 0x10;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc2ab;                 // -> wr_pa_4_clear.
++      R2 = DM(39, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc2ab;                 // -> wr_pa_4_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc29c;                 // -> wr_pa_4_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc2ae;                 // -> wr_pa_4_zero.
++      R2 = DM(0x255f3c);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc2ae;                 // -> wr_pa_4_zero.
++      R2 = DM(0x254a70);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_4_peak.;
++wr_pa_4_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc2ae;                 // -> wr_pa_4_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc27d;                 // -> wr_pa_4_peak.
++      R2 = DM(0x200b9050);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9050) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc2b3;                 // -> wr_pa_4_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_4_write.;
++wr_pa_4_write.:
++      R11 = R11 + 1;
++      R2 = DM(39, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(39, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc2b3;                 // -> wr_pa_4_next.
++.GLOBAL wr_pa_4_clear.;
++wr_pa_4_clear.:
++      R5 = 0xffffffef;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_4_zero.;
++wr_pa_4_zero.:
++      R2 = 0x0;
++      DM(0x200b9050) = R2;
++.GLOBAL wr_pa_4_next.;
++wr_pa_4_next.:
++      // voice 5
++      R0 = 0x20;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc311;                 // -> wr_pa_5_clear.
++      R2 = DM(39, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc311;                 // -> wr_pa_5_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc301;                 // -> wr_pa_5_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc314;                 // -> wr_pa_5_zero.
++      R2 = DM(0x256170);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc314;                 // -> wr_pa_5_zero.
++      R2 = DM(0x254a74);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_5_peak.;
++wr_pa_5_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc314;                 // -> wr_pa_5_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc2e2;                 // -> wr_pa_5_peak.
++      R2 = DM(0x200b9054);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9054) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc319;                 // -> wr_pa_5_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_5_write.;
++wr_pa_5_write.:
++      R11 = R11 + 1;
++      R2 = DM(39, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(39, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc319;                 // -> wr_pa_5_next.
++.GLOBAL wr_pa_5_clear.;
++wr_pa_5_clear.:
++      R5 = 0xffffffdf;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_5_zero.;
++wr_pa_5_zero.:
++      R2 = 0x0;
++      DM(0x200b9054) = R2;
++.GLOBAL wr_pa_5_next.;
++wr_pa_5_next.:
++      // voice 6
++      R0 = 0x40;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc377;                 // -> wr_pa_6_clear.
++      R2 = DM(40, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc377;                 // -> wr_pa_6_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc368;                 // -> wr_pa_6_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc37a;                 // -> wr_pa_6_zero.
++      R2 = DM(0x2563a4);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc37a;                 // -> wr_pa_6_zero.
++      R2 = DM(0x254a78);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_6_peak.;
++wr_pa_6_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc37a;                 // -> wr_pa_6_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc349;                 // -> wr_pa_6_peak.
++      R2 = DM(0x200b9058);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9058) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc37f;                 // -> wr_pa_6_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_6_write.;
++wr_pa_6_write.:
++      R11 = R11 + 1;
++      R2 = DM(40, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(40, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc37f;                 // -> wr_pa_6_next.
++.GLOBAL wr_pa_6_clear.;
++wr_pa_6_clear.:
++      R5 = 0xffffffbf;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_6_zero.;
++wr_pa_6_zero.:
++      R2 = 0x0;
++      DM(0x200b9058) = R2;
++.GLOBAL wr_pa_6_next.;
++wr_pa_6_next.:
++      // voice 7
++      R0 = 0x80;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc3dd;                 // -> wr_pa_7_clear.
++      R2 = DM(40, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc3dd;                 // -> wr_pa_7_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc3cd;                 // -> wr_pa_7_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc3e0;                 // -> wr_pa_7_zero.
++      R2 = DM(0x2565d8);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc3e0;                 // -> wr_pa_7_zero.
++      R2 = DM(0x254a7c);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_7_peak.;
++wr_pa_7_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc3e0;                 // -> wr_pa_7_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc3ae;                 // -> wr_pa_7_peak.
++      R2 = DM(0x200b905c);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b905c) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc3e5;                 // -> wr_pa_7_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_7_write.;
++wr_pa_7_write.:
++      R11 = R11 + 1;
++      R2 = DM(40, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(40, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc3e5;                 // -> wr_pa_7_next.
++.GLOBAL wr_pa_7_clear.;
++wr_pa_7_clear.:
++      R5 = 0xffffff7f;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_7_zero.;
++wr_pa_7_zero.:
++      R2 = 0x0;
++      DM(0x200b905c) = R2;
++.GLOBAL wr_pa_7_next.;
++wr_pa_7_next.:
++      // voice 8
++      R0 = 0x100;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc443;                 // -> wr_pa_8_clear.
++      R2 = DM(41, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc443;                 // -> wr_pa_8_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc434;                 // -> wr_pa_8_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc446;                 // -> wr_pa_8_zero.
++      R2 = DM(0x25680c);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc446;                 // -> wr_pa_8_zero.
++      R2 = DM(0x254a80);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_8_peak.;
++wr_pa_8_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc446;                 // -> wr_pa_8_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc415;                 // -> wr_pa_8_peak.
++      R2 = DM(0x200b9060);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9060) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc44b;                 // -> wr_pa_8_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_8_write.;
++wr_pa_8_write.:
++      R11 = R11 + 1;
++      R2 = DM(41, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(41, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc44b;                 // -> wr_pa_8_next.
++.GLOBAL wr_pa_8_clear.;
++wr_pa_8_clear.:
++      R5 = 0xfffffeff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_8_zero.;
++wr_pa_8_zero.:
++      R2 = 0x0;
++      DM(0x200b9060) = R2;
++.GLOBAL wr_pa_8_next.;
++wr_pa_8_next.:
++      // voice 9
++      R0 = 0x200;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc4a9;                 // -> wr_pa_9_clear.
++      R2 = DM(41, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc4a9;                 // -> wr_pa_9_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc499;                 // -> wr_pa_9_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc4ac;                 // -> wr_pa_9_zero.
++      R2 = DM(0x256a40);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc4ac;                 // -> wr_pa_9_zero.
++      R2 = DM(0x254a84);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_9_peak.;
++wr_pa_9_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc4ac;                 // -> wr_pa_9_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc47a;                 // -> wr_pa_9_peak.
++      R2 = DM(0x200b9064);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9064) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc4b1;                 // -> wr_pa_9_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_9_write.;
++wr_pa_9_write.:
++      R11 = R11 + 1;
++      R2 = DM(41, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(41, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc4b1;                 // -> wr_pa_9_next.
++.GLOBAL wr_pa_9_clear.;
++wr_pa_9_clear.:
++      R5 = 0xfffffdff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_9_zero.;
++wr_pa_9_zero.:
++      R2 = 0x0;
++      DM(0x200b9064) = R2;
++.GLOBAL wr_pa_9_next.;
++wr_pa_9_next.:
++      // voice 10
++      R0 = 0x400;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc50f;                 // -> wr_pa_10_clear.
++      R2 = DM(42, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc50f;                 // -> wr_pa_10_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc500;                 // -> wr_pa_10_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc512;                 // -> wr_pa_10_zero.
++      R2 = DM(0x256c74);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc512;                 // -> wr_pa_10_zero.
++      R2 = DM(0x254a88);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_10_peak.;
++wr_pa_10_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc512;                 // -> wr_pa_10_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc4e1;                 // -> wr_pa_10_peak.
++      R2 = DM(0x200b9068);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9068) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc517;                 // -> wr_pa_10_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_10_write.;
++wr_pa_10_write.:
++      R11 = R11 + 1;
++      R2 = DM(42, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(42, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc517;                 // -> wr_pa_10_next.
++.GLOBAL wr_pa_10_clear.;
++wr_pa_10_clear.:
++      R5 = 0xfffffbff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_10_zero.;
++wr_pa_10_zero.:
++      R2 = 0x0;
++      DM(0x200b9068) = R2;
++.GLOBAL wr_pa_10_next.;
++wr_pa_10_next.:
++      // voice 11
++      R0 = 0x800;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc575;                 // -> wr_pa_11_clear.
++      R2 = DM(42, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc575;                 // -> wr_pa_11_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc565;                 // -> wr_pa_11_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc578;                 // -> wr_pa_11_zero.
++      R2 = DM(0x256ea8);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc578;                 // -> wr_pa_11_zero.
++      R2 = DM(0x254a8c);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_11_peak.;
++wr_pa_11_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc578;                 // -> wr_pa_11_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc546;                 // -> wr_pa_11_peak.
++      R2 = DM(0x200b906c);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b906c) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc57d;                 // -> wr_pa_11_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_11_write.;
++wr_pa_11_write.:
++      R11 = R11 + 1;
++      R2 = DM(42, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(42, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc57d;                 // -> wr_pa_11_next.
++.GLOBAL wr_pa_11_clear.;
++wr_pa_11_clear.:
++      R5 = 0xfffff7ff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_11_zero.;
++wr_pa_11_zero.:
++      R2 = 0x0;
++      DM(0x200b906c) = R2;
++.GLOBAL wr_pa_11_next.;
++wr_pa_11_next.:
++      // voice 12
++      R0 = 0x1000;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc5db;                 // -> wr_pa_12_clear.
++      R2 = DM(43, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc5db;                 // -> wr_pa_12_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc5cc;                 // -> wr_pa_12_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc5de;                 // -> wr_pa_12_zero.
++      R2 = DM(0x2570dc);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc5de;                 // -> wr_pa_12_zero.
++      R2 = DM(0x254a90);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_12_peak.;
++wr_pa_12_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc5de;                 // -> wr_pa_12_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc5ad;                 // -> wr_pa_12_peak.
++      R2 = DM(0x200b9070);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9070) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc5e3;                 // -> wr_pa_12_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_12_write.;
++wr_pa_12_write.:
++      R11 = R11 + 1;
++      R2 = DM(43, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(43, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc5e3;                 // -> wr_pa_12_next.
++.GLOBAL wr_pa_12_clear.;
++wr_pa_12_clear.:
++      R5 = 0xffffefff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_12_zero.;
++wr_pa_12_zero.:
++      R2 = 0x0;
++      DM(0x200b9070) = R2;
++.GLOBAL wr_pa_12_next.;
++wr_pa_12_next.:
++      // voice 13
++      R0 = 0x2000;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc641;                 // -> wr_pa_13_clear.
++      R2 = DM(43, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc641;                 // -> wr_pa_13_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc631;                 // -> wr_pa_13_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc644;                 // -> wr_pa_13_zero.
++      R2 = DM(0x257310);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc644;                 // -> wr_pa_13_zero.
++      R2 = DM(0x254a94);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_13_peak.;
++wr_pa_13_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc644;                 // -> wr_pa_13_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc612;                 // -> wr_pa_13_peak.
++      R2 = DM(0x200b9074);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9074) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc649;                 // -> wr_pa_13_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_13_write.;
++wr_pa_13_write.:
++      R11 = R11 + 1;
++      R2 = DM(43, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(43, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc649;                 // -> wr_pa_13_next.
++.GLOBAL wr_pa_13_clear.;
++wr_pa_13_clear.:
++      R5 = 0xffffdfff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_13_zero.;
++wr_pa_13_zero.:
++      R2 = 0x0;
++      DM(0x200b9074) = R2;
++.GLOBAL wr_pa_13_next.;
++wr_pa_13_next.:
++      // voice 14
++      R0 = 0x4000;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc6a7;                 // -> wr_pa_14_clear.
++      R2 = DM(44, I0);               // its frame machine word
++      R3 = 0xffff;
++      R2 = R2 AND R3;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc6a7;                 // -> wr_pa_14_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc698;                 // -> wr_pa_14_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc6aa;                 // -> wr_pa_14_zero.
++      R2 = DM(0x257544);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc6aa;                 // -> wr_pa_14_zero.
++      R2 = DM(0x254a98);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_14_peak.;
++wr_pa_14_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc6aa;                 // -> wr_pa_14_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc679;                 // -> wr_pa_14_peak.
++      R2 = DM(0x200b9078);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b9078) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc6af;                 // -> wr_pa_14_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_14_write.;
++wr_pa_14_write.:
++      R11 = R11 + 1;
++      R2 = DM(44, I0);
++      R5 = 0xffff0000;
++      R2 = R2 AND R5;
++      R5 = 0x4;
++      R2 = R2 OR R5;
++      DM(44, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc6af;                 // -> wr_pa_14_next.
++.GLOBAL wr_pa_14_clear.;
++wr_pa_14_clear.:
++      R5 = 0xffffbfff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_14_zero.;
++wr_pa_14_zero.:
++      R2 = 0x0;
++      DM(0x200b9078) = R2;
++.GLOBAL wr_pa_14_next.;
++wr_pa_14_next.:
++      // voice 15
++      R0 = 0x8000;
++      R1 = R15 AND R0;
++      IF NE JUMP 0xbdc70e;                 // -> wr_pa_15_clear.
++      R2 = DM(44, I0);               // its frame machine word
++      R2 = LSHIFT R2 BY -16;
++      R3 = 0x3;
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc70e;                 // -> wr_pa_15_clear.
++      R1 = R13 AND R0;
++      IF NE JUMP 0xbdc6fe;                 // -> wr_pa_15_write.
++      R1 = R14 AND R0;
++      IF NE JUMP 0xbdc712;                 // -> wr_pa_15_zero.
++      R2 = DM(0x257778);   // what rendered last block
++      COMP(R2, R3);
++      IF GT JUMP 0xbdc712;                 // -> wr_pa_15_zero.
++      R2 = DM(0x254a9c);
++      I4 = R2;
++      R5 = 0x0;                        // 0.0
++      R2 = 0x37800000;                 // 2^-16
++      R10 = 0x20;
++.GLOBAL wr_pa_15_peak.;
++wr_pa_15_peak.:
++      R6 = DM(I4, M6);
++      F7 = F5 - F6;
++      F6 = MAX(F6, F7);                // |x|
++      COMP(F6, F2);
++      IF GE JUMP 0xbdc712;                 // -> wr_pa_15_zero.
++      R10 = R10 - 1;
++      IF NE JUMP 0xbdc6df;                 // -> wr_pa_15_peak.
++      R2 = DM(0x200b907c);
++      R2 = R2 + 1;
++      R5 = 0xff;
++      R2 = MIN(R2, R5);
++      DM(0x200b907c) = R2;
++      R5 = 0x8;
++      COMP(R2, R5);
++      IF LT JUMP 0xbdc717;                 // -> wr_pa_15_next.
++      R13 = R13 OR R0;                 // parked from this block
++.GLOBAL wr_pa_15_write.;
++wr_pa_15_write.:
++      R11 = R11 + 1;
++      R2 = DM(44, I0);
++      R5 = 0xffff;
++      R2 = R2 AND R5;
++      R5 = 0x40000;
++      R2 = R2 OR R5;
++      DM(44, I0) = R2;               // MIDI for the unpack
++      JUMP 0xbdc717;                 // -> wr_pa_15_next.
++.GLOBAL wr_pa_15_clear.;
++wr_pa_15_clear.:
++      R5 = 0xffff7fff;
++      R13 = R13 AND R5;
++.GLOBAL wr_pa_15_zero.;
++wr_pa_15_zero.:
++      R2 = 0x0;
++      DM(0x200b907c) = R2;
++.GLOBAL wr_pa_15_next.;
++wr_pa_15_next.:
++      DM(0x200b9008) = R13;
++      DM(0x200b900c) = R11;
++.GLOBAL wr_pa_out.;
++wr_pa_out.:
++      R0 = DM(0x200b90b0);
++      I0 = R0;
++      R0 = DM(0x200b90b4);
++      I4 = R0;
++      R0 = DM(0x200b9080);
++      R1 = DM(0x200b9084);
++      R2 = DM(0x200b9088);
++      R3 = DM(0x200b908c);
++      R5 = DM(0x200b9090);
++      R6 = DM(0x200b9094);
++      R7 = DM(0x200b9098);
++      R10 = DM(0x200b909c);
++      R11 = DM(0x200b90a0);
++      R13 = DM(0x200b90a4);
++      R14 = DM(0x200b90a8);
++      R15 = DM(0x200b90ac);
++      R4 = 0x268438;                   // the load entry_mark's JUMP displaced
++      JUMP 0x1c9fbc;                   // back to the call
++.wr_park..end:
+diff --git a/csrc/waverider/sharc/park.json b/csrc/waverider/sharc/park.json
+new file mode 100644
+index 00000000..787e3aba
+--- /dev/null
++++ b/csrc/waverider/sharc/park.json
+@@ -0,0 +1,876 @@
++{
++  "source": "csrc/waverider/sharc/park.asm",
++  "source_sha256": "e3f7aa8b7ddc928cda496f8cfd35e5461510d58325f36ac326cb43143325005c",
++  "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
++  "section": "seg_pmco",
++  "load_sw": "0xbdc000",
++  "object_parcels_be": "1100200b90801101200b90841102200b90881103200b908c1105200b90901106200b90941107200b9098110a200b909c110b200b90a0110d200b90a4110e200b90a8110f200b90ac713e003f1100200b90b0717e003f1100200b90b41000200b90000f015041524bc301060000bdc0790f8000001100200b90041100200b90081100200b900c1100200b90101100200b90401100200b90441100200b90481100200b904c1100200b90501100200b90541100200b90581100200b905c1100200b90601100200b90641100200b90681100200b906c1100200b90701100200b90741100200b90781100200b907c1101200b90001000200b9010c5001100200b90100f00002c0000c3c0060200bdc71d0f00002c2000c3c0062200bdc71d70fe083f90080088023e7800f011900801099008018a0f000000ffff01840520023e7800f062cc3001841f15cdf6cdf301842750100e200b9004cce7cde1110e200b9004100d200b90080f8b00000f800001018401f0062000bdc113900801250f030000ffffcc230f830003c323062400bdc113018401d0062000bdc104018401e0062000bdc11610020025566cc323062400bdc116100200254a60703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc116c6aa062000bdc0e51002200b9040c5220f8500ff018612251102200b90400f850008c325060200bdc11bcdd0c5bb900801250f05ffff0000cc250f850004cd2591080125063e00bdc11b0f85fffeccd50f8200001102200b90400f800002018401f0062000bdc17990080125023e7800f0220f830003c323062400bdc179018401d0062000bdc169018401e0062000bdc17c1002002558a0c323062400bdc17c100200254a64703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc17cc6aa062000bdc14a1002200b9044c5220f8500ff018612251102200b90440f850008c325060200bdc181cdd0c5bb900801250f050000ffffcc250f0500040000cd2591080125063e00bdc1810f85fffdccd50f8200001102200b90440f800004018401f0062000bdc1df900801260f030000ffffcc230f830003c323062400bdc1df018401d0062000bdc1d0018401e0062000bdc1e2100200255ad4c323062400bdc1e2100200254a68703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc1e2c6aa062000bdc1b11002200b9048c5220f8500ff018612251102200b90480f850008c325060200bdc1e7cdd0c5bb900801260f05ffff0000cc250f850004cd2591080126063e00bdc1e70f85fffbccd50f8200001102200b90480f800008018401f0062000bdc24590080126023e7800f0220f830003c323062400bdc245018401d0062000bdc235018401e0062000bdc248100200255d08c323062400bdc248100200254a6c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc248c6aa062000bdc2161002200b904cc5220f8500ff018612251102200b904c0f850008c325060200bdc24dcdd0c5bb900801260f050000ffffcc250f0500040000cd2591080126063e00bdc24d0f85fff7ccd50f8200001102200b904c0f800010018401f0062000bdc2ab900801270f030000ffffcc230f830003c323062400bdc2ab018401d0062000bdc29c018401e0062000bdc2ae100200255f3cc323062400bdc2ae100200254a70703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc2aec6aa062000bdc27d1002200b9050c5220f8500ff018612251102200b90500f850008c325060200bdc2b3cdd0c5bb900801270f05ffff0000cc250f850004cd2591080127063e00bdc2b30f85ffefccd50f8200001102200b90500f800020018401f0062000bdc31190080127023e7800f0220f830003c323062400bdc311018401d0062000bdc301018401e0062000bdc314100200256170c323062400bdc314100200254a74703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc314c6aa062000bdc2e21002200b9054c5220f8500ff018612251102200b90540f850008c325060200bdc319cdd0c5bb900801270f050000ffffcc250f0500040000cd2591080127063e00bdc3190f85ffdfccd50f8200001102200b90540f800040018401f0062000bdc377900801280f030000ffffcc230f830003c323062400bdc377018401d0062000bdc368018401e0062000bdc37a1002002563a4c323062400bdc37a100200254a78703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc37ac6aa062000bdc3491002200b9058c5220f8500ff018612251102200b90580f850008c325060200bdc37fcdd0c5bb900801280f05ffff0000cc250f850004cd2591080128063e00bdc37f0f85ffbfccd50f8200001102200b90580f800080018401f0062000bdc3dd90080128023e7800f0220f830003c323062400bdc3dd018401d0062000bdc3cd018401e0062000bdc3e01002002565d8c323062400bdc3e0100200254a7c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc3e0c6aa062000bdc3ae1002200b905cc5220f8500ff018612251102200b905c0f850008c325060200bdc3e5cdd0c5bb900801280f050000ffffcc250f0500040000cd2591080128063e00bdc3e50f85ff7fccd50f8200001102200b905c0f800100018401f0062000bdc443900801290f030000ffffcc230f830003c323062400bdc443018401d0062000bdc434018401e0062000bdc44610020025680cc323062400bdc446100200254a80703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc446c6aa062000bdc4151002200b9060c5220f8500ff018612251102200b90600f850008c325060200bdc44bcdd0c5bb900801290f05ffff0000cc250f850004cd2591080129063e00bdc44b0f85feffccd50f8200001102200b90600f800200018401f0062000bdc4a990080129023e7800f0220f830003c323062400bdc4a9018401d0062000bdc499018401e0062000bdc4ac100200256a40c323062400bdc4ac100200254a84703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc4acc6aa062000bdc47a1002200b9064c5220f8500ff018612251102200b90640f850008c325060200bdc4b1cdd0c5bb900801290f050000ffffcc250f0500040000cd2591080129063e00bdc4b10f85fdffccd50f8200001102200b90640f800400018401f0062000bdc50f9008012a0f030000ffffcc230f830003c323062400bdc50f018401d0062000bdc500018401e0062000bdc512100200256c74c323062400bdc512100200254a88703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc512c6aa062000bdc4e11002200b9068c5220f8500ff018612251102200b90680f850008c325060200bdc517cdd0c5bb9008012a0f05ffff0000cc250f850004cd259108012a063e00bdc5170f85fbffccd50f8200001102200b90680f800800018401f0062000bdc5759008012a023e7800f0220f830003c323062400bdc575018401d0062000bdc565018401e0062000bdc578100200256ea8c323062400bdc578100200254a8c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc578c6aa062000bdc5461002200b906cc5220f8500ff018612251102200b906c0f850008c325060200bdc57dcdd0c5bb9008012a0f050000ffffcc250f0500040000cd259108012a063e00bdc57d0f85f7ffccd50f8200001102200b906c0f801000018401f0062000bdc5db9008012b0f030000ffffcc230f830003c323062400bdc5db018401d0062000bdc5cc018401e0062000bdc5de1002002570dcc323062400bdc5de100200254a90703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc5dec6aa062000bdc5ad1002200b9070c5220f8500ff018612251102200b90700f850008c325060200bdc5e3cdd0c5bb9008012b0f05ffff0000cc250f850004cd259108012b063e00bdc5e30f85efffccd50f8200001102200b90700f802000018401f0062000bdc6419008012b023e7800f0220f830003c323062400bdc641018401d0062000bdc631018401e0062000bdc644100200257310c323062400bdc644100200254a94703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc644c6aa062000bdc6121002200b9074c5220f8500ff018612251102200b90740f850008c325060200bdc649cdd0c5bb9008012b0f050000ffffcc250f0500040000cd259108012b063e00bdc6490f85dfffccd50f8200001102200b90740f804000018401f0062000bdc6a79008012c0f030000ffffcc230f830003c323062400bdc6a7018401d0062000bdc698018401e0062000bdc6aa100200257544c323062400bdc6aa100200254a98703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc6aac6aa062000bdc6791002200b9078c5220f8500ff018612251102200b90780f850008c325060200bdc6afcdd0c5bb9008012c0f05ffff0000cc250f850004cd259108012c063e00bdc6af0f85bfffccd50f8200001102200b90780f0000008000018401f0062000bdc70e9008012c023e7800f0220f830003c323062400bdc70e018401d0062000bdc6fe018401e0062000bdc712100200257778c323062400bdc712100200254a9c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc712c6aa062000bdc6df1002200b907cc5220f8500ff018612251102200b907c0f850008c325060200bdc717cdd0c5bb9008012c0f050000ffffcc250f0500040000cd259108012c063e00bdc7170f05ffff7fffccd50f8200001102200b907c110d200b9008110b200b900c1000200b90b0703e083f1000200b90b4703e0a3f1000200b90801001200b90841002200b90881003200b908c1005200b90901006200b90941007200b9098100a200b909c100b200b90a0100d200b90a4100e200b90a8100f200b90ac0f0400268438063e001c9fbc",
++  "instruction_offsets": [
++    0,
++    6,
++    12,
++    18,
++    24,
++    30,
++    36,
++    42,
++    48,
++    54,
++    60,
++    66,
++    72,
++    76,
++    82,
++    86,
++    92,
++    98,
++    104,
++    106,
++    112,
++    116,
++    122,
++    128,
++    134,
++    140,
++    146,
++    152,
++    158,
++    164,
++    170,
++    176,
++    182,
++    188,
++    194,
++    200,
++    206,
++    212,
++    218,
++    224,
++    230,
++    236,
++    242,
++    248,
++    250,
++    256,
++    262,
++    264,
++    270,
++    276,
++    278,
++    284,
++    288,
++    292,
++    298,
++    302,
++    306,
++    312,
++    316,
++    322,
++    324,
++    328,
++    330,
++    332,
++    336,
++    342,
++    344,
++    346,
++    352,
++    358,
++    362,
++    366,
++    370,
++    376,
++    380,
++    386,
++    388,
++    392,
++    394,
++    400,
++    404,
++    410,
++    414,
++    420,
++    426,
++    428,
++    434,
++    440,
++    444,
++    448,
++    454,
++    458,
++    460,
++    464,
++    468,
++    470,
++    476,
++    478,
++    484,
++    490,
++    492,
++    496,
++    500,
++    506,
++    510,
++    512,
++    518,
++    520,
++    522,
++    526,
++    532,
++    534,
++    538,
++    540,
++    544,
++    550,
++    554,
++    556,
++    560,
++    566,
++    570,
++    574,
++    580,
++    584,
++    590,
++    594,
++    596,
++    602,
++    606,
++    612,
++    616,
++    622,
++    628,
++    630,
++    636,
++    642,
++    646,
++    650,
++    656,
++    660,
++    662,
++    666,
++    670,
++    672,
++    678,
++    680,
++    686,
++    692,
++    694,
++    698,
++    702,
++    708,
++    712,
++    714,
++    720,
++    722,
++    724,
++    728,
++    734,
++    736,
++    742,
++    744,
++    748,
++    754,
++    758,
++    760,
++    764,
++    770,
++    774,
++    778,
++    784,
++    788,
++    794,
++    796,
++    800,
++    802,
++    808,
++    812,
++    818,
++    822,
++    828,
++    834,
++    836,
++    842,
++    848,
++    852,
++    856,
++    862,
++    866,
++    868,
++    872,
++    876,
++    878,
++    884,
++    886,
++    892,
++    898,
++    900,
++    904,
++    908,
++    914,
++    918,
++    920,
++    926,
++    928,
++    930,
++    934,
++    940,
++    942,
++    946,
++    948,
++    952,
++    958,
++    962,
++    964,
++    968,
++    974,
++    978,
++    982,
++    988,
++    992,
++    998,
++    1002,
++    1004,
++    1010,
++    1014,
++    1020,
++    1024,
++    1030,
++    1036,
++    1038,
++    1044,
++    1050,
++    1054,
++    1058,
++    1064,
++    1068,
++    1070,
++    1074,
++    1078,
++    1080,
++    1086,
++    1088,
++    1094,
++    1100,
++    1102,
++    1106,
++    1110,
++    1116,
++    1120,
++    1122,
++    1128,
++    1130,
++    1132,
++    1136,
++    1142,
++    1144,
++    1150,
++    1152,
++    1156,
++    1162,
++    1166,
++    1168,
++    1172,
++    1178,
++    1182,
++    1186,
++    1192,
++    1196,
++    1202,
++    1204,
++    1208,
++    1210,
++    1216,
++    1220,
++    1226,
++    1230,
++    1236,
++    1242,
++    1244,
++    1250,
++    1256,
++    1260,
++    1264,
++    1270,
++    1274,
++    1276,
++    1280,
++    1284,
++    1286,
++    1292,
++    1294,
++    1300,
++    1306,
++    1308,
++    1312,
++    1316,
++    1322,
++    1326,
++    1328,
++    1334,
++    1336,
++    1338,
++    1342,
++    1348,
++    1350,
++    1354,
++    1356,
++    1360,
++    1366,
++    1370,
++    1372,
++    1376,
++    1382,
++    1386,
++    1390,
++    1396,
++    1400,
++    1406,
++    1410,
++    1412,
++    1418,
++    1422,
++    1428,
++    1432,
++    1438,
++    1444,
++    1446,
++    1452,
++    1458,
++    1462,
++    1466,
++    1472,
++    1476,
++    1478,
++    1482,
++    1486,
++    1488,
++    1494,
++    1496,
++    1502,
++    1508,
++    1510,
++    1514,
++    1518,
++    1524,
++    1528,
++    1530,
++    1536,
++    1538,
++    1540,
++    1544,
++    1550,
++    1552,
++    1558,
++    1560,
++    1564,
++    1570,
++    1574,
++    1576,
++    1580,
++    1586,
++    1590,
++    1594,
++    1600,
++    1604,
++    1610,
++    1612,
++    1616,
++    1618,
++    1624,
++    1628,
++    1634,
++    1638,
++    1644,
++    1650,
++    1652,
++    1658,
++    1664,
++    1668,
++    1672,
++    1678,
++    1682,
++    1684,
++    1688,
++    1692,
++    1694,
++    1700,
++    1702,
++    1708,
++    1714,
++    1716,
++    1720,
++    1724,
++    1730,
++    1734,
++    1736,
++    1742,
++    1744,
++    1746,
++    1750,
++    1756,
++    1758,
++    1762,
++    1764,
++    1768,
++    1774,
++    1778,
++    1780,
++    1784,
++    1790,
++    1794,
++    1798,
++    1804,
++    1808,
++    1814,
++    1818,
++    1820,
++    1826,
++    1830,
++    1836,
++    1840,
++    1846,
++    1852,
++    1854,
++    1860,
++    1866,
++    1870,
++    1874,
++    1880,
++    1884,
++    1886,
++    1890,
++    1894,
++    1896,
++    1902,
++    1904,
++    1910,
++    1916,
++    1918,
++    1922,
++    1926,
++    1932,
++    1936,
++    1938,
++    1944,
++    1946,
++    1948,
++    1952,
++    1958,
++    1960,
++    1966,
++    1968,
++    1972,
++    1978,
++    1982,
++    1984,
++    1988,
++    1994,
++    1998,
++    2002,
++    2008,
++    2012,
++    2018,
++    2020,
++    2024,
++    2026,
++    2032,
++    2036,
++    2042,
++    2046,
++    2052,
++    2058,
++    2060,
++    2066,
++    2072,
++    2076,
++    2080,
++    2086,
++    2090,
++    2092,
++    2096,
++    2100,
++    2102,
++    2108,
++    2110,
++    2116,
++    2122,
++    2124,
++    2128,
++    2132,
++    2138,
++    2142,
++    2144,
++    2150,
++    2152,
++    2154,
++    2158,
++    2164,
++    2166,
++    2170,
++    2172,
++    2176,
++    2182,
++    2186,
++    2188,
++    2192,
++    2198,
++    2202,
++    2206,
++    2212,
++    2216,
++    2222,
++    2226,
++    2228,
++    2234,
++    2238,
++    2244,
++    2248,
++    2254,
++    2260,
++    2262,
++    2268,
++    2274,
++    2278,
++    2282,
++    2288,
++    2292,
++    2294,
++    2298,
++    2302,
++    2304,
++    2310,
++    2312,
++    2318,
++    2324,
++    2326,
++    2330,
++    2334,
++    2340,
++    2344,
++    2346,
++    2352,
++    2354,
++    2356,
++    2360,
++    2366,
++    2368,
++    2374,
++    2376,
++    2380,
++    2386,
++    2390,
++    2392,
++    2396,
++    2402,
++    2406,
++    2410,
++    2416,
++    2420,
++    2426,
++    2428,
++    2432,
++    2434,
++    2440,
++    2444,
++    2450,
++    2454,
++    2460,
++    2466,
++    2468,
++    2474,
++    2480,
++    2484,
++    2488,
++    2494,
++    2498,
++    2500,
++    2504,
++    2508,
++    2510,
++    2516,
++    2518,
++    2524,
++    2530,
++    2532,
++    2536,
++    2540,
++    2546,
++    2550,
++    2552,
++    2558,
++    2560,
++    2562,
++    2566,
++    2572,
++    2574,
++    2578,
++    2580,
++    2584,
++    2590,
++    2594,
++    2596,
++    2600,
++    2606,
++    2610,
++    2614,
++    2620,
++    2624,
++    2630,
++    2634,
++    2636,
++    2642,
++    2646,
++    2652,
++    2656,
++    2662,
++    2668,
++    2670,
++    2676,
++    2682,
++    2686,
++    2690,
++    2696,
++    2700,
++    2702,
++    2706,
++    2710,
++    2712,
++    2718,
++    2720,
++    2726,
++    2732,
++    2734,
++    2738,
++    2742,
++    2748,
++    2752,
++    2754,
++    2760,
++    2762,
++    2764,
++    2768,
++    2774,
++    2776,
++    2782,
++    2784,
++    2788,
++    2794,
++    2798,
++    2800,
++    2804,
++    2810,
++    2814,
++    2818,
++    2824,
++    2828,
++    2834,
++    2836,
++    2840,
++    2842,
++    2848,
++    2852,
++    2858,
++    2862,
++    2868,
++    2874,
++    2876,
++    2882,
++    2888,
++    2892,
++    2896,
++    2902,
++    2906,
++    2908,
++    2912,
++    2916,
++    2918,
++    2924,
++    2926,
++    2932,
++    2938,
++    2940,
++    2944,
++    2948,
++    2954,
++    2958,
++    2960,
++    2966,
++    2968,
++    2970,
++    2974,
++    2980,
++    2982,
++    2986,
++    2988,
++    2992,
++    2998,
++    3002,
++    3004,
++    3008,
++    3014,
++    3018,
++    3022,
++    3028,
++    3032,
++    3038,
++    3042,
++    3044,
++    3050,
++    3054,
++    3060,
++    3064,
++    3070,
++    3076,
++    3078,
++    3084,
++    3090,
++    3094,
++    3098,
++    3104,
++    3108,
++    3110,
++    3114,
++    3118,
++    3120,
++    3126,
++    3128,
++    3134,
++    3140,
++    3142,
++    3146,
++    3150,
++    3156,
++    3160,
++    3162,
++    3168,
++    3170,
++    3172,
++    3176,
++    3182,
++    3184,
++    3190,
++    3192,
++    3196,
++    3202,
++    3206,
++    3208,
++    3212,
++    3218,
++    3222,
++    3226,
++    3232,
++    3236,
++    3242,
++    3244,
++    3248,
++    3250,
++    3256,
++    3260,
++    3266,
++    3270,
++    3276,
++    3282,
++    3284,
++    3290,
++    3296,
++    3300,
++    3304,
++    3310,
++    3314,
++    3316,
++    3320,
++    3324,
++    3326,
++    3332,
++    3334,
++    3340,
++    3346,
++    3348,
++    3352,
++    3356,
++    3362,
++    3366,
++    3368,
++    3374,
++    3376,
++    3378,
++    3382,
++    3388,
++    3390,
++    3394,
++    3396,
++    3400,
++    3406,
++    3410,
++    3412,
++    3416,
++    3422,
++    3428,
++    3432,
++    3438,
++    3442,
++    3448,
++    3452,
++    3454,
++    3460,
++    3464,
++    3470,
++    3474,
++    3480,
++    3486,
++    3488,
++    3494,
++    3500,
++    3504,
++    3508,
++    3514,
++    3518,
++    3520,
++    3524,
++    3528,
++    3530,
++    3536,
++    3538,
++    3544,
++    3550,
++    3552,
++    3556,
++    3560,
++    3566,
++    3570,
++    3572,
++    3578,
++    3580,
++    3582,
++    3586,
++    3592,
++    3594,
++    3600,
++    3602,
++    3606,
++    3612,
++    3618,
++    3620,
++    3624,
++    3630,
++    3636,
++    3642,
++    3648,
++    3652,
++    3658,
++    3662,
++    3668,
++    3674,
++    3680,
++    3686,
++    3692,
++    3698,
++    3704,
++    3710,
++    3716,
++    3722,
++    3728,
++    3734,
++    3740
++  ]
++}
+diff --git a/docs/memmap-footprint.json b/docs/memmap-footprint.json
+index 42710fd8..c2a638a9 100644
+--- a/docs/memmap-footprint.json
++++ b/docs/memmap-footprint.json
+@@ -618,6 +618,100 @@
+     "0x9cf3fc00",
+     "0x9cf40000"
+    ]
++  ],
++  "park": [
++   [
++    "0x254a60",
++    "0x254aa0"
++   ],
++   [
++    "0x25566c",
++    "0x255670"
++   ],
++   [
++    "0x2558a0",
++    "0x2558a4"
++   ],
++   [
++    "0x255ad4",
++    "0x255ad8"
++   ],
++   [
++    "0x255d08",
++    "0x255d0c"
++   ],
++   [
++    "0x255f3c",
++    "0x255f40"
++   ],
++   [
++    "0x256170",
++    "0x256174"
++   ],
++   [
++    "0x2563a4",
++    "0x2563a8"
++   ],
++   [
++    "0x2565d8",
++    "0x2565dc"
++   ],
++   [
++    "0x25680c",
++    "0x256810"
++   ],
++   [
++    "0x256a40",
++    "0x256a44"
++   ],
++   [
++    "0x256c74",
++    "0x256c78"
++   ],
++   [
++    "0x256ea8",
++    "0x256eac"
++   ],
++   [
++    "0x2570dc",
++    "0x2570e0"
++   ],
++   [
++    "0x257310",
++    "0x257314"
++   ],
++   [
++    "0x257544",
++    "0x257548"
++   ],
++   [
++    "0x257778",
++    "0x25777c"
++   ],
++   [
++    "0x2c0498",
++    "0x2c04a4"
++   ],
++   [
++    "0x2c050c",
++    "0x2c052c"
++   ],
++   [
++    "0x2c0598",
++    "0x2c05a4"
++   ],
++   [
++    "0x2c060c",
++    "0x2c062c"
++   ],
++   [
++    "0x200b9000",
++    "0x200b90c0"
++   ],
++   [
++    "0x804acf90",
++    "0x804ad790"
++   ]
+   ]
+  }
+ }
+diff --git a/docs/memmap.json b/docs/memmap.json
+index 26d3b3b1..7b481ad4 100644
+--- a/docs/memmap.json
++++ b/docs/memmap.json
+@@ -121,6 +121,24 @@
+     "smp",
+     "stock"
+    ]
++  },
++  {
++   "lo": "0x2c050c",
++   "hi": "0x2c052c",
++   "name": "the frame source's machine words, page 0 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
++   "owners": [
++    "park",
++    "stock"
++   ]
++  },
++  {
++   "lo": "0x2c060c",
++   "hi": "0x2c062c",
++   "name": "the frame source's machine words, page 1 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
++   "owners": [
++    "park",
++    "stock"
++   ]
+   }
+  ]
+ }
+diff --git a/scripts/audit_park_trial.py b/scripts/audit_park_trial.py
+new file mode 100644
+index 00000000..af1e61ff
+--- /dev/null
++++ b/scripts/audit_park_trial.py
+@@ -0,0 +1,142 @@
++"""Stability audit F48, trial AB (pass 18): park.asm in the runner. One stock voice (track 0) on its machine's default
++sound with a short release: a note at block 1, its release at block OFF, the next note at block SECOND; the fifteen other
++voices MIDI, as the gate's scenes have them. Run twice: park.asm on (as the image has it) and off (the runner skips it, so
++the image is the same and stock is as it was). For each block: the per-block call's instructions, L2 and DDR accesses,
++park.asm's own, the parked mask, the voice's block after its chain. Then:
++
++- what a parked voice gives back: the mean per-block cost while it is parked, off less on, on the gate's clock
++  (instructions + 0.9 x (4 L2 + 10 DDR)) and on the fitted one (instructions + 3.6 L2 + 3.76 DDR), and park.asm's own;
++- the second note: the most its 32-sample blocks differ, off against on, from SECOND on (bit-identical is 0), and the
++  first block it sounds in each run (the strike block).
++
++    pypy scripts/audit_park_trial.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu [--types 0,1,2]
++--off -1: a held note (no release): it must never be parked. --release 100: a long tail. --lock-at B: masks 38 and 40 alone
++at block B (a trigger with no note bit): a parked voice must be given back its machine at B.
++"""
++from __future__ import annotations
++
++import argparse
++import pathlib
++import struct
++import sys
++import tempfile
++
++HERE = pathlib.Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE))
++import sharc_waverider_m5 as R                                   # noqa: E402
++from sharc_waverider_m5 import dsp, fx, m1, m2, m4               # noqa: E402
++
++NAMES = ("FM TONE", "WAVETONE", "FM DRUM", "SWARMER")
++S = dsp.PARK_STATE_L2
++MASK, NPARK = S + 8, S + 12
++
++
++def f32(w):
++    return struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]
++
++
++def frames(sound, machines, a, typ, track=0):
++    def fb(b):
++        f = R.base_frame(sound, machines, t0=typ if track == 0 else 4, trigger=False)
++        if track:
++            f.header(R.FR.MACHINE, track, typ)
++        f.sound(track, machines.get(typ, {}))
++        f.param(track, 85, a.release << 8)
++        if b in (1, a.second):
++            f.trigger(track, masks=(34, 38))
++        elif b == a.off:
++            f.trigger(track, masks=(36, 40))
++        elif b == a.lock_at:                     # a trigless lock's masks 38 and 40 alone (no note bit), as a parked voice may see
++            f.trigger(track, masks=(38, 40))
++        return f.to_bytes()
++    return fb
++
++
++def run(init, fb, blocks, counts, track=0):
++    rows, state = [], init
++    i7 = m2.word_reg(init, "I7")
++    for b in range(blocks):
++        for k in ("L1", "L2", "DDR"):
++            counts[k] = 0
++        counts["on"] = True
++        m4.PARK_LAST.clear()
++        r = m4.unpack_call(state, fb(b), i7=i7)
++        park = (m4.PARK_LAST.get("instructions", 0), counts["L2"], counts["DDR"])
++        for k in ("L1", "L2", "DDR"):
++            counts[k] = 0
++        res = fx.run(r, 8_000_000, m4.fixups())
++        counts["on"] = False
++        if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
++            raise SystemExit(f"block {b}: the run stopped: {res[0]} {getattr(res[1], 'pc_sw', None)}")
++        buf = m2.word(r.state, dsp.PARK_STATE_L2 * 0 + 0x254A60 + 4 * track) or 0
++        out = [f32(m2.word(r.state, buf + 4 * k) or 0) for k in range(32)]
++        rows.append({"b": b, "instr": res[2], "L2": counts["L2"], "DDR": counts["DDR"], "park": park,
++                     "mask": m2.word(r.state, MASK) or 0, "n": m2.word(r.state, NPARK) or 0,
++                     "type": m2.word(r.state, 0x2554B8 + 0x234 * track + 0x1B4), "out": out})
++        state = r
++    return rows
++
++
++def main() -> None:
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--image", type=pathlib.Path, required=True)
++    ap.add_argument("--digikit", type=pathlib.Path, required=True)
++    ap.add_argument("--types", default="0,1,2")
++    ap.add_argument("--track", type=int, default=0)
++    for k, v in (("off", 5), ("second", 56), ("blocks", 64), ("release", 2), ("lock_at", -1)):
++        ap.add_argument(f"--{k.replace('_', '-')}", dest=k, type=int, default=v)
++    a = ap.parse_args()
++    dk = m1.Digikit(a.digikit)
++    fx.bind(str(a.digikit / "tools"))
++    m4.IMAGE = a.image
++    stock = m1.dn2_section7(a.image)
++    sound, machines = m4.init_sound(a.image)
++    img = R.Image(dk, dsp.section7(stock))
++    R.OUT.mkdir(parents=True, exist_ok=True)
++    counts, _undo = R._count_memory()
++    with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
++        snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
++        init = R.init_on(snap, mach, img, warm=True)
++        print(f"park.asm in the image: {bool(m2.word(init.state, dsp.PARK_L2_LOAD))}; PARK_BLOCKS {dsp.PARK_BLOCKS}; "
++              f"track {a.track}, note 1, release {a.off}, next note {a.second}, release knob {a.release}", flush=True)
++        for typ in (int(x) for x in a.types.split(",")):
++            got = {}
++            for on in (False, True):
++                m4.PARK = on
++                got[on] = run(init, frames(sound, machines, a, typ, a.track), a.blocks, counts, a.track)
++            m4.PARK = True
++            off, on = got[False], got[True]
++            pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                   # noqa: E731
++            parked = [r["b"] for r in on if r["mask"] >> a.track & 1]
++            first = parked[0] if parked else None
++            print(f"\n{NAMES[typ]}: parked blocks {first}..{parked[-1] if parked else None} ({len(parked)}); "
++                  f"record type while parked {sorted({on[b]['type'] for b in parked})}", flush=True)
++            print("  peak per block, off: " + " ".join(f"{pk(off, b):.0e}" for b in range(a.blocks)))
++            print("  peak per block, on:  " + " ".join(f"{pk(on, b):.0e}" for b in range(a.blocks)))
++            if parked:
++                span = [b for b in parked if b > first]        # the block it is first parked runs the voice once more
++                mean = lambda rows, k: sum(rows[b][k] for b in span) / len(span)                       # noqa: E731
++                d = {k: mean(off, k) - mean(on, k) for k in ("instr", "L2", "DDR")}
++                pi = sum(on[b]["park"][0] for b in span) / len(span)
++                pl2 = sum(on[b]["park"][1] for b in span) / len(span)
++                pddr = sum(on[b]["park"][2] for b in span) / len(span)
++                print(f"  given back a block while parked (off - on): {d['instr']:.0f} instructions, {d['L2']:.0f} L2, "
++                      f"{d['DDR']:.0f} DDR -> gate clock {d['instr'] + 0.9 * (4 * d['L2'] + 10 * d['DDR']):.0f}, "
++                      f"fitted {d['instr'] + 3.6 * d['L2'] + 3.76 * d['DDR']:.0f}")
++                print(f"  park.asm itself a block: {pi:.0f} instructions, {pl2:.0f} L2, {pddr:.0f} DDR "
++                      f"(gate clock {pi + 0.9 * (4 * pl2 + 10 * pddr):.0f}, fitted {pi + 3.6 * pl2 + 3.76 * pddr:.0f})")
++                pre = [b for b in range(a.off + 1, first)]
++                if pre:
++                    print(f"  park.asm on the quiet blocks before the park (it reads the buffer): "
++                          f"{sum(on[b]['park'][0] for b in pre) / len(pre):.0f} instructions, "
++                          f"{sum(on[b]['park'][2] for b in pre) / len(pre):.0f} DDR")
++            diff = [max(abs(x - y) for x, y in zip(off[b]["out"], on[b]["out"])) for b in range(a.blocks)]
++            strike = lambda rows: next((b for b in range(a.second, a.blocks) if pk(rows, b) > 1e-6), None)   # noqa: E731
++            print(f"  second note: the most a block differs from block {a.second} on: {max(diff[a.second:]):.1e}; "
++                  f"before it: {max(diff[:a.second]):.1e}; sounds from block off {strike(off)}, on {strike(on)}; "
++                  f"peak off {max(pk(off, b) for b in range(a.second, a.blocks)):.4f} on {max(pk(on, b) for b in range(a.second, a.blocks)):.4f}",
++                  flush=True)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/gate_sharc.py b/scripts/gate_sharc.py
+index bccfb0c4..fedb23f9 100644
+--- a/scripts/gate_sharc.py
++++ b/scripts/gate_sharc.py
+@@ -47,6 +47,7 @@ GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",
+           ("lockout",),           # v1.06: a changed machine is not locked out by ringing samples (audit F29)
+           ("scenes",),            # v1.07: the guard's scenes (audit F31, F33, F34)
+           ("lateguard",),         # v1.06: a late block does not raise the guard's limit (audit F30)
++          ("park",),              # audit F48, trial AB: a silent stock voice parked until its next trigger
+           ("recwhole",))          # v0.39: whole takes with the link at work (about 70 min)
+ 
+ 
+diff --git a/scripts/gen_park_asm.py b/scripts/gen_park_asm.py
+new file mode 100644
+index 00000000..395ab7d3
+--- /dev/null
++++ b/scripts/gen_park_asm.py
+@@ -0,0 +1,207 @@
++"""Stability audit F48, trial AB (pass 18): write csrc/waverider/sharc/park.asm, which parks a silent stock voice.
++
++    python scripts/gen_park_asm.py            # writes park.asm, then resolves its jump targets with selas
++
++A stock voice (frame machine 0..3: FM TONE, WAVETONE, FM DRUM, SWARMER) costs stock's render on every block, sounding or not,
++until a note of another machine takes it (F4, F47: 12,620 cycles a block on a unit). wr_park runs where entry_mark.asm
++already runs, in the handler just before it calls the per-block routine sw 0x1c2712 (which copies the frame from R12 and
++unpacks it), and writes 4 (MIDI: no engine renders it) into the frame's machine word of each parked voice. So the frame
++the unpack reads says MIDI for it, and the next note on it (any trigger bit) gives it back its own machine on the very
++block of the note, as when stock itself hands a voice from one machine to another.
++
++A voice is parked when, all of these at once:
++- the frame's machine for it is a stock engine (0..3), now;
++- no trigger bit for it in this frame (the four masks at frame bytes 34, 36, 38, 40);
++- its gate is off: the gate goes on with a note bit (mask 34) and off with a release bit (mask 36; the runner, pass 18:
++  36 alone releases the amp, 40 alone does not); a frame with both leaves it on;
++- the block the chain left in its track buffer (the 32 floats after its amp, read before this block's unpack) has been
++  under 2^-16 (-96 dB, the Monomachine's rest level) for PARK_BLOCKS blocks in a row, with the gate off throughout
++  (8 blocks, 5.3 ms: a sub-bass tail dips under 2^-16 for a block near a zero crossing; for 8 blocks only an 8 Hz tail
++  under -78 dB, or a 20 Hz one under -87 dB, does).
++A voice's buffer is read only while it may be parked (a stock engine last block, gate off, not parked), and only up to
++its first sample at 2^-16 or over. A parked voice stays parked, its machine word rewritten every block, until a trigger bit for it, or a frame machine that
++is not a stock engine. The unpark leaves the frame alone: that block's unpack sees the voice's own machine.
++
++Registers: R4, R8 and R12 are the call's arguments; R4 is the displaced load, done at the end; R8 and R12 are only read.
++Everything else this uses is saved first and restored (R0-R3, R5-R7, R10, R11, R13-R15, I0, I4). M6 is 1 (the C runtime's).
++It runs after MARK0 is stamped, so the guard's frame accounting has its time.
++"""
++from __future__ import annotations
++
++import pathlib
++import sys
++import tempfile
++
++ROOT = pathlib.Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT / "src"))
++sys.path.insert(0, str(ROOT / "scripts"))
++
++from dnfw.waverider import dsp  # noqa: E402
++
++OUT = ROOT / "csrc" / "waverider" / "sharc" / "park.asm"
++REC, REC_STRIDE, REC_TYPE = 0x2554B8, 0x234, 0x1B4     # the track records, their machine type (sharc-voice-path.md)
++BUFFERS = 0x254A60                                     # the 16 track buffer pointers (32 floats each)
++QUIET = 0x37800000                                     # 2^-16
++MAGIC = 0x5041524B                                     # "PARK": the state has been zeroed
++SAVED = ("R0", "R1", "R2", "R3", "R5", "R6", "R7", "R10", "R11", "R13", "R14", "R15")
++
++
++def emit() -> str:
++    S = dsp.PARK_STATE_L2
++    MAG, GATE, MASK, NPARK, BLOCKS = S, S + 4, S + 8, S + 12, S + 16
++    AGE, SAVE = S + 0x40, S + 0x80
++    o = []
++    a = o.append
++    lab = lambda n: (a(f".GLOBAL {n}.;"), a(f"{n}.:"))                    # noqa: E731
++    jmp = lambda cond, n: a(f"      {cond + ' ' if cond else ''}JUMP 0x0;                 // -> {n}.")   # noqa: E731
++    a("// park.asm -- stability audit F48, trial AB: park a silent stock voice (written by scripts/gen_park_asm.py).")
++    a("//")
++    a("// Our own code, assembled with selache's `selas` (GPL-3.0, used as a tool and never linked in).")
++    a("//")
++    for line in __doc__.strip().splitlines()[3:]:
++        a(("// " + line).rstrip())
++    a("//")
++    a(f"// PLACEMENT IS FIXED: this code loads at PM sw {dsp.PARK_SW:#x} (L2 {dsp.PARK_L2_LOAD:#x}); entry_mark.asm jumps here.")
++    a(f"// State (L2, zeros at load; zeroed again by the code until MAGIC is set): {MAG:#x} MAGIC, {GATE:#x} GATE (bit t: held),")
++    a(f"// {MASK:#x} PARKED (bit t), {NPARK:#x} voices parked this block, {BLOCKS:#x} blocks run, {AGE:#x} AGE[16] (quiet blocks),")
++    a(f"// {SAVE:#x} the saved registers. PARK_BLOCKS = {dsp.PARK_BLOCKS}.")
++    a("")
++    a(".SECTION/PM seg_pmco;")
++    a("")
++    lab("wr_park")
++    for k, r in enumerate(SAVED):
++        a(f"      DM({SAVE + 4 * k:#x}) = {r};")
++    a("      R0 = I0;")
++    a(f"      DM({SAVE + 4 * len(SAVED):#x}) = R0;")
++    a("      R0 = I4;")
++    a(f"      DM({SAVE + 4 * len(SAVED) + 4:#x}) = R0;")
++    a(f"      R0 = DM({MAG:#x});")
++    a(f"      R1 = {MAGIC:#x};")
++    a("      COMP(R0, R1);")
++    jmp("IF EQ", "wr_pa_ready")
++    a("      R0 = 0x0;")
++    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16))):
++        a(f"      DM({w:#x}) = R0;")
++    a(f"      DM({MAG:#x}) = R1;")
++    lab("wr_pa_ready")
++    a(f"      R0 = DM({BLOCKS:#x});")
++    a("      R0 = R0 + 1;")
++    a(f"      DM({BLOCKS:#x}) = R0;")
++    a("      R0 = 0x2c0000;                   // R12 must be the frame source in L1 block 1, or nothing is done")
++    a("      COMP(R12, R0);")
++    jmp("IF LT", "wr_pa_out")
++    a("      R0 = 0x2c2000;")
++    a("      COMP(R12, R0);")
++    jmp("IF GE", "wr_pa_out")
++    a("      I0 = R12;")
++    a("      R1 = DM(8, I0);                  // frame bytes 32..35: mask 34 in the high half")
++    a("      R1 = LSHIFT R1 BY -16;           // note bits")
++    a("      R2 = DM(9, I0);                  // bytes 36..39: mask 36 low, mask 38 high")
++    a("      R3 = DM(10, I0);                 // bytes 40..43: mask 40 low")
++    a("      R0 = 0xffff;")
++    a("      R5 = R2 AND R0;                  // release bits")
++    a("      R6 = LSHIFT R2 BY -16;")
++    a("      R3 = R3 AND R0;")
++    a("      R15 = R1 OR R5;")
++    a("      R15 = R15 OR R6;")
++    a("      R15 = R15 OR R3;                 // any trigger bit")
++    a("      R7 = R5 XOR R0;                  // not released")
++    a(f"      R14 = DM({GATE:#x});")
++    a("      R14 = R14 AND R7;")
++    a("      R14 = R14 OR R1;                 // held: a note bit wins over a release in the same frame")
++    a(f"      DM({GATE:#x}) = R14;")
++    a(f"      R13 = DM({MASK:#x});")
++    a("      R11 = 0x0;")
++    for t in range(16):
++        bit, wi, odd = 1 << t, 37 + t // 2, t & 1
++        n = f"wr_pa_{t}"
++        a(f"      // voice {t}")
++        a(f"      R0 = {bit:#x};")
++        a("      R1 = R15 AND R0;")
++        jmp("IF NE", f"{n}_clear")                     # a trigger: unpark, start counting again
++        a(f"      R2 = DM({wi}, I0);               // its frame machine word")
++        if odd:
++            a("      R2 = LSHIFT R2 BY -16;")
++        else:
++            a("      R3 = 0xffff;")
++            a("      R2 = R2 AND R3;")
++        a("      R3 = 0x3;")
++        a("      COMP(R2, R3);")
++        jmp("IF GT", f"{n}_clear")                     # not a stock engine
++        a("      R1 = R13 AND R0;")
++        jmp("IF NE", f"{n}_write")                     # parked: stays parked
++        a("      R1 = R14 AND R0;")
++        jmp("IF NE", f"{n}_zero")                      # held
++        a(f"      R2 = DM({REC + REC_STRIDE * t + REC_TYPE:#x});   // what rendered last block")
++        a("      COMP(R2, R3);")
++        jmp("IF GT", f"{n}_zero")
++        a(f"      R2 = DM({BUFFERS + 4 * t:#x});")
++        a("      I4 = R2;")
++        a("      R5 = 0x0;                        // 0.0")
++        a(f"      R2 = {QUIET:#x};                 // 2^-16")
++        a("      R10 = 0x20;")
++        lab(f"{n}_peak")
++        a("      R6 = DM(I4, M6);")
++        a("      F7 = F5 - F6;")
++        a("      F6 = MAX(F6, F7);                // |x|")
++        a("      COMP(F6, F2);")
++        jmp("IF GE", f"{n}_zero")                      # a sample at 2^-16 or over: not quiet, and the rest unread
++        a("      R10 = R10 - 1;")
++        jmp("IF NE", f"{n}_peak")
++        a(f"      R2 = DM({AGE + 4 * t:#x});")
++        a("      R2 = R2 + 1;")
++        a("      R5 = 0xff;")
++        a("      R2 = MIN(R2, R5);")
++        a(f"      DM({AGE + 4 * t:#x}) = R2;")
++        a(f"      R5 = {dsp.PARK_BLOCKS:#x};")
++        a("      COMP(R2, R5);")
++        jmp("IF LT", f"{n}_next")
++        a("      R13 = R13 OR R0;                 // parked from this block")
++        lab(f"{n}_write")
++        a("      R11 = R11 + 1;")
++        a(f"      R2 = DM({wi}, I0);")
++        if odd:
++            a("      R5 = 0xffff;")
++            a("      R2 = R2 AND R5;")
++            a("      R5 = 0x40000;")
++        else:
++            a("      R5 = 0xffff0000;")
++            a("      R2 = R2 AND R5;")
++            a("      R5 = 0x4;")
++        a("      R2 = R2 OR R5;")
++        a(f"      DM({wi}, I0) = R2;               // MIDI for the unpack")
++        jmp("", f"{n}_next")
++        lab(f"{n}_clear")
++        a(f"      R5 = {0xFFFFFFFF ^ bit:#x};")
++        a("      R13 = R13 AND R5;")
++        lab(f"{n}_zero")
++        a("      R2 = 0x0;")
++        a(f"      DM({AGE + 4 * t:#x}) = R2;")
++        lab(f"{n}_next")
++    a(f"      DM({MASK:#x}) = R13;")
++    a(f"      DM({NPARK:#x}) = R11;")
++    lab("wr_pa_out")
++    a(f"      R0 = DM({SAVE + 4 * len(SAVED):#x});")
++    a("      I0 = R0;")
++    a(f"      R0 = DM({SAVE + 4 * len(SAVED) + 4:#x});")
++    a("      I4 = R0;")
++    for k, r in enumerate(SAVED):
++        a(f"      {r} = DM({SAVE + 4 * k:#x});")
++    a("      R4 = 0x268438;                   // the load entry_mark's JUMP displaced")
++    a("      JUMP 0x1c9fbc;                   // back to the call")
++    a(".wr_park..end:")
++    return "\n".join(o) + "\n"
++
++
++def main() -> int:
++    import sharc_resolve_jumps as rj
++    src = emit()
++    with tempfile.TemporaryDirectory() as tmp:
++        out, be, offs = rj.resolve(src, dsp.PARK_SW, pathlib.Path(tmp))
++    OUT.write_text(out, encoding="utf-8", newline="\n")
++    print(f"wrote {OUT.relative_to(ROOT)}: {len(offs)} instructions, {len(be)} bytes")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/gen_waverider_sharc.py b/scripts/gen_waverider_sharc.py
+index 8e46d98b..d27e86ad 100644
+--- a/scripts/gen_waverider_sharc.py
++++ b/scripts/gen_waverider_sharc.py
+@@ -90,6 +90,7 @@ def main(argv=None) -> int:
+             pvmix = assemble("pvmix", dsp.PVMIX_SW, work)
+             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
+             plate = assemble("plate", dsp.PLATE_SW, work)
++            park = assemble("park", dsp.PARK_SW, work)
+             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
+             ejump = one_jump(EMARK_LINE, dsp.CALL_SITE_SW, work)
+             lptr = one_jump(LOOKUP_LINE, dsp.LOOKUP_SITE_SW, work)
+@@ -107,6 +108,7 @@ def main(argv=None) -> int:
+             pvmix = committed("pvmix")
+             pjump = old["pvmix_jump"]
+             plate = committed("plate")
++            park = committed("park")
+             pljump = old["plate_jump"]
+             ejump = old["emark_jump"]
+             lptr = old["lookup_ptr"]
+@@ -129,7 +131,8 @@ def main(argv=None) -> int:
+             "pvmix": {k: v for k, v in pvmix.items() if k != "instruction_offsets"},
+             "pvmix_jump": pjump,
+             "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
+-            "plate_jump": pljump}
++            "plate_jump": pljump,
++            "park": {k: v for k, v in park.items() if k != "instruction_offsets"}}
+     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
+     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
+     return 0
+diff --git a/scripts/sharc_waverider_m4.py b/scripts/sharc_waverider_m4.py
+index caf5fe1f..59cc1ac9 100644
+--- a/scripts/sharc_waverider_m4.py
++++ b/scripts/sharc_waverider_m4.py
+@@ -60,6 +60,7 @@ import sharc_dn2_fixups as fx                                  # noqa: E402
+ import sharc_waverider_m3 as m3                                # noqa: E402
+ import sharc_waverider_render as m1                            # noqa: E402
+ import sharc_waverider_voice as m2                             # noqa: E402
++from dnfw.waverider import dsp                                 # noqa: E402
+ from dnfw.cli.files import read_image                          # noqa: E402
+ from dnfw.firmware.build import build as rebuild, replacement  # noqa: E402
+ from dnfw.firmware.load import load                            # noqa: E402
+@@ -75,6 +76,9 @@ RATE, BLOCK = 48000, 32
+ 
+ UNPACK = 0x1C2712               # the per-block routine: frame unpack + dispatch + ...
+ UNPACK_RETURN = 0x1C3156        # its final RETURN
++PARK = True                     # audit F48, trial AB: run park.asm before each call when the image has it
++PARK_BACK = 0x1C9FBC            # where it jumps back to (the handler's cjump)
++PARK_LAST: dict = {}
+ UNPACK_CALLER = 0x1C9FC2        # where sw 0x1c9e76 resumes after it
+ RX_BASE, RX_PAGE = 0x2C0478, 0x2C08E8     # the frame source R12, and the stack argument
+ RX_INDEX = 0x268A38             # the double-buffer index both are offset by
+@@ -203,6 +207,19 @@ def unpack_call(state_runner, frame: bytes, i7: int | None = None):
+     if i7 is None:
+         i7 = m2.word_reg(state_runner, "I7")
+     rx = RX_BASE + (idx << 8)
++    if PARK and (m2.word(s, dsp.PARK_L2_LOAD) or 0):
++        # audit F48, trial AB: the handler runs entry_mark, then park.asm, on the frame in R12 before the call; here
++        # park.asm alone, from its entry to its JUMP back to the call, on the frame poked first
++        p = state_runner.fresh_call(dsp.PARK_SW, regs={"R4": 0, "R8": UNPACK_LOCAL, "R12": rx, "M6": 1},
++                                    return_address=UNPACK_CALLER)
++        for k in range(0, len(frame), 4):
++            m2.poke(p.state, rx + k, struct.unpack_from("<I", frame, k)[0])
++        res = fx.run(p, 200_000, fixups(), stop_at={PARK_BACK})
++        if res[0] != "stop":
++            raise RuntimeError(f"park.asm did not reach its JUMP back: {res[0]} {getattr(res[1], 'pc_sw', res[1])}")
++        PARK_LAST["instructions"] = res[2]
++        frame = b"".join(struct.pack("<I", m2.word(p.state, rx + k) or 0) for k in range(0, len(frame), 4))
++        state_runner = p
+     r = state_runner.fresh_call(UNPACK, regs={"R4": 0x268438, "R8": UNPACK_LOCAL, "R12": rx,
+                                               "I6": i7, "I7": i7 - 16},
+                                 return_address=UNPACK_CALLER)
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 3b784d55..067a9da1 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -517,7 +517,7 @@ def main(argv=None):
+     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
+     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
+     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
+-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
++    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
+     a = p.parse_args(argv)
+     if a.seconds < 2:
+@@ -669,6 +669,13 @@ def main(argv=None):
+             show(results["3g_scenes"])
+             gc.collect()
+ 
++        if "park" in steps:
++            print("\nstep 3k: a silent stock voice is parked until its next trigger (audit F48, trial AB)")
++            results["3k_park"] = step_park(warm(), sound, machines)
++            print(json.dumps(results["3k_park"]["numbers"]))
++            show(results["3k_park"])
++            gc.collect()
++
+         if "pageslip" in steps:
+             print("\nstep 4p: a skipped block flips the output page too (audit F28)")
+             results["4p_pageslip"] = step_pageslip(snap, m2mach, m5, stock_img)
+@@ -1872,6 +1879,69 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
+     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
+ 
+ 
++def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
++    """Audit F48, trial AB (park.asm): one stock voice, its machine's default sound with a short release: a note at block
++    1, its release at OFF, the next note at SECOND; the other fifteen voices MIDI. Each run twice, park.asm run (as the
++    unit runs it, after entry_mark) and not run (the image the same: stock as it was). For FM TONE, WAVETONE and FM DRUM:
++    the voice is parked once its block after the chain has been under 2^-16 for PARK_BLOCKS blocks with its gate off;
++    while parked the block costs at least 8,000 instructions less; the next note is the unparked one's to 1e-30 and
++    sounds from the same block. A held note (no release) is never parked. A trigger with no note bit (masks 38 and 40
++    alone, at SECOND - 4) gives a parked voice its machine back on that block."""
++    import audit_park_trial as PT
++
++    class Arg:
++        pass
++    counts, undo = _count_memory()
++    nums, bad = {}, []
++    try:
++        def both(typ, **kw):
++            a = Arg()
++            a.off, a.second, a.blocks, a.release, a.lock_at = off, second, blocks, 2, -1
++            for k, v in kw.items():
++                setattr(a, k, v)
++            got = {}
++            for on in (False, True):
++                m4.PARK = on
++                got[on] = PT.run(init, PT.frames(sound, machines, a, typ), blocks, counts)
++            m4.PARK = True
++            return got[False], got[True]
++        pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                       # noqa: E731
++        for typ, name in enumerate(("FM TONE", "WAVETONE", "FM DRUM")):
++            no, yes = both(typ)
++            parked = [r["b"] for r in yes if r["mask"] & 1]
++            span = [b for b in parked if parked and b > parked[0]]
++            gain = (sum(no[b]["instr"] - yes[b]["instr"] for b in span) // len(span)) if span else 0
++            diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
++            strike = [next((b for b in range(second, blocks) if pk(rows, b) > 1e-6), None) for rows in (no, yes)]
++            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "instructions back": gain,
++                          "next note's most different sample": diff, "strike": strike}
++            if not parked or parked[0] > off + 6 + 3 * 16 or parked[-1] != second - 1:
++                bad.append(f"{name}: parked {parked[:1]}..{parked[-1:]} (want from its quiet blocks to {second - 1})")
++            if gain < 8000:
++                bad.append(f"{name}: {gain} instructions a block back while parked (want 8,000 or more)")
++            if diff > 1e-30 or strike[0] != strike[1] or strike[0] is None:
++                bad.append(f"{name}: next note differs by {diff:.1e}, strikes {strike}")
++        no, yes = both(0, off=-1)
++        held = [r["b"] for r in yes if r["mask"] & 1]
++        nums["held"] = len(held)
++        if held:
++            bad.append(f"a held note was parked at blocks {held[:4]}")
++        no, yes = both(0, lock_at=second - 4)
++        t = {r["b"]: r["type"] for r in yes}
++        nums["trigless"] = [t.get(second - 5), t.get(second - 4)]
++        if t.get(second - 5) != 4 or t.get(second - 4) != 0:
++            bad.append(f"a trigger with no note: the voice's machine was {t.get(second - 5)}, {t.get(second - 4)} (want 4, then 0)")
++    finally:
++        undo()
++        m4.PARK = True
++    checks = {"FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
++                  "parked" in b or "instructions" in b for b in bad),
++              "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
++              "a held note is never parked": not any("held" in b for b in bad),
++              "a trigger with no note bit gives the machine back on its block": not any("trigger" in b for b in bad)}
++    return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
++
++
+ def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36) -> dict:
+     """v1.06 (stability audit F29, F27): six ONESHOT voices ringing, four PERC tracks struck every 8 blocks, their
+     machine changed from TRX-BD to TRX-SD at block CHANGE (the auditor's scripts/audit_locked_out.py). With each
+diff --git a/src/dnfw/waverider/dsp.py b/src/dnfw/waverider/dsp.py
+index f35d994c..dffe4df8 100644
+--- a/src/dnfw/waverider/dsp.py
++++ b/src/dnfw/waverider/dsp.py
+@@ -248,6 +248,16 @@ PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), th
+ PLATE_SITE_SW = 0xB8370C
+ PLATE_SITE_STOCK = bytes.fromhex("0418b8001a2dfe5f0281d014c09fb8001437")
+ PLATE_RESUME_SW = 0xB83715
++# stability audit F48, trial AB (pass 18): park.asm (wr_park). entry_mark.asm jumps to it instead of back to the call;
++# it writes 4 (MIDI, no engine) into the frame's machine word of each stock voice that has been silent with its gate off
++# for PARK_BLOCKS blocks, until its next trigger, then does the displaced load and jumps back to the call. Its code and
++# state: L2 between the sample machines' span (v1.08: 0x200b0000..0x200b8000) and PERC's (0x200c0000), where nothing of
++# ours or stock's is on main or the stereo line
++PARK_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN                # 0x200b8000
++PARK_SW = 0xB80000 + (PARK_L2_LOAD - 0x20000000) // 2      # 0xbdc000
++PARK_ROOM = 0x1000                                       # its code (about 3 KB), then its state
++PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: 0x100 bytes, zeros
++PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
+ 
+ 
+ class DspError(ValueError):
+@@ -291,7 +301,7 @@ def objects() -> dict[str, bytes]:
+     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
+             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
+                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
+-                         "pvmix", "pvmix_jump", "plate", "plate_jump")}
++                         "pvmix", "pvmix_jump", "plate", "plate_jump", "park")}
+ 
+ 
+ def pvmix_object() -> bytes:
+@@ -454,6 +464,12 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
+     if PLATE_L2_LOAD < SMP_TABLES_L2 + SMP_TABLES_BYTES or PLATE_SAVE_L2 - PLATE_L2_LOAD - len(code) < 256:
+         raise DspError(f"plate.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
+     out.append(("plate.asm (wr_plt), in L2 (v0.91)", PLATE_L2_LOAD, code + bytes(256)))
++    # audit F48, trial AB: park.asm's code, NOPs to its state, its state (zeros)
++    code = obj["park"]
++    if PARK_ROOM - len(code) < 64:
++        raise DspError(f"park.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
++    out.append(("park.asm (wr_park) and its state, in L2 (audit F48, trial AB)", PARK_L2_LOAD,
++                code + bytes(PARK_ROOM - len(code)) + bytes(0x100)))
+     return out
+ 
+ 
+diff --git a/src/dnfw/waverider/sharc_code.json b/src/dnfw/waverider/sharc_code.json
+index 9fe83d5f..2fee0325 100644
+--- a/src/dnfw/waverider/sharc_code.json
++++ b/src/dnfw/waverider/sharc_code.json
+@@ -46,11 +46,11 @@
+   },
+   "entry_mark": {
+     "source": "csrc/waverider/sharc/entry_mark.asm",
+-    "source_sha256": "69501ce6b076c3b45ba90d9ba83fd1b64f65a2344a568c206bb6b60dd0cf53e3",
++    "source_sha256": "03da083d7e8d9998ff7dae318bff68e946cb2dfc4c19b34683a196ee9b24ed40",
+     "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
+     "section": "seg_pmco",
+     "load_sw": "0x16f680",
+-    "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de1380f0400268438063e001c9fbc"
++    "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de138063e00bdc000"
+   },
+   "emark_jump": {
+     "source": "JUMP 0x16f680;",
+@@ -113,5 +113,13 @@
+     "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
+     "at_sw": "0xb8370c",
+     "object_parcels_be": "063e00bd5800"
++  },
++  "park": {
++    "source": "csrc/waverider/sharc/park.asm",
++    "source_sha256": "e3f7aa8b7ddc928cda496f8cfd35e5461510d58325f36ac326cb43143325005c",
++    "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
++    "section": "seg_pmco",
++    "load_sw": "0xbdc000",
++    "object_parcels_be": "1100200b90801101200b90841102200b90881103200b908c1105200b90901106200b90941107200b9098110a200b909c110b200b90a0110d200b90a4110e200b90a8110f200b90ac713e003f1100200b90b0717e003f1100200b90b41000200b90000f015041524bc301060000bdc0790f8000001100200b90041100200b90081100200b900c1100200b90101100200b90401100200b90441100200b90481100200b904c1100200b90501100200b90541100200b90581100200b905c1100200b90601100200b90641100200b90681100200b906c1100200b90701100200b90741100200b90781100200b907c1101200b90001000200b9010c5001100200b90100f00002c0000c3c0060200bdc71d0f00002c2000c3c0062200bdc71d70fe083f90080088023e7800f011900801099008018a0f000000ffff01840520023e7800f062cc3001841f15cdf6cdf301842750100e200b9004cce7cde1110e200b9004100d200b90080f8b00000f800001018401f0062000bdc113900801250f030000ffffcc230f830003c323062400bdc113018401d0062000bdc104018401e0062000bdc11610020025566cc323062400bdc116100200254a60703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc116c6aa062000bdc0e51002200b9040c5220f8500ff018612251102200b90400f850008c325060200bdc11bcdd0c5bb900801250f05ffff0000cc250f850004cd2591080125063e00bdc11b0f85fffeccd50f8200001102200b90400f800002018401f0062000bdc17990080125023e7800f0220f830003c323062400bdc179018401d0062000bdc169018401e0062000bdc17c1002002558a0c323062400bdc17c100200254a64703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc17cc6aa062000bdc14a1002200b9044c5220f8500ff018612251102200b90440f850008c325060200bdc181cdd0c5bb900801250f050000ffffcc250f0500040000cd2591080125063e00bdc1810f85fffdccd50f8200001102200b90440f800004018401f0062000bdc1df900801260f030000ffffcc230f830003c323062400bdc1df018401d0062000bdc1d0018401e0062000bdc1e2100200255ad4c323062400bdc1e2100200254a68703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc1e2c6aa062000bdc1b11002200b9048c5220f8500ff018612251102200b90480f850008c325060200bdc1e7cdd0c5bb900801260f05ffff0000cc250f850004cd2591080126063e00bdc1e70f85fffbccd50f8200001102200b90480f800008018401f0062000bdc24590080126023e7800f0220f830003c323062400bdc245018401d0062000bdc235018401e0062000bdc248100200255d08c323062400bdc248100200254a6c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc248c6aa062000bdc2161002200b904cc5220f8500ff018612251102200b904c0f850008c325060200bdc24dcdd0c5bb900801260f050000ffffcc250f0500040000cd2591080126063e00bdc24d0f85fff7ccd50f8200001102200b904c0f800010018401f0062000bdc2ab900801270f030000ffffcc230f830003c323062400bdc2ab018401d0062000bdc29c018401e0062000bdc2ae100200255f3cc323062400bdc2ae100200254a70703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc2aec6aa062000bdc27d1002200b9050c5220f8500ff018612251102200b90500f850008c325060200bdc2b3cdd0c5bb900801270f05ffff0000cc250f850004cd2591080127063e00bdc2b30f85ffefccd50f8200001102200b90500f800020018401f0062000bdc31190080127023e7800f0220f830003c323062400bdc311018401d0062000bdc301018401e0062000bdc314100200256170c323062400bdc314100200254a74703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc314c6aa062000bdc2e21002200b9054c5220f8500ff018612251102200b90540f850008c325060200bdc319cdd0c5bb900801270f050000ffffcc250f0500040000cd2591080127063e00bdc3190f85ffdfccd50f8200001102200b90540f800040018401f0062000bdc377900801280f030000ffffcc230f830003c323062400bdc377018401d0062000bdc368018401e0062000bdc37a1002002563a4c323062400bdc37a100200254a78703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc37ac6aa062000bdc3491002200b9058c5220f8500ff018612251102200b90580f850008c325060200bdc37fcdd0c5bb900801280f05ffff0000cc250f850004cd2591080128063e00bdc37f0f85ffbfccd50f8200001102200b90580f800080018401f0062000bdc3dd90080128023e7800f0220f830003c323062400bdc3dd018401d0062000bdc3cd018401e0062000bdc3e01002002565d8c323062400bdc3e0100200254a7c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc3e0c6aa062000bdc3ae1002200b905cc5220f8500ff018612251102200b905c0f850008c325060200bdc3e5cdd0c5bb900801280f050000ffffcc250f0500040000cd2591080128063e00bdc3e50f85ff7fccd50f8200001102200b905c0f800100018401f0062000bdc443900801290f030000ffffcc230f830003c323062400bdc443018401d0062000bdc434018401e0062000bdc44610020025680cc323062400bdc446100200254a80703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc446c6aa062000bdc4151002200b9060c5220f8500ff018612251102200b90600f850008c325060200bdc44bcdd0c5bb900801290f05ffff0000cc250f850004cd2591080129063e00bdc44b0f85feffccd50f8200001102200b90600f800200018401f0062000bdc4a990080129023e7800f0220f830003c323062400bdc4a9018401d0062000bdc499018401e0062000bdc4ac100200256a40c323062400bdc4ac100200254a84703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc4acc6aa062000bdc47a1002200b9064c5220f8500ff018612251102200b90640f850008c325060200bdc4b1cdd0c5bb900801290f050000ffffcc250f0500040000cd2591080129063e00bdc4b10f85fdffccd50f8200001102200b90640f800400018401f0062000bdc50f9008012a0f030000ffffcc230f830003c323062400bdc50f018401d0062000bdc500018401e0062000bdc512100200256c74c323062400bdc512100200254a88703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc512c6aa062000bdc4e11002200b9068c5220f8500ff018612251102200b90680f850008c325060200bdc517cdd0c5bb9008012a0f05ffff0000cc250f850004cd259108012a063e00bdc5170f85fbffccd50f8200001102200b90680f800800018401f0062000bdc5759008012a023e7800f0220f830003c323062400bdc575018401d0062000bdc565018401e0062000bdc578100200256ea8c323062400bdc578100200254a8c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc578c6aa062000bdc5461002200b906cc5220f8500ff018612251102200b906c0f850008c325060200bdc57dcdd0c5bb9008012a0f050000ffffcc250f0500040000cd259108012a063e00bdc57d0f85f7ffccd50f8200001102200b906c0f801000018401f0062000bdc5db9008012b0f030000ffffcc230f830003c323062400bdc5db018401d0062000bdc5cc018401e0062000bdc5de1002002570dcc323062400bdc5de100200254a90703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc5dec6aa062000bdc5ad1002200b9070c5220f8500ff018612251102200b90700f850008c325060200bdc5e3cdd0c5bb9008012b0f05ffff0000cc250f850004cd259108012b063e00bdc5e30f85efffccd50f8200001102200b90700f802000018401f0062000bdc6419008012b023e7800f0220f830003c323062400bdc641018401d0062000bdc631018401e0062000bdc644100200257310c323062400bdc644100200254a94703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc644c6aa062000bdc6121002200b9074c5220f8500ff018612251102200b90740f850008c325060200bdc649cdd0c5bb9008012b0f050000ffffcc250f0500040000cd259108012b063e00bdc6490f85dfffccd50f8200001102200b90740f804000018401f0062000bdc6a79008012c0f030000ffffcc230f830003c323062400bdc6a7018401d0062000bdc698018401e0062000bdc6aa100200257544c323062400bdc6aa100200254a98703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc6aac6aa062000bdc6791002200b9078c5220f8500ff018612251102200b90780f850008c325060200bdc6afcdd0c5bb9008012c0f05ffff0000cc250f850004cd259108012c063e00bdc6af0f85bfffccd50f8200001102200b90780f0000008000018401f0062000bdc70e9008012c023e7800f0220f830003c323062400bdc70e018401d0062000bdc6fe018401e0062000bdc712100200257778c323062400bdc712100200254a9c703f0a3f0f8500000f02378000000f8a0020999601882756018e2667cb62062200bdc712c6aa062000bdc6df1002200b907cc5220f8500ff018612251102200b907c0f850008c325060200bdc717cdd0c5bb9008012c0f050000ffffcc250f0500040000cd259108012c063e00bdc7170f05ffff7fffccd50f8200001102200b907c110d200b9008110b200b900c1000200b90b0703e083f1000200b90b4703e0a3f1000200b90801001200b90841002200b90881003200b908c1005200b90901006200b90941007200b9098100a200b909c100b200b90a0100d200b90a4100e200b90a8100f200b90ac0f0400268438063e001c9fbc"
+   }
+ }
+diff --git a/test/test_waverider_dsp.py b/test/test_waverider_dsp.py
+index 451f8e4d..7d0ce674 100644
+--- a/test/test_waverider_dsp.py
++++ b/test/test_waverider_dsp.py
+@@ -333,15 +333,42 @@ def test_the_block_counter_goes_on_to_perc():
+ 
+ 
+ def test_the_entry_mark_does_the_displaced_load_and_returns_to_the_call():
++    # audit F48, trial AB: entry_mark jumps on to park.asm, which does the displaced load and jumps back to the cjump
+     spec = json.loads((SHARC / "entry_mark.json").read_text(encoding="utf-8"))
+     assert int(spec["load_sw"], 16) == dsp.EMARK_SW == 0x16F680
+     be = bytes.fromhex(spec["object_parcels_be"])
+     offs = spec["instruction_offsets"]
+-    assert be[offs[-1]:].hex() == "063e001c9fbc"                    # JUMP 0x1c9fbc, the cjump
+-    assert sharc_object.load_bytes(be[offs[-2]:offs[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
+     src = [ln.split("//", 1)[0].strip() for ln in (SHARC / "entry_mark.asm").read_text().splitlines()]
++    assert f"JUMP {dsp.PARK_SW:#x};" in src and len(be) - offs[-1] == 6
+     assert {c for c in src if c.startswith("DM(")} == {"DM(0x2de138) = R9;", "DM(0x2de13c) = R9;"}
+     assert dsp.IDLE_STATE_DM + dsp.IDLE_STATE_BYTES >= 0x2DE140
++    park = json.loads((SHARC / "park.json").read_text(encoding="utf-8"))
++    assert int(park["load_sw"], 16) == dsp.PARK_SW
++    pbe = bytes.fromhex(park["object_parcels_be"])
++    po = park["instruction_offsets"]
++    assert pbe[po[-1]:].hex() == "063e001c9fbc"                     # JUMP 0x1c9fbc, the cjump
++    assert sharc_object.load_bytes(pbe[po[-2]:po[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
++
++
++def test_park_saves_what_it_writes_and_writes_only_its_state_and_the_frame_words():
++    # audit F48, trial AB: R4 (the displaced load) aside, every register park.asm writes is saved first and restored;
++    # its stores go to its own L2 state or, through I0 (R12, the frame source), to the frame's machine words 37..44
++    import re
++    lines = _code_lines("park")
++    saved = {m.group(1) for ln in lines for m in [re.match(r"DM\(0x[0-9a-f]+\) = (R\d+);", ln)] if m}
++    written = {m.group(1) for ln in lines for m in [re.match(r"([RFI]\d+) =", ln)] if m}
++    written = {("R" + w[1:]) if w[0] == "F" else w for w in written} - {"R4"}
++    assert written - {"I0", "I4"} <= saved and {"I0", "I4"} <= written
++    assert "R8 =" not in " ".join(lines) and "R12 =" not in " ".join(lines)
++    lo, hi = dsp.PARK_STATE_L2, dsp.PARK_STATE_L2 + 0x100
++    for ln in lines:
++        m = re.match(r"DM\((0x[0-9a-f]+)\) =", ln)
++        if m:
++            assert lo <= int(m.group(1), 16) < hi, ln
++        m = re.match(r"DM\((\d+), I0\) =", ln)
++        if m:
++            assert 37 <= int(m.group(1)) <= 44, ln
++    assert dsp.PARK_L2_LOAD >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN and dsp.PARK_STATE_L2 + 0x100 <= dsp.PERC_L2_LOAD
+ 
+ 
+ def _code_lines(name):

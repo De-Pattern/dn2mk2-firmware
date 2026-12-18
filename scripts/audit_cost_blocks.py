@@ -53,7 +53,8 @@ def per_block(init, fb, blocks: int) -> list[dict]:
         counts["on"] = False
         ins = r.steps_n - cur.get("a", r.steps_n)
         rows.append({"instructions": ins, "L1": counts["L1"], "L2": counts["L2"], "DDR": counts["DDR"],
-                     "est": round(ins + 0.9 * (4 * counts["L2"] + 10 * counts["DDR"]))})
+                     "est": round(ins + 0.9 * (4 * counts["L2"] + 10 * counts["DDR"])),
+                     "unit": round(ins + 3.6 * counts["L2"] + 3.76 * counts["DDR"])})   # pass 18: F47's fitted clock
     try:
         rr = R.run_blocks(init, fb, blocks, extra_hooks={dsp.PERC_SW: at_perc, dsp.PING_SW: at_ping})
     finally:
@@ -103,7 +104,11 @@ def main() -> None:
                 out[f"{name} / {setting}"] = rows
                 net = [r["est"] - b["est"] for r, b in zip(rows, base)]
                 mean8 = sum(net[:8]) // 8
-                print(f"{name:9s} {setting:8s} mean8 {mean8:6d}  worst block {max(net):6d} ({max(net) / max(mean8, 1):.2f} x)  {net}")
+                unet = [r["unit"] - b["unit"] for r, b in zip(rows, base)]
+                w = max(range(len(net)), key=lambda i: net[i])
+                print(f"{name:9s} {setting:8s} mean8 {mean8:6d}  worst block {max(net):6d} ({max(net) / max(mean8, 1):.2f} x)  "
+                      f"fitted clock: worst {max(unet):6d}  (that block: {rows[w]['instructions'] - base[w]['instructions']} instr, "
+                      f"{rows[w]['L2'] - base[w]['L2']} L2, {rows[w]['DDR'] - base[w]['DDR']} DDR)  {unet}")
                 sys.stdout.flush()
     if a.json:
         a.json.write_text(json.dumps(out, indent=1))

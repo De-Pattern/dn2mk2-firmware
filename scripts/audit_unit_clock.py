@@ -36,10 +36,12 @@ def run(init, fb, blocks, counts, extra):
     sites = EC.clock_sites()
     blk, after_total, seen, last = {"b": 0}, [0], {}, {}
 
+    pex = {"v": 0}                                               # pass 18: park.asm's cost this block (trial AB), before the call
+
     def now(r):
         n = int(getattr(r, "steps_n", 0))
         last["at"] = (n, counts["L2"], counts["DDR"])
-        return int(BASE + n + L2 * counts["L2"] + PRE * counts["DDR"]) + extra
+        return int(BASE + n + L2 * counts["L2"] + PRE * counts["DDR"]) + extra + pex["v"]
 
     def base():
         return (blk["b"] + 1) * P
@@ -61,10 +63,15 @@ def run(init, fb, blocks, counts, extra):
     i7 = m2.word_reg(init, "I7")
     for b in range(blocks):
         blk["b"] = b
-        r = m4.unpack_call(state, fb(b), i7=i7)
         for k in ("L1", "L2", "DDR"):
             counts[k] = 0
         counts["on"] = True
+        last_park = getattr(m4, "PARK_LAST", {})                 # trial AB's runner only
+        last_park.clear()
+        r = m4.unpack_call(state, fb(b), i7=i7)
+        pex["v"] = int(last_park.get("instructions", 0) + L2 * counts["L2"] + PRE * counts["DDR"]) if last_park else 0
+        for k in ("L1", "L2", "DDR"):
+            counts[k] = 0
         m2.poke(r.state, G.SKIPMASK, 0)
         res = fx.run(r, 8_000_000, R.fixups(hooks))
         counts["on"] = False
@@ -72,14 +79,14 @@ def run(init, fb, blocks, counts, extra):
             raise SystemExit(f"block {b}: the run stopped: {res[0]} pc_sw={getattr(res[1], 'pc_sw', None)}")
         n, l2, ddr = last["at"]                                   # the last clock read: our end
         end = int(BASE + n + L2 * l2 + PRE * ddr + (int(res[2]) - n) + L2 * (counts["L2"] - l2)
-                  + POST * (counts["DDR"] - ddr)) + extra + TAIL_EXTRA
+                  + POST * (counts["DDR"] - ddr)) + extra + TAIL_EXTRA + pex["v"]
 
         def w(a):
             return m2.word(r.state, a) or 0
         mark = (w(G.MARK) - base()) & 0xFFFFFFFF
         after_total[0] += max(0, end - mark)
         slots = A.PERC_T + A.MNM_T
-        rows.append({"b": b, "entry": seen.get("entry"), "load": round(end / P, 3), "limit": w(G.LIMIT), "tail": w(G.TAIL),
+        rows.append({"b": b, "entry": seen.get("entry"), "park_cost": pex["v"], "load": round(end / P, 3), "limit": w(G.LIMIT), "tail": w(G.TAIL),
                      "reserve": w(G.RESERVE), "limit_perc": w(G.LIMIT_PERC), "skips": w(G.SKIPS),
                      "ours_end": (w(G.OURS_END) - base()) & 0xFFFFFFFF, "skipmask": w(G.SKIPMASK),
                      "cost": [w(G.COST_PERC + 4 * t) for t in slots],

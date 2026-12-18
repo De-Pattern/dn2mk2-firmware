@@ -48,16 +48,28 @@ def parse(kit: str):
     return out
 
 
+LOCK = False                                                     # pass 18: our tracks on one voice each (VOICES 1, v1.11)
+STOCK_RELEASE = None                                             # pass 18: the stock voices' AMP release knob (default: the sound's)
+
+
 def play(tracks, blocks):
-    """-> (notes, per block: the voice states). Stock's way: the next voice round whose gate is off, else the oldest"""
+    """-> (notes, per block: the voice states). Stock's way: the next voice round whose gate is off, else the oldest.
+    LOCK: each track of ours keeps one voice of its own (15, 14, ...), the others share the rest"""
     voices = [{"track": None, "until": -1, "at": -1} for _ in range(16)]
+    locked = {k: 15 - i for i, k in enumerate(k for k, t in enumerate(tracks) if t["ours"])} if LOCK else {}
     last, notes, states = -1, [], []
     for b in range(blocks):
         off = {v for v, x in enumerate(voices) if x["until"] == b}
         hit = {}
         for k, t in enumerate(tracks):
             if b >= 2 and (b - 2 - t["off"]) >= 0 and (b - 2 - t["off"]) % t["every"] == 0:
-                ring = [(last + 1 + i) % 16 for i in range(16)]
+                if k in locked:
+                    v = locked[k]
+                    voices[v] = {"track": k, "until": b + t["len"], "at": b}
+                    hit[v] = k
+                    notes.append({"b": b, "track": k, "voice": v, "n": sum(1 for x in notes if x["track"] == k)})
+                    continue
+                ring = [(last + 1 + i) % 16 for i in range(16) if (last + 1 + i) % 16 not in locked.values()]
                 free = [v for v in ring if voices[v]["until"] <= b and v not in hit]
                 v = free[0] if free else min((v for v in ring if v not in hit), key=lambda v: voices[v]["at"])
                 last = v
@@ -83,6 +95,8 @@ def frames(sound, machines, tracks, states, park):
             f.sound(v, machines.get(typ, {}) if typ in machines else {})
             for s, x in w.items():
                 f.param(v, s, x)
+            if STOCK_RELEASE is not None and typ < 4:                    # pass 18: a shorter release for the stock tracks
+                f.param(v, 85, STOCK_RELEASE << 8)
             f.header(FR.NOTE, v, EC.NOTES[(k or 0) % 4])
             if v in st["hit"]:
                 f.trigger(v, masks=(34, 38))
@@ -99,6 +113,7 @@ def more(state, row):
     row["on"] = [bool(w(dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * v + 4 * SV["on"])) for v in range(16)]
     row["pos"] = [w(dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * v + 4 * SV["pos"]) for v in range(16)]
     row["smp"] = [w(U.G.COST_SMP + 4 * v) for v in range(16)]
+    row["parked"] = w(dsp.PARK_STATE_L2 + 12) if hasattr(dsp, "PARK_STATE_L2") else 0      # pass 18: trial AB's count
 
 
 def report(rows, tracks, notes, states, quiet):
@@ -149,7 +164,10 @@ def report(rows, tracks, notes, states, quiet):
            "notes": sum(len(v) for v in out.values()), "left out later": sum(left.values()),
            "entry": (min(x["entry"] for x in w), max(x["entry"] for x in w)), "limit": (min(x["limit"] for x in w), max(x["limit"] for x in w)),
            "worst past LIMIT": max((x["ours_end"] - x["limit"], x["b"]) for x in w), "peak load": max(x["load"] for x in w),
-           "blocks over a frame": sum(1 for x in w if x["load"] >= 1)}
+           "blocks over a frame": sum(1 for x in w if x["load"] >= 1),
+           "stock slots": (min(stock[16:]), round(sum(stock[16:]) / len(stock[16:]), 1), max(stock[16:])),
+           "park.asm a block": (min(x.get("park_cost", 0) for x in w), max(x.get("park_cost", 0) for x in w)),
+           "parked voices": (min(x.get("parked", 0) for x in w), round(sum(x.get("parked", 0) for x in w) / len(w), 1), max(x.get("parked", 0) for x in w))}
     print("  " + ", ".join(f"{k} {v}" for k, v in res.items()), flush=True)
     return res
 
@@ -165,7 +183,13 @@ def main() -> None:
     ap.add_argument("--tail", type=int, default=0)
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--lock", action="store_true", help="our tracks on one voice each (v1.11's VOICES 1)")
+    ap.add_argument("--nopark", action="store_true", help="the runner skips park.asm (trial AB off)")
+    ap.add_argument("--stock-release", type=int, default=None, help="the stock voices' AMP release knob")
     a = ap.parse_args()
+    global LOCK, STOCK_RELEASE
+    LOCK, STOCK_RELEASE = a.lock, a.stock_release
+    m4.PARK = not a.nopark
     if a.clock == "gate":
         U.BASE, U.PRE, U.POST = 0, 9.0, 9.0
     U.TAIL_EXTRA, U.MORE = a.tail, more
@@ -187,7 +211,7 @@ def main() -> None:
                 tracks = parse(kit)
                 notes, states = play(tracks, a.blocks)
                 rows = U.run(init, frames(sound, machines, tracks, states, a.park), a.blocks, counts, 0)
-                print(f"== {kit.strip()} (clock {a.clock}" + (f", park {a.park}" if a.park else "") + (f", tail + {a.tail}" if a.tail else "") + f", {HERE.parent.name})")
+                print(f"== {kit.strip()} (clock {a.clock}" + (f", park {a.park}" if a.park else "") + (", locked" if a.lock else ", DYN") + (f", stock release {a.stock_release}" if a.stock_release is not None else "") + (", park.asm off" if a.nopark or not m2.word(init.state, dsp.PARK_L2_LOAD) else ", park.asm on") + (f", tail + {a.tail}" if a.tail else "") + f", {HERE.parent.name})")
                 got[kit.strip()] = {"summary": report(rows, tracks, notes, states, a.quiet), "rows": rows}
     finally:
         undo()
