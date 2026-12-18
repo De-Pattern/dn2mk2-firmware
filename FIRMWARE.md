@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
 | v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
 | v1.06 | 2026-12-16 | **OwnCost** (each machine's worst-case DSP cost is built in as a first guess and each track keeps its own record, so no dropouts on a changed machine's first notes and no heavy machine locked out beside ringing samples) | `builds/v1.06-OWNCOST/` | yes |
 | v1.05 | 2026-12-15 | **PageFlip** (a skipped block moves the output to the right buffer, so a late block can no longer leave every track distorted until a power cycle; every sample voice gets the output guard; the load guard ignores a late block's timing; less overload after a machine change) | `builds/v1.05-PAGEFLIP/` | yes |
@@ -147,6 +148,35 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.10 — OWED (sample notes under heavy load)
+
+`DN2mod_v1.10_OWED_OS1.11.syx` (on `builds` under `v1.10-OWED/`)
+sha256 `2d72edeb5ee67e8b786d44325abfb82a4034ad618b7d743835d0e5e915ec2fb6`
+Gate: CLEARED TO FLASH, 2026-12-18 on the laptop runner (run 50205268486, every step). Source: commit `7b64045f`
+(branch `stab/owednotes`).
+
+**What changes** (v1.09 underneath):
+- **A sample note left out on its strike block is owed, not lost** (audit F40, the auditor's trial W). Under a heavy
+  load, a sample note struck on a voice that still sounds costs two renders, and the guard could leave it out; its
+  trigger was in that one frame only, so the track went on with its old note. The samples now use PERC's owed notes:
+  the note starts one block later (0.7 ms). The old note is not rendered again under it (no click).
+- In the auditor's scene (eight sample tracks struck again beside a TRX-BD) v1.09 lost tracks 11 and 12 at every
+  strike; v1.10 starts them one block late.
+- New `scenes` case for it (F40), with v1.09 as its negative control.
+
+**Tests**
+1. Your usual kits, sample kits included: everything sounds as on v1.09.
+2. Many sample tracks playing at once with long samples, struck together on the same step: every new note plays.
+
+**Known issues**
+- Everything listed for v1.09 except lost sample notes.
+- An owed note plays on whatever machine the track has next (audit F51): if a track's machine is changed within
+  5 ms after a note it couldn't fit, the new machine plays that note. Only reachable with a hand change in that 5 ms,
+  or a retrig or late micro-timed trig in the last 5 ms before a pattern change that brings another machine.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.09 — LINK (loading while playing, loops, machine changes)
 
