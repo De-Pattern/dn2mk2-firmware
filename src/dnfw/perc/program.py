@@ -83,6 +83,7 @@ STEAL_STRIKES = 3
 GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
 #                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
 OWED_AGES_OFF = 0x32E0                       # v1.03 (audit F24): each slot's owed note's age (16 words, ..+0x3320)
+OWED_KEYS_OFF = 0x3380                       # audit trial AA (F51): each slot's owed note's machine (16 words, ..+0x33C0)
 TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
 #                                              the notes left out on their strike block (bit 16 + t), owed to the next
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
@@ -178,6 +179,57 @@ def raw_type(p: Prog, d: int) -> None:
     word tells them apart. Needs C['t'] in R9; clobbers R0, R1, R10, R12, I1."""
     p.iop(10, 9, "+", 9)
     half(p, d, 148, 10)
+
+
+def owed_key(p: Prog) -> None:
+    """audit trial AA (F51): R8 = this slot's machine, as an owed note keeps it: the frame's type word << 8, and for PERC
+    its TYPE as well (TRX-BD and TRX-SD are two machines; each Monomachine and sample machine has a type word of its own).
+    A note left out on its strike block is owed with its key (perc.guard.around's OWED_KEYS); PERC's entry drops it if
+    the track's key differs on the next block, so a note owed on one machine is never struck on the next. The PERC
+    half is the high byte of GKEY_NOW's. Needs C['t'] in R9 (kept); clobbers R0, R1, R4, R10, R12, R13, I1."""
+    raw_type(p, 4)
+    p.lsh(8, 4, 8)
+    p.iconst(12, MACHINE_TYPE)
+
+    def perc():
+        t146(p, 10, 9)
+        half(p, 4, M.frame_offset(M.TYPE_REC[1]), 10)
+        p.lsh(4, 4, -8)
+        p.iop(8, 8, "+", 4)
+    p.if_(4, "EQ", 12, perc, kind="i")
+
+
+def drop_changed_owed(p: Prog, L: M.Layout) -> None:
+    """audit trial AA (F51): before TRIG_EFF is built, each owed note whose track's machine is no longer the one it was
+    owed on (owed_key against OWED_KEYS[t]) is dropped from OWED, as a note left out was before v1.02. Run only on a
+    block that has an owed note. Clobbers R0, R1, R4, R8 to R13, I1, I4; PERC_I (the slot loop sets it after)."""
+    owed = L.md.mnm.scratch + OWED_OFF
+
+    def one():
+        p.ld(9, L.md.mnm.scratch + PERC_I)
+        p.dec(9)                               # t: 15 down to 0
+        p.iconst(10, 1 << 16)
+        _shift_by(p, 10, 9)
+        p.ld(11, owed)
+        p.iop(11, 11, "AND", 10)
+
+        def check():
+            p.call("owed_key", lambda: owed_key(p))
+            p.lsh(11, 9, 2)
+            p.iconst(12, L.md.mnm.scratch + OWED_KEYS_OFF)
+            p.iop(11, 12, "+", 11)
+            p.seti(4, 11)
+            p.ldi(11, 0, 4, "the machine it was owed on")
+
+            def drop():
+                p.iconst(10, 1 << 16)
+                _shift_by(p, 10, 9)
+                p.ld(11, owed)
+                p.iop(11, 11, "-", 10)         # the bit is set: take it away
+                p.st(owed, 11)
+            p.if_(8, "NE", 11, drop, kind="i")
+        p.ifz(11, "NE", check)
+    p.loop(L.md.mnm.scratch + PERC_I, 16, one)
 
 
 def mnm_ages(p: Prog, L: M.Layout) -> None:
@@ -865,6 +917,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     MNP.build(p, L.md.mnm)                     # v0.26: then DENS's and DDRW's Digibank stand-in, 8 words a block
     p.iconst(0, 0)
     p.st(L.C["mcost"], 0)                      # v0.26: no Monomachine voice rendered yet this block
+    p.ld(1, L.md.mnm.scratch + OWED_OFF)       # audit trial AA (F51): a note owed on a machine the track has left is
+    p.ifz(1, "NE", lambda: drop_changed_owed(p, L))   # dropped (only on a block with an owed note)
     p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
     p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block: a note to the
     p.iop(0, 0, "OR", 1)                       # ages (a new note: no strikes, not resting) and to the voice
@@ -958,6 +1012,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
              trig=L.md.mnm.scratch + TRIG_EFF_OFF,                                  # v0.94: and fades back in
              owed=L.md.mnm.scratch + OWED_OFF,                                      # v1.02 (audit F21): a note left out is owed
              owed_ages=L.md.mnm.scratch + OWED_AGES_OFF, frame_trig=TRIG_WORD,      # v1.03 (audit F24): for OWED_LIFE blocks
+             owed_keys=L.md.mnm.scratch + OWED_KEYS_OFF,                            # audit trial AA (F51): on its machine
+             owed_key=lambda: p.call("owed_key", lambda: owed_key(p)),
              idle_floor=G.PERC_IDLE_FLOOR,                                          # audit proposal (F3)
              keys=L.md.mnm.scratch + GKEYS_OFF, peaks=L.md.mnm.scratch + GPEAKS_OFF,
              key_word=L.md.mnm.scratch + GKEY_NOW_OFF)

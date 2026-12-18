@@ -1933,6 +1933,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     eight ringing samples: no sample ended or left out. Its negative control is v1.08 CHANGE.
     F40 (v1.10, trial W): eight ringing sample tracks struck again at block 24 and 48 beside a TRX-BD, 72 blocks: every
     new note begins within 8 blocks (owed, not lost). Its negative control is v1.09 LINK.
+    F51 (audit trial AA): a note owed on one machine is not struck on the next. Three cases of 40 blocks: tracks whose note
+    was left out on block 25 become another machine at block 26 with no note (sample to TRX-BD; eight TRX-BD tracks, their
+    only note on block 25, to ONESHOT, then to DPRO-DENS); each changed track that had a note owed then stays silent (its
+    buffer as PERC leaves it, or its sample voice), and each case has one at least. Its negative control is v1.10 OWED.
     A sample is ended when its voice's `on` word is 0 by the end (audit F36); the sample voice-blocks left out are capped too. The negative controls are the
     released v1.05 (F33, F34) and the v1.06 build (F31), run 2026-12-15 (bench notes/WORKLOG-2026-12-15.md)."""
     import tempfile as _tf
@@ -1942,7 +1946,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
              "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
              "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10",
-             "steady count=1 after=TRX-BD samples=8 again=24")
+             "steady count=1 after=TRX-BD samples=8 again=24",
+             "steady count=1 after=TRX-BD samples=8 again=24 become=11,12 to=TRX-BD at=26",          # (audit trial AA, F51)
+             "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=ONESHOT at=26",
+             "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=DPRO-DENS at=26")
     m4.unpack_call = S.keep_smp
     img = Image(dk, dsp.section7(stock))
     counts, undo = _count_memory()
@@ -1953,12 +1960,15 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
             init = init_on(snap, mach, img, warm=True)
             for text in cases:
                 c = S.case(text, argparse.Namespace(blocks=235, quiet=True) if "load=1" in text
+                                else argparse.Namespace(blocks=40, quiet=True) if "become=" in text
                                 else argparse.Namespace(blocks=72, quiet=True) if "again=" in text else a0)
                 tr, ring, kinds, struck = S.scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 S.SMP_COSTS.clear()
                 S.SMP_ON.clear()
                 S.SMP_POS.clear()                  # (audit pass 15: report()'s "notes struck again" reads it by block)
+                S.BUFS.clear()                     # (audit trial AA, F51: the changed tracks' buffers as PERC leaves them)
+                S.WATCH = tuple(int(x) - 1 for x in c.become.split(",") if x)
                 S.VDONE.clear()
                 S.VERIFY = (c.change, c.verify) if c.verify else None
                 S.REC = None
@@ -1969,11 +1979,18 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 ended = [t + 1 for t in ring if first[t] and not last[t]]        # audit F36: its `on` word (an ended voice's cost word is about 1,600, never 0)
                 got[text] = {"tracks": res["tracks"], "ended": ended,
                              "samples left out": res["sample voice-blocks left out"],
-                             "notes struck again": res.get("notes struck again")}     # (audit pass 15: the F40 check reads it)
+                             "notes struck again": res.get("notes struck again"),     # (audit pass 15: the F40 check reads it)
+                             "changed tracks": res.get("changed tracks")}             # (audit trial AA: the F51 check reads it)
     finally:
         undo()
         m4.unpack_call = S.real_call
+        S.WATCH = ()
     f31 = got[cases[0]]["tracks"]
+
+    def f51(text):                             # (audit trial AA) one owed at least, and every owed one silent
+        ch = got[text].get("changed tracks") or {}
+        owed = [v for v in ch.values() if v["owed when changed"]]
+        return bool(owed) and all(v["sounded"] is None for v in owed)
     checks = {"F31: one VO-6 beside six ringing samples plays every note": all(v["notes heard"] == v["notes"] for v in f31.values()),
               "F34: the loader's VERIFY with packets ends no ringing sample, 30 sample voice-blocks left out at most (v1.05: 75)":
                   not got[cases[1]]["ended"] and got[cases[1]]["samples left out"] <= 30,
@@ -1987,7 +2004,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                   bool(got[cases[6]].get("notes struck again"))
                   and all(v and "LOST" not in json.dumps(v) for v in got[cases[6]]["notes struck again"].values()),
               "F32: four ringing TRX-BD tracks whose machine becomes TRX-SD with no note, beside six samples, lose no block "
-              "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values())}
+              "(v1.07 STEADY: 1, 2, 3, 3)": all(v["ran"] == v["of"] for v in got[cases[3]]["tracks"].values()),
+              "F51: a note owed on one machine is not struck on the next: sample to TRX-BD, TRX-BD to ONESHOT, TRX-BD to "
+              "DPRO-DENS (v1.10: TRX-BD hits on tracks 11 and 12; ONESHOT notes on 5 to 8; DPRO-DENS notes on 5 and 6)":
+                  all(f51(c) for c in cases[7:10])}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 

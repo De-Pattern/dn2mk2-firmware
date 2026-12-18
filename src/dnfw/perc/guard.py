@@ -401,8 +401,14 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            limit: int = LIMIT, struck: int | None = None, stop=None, floor: int = FLOOR,
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
-           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None) -> None:
+           owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None,
+           owed_keys: int | None = None, owed_key=None) -> None:
     """
+    audit trial AA (F51): OWED_KEYS given (with OWED_KEY(), which leaves the slot's machine key in R8 from the slot in
+    R9), a note owed also keeps the machine it was owed on, at OWED_KEYS[t]; PERC's entry drops it if the track's
+    machine is another by the next block. Before, one owed bit carried no machine, so a sample note left out and the
+    track turned into PERC (or PERC into a Monomachine or sample machine) struck the new machine: a note nobody played.
+
     v1.02 (audit F21): OWED given (with TRIG, the block's effective trigger word), a voice left out on a block
     its trigger is set keeps the note owed: OWED's bit 16 + t is set, and the next block's TRIG has it again
     (perc.program builds TRIG = the frame's trigger word | OWED at PERC's entry, then clears OWED). Before, the
@@ -572,6 +578,7 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.comment("and its expected cost eased by a quarter, so it is tried again")
     if owed is not None and trig is not None:
         assert owed_ages is not None and frame_trig is not None
+        assert (owed_keys is None) == (owed_key is None)
         p.comment("v1.02 (audit F21): a note struck this block and left out is owed to the next")
         p.ld(9, t_word)
         p.iconst(10, 1 << 16)
@@ -606,6 +613,15 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
                 p.ld(8, owed)
                 p.iop(8, 8, "OR", 10)
                 p.st(owed, 8)
+                if owed_keys is not None:      # audit trial AA (F51): and the machine it is owed on
+                    p.ld(9, t_word)
+                    owed_key()
+                    p.ld(9, t_word)
+                    p.lsh(9, 9, 2)
+                    p.iconst(10, owed_keys)
+                    p.iop(9, 10, "+", 9)
+                    p.seti(4, 9)
+                    p.sti(0, 4, 8)
 
             def drop():
                 p.iconst(9, 0)
