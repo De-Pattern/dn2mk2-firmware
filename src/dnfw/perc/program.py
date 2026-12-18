@@ -878,7 +878,7 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     from ..sampler.program import V as SV
     from ..waverider import dsp as DSPx
     G.perc_limit(p, [SMx2.TYPE_OF[n] for n in SMx2.ENGINED], DSPx.SMP_STATE_DM, DSPx.SMP_STATE_STRIDE,
-                 SV["on"], TRIG_WORD, lambda p, d, k: half(p, d, 148, k))   # v0.49: the samples' time first
+                 SV["on"], L.md.mnm.scratch + TRIG_EFF_OFF, lambda p, d, k: half(p, d, 148, k))   # v0.49: the samples' time first; audit trial V (F40): an owed sample note too
     p.iconst(0, 0)
     p.st(L.md.mnm.scratch + PERC_I, 0)
     top = p.label("slot")
