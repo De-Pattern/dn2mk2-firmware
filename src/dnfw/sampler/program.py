@@ -4143,6 +4143,7 @@ def _assign(p: Prog, L: Layout) -> None:
             p.iconst(12, 1)
             p.iop(0, 12, "+", 0)
             p.st(ST.ANY, 0)
+            p.st(ST.ANY_L1, 0)                 # audit F52: the wrappers' L1 copy
             p.iconst(12, ST.SNAP_PRE + 4 * VOICE_WORDS)   # R's decimator starts as L's did
             p.seti(1, 12)
             p.ld(9, ST.STSL)
@@ -4207,6 +4208,7 @@ def _free(p: Prog) -> None:
             p.iconst(12, 1)
             p.iop(0, 0, "-", 12)
             p.st(ST.ANY, 0)
+            p.st(ST.ANY_L1, 0)                 # audit F52: the wrappers' L1 copy
         p.iconst(1, sl)
         p.if_(9, "EQ", 1, clear, kind="i")
     # audit F39: freed once. after_first() frees the slot of a note that turned out mono, and ended() came after it

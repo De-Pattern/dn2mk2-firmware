@@ -335,7 +335,7 @@ def spans() -> list[tuple[str, int, bytes]]:
         ("the fast link's scratch and packet buffer (zeros; v0.16)", SMP_LINK_DM, bytes(0x500)),
         ("sample machines' decimators: 16 voices x 48 bytes (zeros; v0.18)", SMP_DEC_DM, bytes(16 * 48)),
         ("the recorder's GAIN: index, factor (zeros; v0.50)", REC_GAIN_DM, bytes(8)),
-        ("the stepped preview's words and stereo's pvw (zeros; v0.85, t9)", REC_GAIN_DM + 16, bytes(24)),
+        ("the stepped preview's words and stereo's pvw, then ANY's L1 copy (zeros; v0.85, t9; F52)", REC_GAIN_DM + 16, bytes(28)),
         # v0.45: PING removed: ping.asm is the shared tail alone (still at PING_SW; every
         # machine of ours returns through it). PING's state span went with it; the stub pads
         # with zeros to REGION's end, so those bytes still load as zeros.

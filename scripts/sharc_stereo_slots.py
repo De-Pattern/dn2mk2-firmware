@@ -50,6 +50,7 @@ def run(stereo: dict | None):
     def perc(r):
         if stereo:
             G.m2.poke(r.state, ST.ANY, len(stereo))
+            G.m2.poke(r.state, ST.ANY_L1, len(stereo))
             for s, v in stereo.items():
                 for k, a in enumerate(ST.voice_laddr(v)):
                     G.m2.poke(r.state, ST.laddr(s, k), a)

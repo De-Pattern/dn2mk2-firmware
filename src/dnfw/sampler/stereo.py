@@ -87,6 +87,11 @@ DATA_L2 = 0x2009BC00             # code room 0x3800 (13.4 KB of code with the co
 DATA_BYTES = 0x4180
 
 ANY = DATA_L2 + 0x00             # stereo slots in use (0: every wrapper jumps straight on)
+# audit F52 (fix 1): its copy in L1, for the wrappers' first test. The ten wrapped chain sites run sixteen times a block
+# and each began with this L2 load (about 1,330 cycles a block with no stereo sample). Written with ANY wherever ANY is
+# (sampler.program); the L1 word is the gap after the stepped preview's words (SM.PV_DM + 24), before W2_RND_DM, loaded
+# as zero (dnfw.waverider.dsp). PERC's once-a-block reads keep the L2 word.
+ANY_L1 = 0x2E00A8
 SLOT = DATA_L2 + 0x04            # the slot being run
 SAVE_I7 = DATA_L2 + 0x08         # I7 before an extra call's argument copies
 ODD = DATA_L2 + 0x0C             # wrappers where L's block changed in a way not recognised (diagnostic)
@@ -460,7 +465,7 @@ def program() -> str:
         t = f"{target:#x}"
         # -- the entry: no stereo voice, or not this one: straight on to the stage --
         a.label(f"wr_st_t{k}")
-        a.e(f"R0 = DM({ANY:#x});", "stereo slots in use")
+        a.e(f"R0 = DM({ANY_L1:#x});", "stereo slots in use")
         a.e("R0 = PASS R0;")
         a.jump_abs("EQ", target, "none: the stage, as stock")
         for s in range(SLOTS):                         # R4 - base = voice x stride? (R0 R1 only:
@@ -658,7 +663,7 @@ def _comb(a: _Asm) -> None:
     and L's mix (as the body is about to do it) into LLAST for the next wrapper's check"""
     T = f"{COMB_TARGET:#x}"
     a.label("wr_st_comb")
-    a.e(f"R0 = DM({ANY:#x});", "stereo slots in use")
+    a.e(f"R0 = DM({ANY_L1:#x});", "stereo slots in use")
     a.e("R0 = PASS R0;")
     a.jump_abs("EQ", COMB_TARGET, "none: the comb, as stock")
     for s in range(SLOTS):
@@ -794,7 +799,7 @@ def _mid_hook(a: _Asm) -> None:
     holds the first ramp (from 1.0): kept in R1RAMP, the block 1.0 again"""
     a.label("wr_st_smid")
     a.save(SAVE_SUM)
-    a.e(f"R0 = DM({ANY:#x});")
+    a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_smid_out")
     for sl in range(SLOTS):
@@ -839,7 +844,7 @@ def _pan_hook(a: _Asm) -> None:
     a.e(PAN_STOCK, "the displaced instruction")
     a.e("NOP;")
     a.save(SAVE_SUM)
-    a.e(f"R0 = DM({ANY:#x});")
+    a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_span_out")
     for sl in range(SLOTS):
@@ -1056,7 +1061,7 @@ def _sum_hooks(a: _Asm) -> None:
     a.save(SAVE_SUM)
     if DIAG:
         _diag(a)                                # the stereo diagnostic (branch stereo-diag)
-    a.e(f"R0 = DM({ANY:#x});")
+    a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_spost_out")
     for sl in range(SLOTS):

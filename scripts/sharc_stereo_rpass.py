@@ -32,6 +32,7 @@ def run(stereo_v, dup=1, zero_l=False):
     def perc(r):
         if stereo_v is not None:
             G.m2.poke(r.state, ST.ANY, 1)
+            G.m2.poke(r.state, ST.ANY_L1, 1)
             for k, a in enumerate(ST.voice_laddr(stereo_v)):
                 G.m2.poke(r.state, ST.laddr(0, k), a)
             G.m2.poke(r.state, ST.VOICE, stereo_v)

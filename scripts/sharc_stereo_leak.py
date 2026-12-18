@@ -55,6 +55,7 @@ def run(stereo: bool):
         blk[0] += 1
         if stereo:
             G.m2.poke(r.state, ST.ANY, NSLOT)
+            G.m2.poke(r.state, ST.ANY_L1, NSLOT)
             for sl in range(NSLOT):
                 for k, a in enumerate(ST.voice_laddr(sl)):
                     G.m2.poke(r.state, ST.laddr(sl, k), a)

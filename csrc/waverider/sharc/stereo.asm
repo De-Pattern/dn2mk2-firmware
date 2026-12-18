@@ -5,7 +5,7 @@
 
 .GLOBAL wr_st_t0.;
 wr_st_t0.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb8251b;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -129,7 +129,7 @@ wr_st_cr0_b.:
 
 .GLOBAL wr_st_t1.;
 wr_st_t1.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0x1cdb56;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -253,7 +253,7 @@ wr_st_cr1_b.:
 
 .GLOBAL wr_st_t2.;
 wr_st_t2.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80c39;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -377,7 +377,7 @@ wr_st_cr2_b.:
 
 .GLOBAL wr_st_t3.;
 wr_st_t3.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb8265b;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -501,7 +501,7 @@ wr_st_cr3_b.:
 
 .GLOBAL wr_st_t4.;
 wr_st_t4.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb81368;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -625,7 +625,7 @@ wr_st_cr4_b.:
 
 .GLOBAL wr_st_t5.;
 wr_st_t5.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb82342;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -749,7 +749,7 @@ wr_st_cr5_b.:
 
 .GLOBAL wr_st_t6.;
 wr_st_t6.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb81a16;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -873,7 +873,7 @@ wr_st_cr6_b.:
 
 .GLOBAL wr_st_t7.;
 wr_st_t7.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80f2e;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -997,7 +997,7 @@ wr_st_cr7_b.:
 
 .GLOBAL wr_st_t8.;
 wr_st_t8.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb806f5;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -1121,7 +1121,7 @@ wr_st_cr8_b.:
 
 .GLOBAL wr_st_t9.;
 wr_st_t9.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb80345;              // none: the stage, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -1769,7 +1769,7 @@ wr_st_out.:
 
 .GLOBAL wr_st_comb.;
 wr_st_comb.:
-      R0 = DM(0x2009bc00);              // stereo slots in use
+      R0 = DM(0x2e00a8);                // stereo slots in use
       R0 = PASS R0;
       IF EQ JUMP 0xb81526;              // none: the comb, as stock
       R0 = DM(0x2009bd00);              // slot 0 in use?
@@ -2430,7 +2430,7 @@ wr_st_smid.:
       DM(0x2009bf48) = I3;
       DM(0x2009bf4c) = I4;
       DM(0x2009bf50) = ASTAT;
-      R0 = DM(0x2009bc00);
+      R0 = DM(0x2e00a8);
       R0 = PASS R0;
       IF EQ JUMP 0xbcd56f;                   // -> wr_st_smid_out.
       R0 = DM(0x2009bd00);
@@ -2576,7 +2576,7 @@ wr_st_span.:
       DM(0x2009bf48) = I3;
       DM(0x2009bf4c) = I4;
       DM(0x2009bf50) = ASTAT;
-      R0 = DM(0x2009bc00);
+      R0 = DM(0x2e00a8);
       R0 = PASS R0;
       IF EQ JUMP 0xbcd80a;                   // -> wr_st_span_out.
       R0 = DM(0x2009bd00);
@@ -2953,7 +2953,7 @@ wr_st_spost.:
       DM(0x2009bf48) = I3;
       DM(0x2009bf4c) = I4;
       DM(0x2009bf50) = ASTAT;
-      R0 = DM(0x2009bc00);
+      R0 = DM(0x2e00a8);
       R0 = PASS R0;
       IF EQ JUMP 0xbcdb32;                   // -> wr_st_spost_out.
       R0 = DM(0x2009bd00);
