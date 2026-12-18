@@ -102,3 +102,8 @@ voice 0's entry (0x24fa20): the same values on both strides
 - I1 = DM(I4 + 31) at 0x1c383d, I4 = 0x2416cc: the word 0x241748 is 0, and nothing writes it in 8 blocks (watched 0x241700..0x241760: read at 0x1c383d, never written)
 - the same I1 = 0x8.. at 0x1c3863 with the stereo line's runner rules (int/stereo-usb's sharc_dn2_fixups.py: G13, G12 narrow, the 6b fix) and its own snapshot: FM TONE NaN, WAVETONE 0.0001, as pass 15
 - main's runner with the stereo line's 6b_shiftimm SIMD fix alone: FM TONE as before (0.10); with G13's stride at 0x1c90f4 as well: NaN. The 6b fix is not it
+
+## who writes the voice block 0x2416cc..0x24175f (dbg_initwatch.py, main's runner): the engine's init (5,019,618 instructions) and sharc_waverider_voice.py's stock runs
+- writes to 0x241748: none
+-      49 0x1c908f 0x241708 w2 0x3c00
+- (the block's only write anywhere in the run is the note word at +0x3c, 0x3c00 = note 60, by 0x1c908f)
