@@ -209,6 +209,11 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
     out = {"machine": [], "amp_in": [], "amp_out": [], "buffers": [], "buffer_bits": [], "t5_inputs": [],
            "perc": [], "smp": [], "loop_entries": 0, "smp_entries": 0, "setup": []}
     instr = wall = 0
+    # 2026-12-18 (the stereo line's memmap): every block is called with the first block's stack pointer, as the unit's
+    # engine task restores its stack every call and as the coupled harness and the audit scripts do (m4.unpack_call's
+    # note). Left to the state's, I7 walked down a block at a time and stock's frame pushes landed in our L1 scratch
+    # (the Monomachine render scratch, 0x2e5dd0 and 0x2e60c0..cc, in the stereo step): a runner artefact, not the DSP's
+    i7 = m2.word_reg(state, "I7")
     for b in range(blocks):
         tap = {}
 
@@ -339,7 +344,7 @@ def run_blocks(init, frames, blocks: int, extra_hooks=None):
             else:
                 hooks[k] = fn
         f = fixups(hooks)
-        r = m4.unpack_call(state, frames(b))
+        r = m4.unpack_call(state, frames(b), i7=i7)
         t0 = time.perf_counter()
         res = fx.run(r, 8_000_000, f)
         wall += time.perf_counter() - t0
