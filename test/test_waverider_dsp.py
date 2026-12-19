@@ -491,7 +491,8 @@ def test_the_plate_reverb_places_overlap_nothing():
     code = dsp.objects()["plate"]
     assert dsp.SMP_TABLES_L2 + dsp.SMP_TABLES_BYTES <= dsp.PLATE_L2_LOAD
     assert dsp.PLATE_L2_LOAD + len(code) + 256 <= dsp.PLATE_SAVE_L2 and dsp.PLATE_SAVE_L2 + 4 * 29 <= 0x200B0000
-    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= dsp.MD_STATE_L2
+    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= (
+        dsp.MNM_SCRATCH_L2 if dsp.MD_STATE_L1 else dsp.MD_STATE_L2)   # MD_STATE_L1: the slots left L2; the next of ours there is the Monomachine scratch
     short = ("i0", "i1", "i2", "i3", "a_ap")
     assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
     long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
