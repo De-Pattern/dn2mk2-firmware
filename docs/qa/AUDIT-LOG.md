@@ -548,3 +548,44 @@ scripts into it untracked.
   - F49's voice word `+0x7c` (still unfilled);
   - the smpcost and voice-order decisions;
   - the slide case for trial AB; F52's rest.
+
+### Pass 20, 2026-12-19 16:47 to about 19:00 (scheduled task)
+- **Setup.**
+  - Both clones were there. `add_repo` was not among the tools and was not needed.
+  - The stock files came from the project's files; `setup.sh` gave 162 OK, 0 problems, in about 6 minutes.
+  - Worktrees under `/home/claude/dn2` (gone with the container): `sv-wt` (`stab/stereo-v111` `347ef672` + trial AC, `_g13` snapshot), `m13-wt` (`exp/v113` `048c48e2` + trial AC-main), `v14-wt` (`exp/v114-dens` `5495864a`, untouched, for the measurements).
+- **New since pass 19:**
+  - v1.11 published on `main`; `347ef672` on the stereo line; `0e2877bb` on `stab/v112b`.
+  - `exp/mdl1`, `exp/v113`, `exp/v113-costs`, `exp/v114-dens`, `exp/smprest` and `exp/onevoice`.
+  - Project docs: the reply to pass 19 (F53 accepted, a trial asked), fresh-eyes' second asks, the v1.14 handoff.
+- **Checked:** `eda737f3`, the voice order's words in L1 and smpcost against `(midi)`. Both are pass 19's proposals as given; nothing found.
+- **F53 made as trial AC** (`docs/qa/data/f53-trial-AC.patch`, `...-AC-main.patch`):
+  - (b) G12's second site on the stereo line, and `F53_7B_SITES` on main (no G12 there).
+  - (a) The stack check in `sharc_memmap.py`, part exit 6.
+  - (c) `m4.UNPACK_ARG0 = 0x284840`.
+  - Init never runs the loop (0 of 5,019,618), so the snapshots stay.
+  - Measured:
+    - stereo part: 17 PASS, 0 stock bytes in REGION (was 2,692);
+    - stock part on both lines: PASS;
+    - negative control: I6 = 0 on 60 of 60, part exit 6;
+    - FM TONE's NaN gone on both lines.
+- **`scenes` on the stereo line, with and without AC (same tree):**
+  - Without AC every check passes, and the stack check exits 6 (902 of 902).
+  - With AC the stack check is clean, and **F36 fails by one voice-block** (2 against a bound of 1). The drums gain a lot: TRX-CH hears 28, 28, 24, 26 of 28 notes where it heard 22, 18, 21, 26.
+  - Stock's tail is 1,700 to 11,800 lighter (`audit_guard_scenes.py` on the F36 case). The TAIL word is only 830 lower, which does not explain the shift.
+  - Data: `out/f53/` in `sv-wt` (gone with the container); the numbers are in the report.
+- **v1.14 asks answered:**
+  - The L1 spans: nothing found.
+  - DENS 29,469, DDRW 17,298 and VO-6 27,786 on the gate's clock.
+  - The sample rest: read. No interaction with AA or AB; the handoff's condition is stated backwards; F55.
+- **Fresh-eyes' asks:**
+  - The table: take it with F54.
+  - The stereo slot: not checked (the fresh-eyes repository is outside this task).
+- **New: F54** (the worst-block floor is 3,700 under the guard's own measure: `scripts/audit_guard_floor.py`, 10 machines) and **F55** (a held note silenced by its chain for 43 ms rests: `scripts/audit_rest_dip.py`, FM+STAT; the sample port from reading).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-20-f53-trial-AC-f54-f55-2026-12-19.md`. The owner's page got a new optional check (F55) and two notes. No message to the owner: no unit risk, no decision only he can make.
+- **Traps:**
+  - `run_blocks`' `amp_in`/`amp_out` are one flat list, 32 samples a block; `machine` is per block, per track.
+  - The runner's EMUCLK stands still. To read the guard's `COST_*` words, move it as step_chords does: `_after_emuclk` sites, `_count_memory`, MARK0/MARK at PERC's entry.
+  - A `--tag` run writes `out/waverider/m5_report_<tag>.json`, not `m5_report.json`.
+  - Main's `sharc_dn2_fixups.py` has neither G12 nor G13, nor the 6b_shiftimm SIMD fix the stereo line has. The two lines' runners differ in more than F53.
+  - `audit_cost_blocks.py`'s rows, and so `perc.costs`, are net of a resting PERC voice (F54). Compare them with the guard only after adding its window.

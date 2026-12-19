@@ -2956,6 +2956,7 @@ The build session asked for the narrow fix as a trial: the one loop's two Type 7
    - `DNFW_G12_F53=0` turns it off; that is the negative control.
 2. **Check (a), in `sharc_memmap.py`.**
    - For every call of sw `0x1c2712` it checks two things: I6 is not 0 when the third tail call returns (sw `0x1c3064`), and no stock write lands above the frame the routine was called with.
+   - A third part (added later in the pass, below): no stock write inside memory that is ours by address.
    - A part that breaks either exits 6. The merge sums the counts, and the report prints them.
 3. **(c), in `m4.unpack_call`.**
    - `i7 + 4` is now `UNPACK_ARG0 = 0x284840`, a 0xaa0-byte harness buffer after `UNPACK_LOCAL`, where it was 0.
@@ -3015,6 +3016,31 @@ Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 stri
 - The guard's TAIL word is 830 lower and LIMIT 830 higher. That small change is not enough to explain the shift: the drums gain 50 to 120 blocks each and the samples lose 17 voice-blocks.
 - I have not found in this pass why the balance between drums and samples moves this much.
 - The gate's F36 check counts 2 sample voice-blocks against its bound of 1, where my script counts 18; they count differently, and I have not reconciled the two.
+
+**Where the shift is** (the same case, per block, both ways):
+
+- **It is not LIMIT, and not our entry.** Our entry is 17,677 in both runs. LIMIT is about 850 higher with AC.
+- **It is the samples' reserve.** The gap between LIMIT and PERC's own limit has a median from block 20 of 101,024 without AC and 79,351 with it. PERC's limit rises 99,331 → 121,858.
+- **The cause is one ringing sample.** The sixth sample's cost word is about 17,350 without AC and **1,825 from block 12 on** with AC; the other five are the same to the cycle. The load starts at block 10. Why that voice goes cheap with AC and not without, I have not found.
+
+**And a gap in the memmap step, seen here.** In the scenes part without AC, stock (F53's tail) wrote 2,688 bytes five times into the sample pool's frame area in DDR: `0x843f3184`, `0x85b8511c`, `0x86bf3184`, `0x87b6989c`, `0x87bf3184`. With AC it wrote none.
+
+- No code of ours touched those words in that run, so the part's record shows them as stock's own and its review cannot flag them.
+- A stock write into words our code only reads is filed as an input, not a clash. So a stray stock write into our pool, our L2 or REGION is reported only if one of our objects also writes the same word in that run.
+- **So (a) now has a third part, added to trial AC late in this pass: stock writes nothing inside memory that is ours by address.**
+  - It covers REGION, L2 above stock's image (`0x20088400..0x20100000`) and the sample pool (`0x84000000..0x9d000000`), whoever else touches the word, unless `docs/memmap.json` lists the word as shared with stock.
+  - It lives in the merge (`analyse()`: `stock_in_our_memory`; the merge fails on any), because a part does not read the shared list.
+  - Our DDR state other than the pool (the Machinedrum's `0x82000000..`, the plate's) is not in it yet.
+- **Tried on the recorded runs (`--merge`, seconds):**
+
+| runs merged | what the third part reports |
+|---|---|
+| `scenes` without AC | **23 ranges of 2,688 bytes in the sample pool** (61,836 bytes) |
+| `stereo` without AC | REGION 2,692 bytes, the pool 8,068 bytes, and the 128 bytes below |
+| stereo line with AC: `stock`, `stereo`, `scenes` | **`0x2009bc80..0x2009bd00`, 128 bytes, in the stereo line's own words** (DATA_L2, listed as shared with perc, smp and stereo only). It is there without AC too, so it is not F53's. |
+| `exp/v113` with AC-main, `stock` | one word, `0x95494300`, in the pool |
+
+The last two are new and not explained in this pass. The 128 bytes are a 32-float block that stock writes into the stereo line's DATA_L2 words in the `stereo` part. Its writer is traced below.
 
 **So AC is not neutral for the guard's scenes.** The runner's stock tail ran on a null frame in every figure fitted so far: F47's clock, the TAIL word in the scenes, fresh-eyes' "tail's worst block". With AC, the scenes with the loader or the link give the drums far more of the frame (TRX-CH hears 28 of 28 notes where it heard 18 to 22) and the samples less.
 
