@@ -144,6 +144,32 @@ def sat(p: Prog, x: int, t: int = 12) -> None:
     p.fop(x, x, "MAX", t)
 
 
+# 2026-12-19 (fresh-eyes, the budget): sat() loads both bounds every time (in a loop the two alternate in one
+# register, so neither load is ever left out): four instructions. sat_bounds() puts them in two registers the
+# loop leaves alone and sat_r() is the two that do the work: the same MIN and MAX on the same values. The model
+# checks at every sat_r that the registers still hold the bounds. SAT_R = False: sat() as before.
+SAT_R = True
+
+
+def sat_bounds(p: Prog, top: int, bot: int) -> None:
+    """Ftop = TOP, Fbot = -1 for sat_r."""
+    if SAT_R:
+        p.fconst(top, TOP)
+        p.fconst(bot, -1.0)
+
+
+def sat_r(p: Prog, x: int, top: int, bot: int, t: int = 12) -> None:
+    """sat() with the bounds in Ftop, Fbot (sat_bounds). Leaves Rt alone."""
+    if not SAT_R:
+        sat(p, x, t)
+        return
+    if p.run:
+        from ..perc.dsl import bits, f32
+        assert p.r[top] == bits(f32(TOP)) and p.r[bot] == bits(f32(-1.0)), "sat_r: a bound's register was changed"
+    p.fop(x, x, "MIN", top)
+    p.fop(x, x, "MAX", bot)
+
+
 def mul_k(p: Prog, d: int, a: int, k: float, t: int = 12) -> None:
     """Fd = Fa * k. Clobbers Rt."""
     p.fconst(t, k)

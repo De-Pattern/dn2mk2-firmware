@@ -462,6 +462,8 @@ class PIML:
             p.iop(1, 12, "+", 0)
             p.seti(2, 1)
 
+            K.sat_bounds(p, 15, 3)
+
             def mode():
                 p.ldpost(11, 5)
                 p.fop(13, 9, "*", 5)
@@ -474,9 +476,9 @@ class PIML:
                 floor23(p, 10, 8, 13, 14)                # a's word, before the limiter
                 p.ldi(14, 0, 2)
                 p.fop(14, 14, "+", 10)
-                K.sat(p, 14)
+                K.sat_r(p, 14, 15, 3)
                 p.stpost(2, 14)
-                K.sat(p, 10)                            # x1 takes it through the limiter
+                K.sat_r(p, 10, 15, 3)                   # x1 takes it through the limiter
             p.loop(C["n2"], 32, mode)
             # stored as the firmware stores it: A1 through the limiter, A0 as it is
             floor23(p, 11, 8, 13, 14)

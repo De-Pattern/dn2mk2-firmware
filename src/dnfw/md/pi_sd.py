@@ -757,6 +757,8 @@ class _PI:
         p.iop(1, 12, "+", 1)
         p.seti(2, 1)
 
+        K.sat_bounds(p, 13, 14)                # the limiter's bounds, for the 776 sats of the eight modes
+
         def mode():
             p.ldpost(8, 1)
             p.ldpost(9, 1)
@@ -768,7 +770,7 @@ class _PI:
             def res():
                 p.ldi(6, X60, 5)
                 p.fpass(7, 4)
-                K.sat(p, 7)
+                K.sat_r(p, 7, 13, 14)
                 p.fop(11, 5, "*", 8)
                 p.fop(4, 4, "+", 11)
                 p.fop(11, 7, "*", 9)
@@ -778,10 +780,10 @@ class _PI:
                 p.fpass(5, 7)
                 p.ldi(6, X40, 5)
                 p.fop(6, 6, "+", 4)
-                K.sat(p, 6)
+                K.sat_r(p, 6, 13, 14)
                 p.sti(X40, 5, 6)
             _each(p, L, res)
-            K.sat(p, 4)
+            K.sat_r(p, 4, 13, 14)
             p.sti(0, 2, 4)
             p.sti(1, 2, 5)
             p.ldpost(12, 2)
