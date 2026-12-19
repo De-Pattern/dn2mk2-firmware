@@ -153,8 +153,8 @@ Every flash, every version:
 ## v1.11 — SWITCH (owed notes and machine changes)
 
 `DN2mod_v1.11_SWITCH_OS1.11.syx` (on `builds` under `v1.11-SWITCH/`)
-sha256 `@SHA@`
-Gate: CLEARED TO FLASH, @DATE@ on the laptop runner (run @RUN@, every step). Source: commit `ee47279b`
+sha256 `30658bfa9a6c821d228d6add59de3737ea40644761534e21fa9e67a51d9caf9c`
+Gate: CLEARED TO FLASH, 2026-12-19 on the laptop runner (run 50435667821, every step). Source: commit `ee47279b`
 (branch `stab/v111`).
 
 **What changes** (v1.10 underneath):
