@@ -2928,7 +2928,8 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
             def h(r):
                 if os.environ.get("ST_TRACE") and len(trace) < 400:
                     trace.append((hex(site), {n: hex(m2.word_reg(r, n) & 0xFFFFFFFF) for n in
-                                              ("CURLCNTR", "I0", "I1", "I2", "I3", "I4", "I5", "M4", "M5", "M6", "M7", "R0", "R1", "R2", "R4", "R8", "R12", "R14", "R15")}))
+                                              (os.environ["ST_TRACE_REGS"].split(",") if os.environ.get("ST_TRACE_REGS") else
+                                               ("CURLCNTR", "I0", "I1", "I2", "I3", "I4", "I5", "M4", "M5", "M6", "M7", "R0", "R1", "R2", "R4", "R8", "R12", "R14", "R15"))}))
             return h
         hooks = {dsp.PERC_SW: poke,
                  **({sw: tr(sw) for sw in [int(x, 0) for x in os.environ.get("ST_TRACE_AT", "0x1C9AF6").split(",")]} if os.environ.get("ST_TRACE") else {}),
