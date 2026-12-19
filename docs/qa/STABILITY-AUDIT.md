@@ -3040,7 +3040,10 @@ Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 stri
 | stereo line with AC: `stock`, `stereo`, `scenes` | **`0x2009bc80..0x2009bd00`, 128 bytes, in the stereo line's own words** (DATA_L2, listed as shared with perc, smp and stereo only). It is there without AC too, so it is not F53's. |
 | `exp/v113` with AC-main, `stock` | one word, `0x95494300`, in the pool |
 
-The last two are new and not explained in this pass. The 128 bytes are a 32-float block that stock writes into the stereo line's DATA_L2 words in the `stereo` part. Its writer is traced below.
+- **The 128 bytes are by design.** Traced: stock's pan stage, sw `0x1c9b0c` and `0x1c9b2d` (G12's window), writes there with `I1 = 0x2009bc80`. That is `sampler.stereo.PANTMP` (DATA_L2 + 0x80): "stock's own R side of a stereo voice (L x the R gain), dropped". Nothing of ours touches it, so the shared list never needed it. **The stereo patch now lists it** in `docs/memmap.json` (owners stereo, stock).
+- **With that entry, the merge of the three AC parts on the stereo line passes** (0 stock writes in our memory; 1,458 calls, I6 never 0).
+- **The stereo part without AC fails all three ways:** I6 = 0 on 496 calls; REGION `0x2e5b64..0x2e65e8`; three pool ranges of 2,688 bytes. That is the negative control of the whole check.
+- **The one pool word on main's runner (`0x95494300`) is not explained in this pass.** Main's runner lacks G12, whose scaled pan-stage stores went to 4 x the address, so G12 is the first suspect; the run without AC follows below.
 
 **So AC is not neutral for the guard's scenes.** The runner's stock tail ran on a null frame in every figure fitted so far: F47's clock, the TAIL word in the scenes, fresh-eyes' "tail's worst block". With AC, the scenes with the loader or the link give the drums far more of the frame (TRX-CH hears 28 of 28 notes where it heard 18 to 22) and the samples less.
 

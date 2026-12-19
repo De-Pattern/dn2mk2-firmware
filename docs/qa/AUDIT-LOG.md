@@ -574,6 +574,11 @@ scripts into it untracked.
   - With AC the stack check is clean, and **F36 fails by one voice-block** (2 against a bound of 1). The drums gain a lot: TRX-CH hears 28, 28, 24, 26 of 28 notes where it heard 22, 18, 21, 26.
   - Stock's tail is 1,700 to 11,800 lighter (`audit_guard_scenes.py` on the F36 case). The TAIL word is only 830 lower, which does not explain the shift.
   - Data: `out/f53/` in `sv-wt` (gone with the container); the numbers are in the report.
+- **(a) gained a third part, in the merge:** stock writes nothing inside REGION, our L2 or the sample pool unless the word is listed as shared with stock.
+  - It flags F53's 23 pool writes in the `scenes` part without AC.
+  - With AC the stereo line's merge passes, once `PANTMP` (`0x2009bc80..0x2009bd00`, stock's pan stage, by design) is listed in the stereo patch's `docs/memmap.json`.
+  - Main's runner leaves one pool word, `0x95494300`, with and without AC: pre-existing, watched below.
+- **The `scenes` shift is located:** the samples' reserve (LIMIT less PERC's limit), 101,024 → 79,351. The sixth ringing sample's cost word drops to 1,825 from block 12 with AC (about 17,350 without). Its cause is not found.
 - **v1.14 asks answered:**
   - The L1 spans: nothing found.
   - DENS 29,469, DDRW 17,298 and VO-6 27,786 on the gate's clock.
