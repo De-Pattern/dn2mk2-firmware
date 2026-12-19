@@ -3021,7 +3021,13 @@ Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 stri
 
 - **It is not LIMIT, and not our entry.** Our entry is 17,677 in both runs. LIMIT is about 850 higher with AC.
 - **It is the samples' reserve.** The gap between LIMIT and PERC's own limit has a median from block 20 of 101,024 without AC and 79,351 with it. PERC's limit rises 99,331 → 121,858.
-- **The cause is one ringing sample.** The sixth sample's cost word is about 17,350 without AC and **1,825 from block 12 on** with AC; the other five are the same to the cycle. The load starts at block 10. Why that voice goes cheap with AC and not without, I have not found.
+- **The cause is one ringing sample: with AC it is ended.** The sixth sample's cost word is about 17,350 without AC and 1,825 (an ended voice's) from block 11 on with AC; the other five match to the cycle.
+  - Followed per block (`audit_guard_scenes.py`'s `SMP_ON`, `SMP_POS`, `SMP_COSTS`, read at each block's start, 24 blocks, both ways). With AC, track 10 (the sixth sample, t = 9) is left out in block 5 and again in block 9, a block on which the four TRX-CH tracks are struck. Its position stands still across both.
+  - The second time in one note, v0.49's rule ends it: `on` is 0 from block 10, until its next note.
+  - Without AC it is left out only in block 9, and plays on.
+  - **So with AC a ringing sample is ended in this scene, before the loader starts** (block 10). It is the drums' strike, given more of the frame, that squeezes it out.
+  - This is outside F36's own window: its "ends none" counts from the load's block. So the check fails only on its other half (2 voice-blocks left out).
+  - Whether one of six ringing samples may end when four drums strike is the guard's design (v0.49) and the build session's call. With AC it now happens in a gate scene.
 
 **And a gap in the memmap step, seen here.** In the scenes part without AC, stock (F53's tail) wrote 2,688 bytes five times into the sample pool's frame area in DDR: `0x843f3184`, `0x85b8511c`, `0x86bf3184`, `0x87b6989c`, `0x87bf3184`. With AC it wrote none.
 

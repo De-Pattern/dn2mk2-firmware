@@ -578,7 +578,7 @@ scripts into it untracked.
   - It flags F53's 23 pool writes in the `scenes` part without AC.
   - With AC the stereo line's merge passes, once `PANTMP` (`0x2009bc80..0x2009bd00`, stock's pan stage, by design) is listed in the stereo patch's `docs/memmap.json`.
   - Main's runner leaves one pool word, `0x95494300`, with and without AC: stock's send-effect code (sw `0xb8317c`, calls 5 and 57). Not on the stereo line's runner, so most likely a fix main's runner lacks (G12, G13, the 6b SIMD fix).
-- **The `scenes` shift is located:** the samples' reserve (LIMIT less PERC's limit), 101,024 → 79,351. The sixth ringing sample's cost word drops to 1,825 from block 12 with AC (about 17,350 without). Its cause is not found.
+- **The `scenes` shift is located:** the samples' reserve (LIMIT less PERC's limit), 101,024 → 79,351. With AC, the sixth ringing sample is left out in blocks 5 and 9 (a TRX-CH strike) and **ended** by v0.49's left-out-twice rule before the load; without AC it is left out only once. That is outside F36's window, which counts from the load (`_f36_probe`, a dev wrapper of `audit_guard_scenes.py`; not committed).
 - **v1.14 asks answered:**
   - The L1 spans: nothing found.
   - DENS 29,469, DDRW 17,298 and VO-6 27,786 on the gate's clock.
@@ -596,7 +596,7 @@ scripts into it untracked.
   - `audit_cost_blocks.py`'s rows, and so `perc.costs`, are net of a resting PERC voice (F54). Compare them with the guard only after adding its window.
 - **No long task under way. Next pass:**
   - the decisions on trial AC (with F36's bound), F54 and F55;
-  - **why the sixth sample in F36's six-sample scene goes to cost 1,825 from block 12 with AC** (`audit_guard_scenes.py`, that case, its voice's `on`, position and pool reads, both ways). That decides whether F36's new figure is right;
+  - why the guard leaves the sixth sample out in block 5 with AC and not without (the drums' extra room; read the per-block expectations, both ways);
   - AC on the other parts that hold a figure of stock's time: `lateguard`, `lockout`, `reserve`, `stress`, `chords`, and the coupled steps;
   - main's pool word at sw `0xb8317c`: run main's `stock` part with the stereo line's G13 / 6b fix to see which removes it;
   - F55 to the end: a chain setting silent at silent input (filter off, no overdrive), to show the held voice not coming back;
