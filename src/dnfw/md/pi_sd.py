@@ -141,7 +141,7 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
         else:
             p.ldi(6, src, 5)
         p.fpass(7, 4)
-        K.sat(p, 7)
+        K.sat_r(p, 7, 2, 3)
         p.sti(dst, 5, 7)
         p.fop(13, 8, "*", 6)
         p.fop(4, 4, "+", 13)
@@ -149,6 +149,7 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
         p.fop(4, 4, "-", 13)
         if extra:
             extra()
+    K.sat_bounds(p, 2, 3)
     _each(p, L, body)
     K.sat(p, 4)
     ss(p, st, 4)
