@@ -293,3 +293,30 @@ steps before the store (I4/I5 from I13 = R12 + 0x1c):
     block 2: plain (None, 32), 7b unscaled (0.0, 0)
     block 3: plain (None, 32), 7b unscaled (0.0, 0)
   Swarmer's track 4, step 4b run, per block: block 0: plain 0.0, 7b 0.0; block 1: plain 0.0, 7b 0.0; block 2: plain 0.020031917840242386, 7b 0.02004154771566391; block 3: plain 0.040400415658950806, 7b 0.04041886702179909
+
+== 6. Only the one loop's 7b unscaled (sw 0xb85320..0xb85370), stock step, v1.12, bench snapshot
+  60 blocks; (I6 is 0 after the 3rd call, stack words at sw 0xb85362, stock wrote our L1): {(False, 0, False): 60}; R12 to sw 0x1c244d: {'0x0': 60}
+  Type 7b executions at the site: 240 (w0l0)
+  run 0: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 1: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 2: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 3: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 4: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 5: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 6: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 7: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 8: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 9: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 10: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 11: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 12: vs plain [(1, 2), (2, 2), (3, 2)]; vs every 7b unscaled []
+  run 13: vs plain []; vs every 7b unscaled [(2, 4), (3, 4)]
+  run 14: vs plain []; vs every 7b unscaled [(2, 4), (3, 4)]
+
+== 7. sharc_waverider_voice.py with the engine-init snapshot rebuilt under every 7b unscaled
+  'the stages before the amp keep our wavetable': plain PASS (gain 0.09795, correlation 0.9830, SNR 14.6 dB);
+  every 7b unscaled FAIL (gain 0.0001541, correlation 0.0839, SNR -21.5 dB). Every other check passes on both.
+
+== 8. The stereo step (stab/stereo-v111 d6068fc3) with only the one loop's 7b unscaled
+  496 blocks; (I6 is 0 after the 3rd call, stack words at sw 0xb85362, stock wrote our L1): {(False, 0, False): 496}
+  R12 to sw 0x1c244d: {'0x0': 496}; the step: PASS (507 s)

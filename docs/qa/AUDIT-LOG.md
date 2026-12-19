@@ -514,3 +514,34 @@ scripts into it untracked.
   - F52's rest: an instruction count by PC over one mono voice's block on both DSPs;
   - the unit's FUNC reading, which sets the budget;
   - F49's writer search; the rotating-voices gate scene.
+
+### Pass 19, 2026-12-18 22:47 to 2026-12-19 00:15 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files (the Machinedrum image saved as `md_uw_os1.63.bin`); `setup.sh` 162 OK, 0 problems, about 10 minutes. Worktrees under `/home/claude/dn2` (gone with the container): `sv-wt` (`stab/stereo-v111` `d6068fc3`, `_g13` snapshot), `v12-wt` (`stab/v112b` `23f62411`, the bench's snapshot), `v12p-wt` (the same, its snapshot rebuilt with every Type 7b unscaled: an experiment).
+- **New since pass 18:**
+  - on `stab/v112b`, trial AB (`f35982b5`) and VO-6 lighter;
+  - on `stab/v111`, `ee47279b`;
+  - on `stab/stereo-v111`, the v1.11 merge, the pinned I7, the memmap review and the trace's register names;
+  - project docs: the reply to pass 18, and the stereo step's stock writes into our L1 (three questions).
+- **Checked:** `f35982b5` is trial AB line for line (my patch on `ee47279b` gives its tree; empty diff).
+- **The stereo-step question, traced to the runner (F53):**
+  - In every runner run, on every tree and the stock image too, the per-block routine's third tail call reaches a stock L2 two-pass loop (sw `0xb8532d`). Its second pointer moves 16 bytes instead of 4 (Type 7b at sw `0xb85332`, M2 = 4, scaled x4 by digikit), so it writes 32 words over the routine's frame (sw `0xb85362`).
+  - I6 is then 0, and `R12 = DM(4)` goes to sw `0x1c244d`, which writes 2,688 bytes there.
+  - Counts: 496 of 496 blocks in the stereo step, 60 of 60 in main's `stock` step.
+  - With only that loop's 7b unscaled: no stack writes, and the stereo step's stock writes into our L1 are gone (0 of 496; the step passes). FM TONE's NaN is gone too, so F49's NaN is F53's.
+  - Every 7b unscaled also breaks a voice check when init is rebuilt under it: the rule needs the manual's 7b table.
+- **Answered:**
+  - smpcost's baseline: `(nothing)` is a resting PERC voice (9,988 a block on the step's clock); `(midi)` proposed, with limits restated.
+  - The voice-order words: 452 L2 accesses a block on every kit; L1 room at `0x2e0600..0x2e06d0` proposed.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-19-stereo-step-write-is-the-runner-f53-2026-12-18.md`. No message to the owner: no unit risk (the stereo-step write is the runner's), no decision only he can make.
+- **Traps:**
+  - A ring-buffer trace fills up inside stock's loops (sw `0x1c2680`, `0x1c253f`): trace a pc window, not every step.
+  - My hooks read the registers before the instruction runs. The build session's `ST_TRACE` at sw `0x1c26da` showed I4/I5 = 0x1c/0x20 on the mono probe because R12 was 0 there, not because of another address mode.
+  - The memmap recorder drops addresses it does not map (low memory, 0xffffffff...), so a stock write through a garbage pointer shows only when the garbage happens to be mapped.
+  - `sharc_waverider_voice.py` builds the engine-init snapshot in about a minute here (accelerated), not 18.
+- **No long task under way. Next pass:**
+  - the decision on F53;
+  - if the runner fix comes, rerun the stereo memmap and the scenes on it, and check which goldens move;
+  - the manual's Type 7b encode table (digikit's `tools/sharcspec`, the PRM pages), to settle the general rule;
+  - F49's voice word `+0x7c` (still unfilled);
+  - the smpcost and voice-order decisions;
+  - the slide case for trial AB; F52's rest.

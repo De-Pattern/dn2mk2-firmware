@@ -11,6 +11,8 @@ memory (under 0x10000, the runner's stand-in for null pointers). The run itself 
 AUDIT_7B=unscaled is an experiment, never a gate setting: it reads a Type 7b MODIFY's bits 23 and 7 as Type 7a's
 w and l (the 32-bit 7b is 7a's top 32 bits) and, when both are 0 (no size suffix), adds M unscaled, where digikit
 scales every 7b's M by the normal word (x4). A (w) 7b keeps the x4; an (l) one stops the run (not seen).
+AUDIT_7B=site does the same only for the 7b MODIFYs of stock's two-pass loop at sw 0xb85320..0xb85370 (F53's site);
+every other 7b keeps digikit's x4. (Every 7b unscaled also changes init: pass 19, F53.)
 """
 from __future__ import annotations
 
@@ -87,7 +89,11 @@ def install_7b_unscaled() -> None:
     import sharc_core.forms_dag as FD
     orig = FD._type_7b
 
+    site_only = os.environ.get("AUDIT_7B") == "site"
+
     def patched(state, insn, f, name):
+        if site_only and not (0xB85320 <= state.pc_sw <= 0xB85370):
+            return orig(state, insn, f, name)
         raw = insn.raw or 0
         wbit, lbit = (raw >> 23) & 1, (raw >> 7) & 1
         SEEN7B[f"w{wbit}l{lbit}"] += 1
@@ -120,7 +126,7 @@ def main() -> None:
         r = bind(*a, **k)
         if not done:
             install(G.fx.sr.Runner)
-            if os.environ.get("AUDIT_7B") == "unscaled":
+            if os.environ.get("AUDIT_7B") in ("unscaled", "site"):
                 install_7b_unscaled()
             done.append(1)
         return r

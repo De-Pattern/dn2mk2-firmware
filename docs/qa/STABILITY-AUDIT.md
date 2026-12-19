@@ -2825,7 +2825,7 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 
 **Severity:** the gate (high: every runner run carries it; it is what put the stereo step's memmap at "possible unit risk"). **Not a unit risk:** on a unit this path would crash stock itself.
 
-**What happens, every block** (`scripts/audit_runner_tail.py`, new; traces `docs/qa/data/f53-runner-tail-2026-12-18.txt`):
+**What happens, every block** (`scripts/audit_runner_tail.py`, new, `AUDIT_7B=site` for the one-loop fix; traces `docs/qa/data/f53-runner-tail-2026-12-18.txt`):
 
 1. The per-block routine (sw `0x1c2712`) ends with three calls (sw `0x1c304a`, `0x1c3058`, `0x1c3061`). The third one, through stock's L2 code, reaches a two-pass loop (`LCNTR = 2` at sw `0xb8532d`) over two pointer pairs its caller keeps on the stack: the first pass at `0x2ffe30`/`0x2ffe40` (`0x25b968`, `0x25ba68`), the second one word on. In the runner the second pass is not one word on but four: it takes `0x2ffe50`, which is a frame's saved I6 (`0x2ffe98`), as its 32-word buffer and writes 32 words there, `0x2ffe98..0x2fff14` (sw `0xb85362`). That is the per-block routine's own frame.
 2. So the third call returns with I6 = 0. The routine's next instructions read through I6: `DM(I6 + 8)` = `DM(0x8)`, then `R12 = DM(I6 + 4)` = `DM(0x4)` (sw `0x1c3073`), and call sw `0x1c244d` with it. That function writes 32 records of 84 bytes at R12 + 0x1c (its stores at sw `0x1c26da`, `0x1c26e3`, `0x1c26e9`, the ones the build session saw), 2,688 bytes.
@@ -2837,11 +2837,27 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 |---|---|---|---|---|
 | `stab/stereo-v111` `d6068fc3`, step `stereo` | 496 | 496 (32 words each) | 496 | 5 (2,688 bytes each, at `0x2e5b64`) |
 | `stab/v112b` `23f62411`, step `stock` (15 runs of 4 blocks, the stock image's run among them) | 60 | 60 | 60 | 0 |
-| the same with Type 7b read as below | 60 | **0** | **0** | 0 |
+| the same, every blank Type 7b unscaled (see below) | 60 | **0** | **0** | 0 |
+| the same, only the one loop's two 7b unscaled (sw `0xb85320..0xb85370`) | 60 | **0** | **0** | 0 |
+| `stab/stereo-v111`, step `stereo`, only the one loop's 7b unscaled | 496 | **0** | **0** | **0** (the step passes) |
 
 **The likely cause.** The second pass's pointer is `I5 = MODIFY(I1, M2)` (Type 7b, sw `0xb85332`) with M2 = 4, set at sw `0xb85368`. digikit's `_type_7b` always scales M by the normal word (x4), so I5 moves 16 bytes. The 32-bit Type 7b is Type 7a's top 32 bits (its fields sit at 7a's positions less 16), so its bits 23 and 7 are 7a's `w` and `l`. digikit decodes those for 7a (blank, `(sw)`, `(nw)`: the finding in its `_type_7a` comment) but not for 7b. Every Type 7b this code ran had both bits 0: 10,680 in the 60 blocks, about 178 a block. Read as blank, unscaled, I5 moves 4 bytes: the second pair is `0x2ffe34`/`0x2ffe44`, the second of the buffers its caller lists, and nothing writes the stack. On a unit the scaled reading would wreck the engine task's stack every 0.67 ms, so the unscaled one is the silicon's.
 
-**What reading 7b unscaled also changes** (the same `stock` step, track buffers compared block by block): FM TONE's track (track 2 of the step's kit) differs on blocks 1 to 3 of every run, and Swarmer's (track 4) in step 4b's two runs. The step still passes (both images change alike). So the 7b scale reaches stock's voices as well as its tail. See F49 below.
+**But "every blank 7b unscaled" is not the whole rule.** Reading every 7b that way also changes stock's voices:
+
+- At run time, on the bench's snapshot, in the same `stock` step: FM TONE's track (track 2 of the step's kit) differs on blocks 1 to 3 of every run, and Swarmer's (track 4) in step 4b's two runs. The step still passes, because both images change alike. **FM TONE's buffer has no NaN any more**: plain, 27 of 32 words are not finite on block 1 and all 32 on blocks 2 and 3; read unscaled, none, but it stays silent (0.0). That is F49's NaN, see below.
+- With the engine-init snapshot rebuilt under it as well, `sharc_waverider_voice.py`'s check "the stages before the amp keep our wavetable" fails: correlation 0.983 and gain 0.098 plain, 0.084 and 0.00015 with it. Something in init wants the scale.
+
+So the one site is shown and the general rule is not. The 7b scale needs the manual's own encode table for Type 7b, as digikit found it for 7a.
+
+**Only the one loop unscaled** (sw `0xb85320..0xb85370`, 240 executions in the 60 blocks), on the bench's snapshot, `stock` step:
+
+- No stack word is written, and I6 is the routine's frame after the third call on all 60 blocks. The writer gets R12 = 0, the harness's own null (item (c) below).
+- The track buffers are the plain run's but for one: **FM TONE's NaN is gone**, block for block the same as with every 7b unscaled. Swarmer's small change comes from other 7b sites, not this one.
+- The step passes.
+
+**So F49's NaN is F53's.** FM TONE's oscillator reads its table pointers from low DM (F49, pass 16: `I1` = 0x0, 0x4, 0x8 ..., from the voice word `+0x7c` that the runner never fills). Low DM is where the broken tail writes its garbage every block. With the tail's frame intact the oscillator reads zeros there: no NaN, and still silence. F49's own fault, the voice word, stays open. But the NaN that made G13 look wrong on the stereo line is the runner's tail, not G13 and not FM TONE.
+
 
 **Answers to the build session's three questions:**
 
@@ -2849,9 +2865,9 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 2. **Not on a unit.** The path needs a frame pointer of 0 after a stock call returns, which a unit cannot survive. Nothing to fix in the stereo line for it.
 3. **The scene for the gate,** in this order:
    - (a) **A check that stock never writes the stack above the frame it was called with**, and I6 is never 0 at sw `0x1c3064`, in every part the memmap records. It fails today on every tree, so it lands with (b).
-   - (b) **The runner reads Type 7b's bits 23 and 7** (`sharc_dn2_fixups`, where the project already corrects digikit, the way G12 and G13 did). Then the stereo step's memmap shows no stock write outside stock's memory.
+   - (b) **The runner gets Type 7b's scale right**, in `sharc_dn2_fixups`, where the project already corrects digikit, the way G12 and G13 did. First the rule from the manual's 7b encode table: bits 23 and 7 are my reading, and they do not explain init (above). Then the stereo step's memmap shows no stock write outside stock's memory.
    - (c) **After (b), the writer still runs on the harness's own null:** R12 = `DM(I6 + 4)` is the routine's first stack argument, which `m4.unpack_call` pokes as 0. Its 2,688 bytes then go to `0x1c..0xa9c` on every block (8 of the 60 blocks reached it, by the counts). On a unit the caller passes a real buffer there. The harness should pass a scratch buffer of its own (as `UNPACK_LOCAL` stands in for the caller's locals), and the recorder should count low-memory writes instead of dropping them: sw `0x1c86b4` writes about 1,600 words a block through a null pointer as well.
-   - (b) changes FM TONE's and Swarmer's runner output, so every golden and expected figure that holds them must be re-made with it. It is a runner change of the kind G12 and G13 were, and wants the same care.
+   - (b) changes FM TONE's and Swarmer's output in the runner, so every golden and expected figure that holds them must be re-made with it. It is a runner change of the kind G12 and G13 were, and wants the same care.
 
 **Applies to the sibling firmware:** yes. The same runner and the same stock image are used there.
 
@@ -2904,3 +2920,6 @@ From the same runs, L2 accesses a block by word, PERC's entry to PING:
 - **Or fewer reads:** the sort's 256 key reads could read a copy made once a block, but moving the 0xd0 bytes is simpler.
 - With MD_STATE_L1 as well: 8 resting PERC tracks lose 2,155 L2 accesses a block, about 7,800 cycles on the fitted clock. The rest of the bookkeeping (`+0x30d0..0x3400`, about 34 accesses a resting PERC track) is the next 1 KB if room is found.
 
+### Where the findings stand
+
+**Taken since pass 18:** F48 (trial AB, `f35982b5` on `stab/v112b`, checked above). **New, waiting for a decision: F53** (one; the limit is eight). F49 is accepted and open: its NaN is now F53's (above), its silence (the voice word `+0x7c`) is not. F52: the stereo line's bounds stay, by the reply. F38 is deferred to January, F44 until its clamp counts from our entry.
