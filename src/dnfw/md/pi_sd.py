@@ -31,7 +31,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import pitch_word, square_shift
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 Q = K.Q23
 TOP = K.TOP
@@ -191,7 +191,25 @@ def _asl(p: Prog, h: int, lo: int) -> None:
     p.iop(lo, lo, "AND", 12)
 
 
+# 2026-12-19 (fresh-eyes, the budget), XMUL: the 48-bit product on the SHARC's fixed-point multiplier: R6 =
+# floor(R4 R5 / 2^23) ((a << 4) (b << 4), SSF), R7 = 2 R4 R5 mod 2^24 (SSI, doubled, masked): 7 instructions
+# where the sign-and-magnitude split float products took about 45; the same two words bit for bit
+# (scripts/fresh_hash.py). XMUL = False: the old code.
+XMUL = True
+
+
 def _prod_body(p: Prog) -> None:
+    if XMUL:
+        if p.run:
+            assert abs(s32(p.r[4])) <= 1 << 23 and abs(s32(p.r[5])) <= 1 << 23, "pisd prod: not a 24-bit word"
+        p.lsh(0, 4, 4)
+        p.lsh(1, 5, 4)
+        p.mul_ssf(6, 0, 1)
+        p.mul_ssi(7, 4, 5)
+        p.lsh(7, 7, 1)
+        p.iconst(12, 0xFFFFFF)
+        p.iop(7, 7, "AND", 12)
+        return
     p.iconst(12, 0)
     p.float_(8, 4, 12)
     p.float_(13, 5, 12)
