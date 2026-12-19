@@ -53,8 +53,12 @@ TEMPO_OFFSET = 216                        # the frame's tempo word: BPM x 120 (d
 
 
 class Layout:
-    def __init__(self, state: int, scratch: int, pool: int, exp2: int, tables: int = 0, dec: int = 0):
+    def __init__(self, state: int, scratch: int, pool: int, exp2: int, tables: int = 0, dec: int = 0,
+                 dcoef: int | None = None):
         self.state, self.pool, self.exp2, self.dec = state, pool, exp2, dec
+        # v1.14 (budget; kittito's 0.648-t3 A1-lite): the decimator's four coefficients copied to L1 (DCOEF) once
+        # a voice block, so its 8 reads a sample are L1's, not L2's (~256 L2 reads a sample voice's block)
+        self.DCOEF = dcoef
         self.C = {w: scratch + 4 * k for k, w in enumerate(SC_WORDS)}
         # v0.85: the preview at the sample's rate: its step (16.16 frames a frame), the frame it
         # is on and the fraction, its frames, the window's first word. Not in the scratch (its
@@ -696,10 +700,19 @@ def oneshot_bounds(p: Prog, L: Layout) -> None:
 SLICE_WORDS = 3                                # a slice: start, end, loop (frames), after the frames
 
 
+def slice_selection(p: Prog, d: int = 4) -> None:
+    """v1.14 (kittito's 0.648, shared): Rd = SLCE's slice from its raw 0..127 (R10 the track's sound): 0 NOTE,
+    even detents 1..63, and 127 slice 64 (csrc/sampler/slice_select.h). Clobbers R12."""
+    ctl(p, d, SM.SLICE_REC, 10)
+    p.iconst(12, 127)
+    p.if_(d, "EQ", 12, lambda: p.iconst(d, 128), kind="i")
+    p.lsh(d, d, -1)
+
+
 def slice_bounds(p: Prog, L: Layout) -> None:
     """v0.19, SLICE (the DT2's, its type 5 handler): lo, hi, loop from the sample's own slice
     table (V['nsl'] slices of start, end, loop in frames, after its frames, on a word:
-    dn2samples.py writes it). SLCE (0..127 -> 0..63): 0 NOTE, the note picks the slice
+    dn2samples.py writes it). SLCE (0..127 -> 0..64, v1.14): 0 NOTE, the note picks the slice
     from C1 up, wrapping after the last, and the sample keeps its pitch; else slice SLCE,
     past the last held at it. LEN (0..127 -> 1..64) slices play on from it. No slices: the
     region is the whole sample (v0.23; v0.19..v0.22: empty, nothing played). Clobbers
@@ -713,8 +726,7 @@ def slice_bounds(p: Prog, L: Layout) -> None:
     v(p, 6, "nsl")
 
     def some():
-        ctl(p, 4, SM.SLICE_REC, 10)           # 0..127 -> 0..63
-        p.lsh(4, 4, -1)
+        slice_selection(p)                     # 0..127 -> 0..64 (v1.14)
         v(p, 6, "nsl")
 
         def by_note():                         # (note - 24) mod nsl: from C1, as the DT2 (v0.33; C0 before)
@@ -881,12 +893,9 @@ def region(p: Prog, L: Layout) -> None:
         PP._shift_by(p, 6, 5)                # n = 4 << g
         p.iconst(12, -2)
         p.iop(7, 12, "-", 5)                 # -(2 + g)
-        p.iconst(8, 1)
-        p.float_(8, 8, 7)                    # F8 = 1/n, exactly
         p.ld(9, C["t"])
         PP.t146(p, 10, 9)
-        ctl(p, 4, SM.SLICE_REC, 10)          # 0..127 -> 0 NOTE, 1..63 the slice (v0.18, the DT2's SLCE)
-        p.lsh(4, 4, -1)
+        slice_selection(p)                   # 0..127 -> 0 NOTE, 1..64 the cell (v1.14: 127 is 64)
         p.iconst(0, 0)
         vs(p, "fixed", 0)
 
@@ -905,29 +914,30 @@ def region(p: Prog, L: Layout) -> None:
             p.iop(4, 4, "MIN", 6)
             p.iconst(12, -1)
             p.iop(4, 12, "+", 4)
-        p.ifz(4, "EQ", by_note, by_knob)
-        p.st(C["a"], 4)
+        p.ifz(4, "EQ", by_note, by_knob)    # R4 the cell s (0..n-1), R6 n, R7 -(2 + g)
         ctl(p, 5, SM.SLEN_REC, 10)           # 0..127 -> slices 1..64
-        p.lsh(5, 5, -1)
+        p.lsh(5, 5, -1)                      # LEN - 1
         p.iconst(12, 1)
-        p.iop(5, 12, "+", 5)
-        p.st(C["b"], 5)
-        v(p, 6, "frames")
-        tofloat(p, 13, 6)
-        p.fop(13, 13, "*", 8)                # size = frames / n
-        p.ld(4, C["a"])
-        tofloat(p, 14, 4)
-        p.fop(14, 14, "*", 13)               # lo = s size
-        p.ld(5, C["b"])
-        tofloat(p, 15, 5)
-        p.fop(15, 15, "*", 13)
-        p.fop(15, 15, "+", 14)               # hi = lo + len size
-        p.trunc(4, 14)
-        p.trunc(5, 15)
+        p.iop(12, 12, "+", 4)
+        p.iop(5, 12, "+", 5)                 # the end cell, exclusive
+        p.iop(5, 5, "MIN", 6)                # .. at most n
+        # v1.14 (kittito's 0.648, shared): the bounds exact in integers, floor(k frames / n) for k = s and the end
+        # cell, as k q + floor(k r / n) with q, r = frames // n, frames % n (n a power of two). Before, float32
+        # products (lo = s x frames / n, hi = lo + len x frames / n) could put a cell's end a frame off the next
+        # cell's start (a frame skipped or played twice across cells) and lose frames past 2^24.
+        from ..md import core as MDK
+        p.iconst(12, -1)
+        p.iop(12, 12, "+", 6)                # n - 1
+        v(p, 9, "frames")
+        p.iop(8, 9, "AND", 12)               # r
+        MDK._shift_r(p, 9, 9, 7)             # q
+        for k in (4, 5):
+            p.mul_ssi(12, k, 8)
+            MDK._shift_r(p, 12, 12, 7)       # floor(k r / n)
+            p.mul_ssi(k, k, 9)               # k q
+            p.iop(k, 12, "+", k)
         vs(p, "lo", 4)
         vs(p, "loop", 4)
-        v(p, 6, "frames")
-        p.iop(5, 5, "MIN", 6)
         vs(p, "hi", 5)
 
     def oneshot():
@@ -1327,7 +1337,7 @@ def _decimate(p: Prog, L: Layout, ye: str, yo: str, d: int) -> None:
     even inputs e1..e4, the all-pass's outputs h1..h4, the odd ring r0..r3.
     Clobbers R0-R3, R5-R7, R12, I0."""
     C = L.C
-    p.iconst(12, L.T["decim"])
+    p.iconst(12, L.T["decim"] if L.DCOEF is None else L.DCOEF)
     p.seti(0, 12)                            # c0..c3 at DM(k, I0)
     p.ld(0, C[ye])
     p.ldi(1, 3, 0)
@@ -1418,6 +1428,10 @@ def render(p: Prog, L: Layout) -> None:
     main_makeup(p, L, 0)                      # v0.66: a MAIN / IN take's +MAIN_PLAY_DB
     p.st(C["tmp"], 0)                         # LEV with the make-up (C['lev'] stays: a retrigger renders twice)
     dec_at(p, L)
+    if L.DCOEF is not None:                   # v1.14: the decimator's c0..c3 to L1 for this block (R0 only)
+        for k in range(4):
+            p.ld(0, L.T["decim"] + 4 * k)
+            p.st(L.DCOEF + 4 * k, 0)
 
     def ordinary_pair():
         for word in ("x", "y"):

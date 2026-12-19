@@ -182,6 +182,11 @@ DP_INTERP_DM = MNM_RENDER_DM + 0xCD0                         # 0x2e60d0 (core.RE
 DP_INTERP_B_DM = 0x2E6CC0
 assert DP_INTERP_B_DM - DP_INTERP_DM == 0xBF0 and DP_INTERP_DM + 640 <= MNM_RENDER_DM + MNM_RENDER_BYTES
 assert DP_INTERP_B_DM + 640 <= REGION[1]
+# v1.14 (budget): the sample decimator's four coefficients, copied there once a voice block (sampler.program
+# render): the 16 bytes after DPRO's a's in the render scratch's tail
+SMP_DCOEF_L1 = True
+SMP_DCOEF_DM = DP_INTERP_DM + 640                            # 0x2e6350..0x2e6360
+assert SMP_DCOEF_DM + 16 <= MNM_RENDER_DM + MNM_RENDER_BYTES
 PI_SCRATCH_DM = MNM_RENDER_DM + MNM_RENDER_BYTES             # 0x2e6400
 PI_SCRATCH_BYTES = 0x800                                     # to 0x2e6c00
 GRAN_TABLES_DDR = 0x81214000

@@ -17,6 +17,7 @@
  * labels at y 27 and 0.
  */
 #include "wr_gen.h"
+#include "slice_select.h"
 
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -549,7 +550,7 @@ static void cell(void *c, void *view, int kind, u32 id, int x, int y, int labell
     const char *label = id ? NAME_SHORT(id) : "";
     int sliced = kind == SMP_GRID_KIND || kind == SMP_SLICE_KIND;
     if (sliced && id == SMP_SLICE_ID)
-        w_slce(c, x, y, v >> 1);                /* 0 NOTE, 1..63 */
+        w_slce(c, x, y, smp_slice_number(v));   /* 0 NOTE, 1..64 (v1.14) */
     else if (sliced && id == SMP_SLEN_ID)
         w_slen(c, x, y, (v >> 1) + 1);
     else if (kind == SMP_GRID_KIND && id == SMP_GRID_ID) {
@@ -2059,7 +2060,7 @@ void smp_page_draw(void *view, void *c, int kind, int wave)
         } else if (slot >= 1) {
             col = smp_slices(GSLOT(slot), &n);
         }
-        int s = value(view, SMP_SLICE_ID, 0) >> 1;    /* 0 NOTE, 1..63 */
+        int s = smp_slice_number(value(view, SMP_SLICE_ID, 0));    /* 0 NOTE, 1..64 (v1.14) */
         int len = (value(view, SMP_SLEN_ID, 0) >> 1) + 1;
 #define SLICE_X(j) ((j) >= n ? x0 + w - 1 : col ? x0 + col[j] * (w - 1) / (100 - 1) : x0 + (j) * (w - 1) / n)
         if (n > 0 && smp_overview(GSLOT(slot))) {   /* (nothing to slice: OFF, EMPTY) */

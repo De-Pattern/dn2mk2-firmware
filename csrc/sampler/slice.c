@@ -16,6 +16,7 @@
  * (link.c's smp_analyse), a chunk a UI pass.
  */
 #include "wr_gen.h"
+#include "slice_select.h"
 
 typedef unsigned int u32;
 typedef unsigned short u16;
@@ -253,8 +254,8 @@ static int alloc_locks(int random)
     int n = track_slices();
     if (!tr || n <= 0)
         return 0;
-    if (n > 63)
-        n = 63;                                 /* SLICE's top: slice 63 */
+    if (n > 64)
+        n = 64;                                 /* SLICE's top: slice 64 (v1.14: SLCE 127) */
     int len = PTRACK_LEN(tr);
     if (len > STEPS)
         len = STEPS;
@@ -274,7 +275,7 @@ static int alloc_locks(int random)
             sl = (int)(lk_rand % (u32)n) + 1;
         } else
             sl = j % n + 1;
-        LOCK_SET(0, SMP_SLICE_ID, (u32)(2 * sl) << 8, (u32)k);
+        LOCK_SET(0, SMP_SLICE_ID, (u32)smp_slice_raw(sl) << 8, (u32)k);
         j++;
     }
     slc_alloc_n = j;

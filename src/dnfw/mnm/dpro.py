@@ -163,11 +163,11 @@ def _interp(p: Prog, L: C.Layout) -> None:
     p.ld(11, W["il"])
     p.ld(13, W["g"])
     p.ld(14, W["out"])
+    p.iconst(1, 0)                              # v1.14 (budget): FLOAT's 0 scale held in R1
 
     def one():
         p.trunc(2, 0)                           # the buffer index
-        p.iconst(12, 0)
-        p.float_(3, 2, 12)
+        p.float_(3, 2, 1)
         p.fop(3, 0, "-", 3)
         p.fconst(12, 0.5)
         p.fop(3, 3, "+", 12)
@@ -176,8 +176,7 @@ def _interp(p: Prog, L: C.Layout) -> None:
         p.fconst(12, 32.0)
         p.fop(3, 3, "*", 12)
         p.trunc(4, 3)                           # the phase, 0..31
-        p.iconst(12, 0)
-        p.float_(5, 4, 12)
+        p.float_(5, 4, 1)
         p.fop(6, 3, "-", 5)                     # the residual
         p.lsh(2, 2, 2)
         p.iconst(12, L.BUF)

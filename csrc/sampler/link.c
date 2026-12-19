@@ -67,6 +67,7 @@ typedef unsigned int u32;
 typedef unsigned short u16;
 typedef unsigned char u8;
 #include "banks.h"                              /* v0.65: global slots, banks B..D's pages */
+#include "slice_select.h"
 
 #define SYSEX_SEND ((int (*)(const u8 *, u32, void *, u32))0x401233F2u)  /* (buf, len, abort*, port) */
 #define PORT_USB 2
@@ -3755,16 +3756,16 @@ void smp_mod_apply(void *mirror)
         }
         if (snd[SOUND_TYPE] != SLICE_TYPE)
             continue;
-        u32 sset = *TARGET_CELL(b, SLCE_SLOT) >> 8;  /* the sound's or the lock's: slice (value >> 1), 0 NOTE */
+        u32 sset = *TARGET_CELL(b, SLCE_SLOT) >> 8;  /* the sound's or the lock's: slice (smp_slice_number), 0 NOTE */
         volatile u16 *scell = MIRROR_CELL(b, SLCE_SLOT);
         int sk = (int)(*scell >> 8) - (int)sset;
         int slot = smp_word_g(*cell);           /* the sample it plays, after the above (v0.65: global) */
         int ns = 0;
-        if (sk == 0 || (sset >> 1) == 0 || slot < 0 || !smp_slices(slot, &ns) || ns < 1)
+        if (sk == 0 || smp_slice_number((int)sset) == 0 || slot < 0 || !smp_slices(slot, &ns) || ns < 1)
             continue;
-        int sl = (int)(sset >> 1) + mod_scale(sk, ns);
+        int sl = smp_slice_number((int)sset) + mod_scale(sk, ns);
         if (sl < 1) sl = 1;
         if (sl > ns) sl = ns;
-        *scell = (u16)((u32)(2 * sl) << 8);
+        *scell = (u16)((u32)smp_slice_raw(sl) << 8);
     }
 }
