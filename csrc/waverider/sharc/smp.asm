@@ -2127,12 +2127,12 @@ wr_sm_else_146.:
 .GLOBAL wr_sm_fi_141.;
 wr_sm_fi_141.:
       R0 = 0x0;
-      DM(0x200a70cc) = R0;
+      DM(0x2e06cc) = R0;
 .GLOBAL wr_sm_slot_147.;
 wr_sm_slot_147.:
-      R0 = DM(0x200a70cc);
+      R0 = DM(0x2e06cc);
       R12 = LSHIFT R0 BY 2;
-      R9 = 0x200a7080;
+      R9 = 0x2e0680;
       R12 = R9 + R12;
       I1 = R12;
       R9 = DM(0, I1);
@@ -5213,10 +5213,10 @@ wr_sm_other_150.:
       DM(0, I2) = R0;                   // on
 .GLOBAL wr_sm_next_148.;
 wr_sm_next_148.:
-      R0 = DM(0x200a70cc);
+      R0 = DM(0x2e06cc);
       R12 = 0x1;
       R0 = R12 + R0;
-      DM(0x200a70cc) = R0;
+      DM(0x2e06cc) = R0;
       R12 = 0x10;
       COMP(R0, R12);
       IF LT JUMP 0xbd9009;                   // -> wr_sm_slot_147.

@@ -452,6 +452,23 @@ def test_the_voice_order_lives_in_the_monomachine_scratch_tail():
     assert PP.MNM_SCRATCH + PP.SMP_I + 4 <= dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES
 
 
+def test_the_voice_order_words_in_l1_sit_after_the_shared_tail_and_load_as_zeros():
+    """2026-12-19 (audit pass 19): KEYS .. SMP_I at dsp.ORD_DM, past the shared tail's code (ping.asm) and inside its
+    zero-padded span, before the next thing of ours; every address the program uses for them is in that range"""
+    from dnfw.perc import program as PP
+    from dnfw.perc import live as PL
+    assert PP.ORD_L1 and PP.ORD_DM == dsp.ORD_DM
+    spans = {what: (at, at + len(b)) for what, at, b in dsp.spans()}
+    tail = [v for k, v in spans.items() if k.startswith("ping.asm")][0]
+    lo, hi = dsp.dm_to_load(PP.ORD_DM), dsp.dm_to_load(PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST)
+    assert tail[0] <= lo and hi <= tail[1]
+    assert PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST <= 0x2E0800          # the room before fresh-eyes' ST_L1 (stereo line)
+    L = PL.layout()
+    for off in (PP.MNM_KEYS_OFF, PP.MNM_COSTS_OFF, PP.ORDER_OFF, PP.RANK_U, PP.RANK_N, PP.PERC_I, PP.SMP_I):
+        assert PP.ORD_DM <= PP.ordw(L, off) < PP.ORD_DM + 0xD0
+    assert PP.ORDER == PP.ordw(L, PP.ORDER_OFF) and PP.SMP_I_ADDR == PP.ordw(L, PP.SMP_I)
+
+
 def test_every_table_perc_reads_is_loaded_by_a_span():
     """v0.31: v0.28 dropped SHFT's tables, and with them the sine PERC's amp modulation
     reads (L.sin): AMD then read whatever the DDR held, and on the instrument any AMD above
