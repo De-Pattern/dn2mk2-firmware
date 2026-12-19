@@ -175,6 +175,13 @@ MNM_RENDER_BYTES = 0x1000                                    # to 0x2e6400 (core
 # v0.75: the P-I machines' block scratch (dnfw.md.core.Layout.pi, PI_SCRATCH_WORDS floats), one
 # for all voices, after the Monomachine's render scratch: out of each slot's delay area in DDR
 # (PI-SD and PI-RS: about 1,800 DDR accesses a block, most of them these arrays)
+# v1.14 (budget): DPRO's interpolator words in L1: the 160 a's in the render scratch's unused tail
+# (0x2e60d0..0x2e6350), the 160 b's after the plate's words (0x2e6cc0..0x2e6f40)
+DP_INTERP_L1 = True
+DP_INTERP_DM = MNM_RENDER_DM + 0xCD0                         # 0x2e60d0 (core.RENDER_BYTES = 0xcd0)
+DP_INTERP_B_DM = 0x2E6CC0
+assert DP_INTERP_B_DM - DP_INTERP_DM == 0xBF0 and DP_INTERP_DM + 640 <= MNM_RENDER_DM + MNM_RENDER_BYTES
+assert DP_INTERP_B_DM + 640 <= REGION[1]
 PI_SCRATCH_DM = MNM_RENDER_DM + MNM_RENDER_BYTES             # 0x2e6400
 PI_SCRATCH_BYTES = 0x800                                     # to 0x2e6c00
 GRAN_TABLES_DDR = 0x81214000

@@ -67,7 +67,7 @@ class Layout:
     internal samples (up to 192); C, the decimators' coefficients; the tables (`tables`)."""
 
     def __init__(self, perc, scratch: int, tables: int, dt_at: int | None = None,
-                 render: int | None = None):
+                 render: int | None = None, interp_l1: int | None = None):
         self.perc, self.md = perc, perc.md          # PERC's layout (its EXP2, RECIP) and its MD voices'
         self.scratch, self.tables = scratch, tables
         # v0.43: the render scratch (IN .. DG, RENDER_BYTES) at RENDER (L1) when given; the
@@ -98,6 +98,10 @@ class Layout:
             self.DT[name] = u
             t += 4 * n
             u += 4 * n
+        # v1.14 (budget): the interpolator's 320 words (5 taps x (a, b) x 32 phases) read 10 a sample from L2
+        # (DENS: ~1,280 L2 reads a block). With INTERP_L1 (L1, two runs of 160: the a's, then the b's at
+        # INTERP_L1 + INTERP_B_OFF), build()'s copy also writes them there and dp_interp reads them there
+        self.INTERP_L1 = interp_l1
         self.DIGI = tables + DIGI_OFF               # the Digibank stand-in the DSP builds (ints)
         # v0.26, VO-6 (dnfw.mnm.vo6): its tables after the DPRO ones (rom.vo6_words)
         self.VO = {}
@@ -115,6 +119,9 @@ class Layout:
 RENDER_BYTES = 4 * (592 + 64 + 164)
 
 
+# v1.14: the interpolator's a's at INTERP_L1, its b's INTERP_B_OFF on (dsp.DP_INTERP_DM: two L1 runs)
+INTERP_PAIRS = 160
+INTERP_B_OFF = 0xBF0                          # 0x2e6cc0 - 0x2e60d0
 # the DPRO tables after COMB (dnfw.mnm.rom.dpro_words, floats as the fill stores them)
 DP_TABLES = (("interp", 320), ("dec2", 9), ("hb", 7), ("pch", 128), ("wid", 256), ("br", 256))
 # VO-6's tables after them (dnfw.mnm.rom.vo6_words): the gains, the cosines, the pulse shape,
