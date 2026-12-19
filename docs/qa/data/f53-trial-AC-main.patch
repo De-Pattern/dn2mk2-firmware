@@ -1,0 +1,235 @@
+diff --git a/docs/for-digikit-sharc-runner-dn2.md b/docs/for-digikit-sharc-runner-dn2.md
+index b5a05911..2578e191 100644
+--- a/docs/for-digikit-sharc-runner-dn2.md
++++ b/docs/for-digikit-sharc-runner-dn2.md
+@@ -346,3 +346,21 @@ path. The active render paths (a non-null pointer) all run and match a reference
+ bit for bit, so this is only the degenerate silence path; we prove silence
+ instead with a triggered all-zero sample, which renders exact zero. Worth a look
+ at where the zero-fill count is meant to come from; **not a PR yet**.
++
++## 22. A Type 7b MODIFY with no size suffix is scaled by the word size (candidate; the 7b encode table first)
++
++(Stability audit F53, 2026-12-18; trial AC, 2026-12-19.) `_type_7b` always scales M by the normal word
++(`_access_modifier_scale("normal-word", ...)`, x4). The 32-bit Type 7b is Type 7a's top 32 bits, so its bits 23
++and 7 sit where 7a's `w` and `l` do, and `_type_7a` already reads those (blank, `(sw)`, `(nw)`). Every 7b the DN2
++voice path runs has both bits 0. At stock's two-pass loop in L2 code (`LCNTR = 2`, sw `0xb8532d`), reached every
++block through the per-block routine's third tail call, `I5 = MODIFY(I1, M2)` (sw `0xb85332`, and its partner at
++`0xb85339`) with M2 = 4 moved 16 bytes: the second pass took a saved frame pointer as its buffer, wrote 32 words
++over the routine's own frame (sw `0xb85362`), and the routine ran its last calls with I6 = 0. On a unit that would
++wreck the engine task's stack every 0.67 ms, so the unscaled reading is the silicon's here.
++
++**What we do** (`sharc_dn2_fixups.G12_7B_SITES`): G12's rule (M unscaled for a MODIFY without a width) at that one
++loop, Type 7b only. Every 7b unscaled is not the rule yet: it also changes init (a voice check moves) and other
++stock voices, which waits for the manual's 7b encode table. Engine init never runs this loop, so snapshots stay.
++`sharc_memmap.py` checks every recorded part: I6 is never 0 when the third tail call returns (sw `0x1c3064`), and
++stock never writes above the frame the routine was called with. The harness also passes a buffer of its own as the
++routine's first stack argument (`m4.UNPACK_ARG0`), where it passed 0.
+diff --git a/scripts/sharc_dn2_fixups.py b/scripts/sharc_dn2_fixups.py
+index 404b2c17..9e94b051 100644
+--- a/scripts/sharc_dn2_fixups.py
++++ b/scripts/sharc_dn2_fixups.py
+@@ -71,6 +71,7 @@ from __future__ import annotations
+ import collections
+ import dataclasses
+ import math
++import os
+ import struct
+ import sys
+ 
+@@ -176,6 +177,18 @@ def as_const(x: float):
+     return Const(struct.unpack("<I", struct.pack("<f", x))[0])
+ 
+ 
++# Stability audit F53, trial AC (2026-12-19): a Type 7b MODIFY with no size suffix adds M as it stands; the runner scales
++# every 7b's M by the normal word (x4). At stock's two-pass loop in L2 code (LCNTR = 2 at sw 0xb8532d), reached through
++# the per-block routine's third tail call (sw 0x1c3061) every block, `I5 = MODIFY(I1, M2)` (sw 0xb85332, and its partner
++# at 0xb85339; M2 = 4, bits 23 and 7 -- Type 7a's w and l -- both 0) then moved 16 bytes: the second pass took a saved
++# frame pointer as its 32-word buffer and wrote over the routine's own frame (sw 0xb85362), so the routine ran its last
++# calls with I6 = 0 and sw 0x1c244d wrote 2,688 bytes wherever DM(4) pointed. Unscaled here only, Type 7b only (every
++# 7b unscaled also changes init and other stock voices: that waits for the 7b encode table). Engine init never runs
++# this loop, so snapshots are unchanged. DNFW_G12_F53=0 (dev): as before, the negative control of sharc_memmap's check.
++# (The stereo line has this as G12's second site; this line has no G12.)
++F53_7B_SITES = () if os.environ.get("DNFW_G12_F53") == "0" else ((0xB85320, 0xB85370),)
++
++
+ class Fixups:
+     def __init__(self):
+         self.counts = collections.Counter()
+@@ -193,6 +206,8 @@ class Fixups:
+     def pre(self, runner, insn):
+         t = insn.type_name
+         s = runner.state
++        if t == "7b" and F53_7B_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F53_7B_SITES):
++            return self.f53_7b(runner, insn)
+         in_simd = simd(s)
+         if t not in WATCH and not in_simd:
+             return None
+@@ -218,6 +233,27 @@ class Fixups:
+             return ("replace", lambda r: self.conditional(r, insn))
+         return None
+ 
++    def f53_7b(self, runner, insn):
++        """audit F53: -> a post step that puts the 7b's destination at source + M (unscaled), or None"""
++        f, s = insn.fields, runner.state
++        if not getattr(s, "assume_nw32", False):
++            return None                             # (the runner scales by 1 already)
++        bank = 8 if F(f, "g") else 0
++        src_low = F(f, "is[2:2]") << 2 | F(f, "is[1:0]")
++        src, dst, m = src_low + bank, (src_low ^ F(f, "idis")) + bank, F(f, "m") + bank
++        length = s.uregs[UREG_CODES["L%d" % src]]
++        i0, m0 = s.uregs[16 + src], s.uregs[32 + m]
++        if not (isinstance(length, Const) and length.value == 0 and isinstance(i0, Const) and isinstance(m0, Const)):
++            return None                             # (a circular buffer, or not known: left as it runs)
++        want, scaled, pc = (i0.value + m0.value) & 0xFFFFFFFF, (i0.value + 4 * m0.value) & 0xFFFFFFFF, s.pc_sw
++
++        def post(r):
++            now = r.state.uregs[16 + dst]
++            if isinstance(now, Const) and now.value == scaled and scaled != want:
++                r.state.uregs[16 + dst] = Const(want)       # (not taken, or run otherwise: left)
++                self.note("Type 7b MODIFY without a width: M unscaled (F53's site)", pc)
++        return post
++
+     @staticmethod
+     def _halt(runner, insn, why):
+         raise sr.Halt(why, runner.state.pc_sw, insn.type_name)
+diff --git a/scripts/sharc_memmap.py b/scripts/sharc_memmap.py
+index 1d31e215..f12b5712 100644
+--- a/scripts/sharc_memmap.py
++++ b/scripts/sharc_memmap.py
+@@ -40,6 +40,13 @@ L2 = (0x20000000, 0x20100000)
+ DDR = (0x80000000, 0xA0000000)
+ # the harness's own: the runner's stack (down from 0x300000) and m4's UNPACK_LOCAL
+ EXEMPT = [(0x2F0000, 0x300000), (0x284800, 0x284840)]
++# stability audit F53 (a), trial AC (2026-12-19): stock never writes the stack above the frame the per-block routine
++# (sw 0x1c2712) was called with (its arguments at I6 + 4.., the caller's frame), and its third tail call returns with
++# that frame (I6 not 0 at sw 0x1c3064). Before G12's F53 site, every block of every step broke both (32 words at sw
++# 0xb85362). Counted per part; a part that breaks either fails (rc 6), and the merge sums them
++UNPACK_SW, TAIL3_RET_SW, UNPACK_RETURN_SW, STACK_TOP = 0x1C2712, 0x1C3064, 0x1C3156, 0x300000
++STACK = {"calls": 0, "i6_zero_after_third_tail_call": 0, "stock_writes_above_the_frame": 0, "first": None}
++FRAME: list = [None]                              # I6 at the routine's entry, this call
+ 
+ OURS: list[tuple[int, int, str]] = []            # (lo_sw, hi_sw, object)
+ # word (byte address & ~3) -> packed bits: owner k's read at bit 2k, its write at 2k+1 (OWNERS[k]; 0 is stock).
+@@ -140,11 +147,22 @@ def install(runner_cls) -> None:
+     step = getattr(runner_cls.step, "__wrapped_memmap__", runner_cls.step)
+ 
+     def traced_step(self):
+-        EXEC[0] = self.state.pc_sw
++        pc = EXEC[0] = self.state.pc_sw
++        if pc == UNPACK_SW or pc == TAIL3_RET_SW:      # audit F53 (a)
++            i6 = getattr(self.state.uregs[16 + 6], "value", None)
++            if pc == UNPACK_SW:
++                STACK["calls"] += 1
++                FRAME[0] = i6
++                STACK.setdefault("frames", collections.Counter())[hex(i6) if i6 is not None else "?"] += 1
++            elif i6 == 0:
++                STACK["i6_zero_after_third_tail_call"] += 1
++                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "what": "I6 = 0 at sw 0x1c3064"}
+         try:
+             return step(self)
+         finally:
+             EXEC[0] = None
++            if pc == UNPACK_RETURN_SW:
++                FRAME[0] = None                       # (the routine has returned: its frame is no longer one)
+     traced_step.__wrapped_memmap__ = step
+     runner_cls.step = traced_step
+     import sharc_core.memory as mem
+@@ -157,6 +175,14 @@ def install(runner_cls) -> None:
+         return orig_r(state, address, width, *args, **kw)
+ 
+     def w(state, address, width, value):
++        pc, fr = EXEC[0], FRAME[0]
++        if pc is not None and fr:                     # audit F53 (a): stock above the routine's frame
++            a = getattr(address, "value", address)
++            b = norm(a) if isinstance(a, int) else None
++            if b is not None and fr < b < STACK_TOP and owner(pc) == "stock":
++                STACK["stock_writes_above_the_frame"] += 1
++                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "pc": hex(pc), "address": hex(b),
++                                                    "frame": hex(fr)}
+         note(state, address, width, True)
+         return orig_w(state, address, width, value)
+     r.__wrapped_memmap__ = orig_r
+@@ -298,6 +324,13 @@ def main(argv=None) -> int:
+                     touched[w] = touched.get(w, 0) | bits
+             for w, ex in json.loads(f.read_text()).get("raw_where", {}).items():
+                 where[int(w, 16)] = (where[int(w, 16)] + [tuple(e) for e in ex])[:6]
++            st = json.loads(f.read_text()).get("stack")      # audit F53 (a)
++            if st:
++                for k in ("calls", "i6_zero_after_third_tail_call", "stock_writes_above_the_frame"):
++                    STACK[k] += st.get(k, 0)
++                for k, n in (st.get("frames") or {}).items():
++                    STACK.setdefault("frames", collections.Counter())[k] += n
++                STACK["first"] = STACK["first"] or (st.get("first") and dict(st["first"], part=f.name))
+         rc = report(a.out, 0)
+         if a.write_baseline:
+             res = json.loads(a.out.read_text())
+@@ -321,12 +354,18 @@ def main(argv=None) -> int:
+     except SystemExit as e:
+         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+     verdict = report(a.out, rc)
+-    return rc if a.runner_rc else (rc or verdict)
++    bad_stack = 6 if stack_broken() else 0          # audit F53 (a): the runner's truth, not a review list
++    return (rc or bad_stack) if a.runner_rc else (rc or bad_stack or verdict)
++
++
++def stack_broken() -> bool:
++    return bool(STACK["i6_zero_after_third_tail_call"] or STACK["stock_writes_above_the_frame"])
+ 
+ 
+ def report(out: pathlib.Path, rc: int) -> int:
+     res = analyse()
+     res["runner_rc"] = rc
++    res["stack"] = dict(STACK)                    # audit F53 (a)
+     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
+     for w in sorted(touched):
+         v = touched[w]
+@@ -345,8 +384,11 @@ def report(out: pathlib.Path, rc: int) -> int:
+         print(f"   {o['lo']}..{o['hi']} ({o['bytes']} B) {o['who']}  e.g. {o['examples'][:3]}")
+     for o, rs in res["new_footprint"].items():
+         print(f"  NEW memory for {o}: {rs[:8]}{' ...' if len(rs) > 8 else ''}")
++    print(f"  stock's stack (audit F53): {STACK['calls']} calls of sw 0x1c2712, I6 = 0 after the third tail call "
++          f"{STACK['i6_zero_after_third_tail_call']}, stock writes above the frame {STACK['stock_writes_above_the_frame']}"
++          + (f", first {STACK['first']}" if STACK["first"] else ""))
+     print(f"  written to {a_out}")
+-    return 1 if res["clashes"] or res["new_footprint"] else 0
++    return 1 if res["clashes"] or res["new_footprint"] or stack_broken() else 0
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/sharc_waverider_m4.py b/scripts/sharc_waverider_m4.py
+index 59cc1ac9..bf7e9b0c 100644
+--- a/scripts/sharc_waverider_m4.py
++++ b/scripts/sharc_waverider_m4.py
+@@ -83,6 +83,13 @@ UNPACK_CALLER = 0x1C9FC2        # where sw 0x1c9e76 resumes after it
+ RX_BASE, RX_PAGE = 0x2C0478, 0x2C08E8     # the frame source R12, and the stack argument
+ RX_INDEX = 0x268A38             # the double-buffer index both are offset by
+ UNPACK_LOCAL = 0x284800         # a scratch stand-in for the caller's 10-word local
++# stability audit F53 (c), trial AC (2026-12-19): the routine's first stack argument (i7 + 4) is the buffer its tail
++# hands sw 0x1c244d, which writes 32 records of 84 bytes at +0x1c (0xa9c bytes). On a unit the caller passes a real
++# buffer; the harness passed 0, so with the tail's frame intact (G12's F53 site) the records went to 0x1c..0xa9c, low
++# memory the recorder drops and FM TONE's oscillator reads (F49). A scratch of the harness's own, after UNPACK_LOCAL
++# (not in DN2's boot stream; sharc_memmap counts any access to it from elsewhere). DNFW_UNPACK_ARG0=0 (dev): as before
++UNPACK_ARG0 = 0 if os.environ.get("DNFW_UNPACK_ARG0") == "0" else 0x284840
++UNPACK_ARG0_BYTES = 0xAA0
+ AMP_RETURN = 0x1C99D3           # the dispatch resumes here after the amp stage
+ 
+ MACHINE5D = ROOT / "csrc" / "waverider" / "sharc" / "machine5_dir.json"
+@@ -125,7 +132,8 @@ class M4Machine:
+         reserved = [("voice blocks", dk.ldr.SW_ALIAS_BASE + VBLOCK_DM, 16 * VBLOCK_STRIDE),
+                     ("save area", dk.ldr.SW_ALIAS_BASE + m3.SAVE_DM, 0x100),
+                     ("reader params", dk.ldr.SW_ALIAS_BASE + m1.PARAMS_DM, 64),
+-                    ("unpack local", dk.ldr.SW_ALIAS_BASE + UNPACK_LOCAL, 64)]
++                    ("unpack local", dk.ldr.SW_ALIAS_BASE + UNPACK_LOCAL, 64),
++                    ("unpack argument 0", dk.ldr.SW_ALIAS_BASE + 0x284840, UNPACK_ARG0_BYTES)]   # audit F53 (c)
+         base = dk.ldr.LoadedMemory.from_stream(stream)
+         self.placement = []
+         for name, at, size in [(n, a, len(b)) for n, a, b in spans] + reserved:
+@@ -225,7 +233,7 @@ def unpack_call(state_runner, frame: bytes, i7: int | None = None):
+                                 return_address=UNPACK_CALLER)
+     for k in range(10):
+         m2.poke(r.state, UNPACK_LOCAL + 4 * k, 0)
+-    m2.poke(r.state, i7 + 4, 0)
++    m2.poke(r.state, i7 + 4, UNPACK_ARG0)        # audit F53 (c): a buffer for sw 0x1c244d's records, not 0
+     m2.poke(r.state, i7 + 8, RX_PAGE + (idx << 11))
+     for k in range(0, len(frame), 4):
+         m2.poke(r.state, rx + k, struct.unpack_from("<I", frame, k)[0])

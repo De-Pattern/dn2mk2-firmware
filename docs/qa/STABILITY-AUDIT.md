@@ -2930,3 +2930,105 @@ From the same runs, L2 accesses a block by word, PERC's entry to PING:
 ### Where the findings stand
 
 **Taken since pass 18:** F48 (trial AB, `f35982b5` on `stab/v112b`, checked above). **New, waiting for a decision: F53** (one; the limit is eight). F49 is accepted and open: its NaN is now F53's (above), its silence (the voice word `+0x7c`) is not. F52: the stereo line's bounds stay, by the reply. F38 is deferred to January, F44 until its clamp counts from our entry.
+
+## Pass 20, 2026-12-19, 16:47 (F53's fix made as trial AC on both lines and measured; the v1.14 asks; the worst-block table against what the guard measures: F54)
+
+**New since pass 19:** `main`: v1.11 SWITCH published (`26c416db`, its notes `a40f605b`). `stab/stereo-v111` `347ef672` (v1.11 merged). `stab/v112b` `0e2877bb` (the md bench's table cache). `exp/mdl1`, `exp/v113` (`048c48e2`: the recodes, VO-6's bounds in registers, the voice order's words in L1 `eda737f3`, smpcost against `(midi)`), `exp/v113-costs` (`4d1eebce`, fresh-eyes' table), `exp/v114-dens` (`c1290942`, `ef0c7da6`, `5495864a`), `exp/smprest` (`f0134cdd`, not gated), `exp/onevoice`. Project docs: the reply to pass 19 (15:27 UTC: F53 accepted, a trial patch asked), fresh-eyes' second asks (11:14 UTC), the v1.14 handoff (18:56 UTC). Undecided findings at the start: none.
+
+### Checked
+
+- **`eda737f3` (the voice order's words in L1) is pass 19's proposal as given.** `ordw()` maps every KEYS..SMP_I word to `0x2e0600 + off - 0x3000`, the sample machines' `SMP_I` follows, and `budget()`'s rest read is now absolute (`RESTS_OFF` stays in L2, read through I1 with R12/R13, both dead after it, as `md_rest` does). The garbage step fills the new words. Nothing found.
+- **smpcost** (`eda737f3`): the `(midi)` baseline is track 0 on MIDI (`t0=4`), as in pass 19's script, and the limits are pass 19's table. The sample rows subtract `(midi)`; PERC's and the Monomachine's still subtract `(nothing)`, as before.
+
+### Trial AC: F53's fix, the stack check and the harness's buffer (measured on both lines)
+
+The build session asked for the narrow fix as a trial: the one loop's two Type 7b unscaled as a `sharc_dn2_fixups` entry, check (a) in every recorded part, and (c) a harness buffer for the routine's first stack argument.
+
+- `docs/qa/data/f53-trial-AC.patch`: on `stab/stereo-v111` `347ef672`.
+- `docs/qa/data/f53-trial-AC-main.patch`: on `exp/v113` `048c48e2`. It applies to `stab/v112b` and `exp/v114-dens` unchanged, because the three runner files are identical on all three.
+
+**What the patches do:**
+
+1. **The fix.**
+   - On the stereo line it is G12's second measured site (`G12_7B_SITES`): G12's rule (a MODIFY without a width adds M unscaled), at sw `0xb85320..0xb85370`, Type 7b only.
+   - Main's runner has no G12 (nor G13), so there it is its own pre-step (`F53_7B_SITES`, `Fixups.f53_7b`) with the same arithmetic.
+   - The site fires at exactly two instructions, sw `0xb85332` and `0xb85339`.
+   - `DNFW_G12_F53=0` turns it off; that is the negative control.
+2. **Check (a), in `sharc_memmap.py`.**
+   - For every call of sw `0x1c2712` it checks two things: I6 is not 0 when the third tail call returns (sw `0x1c3064`), and no stock write lands above the frame the routine was called with.
+   - A part that breaks either exits 6. The merge sums the counts, and the report prints them.
+3. **(c), in `m4.unpack_call`.**
+   - `i7 + 4` is now `UNPACK_ARG0 = 0x284840`, a 0xaa0-byte harness buffer after `UNPACK_LOCAL`, where it was 0.
+   - That address range is not in DN2's boot stream; checked with the loader's `owner_runs`.
+   - `DNFW_UNPACK_ARG0=0` gives the old behaviour.
+4. **A section in `docs/for-digikit-sharc-runner-dn2.md`** (22) describes the 7b scale.
+
+**Engine init never runs the loop:** 0 of 5,019,618 instructions (the init run counted per pc). So the snapshots stay as they are, under their present names.
+
+| run | calls of sw `0x1c2712` | I6 = 0 after the third tail call | stock writes above the entry frame | stock bytes written in `0x2dd600..0x2f0000` | the step |
+|---|---|---|---|---|---|
+| `stab/stereo-v111` + AC, part `stereo` | 496 | **0** | 0 | **0** (the build session's run: 2,692 at `0x2e5b64`) | 17 PASS (505 s); the part exits 0 |
+| the same, part `stock` | 60 | **0** | 0 | 0 | PASS; exits 0 |
+| the same, part `stock`, `DNFW_G12_F53=0` (negative control) | 60 | **60** | 0 | 0 | the step passes; **the part exits 6** |
+| `exp/v113` + AC-main, part `stock` | 60 | **0** | 0 | 0 | PASS; exits 0 |
+
+- **The two halves of check (a) do different jobs.** F53's 32 words land inside the routine's own frame (its callees' saved frame pointers, below the entry I6 `0x2fffb8`), so only the I6 half catches F53. The above-the-frame half covers the caller's arguments and the harness's frame; it found nothing in either direction.
+- **(c)'s buffer was not touched in either part.** With the frame intact, sw `0x1c244d`'s 32-record loop is not reached in these scenes. It ran in the broken runs only because the routine read its arguments through I6 = 0. The buffer is there for any scene that does reach the loop.
+
+**What moves (asked: "which golden figures move"):**
+
+- **None of the runner steps compares against stored goldens.** The goldens in this repository (`md_identity`, `mnm_identity`, `test_md`, `test_mnm`, `test_perc_live`, `test_plate_live`, `fascia_golden`) come from our models and the reference emulators, not from this runner's stock path, so they cannot move.
+- **The `stock` step's checks all pass both ways.** Both images change alike, as pass 19 said. Its reported number `tracks_with_nan_stock` goes from `[2]` to `[]` (FM TONE's NaN, F49's) on both lines.
+- **The `stereo` step: all 17 checks pass.** Only its memmap changes, from 2,692 bytes of stock writes in our L1 to none. That is what unblocks the stereo test build's `memmap` step.
+- **Not run here:**
+  - the other 20 parts;
+  - the coupled steps. `emu_coupled.py` binds the same fixups and calls `m4.unpack_call` (THRES, FLEX, `--pool`, `--restart`, flexlag), so it gets AC too.
+  - Both groups should be run with AC before calling the change free of moves.
+- **Also expected to move:** any figure that times stock's tail in the runner (the guard's TAIL word in the scenes, F47's fitted figures). With the frame intact, the routine's last calls run on real arguments, and the writer's 96 short stores no longer go wherever `DM(4)` pointed. When that was DDR they were at most about 860 cycles on the gate's clock; on most blocks it was unmapped low memory, which costs nothing.
+
+**My recommendation:** take AC on both lines with its negative control, and keep the general 7b rule for the encode table.
+
+**Applies to the sibling firmware:** yes. It uses the same runner, so the same patch applies.
+
+### The build session's asks on `exp/v114-dens` (handoff of 18:56 UTC)
+
+**1. The new L1 spans, against stock's and the stereo line's use. Nothing found.**
+
+- **`0x2e60d0..0x2e6350` (DPRO's 160 a's, perc).** This is the render scratch's tail. `MNM_RENDER_DM` reserves 0x1000 bytes; `core.RENDER_BYTES` is 0xcd0, and the layout asserts its own end equals that. `test_dpro_cursor` asserts `DP_INTERP_DM == MNM_RENDER_DM + RENDER_BYTES`, so a render layout that grows fails a test before it can overlap.
+- **`0x2e6350..0x2e6360` (the decimator's c0..c3, smp).** The same tail. It is rewritten every sample voice block, so it is never stale.
+- **`0x2e6cc0..0x2e6f40` (DPRO's b's, perc).** This sits after the plate's words (`0x2e6c00..0x2e6cc0`; the plate touches `0x2e6c14..0x2e6cb0`) and before REGION's end (`0x2e7000`) and the 32 KB DM cache line (`0x2e8000`).
+- **Who else touches them:**
+  - Stock: nothing, in any part the build session recorded. With F53 fixed, the stereo part's 2,692 bytes at `0x2e5b64..0x2e65e8` (which did cross the a's) are gone (trial AC above).
+  - The stereo line: its reviewed footprint (`347ef672`) has nothing of ours past `0x2e60d0` but the P-I scratch (`0x2e6400..`) and the plate.
+  - Fresh-eyes' `ST_L1` (from `0x2e0800`) is not on the stereo line yet. When it comes, check its end against `0x2e1400` (MD_STATE_L1's slots) as well as these spans.
+- **One property to keep in mind.** The a's and b's are written once, when DPRO's build copies its tables (the cursor's `c` 0 → 1), and must then last until power-off. Nothing re-copies them while `c` is 1. The garbage step cannot see a stray writer here, because it refills them and resets the cursor together. The memmap step (stock never in REGION) is what protects them, and with F53 fixed it now holds on the stereo line too.
+
+**2. DENS and DDRW's worst block on my clock** (`audit_cost_blocks.py --settings top --blocks 10`, `exp/v114-dens` `5495864a`, net of `(nothing)`):
+
+| machine | v1.11 (pass 18) | fresh-eyes' table (`4d1eebce`) | **v1.14 (`5495864a`)**, gate's clock | fitted clock | that block: instr / L2 / DDR |
+|---|---|---|---|---|---|
+| DPRO-DENS | 39,306 (fitted 34,653) | 35,544 | **29,469** | 24,815 | 21,469 / 2 / 888 |
+| DPRO-DDRW | 20,487 (18,936) | 19,785 | **17,298** | 15,746 | 14,601 / 9 / 296 |
+| VO-6 | 40,889 (v1.12: 30,577) | 28,701 | **27,786** | 25,757 | 24,306 / -1 / 387 |
+
+- **DENS's L2 is gone** (1,300 → 2), and its fitted figure is lower than the 26,200 you expected.
+- **What is left is DDR:** 888 accesses (DPRO's wave bank, `0x82080000..`), about 3,340 cycles on the fitted clock.
+- Every row is under 30,000 now. Mind F54 below when they go into the table.
+
+**3. Porting kittito's sample-voice rest (`exp/smprest` `f0134cdd`). Read; one interaction with F55 below.**
+
+- **The handoff and the code disagree on one condition; the code is the right way round.**
+  - The handoff says "with its own pre-chain peak under -60 dB".
+  - In the code, `quiet_gate` sets GATE = 1 when the voice's own block is under -60 dB, and `mnm_ages` then zeroes the count. So a block counts only while the voice's own output is at or above -60 dB and the chain has it under -96 dB.
+  - That is what "silenced by its AMP" needs: a sample's own silence (a gap in a loop, leading silence) never ends it.
+- **F51 trial AA's owed keys: no interaction found.**
+  - An owed note is in `TRIG_EFF` at PERC's entry, so `mnm_ages` takes the `struck` path and zeroes the count before `quiet_retire` reads it in the same block.
+  - An owed note that PERC's entry drops (machine changed) is not in `TRIG_EFF`, so nothing is struck.
+  - A voice left out has its buffer zeroed by the guard, so its GATE is 1 and the count restarts: a left-out voice is never retired for being left out.
+- **F48 trial AB's park: no interaction.** The park acts only on stock engines' frame machine words (types 0..3). A sample slot's type is never one, and the park's state is its own (`0x200b9000..`).
+- **GATE for other machines.** The sample loop's `other` path writes GATE = 0 for every slot that is not a sample machine, every block. A slot that changes from a sample machine to PERC or a Monomachine machine holds its count at 0 for one block at most.
+- **GATE's words** (`MNM_SCRATCH + 0x33c0..0x3400`) are used by nothing else on `exp/smprest` or `stab/stereo-v111`. After trial AA's `OWED_KEYS` (`..0x33c0`) nothing is named up to `0x3400`.
+- **The one thing I would change before porting it is F55.** The count does not ask why the chain is silent. A held sample whose track VOL is at 0, or under a full-depth volume LFO's trough, or a trigless VOL lock, for 43 ms is ended (`on` = 0, `walive` = 0). It does not come back when the volume does, only at its next note.
+  - For the Machinedrum and Monomachine voices this has been so since v0.29/v0.31 (measured below).
+  - For samples it is likelier, because long held notes (loops, pads, STRETCH) are what sample tracks hold.
+  - Counting only while the voice's note is released would keep the gain and lose the risk: the gate off, as F48's park reads it from the frame's masks 34 and 36.
