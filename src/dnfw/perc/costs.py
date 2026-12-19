@@ -18,15 +18,20 @@ import struct
 
 # v1.12: VO-6 re-measured after its float ramps, consonant biquad and crossfade (audit_cost_blocks.py, top, 10 blocks):
 # 40,902 -> 30,577
+# 2026-12-19 (fresh-eyes): every machine re-measured on this tree (fresh/machines 357a2e52 less the one-pole bounds:
+# d8624ec8) with audit_cost_blocks.py, 10 blocks, PERC at its defaults with every track effect on and the
+# Monomachine machines at the top, as the table is defined: the slots in L1 (MD_STATE_L1) and the recodes
+# (docs/fresh-eyes/machines/RECODE-2026-12-19.md). The old figures are in that file and in git. NOT reviewed by the
+# auditor: this commit is on its own branch so the table can be taken or left.
 HEAVIEST = {
-    "TRX-CY": 39254, "TRX-BD": 7759, "EFM-CY": 35335, "PI-SD": 28811, "PI-HH": 21227, "GND-SN": 8025,
-    "SID 6581": 12421, "DPRO-WAVE": 18771, "DPRO-DDRW": 20505, "DPRO-DENS": 39320, "VO-6": 30577,
-    "FM+STAT": 12798, "FM+PAR": 18748, "FM+DYN": 12957, "TRX-B2": 11081, "TRX-SD": 12910, "TRX-XT": 7965,
-    "TRX-CP": 36857, "TRX-RS": 12039, "TRX-CB": 22170, "TRX-CH": 25305, "TRX-OH": 25355, "TRX-MA": 31563,
-    "TRX-CL": 12189, "TRX-XC": 7992, "TRX-S2": 29412, "EFM-BD": 21490, "EFM-SD": 24402, "EFM-XT": 24025,
-    "EFM-CP": 25012, "EFM-RS": 28662, "EFM-CB": 29632, "EFM-HH": 22281, "GND-NS": 7667, "GND-IM": 7137,
-    "PI-BD": 26215, "PI-MT": 29425, "PI-ML": 30248, "PI-MA": 18388, "PI-RS": 28441, "PI-RC": 21521,
-    "PI-CC": 22872,
+    "TRX-CY": 23435, "TRX-BD": 7208, "EFM-CY": 22316, "PI-SD": 24801, "PI-HH": 20043, "GND-SN": 7183,
+    "SID 6581": 11914, "DPRO-WAVE": 17328, "DPRO-DDRW": 19785, "DPRO-DENS": 35544, "VO-6": 28701,
+    "FM+STAT": 12032, "FM+PAR": 17809, "FM+DYN": 12130, "TRX-B2": 10181, "TRX-SD": 11384, "TRX-XT": 7432,
+    "TRX-CP": 17623, "TRX-RS": 11096, "TRX-CB": 13586, "TRX-CH": 17284, "TRX-OH": 17334, "TRX-MA": 17912,
+    "TRX-CL": 9629, "TRX-XC": 7459, "TRX-S2": 18724, "EFM-BD": 16353, "EFM-SD": 17245, "EFM-XT": 17927,
+    "EFM-CP": 18525, "EFM-RS": 20429, "EFM-CB": 20945, "EFM-HH": 16514, "GND-NS": 6655, "GND-IM": 6410,
+    "PI-BD": 21549, "PI-MT": 23603, "PI-ML": 20820, "PI-MA": 12061, "PI-RS": 24453, "PI-RC": 20506,
+    "PI-CC": 21680,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
 MNM_BASE = 128               # 128 + frame type: a Monomachine machine
