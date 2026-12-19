@@ -2726,7 +2726,7 @@ A parked voice stays parked, with its word rewritten every block, until a trigge
 - One new shared entry, the frame source's machine words, owners `park` and `stock`: `park` writes them, stock's unpack reads them. Its other reads are of what stock alone writes, which `sharc_memmap.clash` does not count.
 - Unit tests: 698 pass, 9 skip, 1 fail (`test_mnm`'s golden is missing here; the same on v1.10 and AA).
 
-**Applies to RIFT:** the same mechanism. The sibling firmware's F78 refuses its heavier voices when twelve or more are stock; parking would give it the same room. Its handler and frame offsets must be checked on its own image.
+**Applies to the sibling firmware:** the same mechanism. Its F78 refuses its heavier voices when twelve or more are stock; parking would give it the same room. Its handler and frame offsets must be checked on its own image.
 
 ### The owner's budget: the build session's two questions, and the figure
 
@@ -2811,3 +2811,96 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 - The bounds `433541f1` gave the stereo line's scenes stay right until then: notes are heard at most one block late, and nothing is lost.
 
 **Taken since pass 17:** F51 (`d4fb1375`), F52 (fixes 1 and 2 on the stereo line, `433541f1`'s bounds; 2,301 of its 2,724 cycles remain, above). **New, waiting for a decision:** none. F48 is now a trial (AB) at the build session's request. F38 is deferred to January; F44 waits until its clamp counts from our entry.
+
+## Pass 19, 2026-12-18, 22:47 (the stereo step's 2.7 KB in our L1 is the runner's: stock's stack is overwritten at the end of every block, in every run, stock's own image included; smpcost's baseline; the voice-order words)
+
+**New since pass 18:** on `stab/v112b` (v1.12), `f35982b5` (trial AB), `3f0750ab`, `4f90dc3c`, `23f62411` (VO-6 lighter) and the VERSION commit; on `stab/v112`, `61403e56` (trial AB on `82d56512`, superseded by `stab/v112b`); on `stab/v111`, `ee47279b` (7ed6bc1d's rule taken back after the coupled step failed); on `stab/stereo-v111`, the stereo line with v1.11 merged (`a3af9e54`), the runner's pinned stack pointer (`9e454303`), its memmap review (`ade952c5`) and the trace's register names (`d6068fc3`). Two project docs: the reply to pass 18 (03:40 UTC) and the stereo step's stock writes (01:15 UTC, with two additions). Undecided findings at the start: none.
+
+### Checked
+
+- **`f35982b5` is trial AB line for line.** My patch (`docs/qa/data/f48-trial-AB.patch`) applied on `ee47279b` gives `f35982b5`'s tree exactly (`git diff --cached f35982b5` is empty). `61403e56` is the same patch on `82d56512`.
+- `ee47279b` (the mono default for the sample machines and FLEX taken back) and VO-6's float work are not mine; not checked this pass.
+
+### F53. In the runner, stock's own code overwrites its stack at the end of every block, in every run on every tree, the stock image included; the per-block routine then runs its last calls on a null frame and writes 2,688 bytes wherever that frame's garbage points. The stereo step's 2.7 KB in our L1 is one such block. Likely cause: digikit scales every Type 7b MODIFY by the word size (the gate, every tree; the firmware is not affected). Measured
+
+**Severity:** the gate (high: every runner run carries it; it is what put the stereo step's memmap at "possible unit risk"). **Not a unit risk:** on a unit this path would crash stock itself.
+
+**What happens, every block** (`scripts/audit_runner_tail.py`, new; traces `docs/qa/data/f53-runner-tail-2026-12-18.txt`):
+
+1. The per-block routine (sw `0x1c2712`) ends with three calls (sw `0x1c304a`, `0x1c3058`, `0x1c3061`). The third one, through stock's L2 code, reaches a two-pass loop (`LCNTR = 2` at sw `0xb8532d`) over two pointer pairs its caller keeps on the stack: the first pass at `0x2ffe30`/`0x2ffe40` (`0x25b968`, `0x25ba68`), the second one word on. In the runner the second pass is not one word on but four: it takes `0x2ffe50`, which is a frame's saved I6 (`0x2ffe98`), as its 32-word buffer and writes 32 words there, `0x2ffe98..0x2fff14` (sw `0xb85362`). That is the per-block routine's own frame.
+2. So the third call returns with I6 = 0. The routine's next instructions read through I6: `DM(I6 + 8)` = `DM(0x8)`, then `R12 = DM(I6 + 4)` = `DM(0x4)` (sw `0x1c3073`), and call sw `0x1c244d` with it. That function writes 32 records of 84 bytes at R12 + 0x1c (its stores at sw `0x1c26da`, `0x1c26e3`, `0x1c26e9`, the ones the build session saw), 2,688 bytes.
+3. `DM(4)` is the runner's low memory, written by earlier null-pointer stores. Its value differs from run to run: on main's `stock` step (v1.12) it is 0 on 56 blocks and 0xffffffff on 4; on the stereo step it is 0, 0xffffffff, 0x17152d7a, 0xa73f3168, 0x80000000 and so on, and **0x2e5b4a on 5 of its 496 blocks** (the first is the 4th call). Only that value is memory the recorder maps, so the stereo part alone showed the write. Everywhere else the same 2,688 bytes went to addresses the recorder drops.
+
+**Where it happens (measured, every block counted):**
+
+| run | blocks | stack overwritten at sw `0xb85362` | I6 = 0 after the third call | stock writes in `0x2e0000..0x2f0000` |
+|---|---|---|---|---|
+| `stab/stereo-v111` `d6068fc3`, step `stereo` | 496 | 496 (32 words each) | 496 | 5 (2,688 bytes each, at `0x2e5b64`) |
+| `stab/v112b` `23f62411`, step `stock` (15 runs of 4 blocks, the stock image's run among them) | 60 | 60 | 60 | 0 |
+| the same with Type 7b read as below | 60 | **0** | **0** | 0 |
+
+**The likely cause.** The second pass's pointer is `I5 = MODIFY(I1, M2)` (Type 7b, sw `0xb85332`) with M2 = 4, set at sw `0xb85368`. digikit's `_type_7b` always scales M by the normal word (x4), so I5 moves 16 bytes. The 32-bit Type 7b is Type 7a's top 32 bits (its fields sit at 7a's positions less 16), so its bits 23 and 7 are 7a's `w` and `l`. digikit decodes those for 7a (blank, `(sw)`, `(nw)`: the finding in its `_type_7a` comment) but not for 7b. Every Type 7b this code ran had both bits 0: 10,680 in the 60 blocks, about 178 a block. Read as blank, unscaled, I5 moves 4 bytes: the second pair is `0x2ffe34`/`0x2ffe44`, the second of the buffers its caller lists, and nothing writes the stack. On a unit the scaled reading would wreck the engine task's stack every 0.67 ms, so the unscaled one is the silicon's.
+
+**What reading 7b unscaled also changes** (the same `stock` step, track buffers compared block by block): FM TONE's track (track 2 of the step's kit) differs on blocks 1 to 3 of every run, and Swarmer's (track 4) in step 4b's two runs. The step still passes (both images change alike). So the 7b scale reaches stock's voices as well as its tail. See F49 below.
+
+**Answers to the build session's three questions:**
+
+1. **The destination is the runner's.** Neither the stereo line's code nor its state chooses it: the runner's emulation of stock's own tail does, on every block of every run, main and the stock image included. Only the value left at `DM(4)` differs, and the stereo step happens to leave a mapped one there.
+2. **Not on a unit.** The path needs a frame pointer of 0 after a stock call returns, which a unit cannot survive. Nothing to fix in the stereo line for it.
+3. **The scene for the gate,** in this order:
+   - (a) **A check that stock never writes the stack above the frame it was called with**, and I6 is never 0 at sw `0x1c3064`, in every part the memmap records. It fails today on every tree, so it lands with (b).
+   - (b) **The runner reads Type 7b's bits 23 and 7** (`sharc_dn2_fixups`, where the project already corrects digikit, the way G12 and G13 did). Then the stereo step's memmap shows no stock write outside stock's memory.
+   - (c) **After (b), the writer still runs on the harness's own null:** R12 = `DM(I6 + 4)` is the routine's first stack argument, which `m4.unpack_call` pokes as 0. Its 2,688 bytes then go to `0x1c..0xa9c` on every block (8 of the 60 blocks reached it, by the counts). On a unit the caller passes a real buffer there. The harness should pass a scratch buffer of its own (as `UNPACK_LOCAL` stands in for the caller's locals), and the recorder should count low-memory writes instead of dropping them: sw `0x1c86b4` writes about 1,600 words a block through a null pointer as well.
+   - (b) changes FM TONE's and Swarmer's runner output, so every golden and expected figure that holds them must be re-made with it. It is a runner change of the kind G12 and G13 were, and wants the same care.
+
+**Applies to the sibling firmware:** yes. The same runner and the same stock image are used there.
+
+### The build session's question on `smpcost`'s baseline. Measured: the step subtracts a resting PERC voice, about 10,000 cycles and 420 DDR accesses a block, from every sample machine; MD_STATE_L1 only made that visible
+
+`scripts/audit_smpcost_base.py` (new) on `stab/v112b` `23f62411`: the step's own measure (PERC's entry to PING, 8 blocks, a note on block 1), each sample machine against three baselines. Estimated cycles as the step counts them (instructions + 4 L2 + 10 DDR). Data: `docs/qa/data/smpcost-baseline-2026-12-18.txt`.
+
+| machine | against `(nothing)` (the gate's) | against `(midi)` | against its own resting frame | its resting frame against `(midi)` |
+|---|---|---|---|---|
+| ONESHOT | 224 | 10,212 | 7,494 | 2,718 |
+| WERP | 561 | 10,549 | 7,828 | 2,721 |
+| STRETCH | 985 | 10,973 | 8,249 | 2,724 |
+| REPITCH | 11,348 | 21,336 | 18,609 | 2,727 |
+| GRID | 151 | 10,139 | 7,405 | 2,734 |
+| SLICE | 196 | 10,184 | 7,447 | 2,737 |
+
+- **`(nothing)` is not nothing.** Its track 0 is a PERC voice that is never struck, of whatever TYPE WaveTone's machine page leaves in the frame. Against a MIDI track it costs 4,576 instructions, 303 L2 and 420 DDR accesses a block: **9,988** as the step counts. A sample machine's run has no PERC voice on track 0, so the step credits every sample machine with that voice's whole cost.
+- **So the step measures little today.** Five of six machines score under 1,000 against a limit of 12,000. Their DDR counts against `(nothing)` are negative (-206 for ONESHOT), against a limit of 300. A sample machine could add almost 10,000 cycles and 400 DDR accesses a block before either check noticed.
+- **MD_STATE_L1 did not make REPITCH heavier.** It made the resting PERC voice cheaper: its slot words are 270 of the 303 L2 accesses here (fresh-eyes measured 235), 1,080 as the step counts. Any change to a resting PERC voice moves every sample machine's figure the other way, and the fast rest, trial AB or a TYPE default would as well.
+- **The firmware is not affected.** The guard measures each sample voice on the DSP's own clock (`COST_SMP`, `perc/guard.py`); it does not read this table.
+
+**The baseline I'd use: `(midi)`**, track 0 on MIDI, nothing of ours on it. A machine's figure is then what it costs on a track at all, its resting part included, and nothing PERC or the voice slots do can move it. A machine's own resting frame is the other honest choice, but it leaves the resting part (2,700, the same for all six) unchecked.
+
+**Restating the limits without loosening them:** the limits were met on `(nothing)` with the most room left by REPITCH, 652 cycles and 107 DDR. Keep that room over today's `(midi)` figures:
+
+| machine | estimated cycles, today against `(midi)` | proposed limit | DDR, today against `(midi)` | proposed limit |
+|---|---|---|---|---|
+| ONESHOT, WERP, GRID, SLICE | 10,139 to 10,549 | 11,201 | 214 to 215 | 322 |
+| STRETCH | 10,973 | 11,625 | 389 | 496 |
+| REPITCH | 21,336 | 21,988 | 613 | 720 |
+
+That is tighter than today for every machine but REPITCH, and as tight for REPITCH. If one limit for all is wanted, 11,201 and 322 with REPITCH and STRETCH named as the exceptions says the same thing. My figures are from the runner here; the step's own run on the gate's tree should set the numbers.
+
+### The voice-order words (`MNM_SCRATCH + 0x3000..0x30d0`): 452 L2 accesses a block on every kit, about 1,600 cycles. Measured
+
+From the same runs, L2 accesses a block by word, PERC's entry to PING:
+
+| words | what | with nothing of ours playing (`(midi)`) | a REPITCH voice | 8 PERC tracks resting |
+|---|---|---|---|---|
+| `+0x3000..0x3040` KEYS | `mnm_ages`: each slot's key, and the sort that reads all 16 keys for each of 16 slots | 288 | 289 | 296 |
+| `+0x30c0..0x30d0` RANK_U, RANK_N, PERC_I, SMP_I | the loops' index words | 100 | 100 | 100 |
+| `+0x3080..0x30c0` ORDER | the voice order | 48 | 48 | 48 |
+| `+0x3040..0x3080` COSTS | each slot's Monomachine cost | 16 | 16 | 16 |
+| `+0x30d0..0x3400` | rests, strikes, the guard's LASTS/AT/RUN and keys, the owed notes | 22 | 29 | 271 |
+| `0x200a0000..0x200a4000` | the 16 voice slots (MD_STATE_L1's) | 0 | 0 | 2,155 |
+
+- **The first four rows are 452 accesses a block whatever plays**, about 1,630 cycles on the fitted clock (3.6 a L2 access, F47) and 1,810 on the gate's. 0xd0 bytes.
+- **In L1 they would cost nothing extra.** Their only users are PERC's entry (`mnm_ages`), PERC's and the sample machines' loops, and the guard, all ours.
+- **Where:** after the ping object's 182 bytes of code at `0x2e0500`, the room up to `0x2e0800` (where fresh-eyes' ST_L1 starts) is free on `stab/v112b`, `stab/stereo-v111` and `stab/guardw` by `dsp.py` and the reviewed footprint. For example `0x2e0600..0x2e06d0`. The gate's `memmap` step must still show that stock never touches it.
+- **Or fewer reads:** the sort's 256 key reads could read a copy made once a block, but moving the 0xd0 bytes is simpler.
+- With MD_STATE_L1 as well: 8 resting PERC tracks lose 2,155 L2 accesses a block, about 7,800 cycles on the fitted clock. The rest of the bookkeeping (`+0x30d0..0x3400`, about 34 accesses a resting PERC track) is the next 1 KB if room is found.
+
