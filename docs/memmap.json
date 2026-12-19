@@ -140,6 +140,15 @@
     "park",
     "stock"
    ]
+  },
+  {
+   "lo": "0x2e0600",
+   "hi": "0x2e06d0",
+   "name": "the voice order's words in L1 (perc.program.ORD_DM, 2026-12-19, audit pass 19): KEYS, COSTS, ORDER, RANK_U, RANK_N, PERC_I, SMP_I; PERC's entry writes the keys and the order, PERC's and the sample machines' loops walk it with their own index words",
+   "owners": [
+    "perc",
+    "smp"
+   ]
   }
  ]
 }
