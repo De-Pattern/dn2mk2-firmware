@@ -2846,9 +2846,12 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 **But "every blank 7b unscaled" is not the whole rule.** Reading every 7b that way also changes stock's voices:
 
 - At run time, on the bench's snapshot, in the same `stock` step: FM TONE's track (track 2 of the step's kit) differs on blocks 1 to 3 of every run, and Swarmer's (track 4) in step 4b's two runs. The step still passes, because both images change alike. **FM TONE's buffer has no NaN any more**: plain, 27 of 32 words are not finite on block 1 and all 32 on blocks 2 and 3; read unscaled, none, but it stays silent (0.0). That is F49's NaN, see below.
-- With the engine-init snapshot rebuilt under it as well, `sharc_waverider_voice.py`'s check "the stages before the amp keep our wavetable" fails: correlation 0.983 and gain 0.098 plain, 0.084 and 0.00015 with it. Something in init wants the scale.
+- **With the engine-init snapshot rebuilt under it**, `sharc_waverider_voice.py`'s check "the stages before the amp keep our wavetable" fails: correlation 0.983 and gain 0.098 plain, 0.084 and 0.00015 with it.
+  - With the bench's snapshot and 7b unscaled only while blocks run, the check passes unchanged (0.983, 0.098). So the difference is made in init.
+  - Reading Type 7a's blank unscaled as well changes nothing more (the same 0.084). In that run, 7a's blank and its `(nw)` both occur (26,048 and 63,079 times), and digikit scales both by 4.
+  - Whether init's blank 7b MODIFYs want the scale, or the check was set on an init that mis-lays a table (as F49's two mis-laid tables were), the runner cannot tell me.
 
-So the one site is shown and the general rule is not. The 7b scale needs the manual's own encode table for Type 7b, as digikit found it for 7a.
+So the one site is shown and the general rule is not. The manual's figure for Type 7b leaves bits 39 and 23 of its 48-bit frame blank, as it does for 7a, whose encode table names them `w` and `l` (digikit's `tools/sharcspec/classic.json`, p.454). The 7b scale needs that encode table, as digikit found it for 7a.
 
 **Only the one loop unscaled** (sw `0xb85320..0xb85370`, 240 executions in the 60 blocks), on the bench's snapshot, `stock` step:
 

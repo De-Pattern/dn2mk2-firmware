@@ -320,3 +320,13 @@ steps before the store (I4/I5 from I13 = R12 + 0x1c):
 == 8. The stereo step (stab/stereo-v111 d6068fc3) with only the one loop's 7b unscaled
   496 blocks; (I6 is 0 after the 3rd call, stack words at sw 0xb85362, stock wrote our L1): {(False, 0, False): 496}
   R12 to sw 0x1c244d: {'0x0': 496}; the step: PASS (507 s)
+
+== 9. Where the voice check's difference is made (sharc_waverider_voice.py, stab/v112b 23f62411)
+  snapshot rebuilt plain (byte-identical to the bench's m2_init_75fdd2cdcbab.snap):  before the amp: gain 0.09795, correlation 0.9830 (PASS)
+  bench snapshot, every blank 7b unscaled while blocks run (2,000 7b executions):     gain 0.09795, correlation 0.9830 (PASS)
+  snapshot rebuilt with every blank 7b unscaled:                                       gain 0.0001541, correlation 0.0839 (FAIL)
+  snapshot rebuilt with every blank 7a and 7b unscaled:                                gain 0.0001541, correlation 0.0839 (FAIL)
+    7a/7b forms executed in that run: 7a (nw) 63,079, 7a blank 26,048, 7a (sw) 4,352, 7b blank 2,036
+  Writes to FM TONE's voice block 0 (0x2416cc..0x241760) over the whole run: the same 61 stores, plain and with 7a/7b blank unscaled
+    (+0x7c is stored once, with 0, by sw 0x1c357b in both).
+  The manual's figure for Type 7b (classic.json, p.454) leaves frame bits 39 and 23 blank, as for 7a (w and l in 7a's encode table).
