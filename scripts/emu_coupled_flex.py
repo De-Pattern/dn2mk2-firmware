@@ -616,8 +616,11 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
     T2 = 2
     snd2 = kit + 52 + STRIDE * T2
     code = SM.BUF_SAMP0 if a.brk != "poolsamp" else 127
-    c.poke(snd2 + 20 + 2 * SLOT_SAMP, struct.pack(">H", code << 8))
-    rep["setup"].append(("track 2 ONESHOT, SAMP B1", "direct: smp_machine_commit; the sound's SAMP word"))
+    # 2026-12-19: SAMP set the way the knob and the list set it (smp_set_samp_word: the stock setter, SET_VALUE), not
+    # written into the sound directly: a track on VOICES 1 (sample machines start on one voice) is not refreshed from
+    # its sound at the note, so a direct write never reaches its voice; the unit never writes SAMP that way
+    rc = c.call(lay["smp_set_samp_word"], T2, code << 8)[0] & 0xFFFFFFFF
+    rep["setup"].append(("track 2 ONESHOT, SAMP B1", f"smp_machine_commit; SAMP through smp_set_samp_word (returned {rc:#x})"))
     held(16, True)
     tap(24 + T2 + 1)                                             # [TRK] + [TRIG 3]: track 2
     held(16, False)
