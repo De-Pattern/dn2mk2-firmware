@@ -22,8 +22,9 @@
   {
    "lo": "0x804acf90",
    "hi": "0x804ad790",
-   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them",
+   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; park.asm (audit F48) reads a quiet stock voice's block there before it parks the voice",
    "owners": [
+    "park",
     "perc",
     "smp",
     "stock"
