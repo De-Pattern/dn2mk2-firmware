@@ -3433,11 +3433,14 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
         p.seti(2, 12)
         p.iconst(0, 0)
         vs(p, "on", 0)
+    _state_of_t(p, L)
+    quiet_retire(p, L)                       # v1.14: silent 43 ms after its AMP: ended, as a played-out one
     G.around(p, L.C["t"], G.COST_SMP, PP.BUFFERS, lambda: (voice(p, L), out_guard(p, L)),   # v0.27: if it fits in the frame; v1.05 guarded
              struck=G.STRUCK, stop=stop, floor=G.SMP_FLOOR,
              trig=PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, idle_floor=G.SMP_IDLE_FLOOR,   # audit trial E (F33): ringing on, not 30,000
              owed=PP.MNM_SCRATCH + PP.OWED_OFF, owed_ages=PP.MNM_SCRATCH + PP.OWED_AGES_OFF, frame_trig=PP.TRIG_WORD,   # audit trial V (F40)
              owed_keys=PP.MNM_SCRATCH + PP.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PP.owed_key(p)))   # audit trial AA (F51)
+    quiet_gate(p, L)                         # v1.14: this block's own level, for the quiet count
     p.jump("", nxt)
     if any(ty not in ours for ty in SM.TYPES):
         p.place(mute)
@@ -3450,6 +3453,8 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
     p.seti(2, 12)
     p.iconst(0, 0)
     vs(p, "on", 0)
+    _gate_at(p, L)                           # v1.14: no hold on another machine's quiet count
+    p.sti(0, 1, 0)
     p.place(nxt)
     p.ld(0, PP.SMP_I_ADDR)
     p.iconst(12, 1)
@@ -3464,6 +3469,70 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
     p.raw(".wr_smp..end:")
     p.raw("      .type wr_smp.,STT_FUNC;")
     return p.text()
+
+
+# v1.14 (kittito's 0.648-t3, "sample voices rest once silent after their AMP", shared and re-derived): the
+# Machinedrum's and the Monomachine's voices rest after MNM_QUIET_BLOCKS (64 blocks, 43 ms) under -96 dB after the
+# chain (v0.29/v0.31); a sample voice never did, so a looping sample, a STRETCH voice or a long one-shot kept
+# rendering at full cost after its AMP had closed. PERC's entry (perc.program.mnm_ages) counts every owned slot's
+# quiet blocks; for a sample slot a block counts only when the voice's own output that block reached QUIET_PRE
+# (GATE 0), so only its chain (its AMP's release) silenced it. At 64 the voice ends as a played-out ONESHOT does
+# (on 0; WERP's walive 0) until its next note, which clears the count first (never ending a new note).
+QUIET_PRE = 2.0 ** -10                        # -60 dB: the voice's own block, every fourth sample's peak
+
+
+def _state_of_t(p: Prog, L: Layout) -> None:
+    """I2 = slot t's voice state, R9 = t. Clobbers R11, R12."""
+    p.ld(9, L.C["t"])
+    p.lsh(12, 9, 7)
+    p.iconst(11, L.state)
+    p.iop(12, 11, "+", 12)
+    p.seti(2, 12)
+
+
+def _gate_at(p: Prog, L: Layout) -> None:
+    """I1 = slot t's GATE word. Clobbers R9, R11, R12."""
+    p.ld(9, L.C["t"])
+    p.lsh(12, 9, 2)
+    p.iconst(11, PP.MNM_SCRATCH + PP.GATE_OFF)
+    p.iop(12, 11, "+", 12)
+    p.seti(1, 12)
+
+
+def quiet_retire(p: Prog, L: Layout) -> None:
+    """With I2 at slot t's state and R9 = t: if the slot's quiet count (PERC's entry, this block) has reached
+    MNM_QUIET_BLOCKS, the voice ends (on, walive 0). Clobbers R0, R11, R12, I1."""
+    p.lsh(12, 9, 2)
+    p.iconst(11, PP.MNM_SCRATCH + PP.RESTS_OFF)
+    p.iop(12, 11, "+", 12)
+    p.seti(1, 12)
+    p.ldi(0, 0, 1, "its quiet count")
+    p.iconst(12, PP.MNM_QUIET_BLOCKS)
+    p.if_(0, "GE", 12, lambda: (p.iconst(0, 0), vs(p, "on", 0), vs(p, "walive", 0)), kind="i")
+
+
+def quiet_gate(p: Prog, L: Layout) -> None:
+    """After the voice's block: GATE[t] = 1 if its own output (every fourth sample of the track buffer, before
+    the chain) peaked under QUIET_PRE, else 0. Clobbers R0, R6, R7, R9, R11-R13, I1, I4."""
+    p.ld(9, L.C["t"])
+    p.lsh(12, 9, 2)
+    p.iconst(11, PP.BUFFERS)
+    p.iop(12, 11, "+", 12)
+    p.seti(4, 12)
+    p.ldi(0, 0, 4)
+    p.seti(4, 0, "the track's buffer")
+    p.fconst(7, 0.0)
+    p.fconst(13, 0.0)
+    for k in range(0, 32, 4):
+        p.ldi(6, k, 4)
+        p.fop(7, 7, "MAX", 6)
+        p.fop(6, 13, "-", 6)
+        p.fop(7, 7, "MAX", 6)
+    p.iconst(0, 0)
+    p.fconst(12, QUIET_PRE)
+    p.if_(7, "LT", 12, lambda: p.iconst(0, 1))
+    _gate_at(p, L)
+    p.sti(0, 1, 0)
 
 
 def run_voice(L: Layout, read, t: int, mtype: int, mem=None):

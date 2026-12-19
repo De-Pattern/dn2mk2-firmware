@@ -83,6 +83,11 @@ STEAL_STRIKES = 3
 GKEYS_OFF, GPEAKS_OFF, GKEY_NOW_OFF = 0x3240, 0x3280, 0x32C0   # audit proposal (F3): each slot's machine key and its
 #                                              highest cost with it (perc.guard.around's KEYS, PEAKS), and this slot's key now
 OWED_AGES_OFF = 0x32E0                       # v1.03 (audit F24): each slot's owed note's age (16 words, ..+0x3320)
+# v1.14 (kittito's 0.648-t3, shared): a sample voice's hold on its quiet count, a word a slot (..+0x3400): 1 when its
+# own last block (before the chain) peaked under dnfw.sampler.program.QUIET_PRE, written by the sample machines every
+# block, 0 for every other slot. So the count grows only while the voice itself sounds and its chain (its AMP) has
+# silenced it: a sample's own silent stretch (a gap in a loop, leading silence) never rests it
+GATE_OFF = 0x33C0
 OWED_KEYS_OFF = 0x3380                       # audit trial AA (F51): each slot's owed note's machine (16 words, ..+0x33C0)
 TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's trigger word | the notes owed, and
 #                                              the notes left out on their strike block (bit 16 + t), owed to the next
@@ -300,6 +305,8 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
                     p.iconst(13, STEAL_STRIKES)
                     p.if_(12, "GE", 13, lambda: p.ld(0, rests + 4 * u), kind="i")
                 p.if_(7, "LT", 12, lambda: (p.iconst(12, 1), p.iop(0, 12, "+", 0)), loud)
+                p.ld(12, L.md.mnm.scratch + GATE_OFF + 4 * u)    # v1.14: a sample voice's own block quiet: no count
+                p.ifz(12, "NE", lambda: p.iconst(0, 0))
                 p.st(rests + 4 * u, 0)
             p.ifz(12, "NE", struck, listen)
             p.ld(0, rests + 4 * u)
