@@ -2819,7 +2819,11 @@ F32's case (six mono samples, four TRX-BD become TRX-SD at block 12, 60 blocks) 
 ### Checked
 
 - **`f35982b5` is trial AB line for line.** My patch (`docs/qa/data/f48-trial-AB.patch`) applied on `ee47279b` gives `f35982b5`'s tree exactly (`git diff --cached f35982b5` is empty). `61403e56` is the same patch on `82d56512`.
-- `ee47279b` (the mono default for the sample machines and FLEX taken back) and VO-6's float work are not mine; not checked this pass.
+- `ee47279b` (the mono default for the sample machines and FLEX taken back) is not mine.
+- **VO-6's float work (`3f0750ab`, `4f90dc3c`): nothing found.** VO-6 alone on track 0, a note on block 1 and its knobs moved to a second set on block 5, 10 blocks. 19 knob sets were run on v1.12 and on v1.11 (exact arithmetic): all 0, all 127, alternating, and 16 random.
+  - Every run returns and stays finite on both.
+  - Each block's peak is the same on both to 1e-4. In the three sets compared word for word, the buffers start to differ on blocks 7, 4 and 9, as a float path should.
+  - The float path has no saturation where the 56300's arithmetic had it, and these sets show no growth from that. Not a sweep of every setting.
 
 ### F53. In the runner, stock's own code overwrites its stack at the end of every block, in every run on every tree, the stock image included; the per-block routine then runs its last calls on a null frame and writes 2,688 bytes wherever that frame's garbage points. The stereo step's 2.7 KB in our L1 is one such block. Likely cause: digikit scales every Type 7b MODIFY by the word size (the gate, every tree; the firmware is not affected). Measured
 

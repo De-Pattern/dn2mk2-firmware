@@ -1,0 +1,22 @@
+VO-6, v1.11 (stab/v111 ee47279b, exact) against v1.12 (stab/v112b 23f62411, float ramps, consonant biquad, crossfade), pass 19.
+VO-6 alone on track 0, a note on block 1, its knobs set A on blocks 0-4 and B from block 5, 10 blocks; track 0's peak per block.
+
+set  0 A [127, 127, 127, 127, 127, 127, 127, 127] B [0, 0, 0, 0, 0, 0, 0, 0]: v1.11 ok True finite True peak 0.020419; v1.12 ok True finite True peak 0.020419
+set  1 A [0, 0, 0, 0, 0, 0, 0, 0] B [127, 127, 127, 127, 127, 127, 127, 127]: v1.11 ok True finite True peak 0.083508; v1.12 ok True finite True peak 0.083508
+set  2 A [127, 0, 127, 0, 127, 0, 127, 0] B [0, 127, 0, 127, 0, 127, 0, 127]: v1.11 ok True finite True peak 0.020325; v1.12 ok True finite True peak 0.020325
+set  3 A [11, 30, 51, 100, 88, 74, 37, 66] B [27, 66, 105, 83, 68, 27, 83, 79]: v1.11 ok True finite True peak 0.020384; v1.12 ok True finite True peak 0.020384
+set  4 A [5, 51, 18, 51, 29, 116, 99, 18] B [25, 106, 4, 25, 108, 101, 112, 76]: v1.11 ok True finite True peak 0.076264; v1.12 ok True finite True peak 0.076264
+set  5 A [40, 104, 59, 27, 53, 99, 49, 35] B [34, 126, 26, 117, 1, 116, 122, 30]: v1.11 ok True finite True peak 0.020378; v1.12 ok True finite True peak 0.020378
+set  6 A [122, 126, 94, 109, 46, 0, 62, 23] B [6, 119, 96, 115, 29, 67, 32, 121]: v1.11 ok True finite True peak 0.045572; v1.12 ok True finite True peak 0.045555
+set  7 A [72, 115, 103, 75, 43, 118, 112, 77] B [78, 11, 19, 53, 79, 107, 25, 118]: v1.11 ok True finite True peak 0.090788; v1.12 ok True finite True peak 0.090790
+set  8 A [17, 119, 115, 4, 44, 111, 70, 19] B [21, 32, 43, 110, 73, 119, 28, 51]: v1.11 ok True finite True peak 0.074980; v1.12 ok True finite True peak 0.074981
+set  9 A [120, 17, 109, 39, 2, 98, 74, 10] B [91, 64, 53, 67, 81, 15, 6, 71]: v1.11 ok True finite True peak 0.073559; v1.12 ok True finite True peak 0.073559
+set 10 A [53, 16, 50, 75, 119, 34, 82, 66] B [78, 73, 109, 122, 15, 57, 39, 10]: v1.11 ok True finite True peak 0.020312; v1.12 ok True finite True peak 0.020312
+set 11 A [117, 29, 25, 66, 119, 97, 83, 84] B [94, 47, 113, 84, 24, 115, 105, 10]: v1.11 ok True finite True peak 0.020312; v1.12 ok True finite True peak 0.020312
+set 12 A [92, 23, 81, 111, 93, 117, 93, 11] B [75, 67, 70, 22, 57, 100, 8, 43]: v1.11 ok True finite True peak 0.020862; v1.12 ok True finite True peak 0.020862
+set 13 A [42, 120, 27, 23, 9, 111, 11, 35] B [83, 62, 8, 70, 48, 37, 63, 74]: v1.11 ok True finite True peak 0.084590; v1.12 ok True finite True peak 0.084589
+set 14 A [31, 113, 32, 18, 115, 79, 103, 57] B [90, 26, 61, 66, 35, 88, 117, 56]: v1.11 ok True finite True peak 0.031239; v1.12 ok True finite True peak 0.031239
+set 15 A [114, 77, 15, 112, 31, 48, 16, 126] B [32, 98, 71, 125, 89, 115, 12, 108]: v1.11 ok True finite True peak 0.020396; v1.12 ok True finite True peak 0.020396
+set 16 A [6, 57, 79, 62, 26, 102, 106, 34] B [58, 39, 117, 47, 122, 22, 71, 102]: v1.11 ok True finite True peak 0.078076; v1.12 ok True finite True peak 0.078076
+set 17 A [112, 16, 0, 61, 21, 69, 63, 124] B [41, 101, 67, 118, 108, 5, 35, 24]: v1.11 ok True finite True peak 0.020385; v1.12 ok True finite True peak 0.020385
+set 18 A [44, 109, 4, 68, 125, 85, 63, 79] B [46, 18, 77, 6, 31, 18, 12, 22]: v1.11 ok True finite True peak 0.020297; v1.12 ok True finite True peak 0.020297

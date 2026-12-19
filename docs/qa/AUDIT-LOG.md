@@ -515,8 +515,8 @@ scripts into it untracked.
   - the unit's FUNC reading, which sets the budget;
   - F49's writer search; the rotating-voices gate scene.
 
-### Pass 19, 2026-12-18 22:47 to 2026-12-19 00:15 (scheduled task)
-- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files (the Machinedrum image saved as `md_uw_os1.63.bin`); `setup.sh` 162 OK, 0 problems, about 10 minutes. Worktrees under `/home/claude/dn2` (gone with the container): `sv-wt` (`stab/stereo-v111` `d6068fc3`, `_g13` snapshot), `v12-wt` (`stab/v112b` `23f62411`, the bench's snapshot), `v12p-wt` (the same, its snapshot rebuilt with every Type 7b unscaled: an experiment).
+### Pass 19, 2026-12-18 22:47 to 2026-12-19 00:30 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files (the Machinedrum image saved as `md_uw_os1.63.bin`); `setup.sh` 162 OK, 0 problems, about 10 minutes. Worktrees under `/home/claude/dn2` (gone with the container): `sv-wt` (`stab/stereo-v111` `d6068fc3`, `_g13` snapshot), `v12-wt` (`stab/v112b` `23f62411`, the bench's snapshot), `v12p-wt` (the same, its snapshot rebuilt under the 7b experiments, then plain again), `v111-wt` (`stab/v111` `ee47279b`, for VO-6's exact arithmetic).
 - **New since pass 18:**
   - on `stab/v112b`, trial AB (`f35982b5`) and VO-6 lighter;
   - on `stab/v111`, `ee47279b`;
@@ -532,6 +532,9 @@ scripts into it untracked.
 - **Answered:**
   - smpcost's baseline: `(nothing)` is a resting PERC voice (9,988 a block on the step's clock); `(midi)` proposed, with limits restated.
   - The voice-order words: 452 L2 accesses a block on every kit; L1 room at `0x2e0600..0x2e06d0` proposed.
+- **Also run:**
+  - the init-time effect of reading 7b unscaled. The voice check fails only with the snapshot rebuilt under it, not with 7b unscaled only while blocks run; 7a's blank unscaled as well changes nothing more.
+  - VO-6's float work against v1.11 (19 knob sets): all finite, the peaks the same to 1e-4 (`scripts/audit_vo6_float.py`).
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-19-stereo-step-write-is-the-runner-f53-2026-12-18.md`. No message to the owner: no unit risk (the stereo-step write is the runner's), no decision only he can make.
 - **Traps:**
   - A ring-buffer trace fills up inside stock's loops (sw `0x1c2680`, `0x1c253f`): trace a pc window, not every step.
