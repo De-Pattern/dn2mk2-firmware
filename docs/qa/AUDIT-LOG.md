@@ -577,7 +577,7 @@ scripts into it untracked.
 - **(a) gained a third part, in the merge:** stock writes nothing inside REGION, our L2 or the sample pool unless the word is listed as shared with stock.
   - It flags F53's 23 pool writes in the `scenes` part without AC.
   - With AC the stereo line's merge passes, once `PANTMP` (`0x2009bc80..0x2009bd00`, stock's pan stage, by design) is listed in the stereo patch's `docs/memmap.json`.
-  - Main's runner leaves one pool word, `0x95494300`, with and without AC: pre-existing, watched below.
+  - Main's runner leaves one pool word, `0x95494300`, with and without AC: stock's send-effect code (sw `0xb8317c`, calls 5 and 57). Not on the stereo line's runner, so most likely a fix main's runner lacks (G12, G13, the 6b SIMD fix).
 - **The `scenes` shift is located:** the samples' reserve (LIMIT less PERC's limit), 101,024 → 79,351. The sixth ringing sample's cost word drops to 1,825 from block 12 with AC (about 17,350 without). Its cause is not found.
 - **v1.14 asks answered:**
   - The L1 spans: nothing found.
@@ -594,3 +594,11 @@ scripts into it untracked.
   - A `--tag` run writes `out/waverider/m5_report_<tag>.json`, not `m5_report.json`.
   - Main's `sharc_dn2_fixups.py` has neither G12 nor G13, nor the 6b_shiftimm SIMD fix the stereo line has. The two lines' runners differ in more than F53.
   - `audit_cost_blocks.py`'s rows, and so `perc.costs`, are net of a resting PERC voice (F54). Compare them with the guard only after adding its window.
+- **No long task under way. Next pass:**
+  - the decisions on trial AC (with F36's bound), F54 and F55;
+  - **why the sixth sample in F36's six-sample scene goes to cost 1,825 from block 12 with AC** (`audit_guard_scenes.py`, that case, its voice's `on`, position and pool reads, both ways). That decides whether F36's new figure is right;
+  - AC on the other parts that hold a figure of stock's time: `lateguard`, `lockout`, `reserve`, `stress`, `chords`, and the coupled steps;
+  - main's pool word at sw `0xb8317c`: run main's `stock` part with the stereo line's G13 / 6b fix to see which removes it;
+  - F55 to the end: a chain setting silent at silent input (filter off, no overdrive), to show the held voice not coming back;
+  - fresh-eyes' stereo slot charge, once it is on a branch here;
+  - F49's voice word `+0x7c`; the 7b encode table (the general rule).

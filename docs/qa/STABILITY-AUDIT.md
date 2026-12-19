@@ -3043,7 +3043,11 @@ Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 stri
 - **The 128 bytes are by design.** Traced: stock's pan stage, sw `0x1c9b0c` and `0x1c9b2d` (G12's window), writes there with `I1 = 0x2009bc80`. That is `sampler.stereo.PANTMP` (DATA_L2 + 0x80): "stock's own R side of a stereo voice (L x the R gain), dropped". Nothing of ours touches it, so the shared list never needed it. **The stereo patch now lists it** in `docs/memmap.json` (owners stereo, stock).
 - **With that entry, the merge of the three AC parts on the stereo line passes** (0 stock writes in our memory; 1,458 calls, I6 never 0).
 - **The stereo part without AC fails all three ways:** I6 = 0 on 496 calls; REGION `0x2e5b64..0x2e65e8`; three pool ranges of 2,688 bytes. That is the negative control of the whole check.
-- **The one pool word on main's runner (`0x95494300`) is not explained in this pass.** Main's runner lacks G12, whose scaled pan-stage stores went to 4 x the address, so G12 is the first suspect; the run without AC follows below.
+- **The one pool word on main's runner (`0x95494300`) is main's runner's, not AC's.**
+  - It is there without AC too (main, `stock` part, `DNFW_G12_F53=0`).
+  - Its writer is stock's send-effect code in L2, sw `0xb8317c`, on calls 5 and 57 of the step, with its index registers in stock's own DDR state (`0x80058cfc..0x80059128`).
+  - The stereo line's runner (G12, G13, the 6b SIMD fix) shows no such write in the same step, so the likeliest cause is one of the fixes main's runner does not have.
+  - **Main's merge will fail on this word under (a)'s third part** until main's runner has those fixes or the word is explained. So take the third part on main after that, or list it with this reason.
 
 **So AC is not neutral for the guard's scenes.** The runner's stock tail ran on a null frame in every figure fitted so far: F47's clock, the TAIL word in the scenes, fresh-eyes' "tail's worst block". With AC, the scenes with the loader or the link give the drums far more of the frame (TRX-CH hears 28 of 28 notes where it heard 18 to 22) and the samples less.
 
