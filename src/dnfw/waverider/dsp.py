@@ -248,6 +248,16 @@ PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), th
 PLATE_SITE_SW = 0xB8370C
 PLATE_SITE_STOCK = bytes.fromhex("0418b8001a2dfe5f0281d014c09fb8001437")
 PLATE_RESUME_SW = 0xB83715
+# stability audit F48, trial AB (pass 18): park.asm (wr_park). entry_mark.asm jumps to it instead of back to the call;
+# it writes 4 (MIDI, no engine) into the frame's machine word of each stock voice that has been silent with its gate off
+# for PARK_BLOCKS blocks, until its next trigger, then does the displaced load and jumps back to the call. Its code and
+# state: L2 between the sample machines' span (v1.08: 0x200b0000..0x200b8000) and PERC's (0x200c0000), where nothing of
+# ours or stock's is on main or the stereo line
+PARK_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN                # 0x200b8000
+PARK_SW = 0xB80000 + (PARK_L2_LOAD - 0x20000000) // 2      # 0xbdc000
+PARK_ROOM = 0x1000                                       # its code (about 3 KB), then its state
+PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: 0x100 bytes, zeros
+PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
 
 
 class DspError(ValueError):
@@ -291,7 +301,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump", "plate", "plate_jump")}
+                         "pvmix", "pvmix_jump", "plate", "plate_jump", "park")}
 
 
 def pvmix_object() -> bytes:
@@ -454,6 +464,12 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     if PLATE_L2_LOAD < SMP_TABLES_L2 + SMP_TABLES_BYTES or PLATE_SAVE_L2 - PLATE_L2_LOAD - len(code) < 256:
         raise DspError(f"plate.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
     out.append(("plate.asm (wr_plt), in L2 (v0.91)", PLATE_L2_LOAD, code + bytes(256)))
+    # audit F48, trial AB: park.asm's code, NOPs to its state, its state (zeros)
+    code = obj["park"]
+    if PARK_ROOM - len(code) < 64:
+        raise DspError(f"park.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
+    out.append(("park.asm (wr_park) and its state, in L2 (audit F48, trial AB)", PARK_L2_LOAD,
+                code + bytes(PARK_ROOM - len(code)) + bytes(0x100)))
     return out
 
 

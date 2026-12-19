@@ -1,16 +1,15 @@
 {
   "source": "csrc/waverider/sharc/entry_mark.asm",
-  "source_sha256": "69501ce6b076c3b45ba90d9ba83fd1b64f65a2344a568c206bb6b60dd0cf53e3",
+  "source_sha256": "03da083d7e8d9998ff7dae318bff68e946cb2dfc4c19b34683a196ee9b24ed40",
   "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
   "section": "seg_pmco",
   "load_sw": "0x16f680",
-  "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de1380f0400268438063e001c9fbc",
+  "object_parcels_be": "1109002de13876be84bf1109002de13c1009002de138063e00bdc000",
   "instruction_offsets": [
     0,
     6,
     10,
     16,
-    22,
-    28
+    22
   ]
 }

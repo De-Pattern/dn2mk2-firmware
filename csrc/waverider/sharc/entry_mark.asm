@@ -11,6 +11,7 @@
 // block_count.asm's MARK (the machine dispatch's splice).
 //
 // It uses R9 only, saved to its own word: R4, R8 and R12 are the call's arguments.
+// Audit F48, trial AB: it then jumps to park.asm (L2), which performs the displaced load and jumps back to the cjump.
 //
 // PLACEMENT IS FIXED: this code loads at PM sw 0x16f680 (L1 block 1, byte 0x2ded00).
 //
@@ -26,6 +27,5 @@ wr_emark.:
       R9 = EMUCLK;
       DM(0x2de13c) = R9;                // MARK0
       R9 = DM(0x2de138);
-      R4 = 0x268438;                    // the displaced load
-      JUMP 0x1c9fbc;                    // back to the call
+      JUMP 0xbdc000;                    // audit F48, trial AB: park.asm (wr_park) does the displaced load and goes back
 .wr_emark..end:
