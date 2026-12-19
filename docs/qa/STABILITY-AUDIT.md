@@ -3032,3 +3032,109 @@ The build session asked for the narrow fix as a trial: the one loop's two Type 7
   - For the Machinedrum and Monomachine voices this has been so since v0.29/v0.31 (measured below).
   - For samples it is likelier, because long held notes (loops, pads, STRETCH) are what sample tracks hold.
   - Counting only while the voice's note is released would keep the gain and lose the risk: the gate off, as F48's park reads it from the frame's masks 34 and 36.
+
+### Fresh-eyes' second asks (build session, 11:14 UTC)
+
+1. **smpcost's baseline:** answered in pass 19, and taken in `eda737f3` (checked above).
+2. **Is fresh-eyes' worst-block table (`exp/v113-costs` `4d1eebce`) safe to take?**
+   - Its rows are right for what the table has always measured. On `exp/v114-dens`, whose PERC voices are the table tree's, the guard's own measure of each voice is its row plus exactly 3,700, for all seven PERC machines I ran.
+   - But what the table measures is not what the guard compares it with (F54, below).
+   - With fresh-eyes' rows, the heavy recoded machines keep 3 to 8 % between floor and measure, where the old table kept 15 % and more. For example TRX-CP: floor 22,028, guard's first measure 21,323.
+   - 15 machines' first block is under-expected by up to 2,100 cycles a voice; 13 already were with the old table, at this tree's 3,700.
+   - **Take it with F54's correction**, which also restores the margin, and with DENS, DDRW and VO-6 at their v1.14 figures (above) if v1.14's code goes with it.
+3. **The stereo slot's charge (`fresh/eyes-b` `34e7d3ab`): not checked.**
+   - `De-Pattern/dn2mk2-fresh-eyes` is not one of this task's repositories. Ported to a branch here, I will run it.
+   - Two things from reading:
+     - The charge, 25,600 = 2^14 + 2^13 + 2^10, is 5 % over the worst block measured (24,317), and that measure was one slot at default filter settings.
+     - The open point (the tail's worst block up to 3,510 over the TAIL word) is a figure of stock's tail in the runner, which F53 changes: stock's last calls ran on a null frame every block. Measure it again with trial AC before setting a charge by it.
+
+### F54. The guard's worst-block floor is measured net of a resting PERC voice, so it is 3,700 cycles under what the guard itself measures for the same block; times 1.25 it covers only machines above 14,800, and fresh-eyes' table takes the margin of the heavy machines from about 15 % to 3 % (the guard; low). Measured
+
+**Severity:** low. It changes when notes are left out, not what they sound like. Only the first loud block of a machine on a slot (after a load, a machine change or a new machine) is expected too cheaply; from the next block the guard's own peak takes over. **Not a unit risk:** one voice may run past LIMIT by its own cost by design, and LIMIT leaves P/8.
+
+**What the floor is meant to do.** F27 and F29 (v1.06) made `perc.costs.HEAVIEST` a floor: a struck voice is never expected under its machine's row x 1.25, from its first note. The guard expects a voice at a cost it measures on EMUCLK around that voice's own call (`COST_PERC[t]`).
+
+**What the rows measure.** `audit_cost_blocks.py` (mine, pass 1; v1.11's table and fresh-eyes' are from it) measures something else:
+
+- PERC's entry to PING, the whole of our block,
+- less a run whose track 0 is a PERC voice never struck (`(nothing)`, the same baseline pass 19 found in smpcost).
+
+That baseline's voice also has a call window, and the table subtracts it.
+
+**Measured** (`scripts/audit_guard_floor.py`, new): one voice on track 0 at the table's setting (PERC: defaults with every track effect on; the Monomachine machines: every knob at the top), struck on block 1. EMUCLK is moved by step_chords' memory clock (instructions + 0.9 (4 L2 + 10 DDR), the table's own clock). `COST_PERC[0]` is read after each block. Tree: `exp/v114-dens` `5495864a`, whose PERC voices are fresh-eyes' table's tree's.
+
+| machine | guard's measure, worst (block 2) | then steady | fresh-eyes' row | row x 1.25 | measure less row | old row x 1.25 |
+|---|---|---|---|---|---|---|
+| TRX-CP | 21,323 | 19,870 | 17,623 | 22,028 | **3,700** | 46,071 |
+| TRX-CY | 27,135 | ~24,700 | 23,435 | 29,293 | **3,700** | 49,067 |
+| TRX-MA | 21,612 | ~20,500 | 17,912 | 22,390 | **3,700** | 39,453 |
+| EFM-CY | 26,016 | 25,327 | 22,316 | 27,895 | **3,700** | 44,168 |
+| PI-MA | 15,761 | 15,009 | 12,061 | **15,076** (under) | **3,700** | 22,985 |
+| TRX-BD | 10,908 | 10,908 | 7,208 | **9,010** (under) | **3,700** | **9,698** (under) |
+| GND-IM | 10,110 | ~9,620 | 6,410 | **8,012** (under) | **3,700** | **8,921** (under) |
+| DPRO-DENS | 33,166 | ~32,480 | (v1.14 row 29,469) | 36,836 | **3,697** | 49,150 |
+| DPRO-DDRW | 20,996 | ~20,275 | (v1.14 row 17,298) | 21,622 | **3,698** | 25,631 |
+| VO-6 | 31,484 | 24,503 | (v1.14 row 27,786) | 34,732 | **3,698** | 38,221 |
+
+- **The difference is a constant 3,700.** It is the same for every machine, PERC and Monomachine alike: what a resting PERC voice's own window costs on this tree.
+- **So row x 1.25 covers the guard's first measure only when row x 0.25 ≥ 3,700, that is row ≥ 14,800.**
+- **Under that today, with fresh-eyes' table: 15 of 42 machines.**
+  - TRX-BD, TRX-B2, TRX-SD, TRX-XT, TRX-RS, TRX-CB, TRX-CL, TRX-XC;
+  - GND-SN, GND-NS, GND-IM;
+  - SID 6581, FM+STAT, FM+DYN;
+  - PI-MA.
+- **With the old table: 13**, counted at this tree's 3,700 (v1.11's own window was not measured). TRX-CB and PI-MA are new to the list.
+- **Each such voice's first loud block is expected up to 3,700 − 0.25 x row cycles too cheaply.** That is about 2,100 for GND-IM, the lightest. Sixteen light voices struck together after a load: about 33,000 (5 % of a frame).
+- **The heavy machines the recodes lightened keep 3 to 8 %** between floor and measure. With the old rows on the old code it was 15 % and more, which is where F27's 1.25 was set.
+
+**Suggested fix (either one):**
+
+- **HEAVIEST = row + the resting window**, 3,700 on this tree. Measure that window once per tree (this script, a resting voice), since MD_STATE_L1 and the fast rest move it.
+- **Or measure the rows as the guard measures:** `audit_guard_floor.py`'s worst `COST_PERC[0]` per machine. This is the cleaner of the two, because the table and the guard then share one measure.
+
+A unit test that the table's tree and the build's tree agree (the script on two or three machines) would catch the next drift.
+
+**Applies to the sibling firmware:** if its guard has the v1.06 floor from this table's script, yes. The constant there must be measured on its tree.
+
+### F55. A held note whose chain is silent for 43 ms rests until its next note: VOL at 0, a full-depth volume LFO's trough or a trigless VOL lock stops a held Monomachine or Machinedrum voice's render (since v0.29/v0.31), and kittito's sample rest would end a held sample outright (changes how notes play). Measured for a Monomachine voice; from reading for the sample port
+
+**Severity:** medium-low. It changes how notes play: a held note goes silent mid-note. **Not a unit risk.**
+
+**The rule.** PERC's entry (`mnm_ages`) counts, for every slot of ours, the blocks its track buffer after the chain stays under -96 dB. At 64 blocks (43 ms) the voice rests until its next note:
+
+- a Monomachine voice through `budget()` (skipped, silent);
+- a Machinedrum voice through `md_rest`;
+- with `exp/smprest`, a sample voice through `quiet_retire` (ended: `on` = 0, `walive` = 0).
+
+Nothing in the count asks why the chain is silent. Stock's own voices keep playing through such a dip.
+
+**Measured** (`scripts/audit_rest_dip.py`, new; `exp/v114-dens` `5495864a`):
+
+- FM+STAT on track 0 at its defaults with AMP sustain at the top, struck on block 1, held.
+- **Steady (VOL untouched):** sounds through all 86 blocks (peak about 0.02 to 0.03 after the chain). Its count stays 0.
+- **VOL (frame slot 90) at 0 on blocks 3..71:**
+  - Silent after the chain from block 5 (exactly 0.0).
+  - Its count climbs from block 6 and reaches 64.
+  - **From block 69 its render stops** (the machine tap, before the chain: 0.17 until block 68, then exactly 0.0).
+- **What brought it back is not the rule.** VOL returns at block 72 and the chain at block 74. Track 0's amp input carried about 0.026 all through the rest, with the voice not rendering (it carries about 0.028 on blocks 0 and 1 too, before the note, so it is not the voice's: something in stock's chain before the amp at these defaults). That was enough to read as loud once VOL was back, which reset the count, and the voice rendered again from block 75.
+  - With a chain that is silent when its input is silent, nothing resets the count: the voice stays silent until its next note.
+  - I did not find such a setting in this pass, so that half is from reading.
+- **A sample voice under `exp/smprest` cannot come back even that way** (reading):
+  - `quiet_retire` turns the voice off (`on` = 0) rather than skipping it.
+  - A sample's own level under VOL 0 is not quiet, so GATE stays 0 and the count runs.
+  - A looped sample, a pad or a STRETCH voice held under a trigless VOL lock, a volume LFO's trough or a fade-in from 0 for 43 ms is gone until its next note.
+
+**Suggested fix:**
+
+- **Count a block only while the voice's note is released (its gate off)**, as F48's park does from the frame's masks 34 (note) and 36 (release). A held note then never rests, and a released one rests as now. That is what "silent after its AMP" means.
+- For the sample port this makes the own-level gate (GATE) a refinement rather than the only guard.
+- For the Machinedrum and Monomachine voices it keeps v0.31's fix (released drums rest) and stops the mid-note case.
+
+**Applies to the sibling firmware:** if it has the v0.29/v0.31 rest or kittito's sample rest, yes.
+
+### Where the findings stand
+
+- **Made as asked:** F53, as trial AC (above), on both lines.
+- **New, waiting for a decision:** F54 and F55 (two; the limit is eight).
+- **Accepted and open:** F49, its silence (the voice word `+0x7c`).
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
