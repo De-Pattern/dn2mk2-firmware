@@ -517,7 +517,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -667,6 +667,13 @@ def main(argv=None):
             results["3g_scenes"] = step_scenes(dk, stock, sound, machines)
             print(json.dumps(results["3g_scenes"]["numbers"]))
             show(results["3g_scenes"])
+            gc.collect()
+
+        if "park" in steps:
+            print("\nstep 3k: a silent stock voice is parked until its next trigger (audit F48, trial AB)")
+            results["3k_park"] = step_park(warm(), sound, machines)
+            print(json.dumps(results["3k_park"]["numbers"]))
+            show(results["3k_park"])
             gc.collect()
 
         if "pageslip" in steps:
@@ -1870,6 +1877,74 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
               "the build never slips (8 scenes)": not any(b.startswith("build") for b in bad),
               "one skipped pass flips the page word and counts SLIPS": not any(b.startswith("one") for b in bad)}
     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
+
+
+def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
+    """Audit F48, trial AB (park.asm): one stock voice, its machine's default sound with a short release: a note at block
+    1, its release at OFF, the next note at SECOND; the other fifteen voices MIDI. Each run twice, park.asm run (as the
+    unit runs it, after entry_mark) and not run (the image the same: stock as it was). For FM TONE, WAVETONE and FM DRUM:
+    the voice is parked once its block after the chain has been under 2^-16 for PARK_BLOCKS blocks with its gate off;
+    while parked the block costs at least 8,000 instructions less; the next note is the unparked one's to 1e-30 and
+    sounds from the same block. A held note (no release) is never parked. A trigger with no note bit (masks 38 and 40
+    alone, at SECOND - 4) unparks the voice on that block (the frame keeps its machine; the record follows a block later,
+    as stock's unpack does for any machine change, and as it does for the note on a parked voice too)."""
+    import audit_park_trial as PT
+
+    class Arg:
+        pass
+    counts, undo = _count_memory()
+    nums, bad = {}, []
+    try:
+        def both(typ, **kw):
+            a = Arg()
+            a.off, a.second, a.blocks, a.release, a.lock_at = off, second, blocks, 2, -1
+            for k, v in kw.items():
+                setattr(a, k, v)
+            got = {}
+            for on in (False, True):
+                m4.PARK = on
+                got[on] = PT.run(init, PT.frames(sound, machines, a, typ), blocks, counts)
+            m4.PARK = True
+            return got[False], got[True]
+        pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                       # noqa: E731
+        for typ, name in enumerate(("FM TONE", "WAVETONE", "FM DRUM")):
+            no, yes = both(typ)
+            parked = [r["b"] for r in yes if r["mask"] & 1]
+            span = [b for b in parked if parked and b > parked[0]]
+            gain = (sum(no[b]["instr"] - yes[b]["instr"] for b in span) // len(span)) if span else 0
+            diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
+            strike = [next((b for b in range(second, blocks) if pk(rows, b) > 1e-6), None) for rows in (no, yes)]
+            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "instructions back": gain,
+                          "next note's most different sample": diff, "strike": strike}
+            if not parked or parked[0] > off + 6 + 3 * 16 or parked[-1] != second - 1:
+                bad.append(f"{name}: parked {parked[:1]}..{parked[-1:]} (want from its quiet blocks to {second - 1})")
+            if gain < 8000:
+                bad.append(f"{name}: {gain} instructions a block back while parked (want 8,000 or more)")
+            if diff > 1e-30 or strike[0] != strike[1] or strike[0] is None:
+                bad.append(f"{name}: next note differs by {diff:.1e}, strikes {strike}")
+        no, yes = both(0, off=-1)
+        held = [r["b"] for r in yes if r["mask"] & 1]
+        nums["held"] = len(held)
+        if held:
+            bad.append(f"a held note was parked at blocks {held[:4]}")
+        no, yes = both(0, lock_at=second - 4)
+        k = {r["b"]: r["mask"] & 1 for r in yes}
+        t = {r["b"]: r["type"] for r in yes}
+        nums["trigless"] = {"parked": [k.get(second - 5), k.get(second - 4)], "record": [t.get(second - 4), t.get(second - 3)]}
+        # the unpack's record follows the frame's machine one block later, as for any machine change (and as for the
+        # note on a parked voice, whose sound is the same all the same): parked until the trigger's block, then MIDI no more
+        if k.get(second - 5) != 1 or k.get(second - 4) != 0 or t.get(second - 3) != 0:
+            bad.append(f"a trigger with no note: parked {k.get(second - 5)}, {k.get(second - 4)} (want 1, then 0), "
+                       f"the record's machine a block on {t.get(second - 3)} (want 0)")
+    finally:
+        undo()
+        m4.PARK = True
+    checks = {"FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
+                  "parked" in b or "instructions" in b for b in bad),
+              "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
+              "a held note is never parked": not any("held" in b for b in bad),
+              "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}
+    return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
 
 
 def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36) -> dict:

@@ -333,15 +333,42 @@ def test_the_block_counter_goes_on_to_perc():
 
 
 def test_the_entry_mark_does_the_displaced_load_and_returns_to_the_call():
+    # audit F48, trial AB: entry_mark jumps on to park.asm, which does the displaced load and jumps back to the cjump
     spec = json.loads((SHARC / "entry_mark.json").read_text(encoding="utf-8"))
     assert int(spec["load_sw"], 16) == dsp.EMARK_SW == 0x16F680
     be = bytes.fromhex(spec["object_parcels_be"])
     offs = spec["instruction_offsets"]
-    assert be[offs[-1]:].hex() == "063e001c9fbc"                    # JUMP 0x1c9fbc, the cjump
-    assert sharc_object.load_bytes(be[offs[-2]:offs[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
     src = [ln.split("//", 1)[0].strip() for ln in (SHARC / "entry_mark.asm").read_text().splitlines()]
+    assert f"JUMP {dsp.PARK_SW:#x};" in src and len(be) - offs[-1] == 6
     assert {c for c in src if c.startswith("DM(")} == {"DM(0x2de138) = R9;", "DM(0x2de13c) = R9;"}
     assert dsp.IDLE_STATE_DM + dsp.IDLE_STATE_BYTES >= 0x2DE140
+    park = json.loads((SHARC / "park.json").read_text(encoding="utf-8"))
+    assert int(park["load_sw"], 16) == dsp.PARK_SW
+    pbe = bytes.fromhex(park["object_parcels_be"])
+    po = park["instruction_offsets"]
+    assert pbe[po[-1]:].hex() == "063e001c9fbc"                     # JUMP 0x1c9fbc, the cjump
+    assert sharc_object.load_bytes(pbe[po[-2]:po[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
+
+
+def test_park_saves_what_it_writes_and_writes_only_its_state_and_the_frame_words():
+    # audit F48, trial AB: R4 (the displaced load) aside, every register park.asm writes is saved first and restored;
+    # its stores go to its own L2 state or, through I0 (R12, the frame source), to the frame's machine words 37..44
+    import re
+    lines = _code_lines("park")
+    saved = {m.group(1) for ln in lines for m in [re.match(r"DM\(0x[0-9a-f]+\) = (R\d+);", ln)] if m}
+    written = {m.group(1) for ln in lines for m in [re.match(r"([RFI]\d+) =", ln)] if m}
+    written = {("R" + w[1:]) if w[0] == "F" else w for w in written} - {"R4"}
+    assert written - {"I0", "I4"} <= saved and {"I0", "I4"} <= written
+    assert "R8 =" not in " ".join(lines) and "R12 =" not in " ".join(lines)
+    lo, hi = dsp.PARK_STATE_L2, dsp.PARK_STATE_L2 + 0x100
+    for ln in lines:
+        m = re.match(r"DM\((0x[0-9a-f]+)\) =", ln)
+        if m:
+            assert lo <= int(m.group(1), 16) < hi, ln
+        m = re.match(r"DM\((\d+), I0\) =", ln)
+        if m:
+            assert 37 <= int(m.group(1)) <= 44, ln
+    assert dsp.PARK_L2_LOAD >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN and dsp.PARK_STATE_L2 + 0x100 <= dsp.PERC_L2_LOAD
 
 
 def _code_lines(name):

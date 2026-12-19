@@ -121,6 +121,24 @@
     "smp",
     "stock"
    ]
+  },
+  {
+   "lo": "0x2c050c",
+   "hi": "0x2c052c",
+   "name": "the frame source's machine words, page 0 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2c060c",
+   "hi": "0x2c062c",
+   "name": "the frame source's machine words, page 1 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
+   "owners": [
+    "park",
+    "stock"
+   ]
   }
  ]
 }

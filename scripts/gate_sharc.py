@@ -47,6 +47,7 @@ GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",
           ("lockout",),           # v1.06: a changed machine is not locked out by ringing samples (audit F29)
           ("scenes",),            # v1.07: the guard's scenes (audit F31, F33, F34)
           ("lateguard",),         # v1.06: a late block does not raise the guard's limit (audit F30)
+          ("park",),              # audit F48, trial AB: a silent stock voice parked until its next trigger
           ("recwhole",))          # v0.39: whole takes with the link at work (about 70 min)
 
 
