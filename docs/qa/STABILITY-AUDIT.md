@@ -2980,13 +2980,50 @@ The build session asked for the narrow fix as a trial: the one loop's two Type 7
 - **None of the runner steps compares against stored goldens.** The goldens in this repository (`md_identity`, `mnm_identity`, `test_md`, `test_mnm`, `test_perc_live`, `test_plate_live`, `fascia_golden`) come from our models and the reference emulators, not from this runner's stock path, so they cannot move.
 - **The `stock` step's checks all pass both ways.** Both images change alike, as pass 19 said. Its reported number `tracks_with_nan_stock` goes from `[2]` to `[]` (FM TONE's NaN, F49's) on both lines.
 - **The `stereo` step: all 17 checks pass.** Only its memmap changes, from 2,692 bytes of stock writes in our L1 to none. That is what unblocks the stereo test build's `memmap` step.
+- **The `scenes` part moves:** F36's check fails with AC (below).
 - **Not run here:**
-  - the other 20 parts;
+  - the other 19 parts;
   - the coupled steps. `emu_coupled.py` binds the same fixups and calls `m4.unpack_call` (THRES, FLEX, `--pool`, `--restart`, flexlag), so it gets AC too.
   - Both groups should be run with AC before calling the change free of moves.
 - **Also expected to move:** any figure that times stock's tail in the runner (the guard's TAIL word in the scenes, F47's fitted figures). With the frame intact, the routine's last calls run on real arguments, and the writer's 96 short stores no longer go wherever `DM(4)` pointed. When that was DDR they were at most about 860 cycles on the gate's clock; on most blocks it was unmapped low memory, which costs nothing.
 
-**My recommendation:** take AC on both lines with its negative control, and keep the general 7b rule for the encode table.
+**The `scenes` part, with and without AC** (`stab/stereo-v111` `347ef672`, the same tree; 902 calls each):
+
+- **Without AC (`DNFW_G12_F53=0 DNFW_UNPACK_ARG0=0`):** every check passes (962 s). Only the stack check exits 6: I6 = 0 on all 902 calls.
+- **With AC:** the stack check is clean, and **F36's check fails by one voice-block** (1,019 s). The loader's real sequence beside six ringing samples and four TRX-CH tracks leaves 2 sample voice-blocks out, against a bound of 1.
+- **Six of ten scenes move, and in the drums' favour.** Per TRX-CH (or VO-6, TRX-BD) track, blocks run and notes heard:
+
+| scene | without AC: ran / heard | with AC: ran / heard | sample voice-blocks left out |
+|---|---|---|---|
+| F36, six samples, the loader | 174, 107, 150, 187 / 22, 18, 21, 26 of 28 | **227, 225, 136, 180 / 28, 28, 24, 26** | 1 → **2** (the bound: 1) |
+| F36, eight samples, the loader | 41, 48, 63, 111 / 3, 4, 3, 3 | 39, 44, 66, 117 / 1, 3, 4, 5 | 0 → 0 |
+| F34, link + VERIFY, six samples | 23, 14, 43, 39 / 3, 0, 6, 5 of 6 | **52, 50, 20, 41 / 6, 6, 4, 5** | 1 → 2 (its bound: 30) |
+| F31, VO-6 beside six samples | 49 / 6 | 50 / 6 | 0 → 0 |
+| F51, eight to ONESHOT | 32, 32, 30, 21, 14, 14, 14, 14 | 32, 32, 32, 14, 14, 14, 14, 14 | 3 → 3 |
+| F51, eight to DPRO-DENS | 31, 31, 17, 8, 0, 0, 0, 0 | 31, 31, 19, 1, 0, 0, 0, 0 | 3 → 3 |
+
+Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 strikes.
+
+**F36's six-sample case, followed with `audit_guard_scenes.py`** (the same case, 235 blocks, both ways):
+
+| | stock's tail, median of blocks 2-16 | from block 20 | the guard's TAIL word, LIMIT | worst past LIMIT | sample voice-blocks left out (the script's count) |
+|---|---|---|---|---|---|
+| without AC | 377,913 | 338,649 | 373,152, 210,182 | -10,753 | 1 |
+| with AC | **366,084** | 336,968 | 372,321, 211,013 | -6,139 | **18** |
+
+- Stock's tail in the runner is 1,700 to 11,800 cycles lighter with its frame intact.
+- The guard's TAIL word is 830 lower and LIMIT 830 higher. That small change is not enough to explain the shift: the drums gain 50 to 120 blocks each and the samples lose 17 voice-blocks.
+- I have not found in this pass why the balance between drums and samples moves this much.
+- The gate's F36 check counts 2 sample voice-blocks against its bound of 1, where my script counts 18; they count differently, and I have not reconciled the two.
+
+**So AC is not neutral for the guard's scenes.** The runner's stock tail ran on a null frame in every figure fitted so far: F47's clock, the TAIL word in the scenes, fresh-eyes' "tail's worst block". With AC, the scenes with the loader or the link give the drums far more of the frame (TRX-CH hears 28 of 28 notes where it heard 18 to 22) and the samples less.
+
+- **F36's bound is to be decided with AC in, not kept as it was.**
+- **The other parts that hold a figure of stock's time should be run with AC before it is taken:** `lateguard`, `lockout`, `reserve`, `stress`, `chords`. I have not run them.
+- Which way is closer to a unit, I can only say from the mechanism: on a unit the routine's tail runs on its real frame, as with AC.
+
+
+**My recommendation:** take AC on both lines with its negative control, together with a decision on F36's bound (above) and a full runner pass to see what else moves. Keep the general 7b rule for the encode table.
 
 **Applies to the sibling firmware:** yes. It uses the same runner, so the same patch applies.
 
