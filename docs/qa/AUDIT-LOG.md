@@ -622,8 +622,8 @@ scripts into it untracked.
   - The stereo line's `snapshot_path` wants the `_g13` name.
 - **Long task under way: F57 to the end.** Where it stopped:
   1. AD's two sites are measured on main's runner only. On the stereo line's runner the same four tracks sound, but WaveTone reads -83 dB, and site 1 alone (in G12's window, snapshot rebuilt) changes nothing there. Next: AD's site 2 on the stereo line, then follow G13's init of the same table.
-  2. With AD, tracks 8..13 sit 16.6 dB under 0..6 (track 7: -2 dB): another per-track table, probably a bank of eight. Next: the write watch on init over the amp records (`0x2547a0 + 0x2c t`) and the stage records, tracks 7 against 8.
-  3. Stage `0xb80c60` still scales by 1/16 (-24.07 dB) with AD: compare with `TRK_HW_DB`; find what it multiplies by.
+  2. With AD, tracks 8..13 sit 16.6 dB under 0..6 (track 7: -2 dB). Narrowed: tracks 6 and 8 are equal through the amp (0.085 at sw `0xb803e8`); they part in the per-sample loop after it, sw `0x1c9a16..0x1c9a2e` (first writes 0.0018 against 0.00035). Next: what that loop multiplies by (a per-track gain or ramp, from which table), and that table's init stride.
+  3. (Closed in this pass: stage `0xb80c60`'s 1/16 is an explicit factor in its DC blocker's b0, by design; `TRK_HW_DB` is not F57's.)
   4. FM DRUM's and Swarmer's tracks are 0.0 after the chain in the `stock` step even with AD.
   5. AC + AD on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`, `stock`), to see what moves.
 - **Next pass otherwise:** the decisions on AC, F54-F57; v1.13 LIGHTER's gate (queued after the sibling firmware's gate) and its FIRMWARE.md entry; F49's voice word `+0x7c`; the 7b/7a/3d encode tables.
