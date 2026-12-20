@@ -3257,7 +3257,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 | `exp/v114-dens` (no rest), the gate's case with the loader on (`--load 1`) | none | 0 | 6, 7, 8, 10 (their counts reach 64 at block 66; nothing reads them) |
 
 - Not the note, not the release bit, not F53. Tracks 5 and 9 (1-based) read -25 and -42 dB through block 110, and their counts stay 0.
-- **The scene's strike frames set all four trigger masks at once** (`frame.Frame.trigger`: note 34 and release 36 together). The runner's amp does not release on that (the held run is the same to the bit on the tracks that sound), so the scenes' notes are held as far as stock's amp goes. Worth knowing for any check of a rule that reads the gate: F48's park reads "both in one frame" as held too.
+- **The scene's strike frames set all four trigger masks at once** (`frame.Frame.trigger`: note 34 and release 36 together). The runner's amp does not release on that (the held run matches the plain one at every logged block on the tracks that sound), so the scenes' notes are held as far as stock's amp goes. Worth knowing for any check of a rule that reads the gate: F48's park reads "both in one frame" as held too.
 
 **Recommendation for the rest:**
 
@@ -3312,11 +3312,12 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
   - stage `0xb80c60` now passes every track (tracks 2 and 3 alike at 0.099);
   - after the chain, tracks 0, 2, 4, .. 12 carry sound, the odd ones still 0.0;
   - the odd tracks now stop at the amp: track 2 takes sw `0xb803e8` (0.094), track 3 the branch at sw `0xb804e5`, which writes zeros. **So at least one more init site of the same kind remains** (the amp's per-track state, every second track), not found in this pass.
+- **The stereo line's runner** (G12, G13, the 6b SIMD fix; its own `_g13` snapshot): the same four tracks, 0, 4, 8 and 12, carry anything, but stock WaveTone comes out at about -83 dB there (main's runner: -20 dB). The site above added to G12's window and that snapshot rebuilt under it (G12 fired 15 times in init) changes nothing on that line: under G13 its init differs, not followed in this pass.
 - **The level, a likely second effect:** on the tracks it passes, stage `0xb80c60` takes the block from 1.585 to 0.0992, a ratio of 0.0626, **-24.07 dB, 1/16**. That is v0.63's `TRK_HW_DB` exactly: the 24 dB the owner measured on his unit, which the runner was said to lack. A double x4 in the same stage's state would give exactly 1/16. Not proven here.
 
 **What it reaches in the gate** (every runner check that reads a track buffer after the chain on any track but 0, 4, 8, 12 reads 0.0):
 
-- **`stock`, the "types 0-4 bit-identical to stock" step:** its kit puts WaveTone, FM Tone, FM Drum and Swarmer on tracks 1 to 4. The post-chain comparisons ("all 16 track buffers bit-identical", "tracks 1-15 bit-identical to the stock run" with each machine of ours on track 0) compare 0.0 with 0.0 on tracks 1, 2 and 3; only Swarmer on track 4 is compared. "stock machines wrote their tracks (non-zero bits on at least one of tracks 1-4)" passes on track 4 alone. FM TONE's NaN of F49 showed on track 2 only because NaN times zero stays NaN.
+- **`stock`, the "types 0-4 bit-identical to stock" step:** its kit puts WaveTone, FM Tone, FM Drum and Swarmer on tracks 1 to 4. The post-chain comparisons ("all 16 track buffers bit-identical", "tracks 1-15 bit-identical to the stock run" with each machine of ours on track 0) compare 0.0 with 0.0 on tracks 1, 2 and 3; only Swarmer on track 4 is compared. "stock machines wrote their tracks (non-zero bits on at least one of tracks 1-4)" passes on track 4 alone. (FM TONE's NaN of F49 most likely showed on track 2 because NaN times zero stays NaN.)
 - **The rests (v0.29, v0.31) and F55:** a Monomachine or Machinedrum voice on those tracks reads silent after the chain from its first block and rests 64 blocks after its last strike, in every scene. On a unit it plays on. Scenes with notes longer than 64 blocks run lighter than a unit on those tracks.
 - **F48's park (v1.12):** the step tests track 0 only. On the other tracks the runner would park a stock voice 8 blocks after its release whatever it sounds like; the runner cannot check the park there. On a unit the park reads the real chain.
 - **`exp/smprest`:** as above; F36's failure.
@@ -3330,3 +3331,10 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 4. Recheck `TRK_HW_DB` once the stage is right: the runner may then show the unit's 24 dB itself.
 
 **Applies to the sibling firmware:** yes, if its runner uses digikit's SHARC core (the same init, the same stage).
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F56, F57; with trial AC (F53), F54 and F55 still undecided, five (the limit is eight).
+- **Accepted and open:** F49, its silence (the voice word `+0x7c`); F57 may bear on it (FM TONE's track 2 is one of the twelve).
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Answered:** the build session's question on `exp/smprest` (above): port the rest with F55's condition; until F57 is fixed the runner can check its chain-level part on tracks 1, 5, 9 and 13 (1-based) only.
