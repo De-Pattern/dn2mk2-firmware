@@ -549,7 +549,7 @@ scripts into it untracked.
   - the smpcost and voice-order decisions;
   - the slide case for trial AB; F52's rest.
 
-### Pass 20, 2026-12-19 16:47 to about 19:00 (scheduled task)
+### Pass 20, 2026-12-19 16:47 to about 19:20 (scheduled task)
 - **Setup.**
   - Both clones were there. `add_repo` was not among the tools and was not needed.
   - The stock files came from the project's files; `setup.sh` gave 162 OK, 0 problems, in about 6 minutes.
