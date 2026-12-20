@@ -9,8 +9,8 @@ of ours) and, with --m5, on the mod's image too.
         --digikit ../digikit-wt-sharcemu [--blocks 6] [--typ 1] [--m5]
 
 Pass 21 on the bench's engine-init snapshot: only tracks 0, 4, 8 and 12 carry anything; the other ten are exactly 0.0
-on every block, on both images. With `docs/qa/data/f57-trial-AD-partial.patch` and the snapshot rebuilt under it:
-tracks 0, 2, 4 .. 12.
+on every block, on both images. With trial AD's first part (sw 0x1c8cb8) and the snapshot rebuilt under it: tracks 0, 2,
+4 .. 12. With both parts (`docs/qa/data/f57-trial-AD.patch`): every track, 0 .. 13.
 """
 from __future__ import annotations
 

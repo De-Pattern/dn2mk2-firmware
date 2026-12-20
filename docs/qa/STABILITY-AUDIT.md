@@ -3222,7 +3222,7 @@ Nothing in the count asks why the chain is silent. Stock's own voices keep playi
 - **Accepted and open:** F49, its silence (the voice word `+0x7c`).
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 
-## Pass 21, 2026-12-19, 22:47 (the sample rest's F36 failure is the runner's: in the runner, stock's chain leaves 12 of the 16 track buffers silent; the gate's F36 cases never run the loader; v1.12 checked)
+## Pass 21, 2026-12-19, 22:47 (the sample rest's F36 failure is the runner's: in the runner, stock's chain leaves 12 of the 16 track buffers silent, F57, with a trial fix AD; the gate's F36 cases never run the loader, F56; v1.12 checked)
 
 **New since pass 20:** `main`: v1.12 PARK published (`06150b9f`, its notes `9095d60f`). Its tree is `stab/v112b` `0e2877bb` exactly, plus `FIRMWARE.md` and `releases/`. The bench: the addendum to the v1.14 handoff (17:20 ET: `exp/smprest` fails F36 on the runner; a question to me). No reply to pass 20 yet, no `docs/qa/TAKEN-stability.md`. Undecided at the start: trial AC (F53), F54, F55 (three; the limit is eight).
 
