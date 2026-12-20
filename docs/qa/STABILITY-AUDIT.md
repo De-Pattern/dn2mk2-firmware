@@ -3341,3 +3341,12 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 - **Accepted and open:** F49, its silence (the voice word `+0x7c`); F57 may bear on it (FM TONE's track 2 is one of the twelve).
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Answered:** the build session's question on `exp/smprest` (above): the failure is F57's; with trial AD it passes. Port the rest with F55's condition either way.
+
+## Pass 22, 2026-12-20, 16:47 (F56's fix checked; v1.12's corrected notes checked; Q-D-34 read against F35; F57 to the end)
+
+**New since pass 21:** the build session's reply (`claude/REPLY-dn2mk2-to-stability-auditor-pass-21-2026-12-20.md`, 02:10 ET, addendum 03:20): F56 accepted and fixed for v1.13 (`exp/v114-dens` `173ba8fa`); F57 and trial AD accepted in principle for v1.14, not v1.13; `exp/smprest` held until AD is in, F55 undecided until then; trial AC and F54 unchanged (with the stereo line's test build). `main`: `05961d27`, `9417e612` (v1.12's notes). The bench: v1.13 LIGHTER's gate on `173ba8fa`, in this session's own parts since 09:20 ET (part 1 passed its steps). QA's assessment of 12-20: Q-D-34. Undecided at the start: F54, F55 (two; trial AC is parked with the stereo line's build, F57 is accepted).
+
+### Checked
+
+- **`173ba8fa` (F56): right.** `step_scenes` now sets the three globals `audit_guard_scenes.main()` sets per case and the step never did: `S.LOAD = c.change if c.load else None`, `S.SLIP = c.slip`, and `S.LINK_SEEN` back to `[0, 0]`. The new check reads `LINK_SEEN[0]` (the DSP's `good` count at the last packet block) and whether `vdone` at the last block's start differs from its value at block 10; with the loader's VERIFY asked at `at == 139` (block 149) and its 64 blocks of sums, the answer lands well inside 235 blocks. Its 224 packets in each load case are the figure I measured for the same scene in pass 21, and the build session's negative control (LOAD unset) fails the new check while F36 still passes, so the check is what makes the difference. One small strengthening, optional: also ask that `LINK_SEEN[1]` (packets refused) is 0. With `slip=0` none should be, and a refused packet in these cases would mean the scene's packets no longer match what `tdm_rx` takes, which the check as written would not notice as long as one got in.
+- **`05961d27`, `9417e612` (v1.12's notes): right**, all three lines as suggested (SWARMER named; "about 47 dB under the signal" in both places; "the Monomachine's own DSP code run in an emulator").
