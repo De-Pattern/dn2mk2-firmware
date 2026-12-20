@@ -3058,7 +3058,14 @@ Four scenes are unchanged: loops, the TRX-SD change, and two of the F40/F51 stri
 **So AC is not neutral for the guard's scenes.** The runner's stock tail ran on a null frame in every figure fitted so far: F47's clock, the TAIL word in the scenes, fresh-eyes' "tail's worst block". With AC, the scenes with the loader or the link give the drums far more of the frame (TRX-CH hears 28 of 28 notes where it heard 18 to 22) and the samples less.
 
 - **F36's bound is to be decided with AC in, not kept as it was.**
-- **The other parts that hold a figure of stock's time should be run with AC before it is taken.** On the stereo line with AC: `lateguard` PASS (40 calls, 63 s), `lockout` PASS (72 calls, 91 s) and `reserve` PASS (12 calls, 25 s), all with the stack check clean. `stress` and `chords`: see the log.
+- **The other parts that hold a figure of stock's time should be run with AC before it is taken.** On the stereo line with AC, all with the stack check clean:
+  - `lateguard` PASS (40 calls, 63 s);
+  - `lockout` PASS (72 calls, 91 s);
+  - `reserve` PASS (12 calls, 25 s);
+  - `stress` PASS (208 calls, 299 s);
+  - `chords` PASS (276 calls, 321 s).
+  - **The merge of all eight AC parts run here** (`stock`, `stereo`, `scenes`, those five) passes: 2,066 calls, I6 never 0, no stock write above the frame or inside our memory, no unlisted overlap.
+  - Not run: the other 14 parts and the coupled steps.
 - Which way is closer to a unit, I can only say from the mechanism: on a unit the routine's tail runs on its real frame, as with AC.
 
 
