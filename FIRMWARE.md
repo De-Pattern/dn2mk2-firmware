@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.12 | 2026-12-20 | **Park** (a silent stock voice parked until its next trigger; VO-6 about a quarter lighter) | `builds/v1.12-PARK/` | yes |
 | v1.11 | 2026-12-19 | **Switch** (an owed note is dropped when its track's machine changed, not played on the new machine) | `builds/v1.11-SWITCH/` | yes |
 | v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
 | v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
@@ -149,6 +150,36 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.12 — PARK (silent stock voices parked; VO-6 lighter)
+
+`DN2mod_v1.12_PARK_OS1.11.syx` (on `builds` under `v1.12-PARK/`)
+sha256 `ebc976c3ada1cc38f7b6b23a2c0bd2591a4871ceb34b87793fbb89e843fd3ea4`
+Gate: CLEARED TO FLASH, 2026-12-19 on the laptop runner (run 50501069140, every step, 85 gates). Source: commit `0e2877bb`
+(branch `stab/v112b`).
+
+**What changes** (v1.11 underneath):
+- **A silent stock voice is parked until its next trigger** (audit F48, the auditor's trial AB). An FM TONE, WAVETONE or
+  FM DRUM voice that has gone quiet is skipped until its track is triggered again, which gives back about 12,000 DSP
+  cycles a block per parked voice to the other tracks. Its next note is the same as an unparked voice's (to 1e-30) and
+  starts on the same block; a held note is never parked. New gate step `park`.
+- **VO-6 about a quarter lighter.** Its formant ramps, consonant filter and voiced/unvoiced crossfade run in float
+  instead of the Monomachine DSP's exact arithmetic: worst block 40,889 -> 30,577 cycles. Every golden case stays
+  within 46.7 dB of v1.11 (the change is far below hearing).
+- The DSP bench's table cache is keyed correctly (a test-order effect found by the fresh-eyes pass; tests only).
+
+**Tests**
+1. Your usual kits: everything sounds as on v1.11.
+2. Stock FM TONE, WAVETONE and FM DRUM tracks that rest between notes: each next note starts on time and sounds the same.
+3. Slow attacks and held notes on stock machines: nothing cuts out.
+4. VO-6: it sounds as before.
+
+**Known issues**
+- Everything listed for v1.11.
+- Not checked yet: a slide into a parked voice, and SWARMER's parking.
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.11 — SWITCH (owed notes and machine changes)
 

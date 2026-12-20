@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import struct
 
+# v1.12: VO-6 re-measured after its float ramps, consonant biquad and crossfade (audit_cost_blocks.py, top, 10 blocks):
+# 40,902 -> 30,577
 HEAVIEST = {
     "TRX-CY": 39254, "TRX-BD": 7759, "EFM-CY": 35335, "PI-SD": 28811, "PI-HH": 21227, "GND-SN": 8025,
-    "SID 6581": 12421, "DPRO-WAVE": 18771, "DPRO-DDRW": 20505, "DPRO-DENS": 39320, "VO-6": 40902,
+    "SID 6581": 12421, "DPRO-WAVE": 18771, "DPRO-DDRW": 20505, "DPRO-DENS": 39320, "VO-6": 30577,
     "FM+STAT": 12798, "FM+PAR": 18748, "FM+DYN": 12957, "TRX-B2": 11081, "TRX-SD": 12910, "TRX-XT": 7965,
     "TRX-CP": 36857, "TRX-RS": 12039, "TRX-CB": 22170, "TRX-CH": 25305, "TRX-OH": 25355, "TRX-MA": 31563,
     "TRX-CL": 12189, "TRX-XC": 7992, "TRX-S2": 29412, "EFM-BD": 21490, "EFM-SD": 24402, "EFM-XT": 24025,
