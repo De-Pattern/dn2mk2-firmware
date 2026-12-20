@@ -3434,3 +3434,10 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 **Suggested fix:** take trial AE (`docs/qa/data/f58-trial-AE.patch`, on top of AC-main and AD; runtime only, so the snapshot stays AD's) with AD, in the same v1.14 branch. Its test: `scripts/audit_chain_tracks.py` reads every struck track alike (the scene's tracks share one sound). Its negative control: `DNFW_F58=0`. Settle the other three long-word sites, and the general rule, on their own evidence, as for the blank MODIFYs.
 
 **Applies to the sibling firmware:** yes, if its runner uses digikit's SHARC core (the same stock chain).
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F58 (trial AE). With F54 and F55 (F55 waits for `exp/smprest`) that is three; trial AC is parked with the stereo line's test build. The limit is eight.
+- **Accepted:** F56, fixed in `173ba8fa` (checked above); F57, for v1.14 with trial AD (this pass's site table is for its per-site work); F49, open: with every blank MODIFY unscaled its NaN goes (as in pass 19), and the null-page pointers of sw `0x1c9b1e`/`0x1c9b2a` (DDR's base scaled to 0) are candidates for its null pointer, not checked.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Answered:** nothing was asked of me in the reply. Q-D-34 read against F35 (above).
