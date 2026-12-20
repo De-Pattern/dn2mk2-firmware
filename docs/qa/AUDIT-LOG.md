@@ -606,3 +606,24 @@ scripts into it untracked.
   - F55 to the end: a chain setting silent at silent input (filter off, no overdrive), to show the held voice not coming back;
   - fresh-eyes' stereo slot charge, once it is on a branch here;
   - F49's voice word `+0x7c`; the 7b encode table (the general rule).
+
+### Pass 21, 2026-12-19 22:47 to about 00:25 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems, about 8 minutes. Worktrees under `/home/claude/dn2` (gone with the container): `sr-wt` (`exp/smprest` `f0134cdd`), `v14-wt` (`exp/v114-dens` `5495864a`), `sr-ac-wt` (`sr-wt` + trial AC-main), `sv-wt` (`stab/stereo-v111` `347ef672`), `v14-7a-wt` (`v14-wt` + AC-main + trial AD, its init snapshot rebuilt under AD), `sv-7a-wt` (the stereo line + AD's site 1 in G12's window, snapshot rebuilt), `sr-ad-wt` (`sr-wt` + AC-main + AD, `v14-7a-wt`'s snapshot).
+- **New since pass 20:** v1.12 PARK published on `main` (`06150b9f`, `9095d60f`; tree = `0e2877bb`); the bench's addendum to the v1.14 handoff (17:20 ET: `exp/smprest` fails F36, a question). No reply to pass 20, no TAKEN file.
+- **Checked:** `65c2fd7c` right (park only reads the buffers); `0e2877bb` test-only; v1.12's notes: VO-6's goldens are the Monomachine's DSP code in an emulator, not "recordings of a real Monomachine"; `FIRMWARE.md` omits SWARMER; "46.7 dB … far below hearing" overstated.
+- **Answered (the addendum):** the F36 failure is the runner's. 12 of 16 post-chain blocks are 0.0 from block 1 (F57); the rest ends the samples on those tracks at block 66 exactly. Not the note, not the release bit, not F53. On a unit a ringing sample sits far above -96 dB (-26 to -34 dB in the runner where it computes, plus the runner's 24 dB). With AC + AD the same case passes.
+- **New: F56** (the gate's `step_scenes` never sets `S.LOAD`: F36's load cases run no loader since v1.09; the v1.13 candidate passes the real case, 224 packets, none ended or left out; with eight samples the drums hear 26, 23, 18, 27 of 28). **F57** (the runner's chain: init's blank Type 7a at sw `0x1c8cb8` scaled x4 leaves the stage state at `0x24f320 + 0x70 t` on tracks 0, 4, 8, 12 only and writes 12 records past the table; the trigger-cell loop at sw `0x1c9abd..0x1c9acf` moves 1 byte where it steps 2, so odd tracks' amps never start). **Trial AD** (`docs/qa/data/f57-trial-AD.patch`, on AC-main) makes all 14 tracks tested sound; the `stock` step passes on it with WaveTone's track at 0.070 (as it stands, all four stock tracks read 0.0 after the chain).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-21-smprest-f36-is-the-runner-f56-f57-2026-12-20.md`. The owner's page: one optional check (release tails on tracks 2-4/6-8 under v1.12's park) and two notes. No message to the owner: no unit risk, no decision only he can make.
+- **Traps:**
+  - `audit_guard_scenes._peak` skips NaN words, so a NaN buffer reads as silent; count NaNs separately (`audit_smprest_chain.py` does).
+  - A write-watch's grouping by "the buffer last written" puts a call's argument reads with the previous call: read the I-register arguments, not the group label.
+  - `run_blocks`' frames start at b = 0; a probe keyed on b == block + 1 sees nothing.
+  - The init snapshot's name does not change under a fixup that changes init: build it in its own worktree (`run_init` to `OUT/m2_init_<sha>.snap`, about 85 s accelerated) and never copy the bench's snapshot there.
+  - The stereo line's `snapshot_path` wants the `_g13` name.
+- **Long task under way: F57 to the end.** Where it stopped:
+  1. AD's two sites are measured on main's runner only. On the stereo line's runner the same four tracks sound, but WaveTone reads -83 dB, and site 1 alone (in G12's window, snapshot rebuilt) changes nothing there. Next: AD's site 2 on the stereo line, then follow G13's init of the same table.
+  2. With AD, tracks 8..13 sit 16.6 dB under 0..6 (track 7: -2 dB): another per-track table, probably a bank of eight. Next: the write watch on init over the amp records (`0x2547a0 + 0x2c t`) and the stage records, tracks 7 against 8.
+  3. Stage `0xb80c60` still scales by 1/16 (-24.07 dB) with AD: compare with `TRK_HW_DB`; find what it multiplies by.
+  4. FM DRUM's and Swarmer's tracks are 0.0 after the chain in the `stock` step even with AD.
+  5. AC + AD on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`, `stock`), to see what moves.
+- **Next pass otherwise:** the decisions on AC, F54-F57; v1.13 LIGHTER's gate (queued after the sibling firmware's gate) and its FIRMWARE.md entry; F49's voice word `+0x7c`; the 7b/7a/3d encode tables.
