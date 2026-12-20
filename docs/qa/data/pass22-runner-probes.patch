@@ -1,5 +1,5 @@
 --- a/scripts/sharc_dn2_fixups.py (trials AC-main + AD)
-+++ b/scripts/sharc_dn2_fixups.py (pass 22 probes: DNFW_BLANK, DNFW_LW4, DNFW_WWATCH, DNFW_PCWATCH, DNFW_MODLOG, DNFW_INSNLOG)
++++ b/scripts/sharc_dn2_fixups.py (pass 22 probes: DNFW_BLANK, DNFW_LW4, DNFW_WWATCH, DNFW_PCWATCH, DNFW_VWATCH, DNFW_MODLOG, DNFW_INSNLOG)
 @@ -72,6 +72,7 @@
  import dataclasses
  import math
@@ -8,7 +8,7 @@
  import struct
  import sys
  
-@@ -99,6 +100,84 @@
+@@ -99,6 +100,117 @@
      ACCESS_WIDTHS, UREG_CODES = _aw, _uc
      _dm_read, _dm_write, _simd_active = _r, _w, _sa
      Const, _signed = _c, _s
@@ -40,6 +40,39 @@
 +            out = {hex(a): {"pcs": sorted(hex(x) for x in e["pcs"]), "n": e["n"], "v": (hex(e["v"]) if isinstance(e["v"], int) else e["v"])} for a, e in sorted(PCW.items())}
 +            pathlib.Path(os.environ.get("DNFW_PCWATCH_OUT", "pcwatch.json")).write_text(json.dumps(out, indent=1))
 +        atexit.register(dump2)
++    vw = os.environ.get("DNFW_VWATCH")               # pass 22 probe: LO-HI:STRIDE -> per (writer pc, slot) the largest |float| written
++    if vw:
++        import json, atexit, struct as _st, sys as _sys
++        import sharc_core.memory as _mem
++        rng, stride = vw.split(":")
++        vlo, vhi = (int(x, 16) for x in rng.split("-"))
++        stride = int(stride, 16)
++        origw3 = _mem._dm_write
++        VW = {}
++
++        def w3(state, address, width, value, *a, **k):
++            av = getattr(address, "value", address)
++            if isinstance(av, int) and vlo <= av < vhi:
++                vv = getattr(value, "value", value)
++                fv = abs(_st.unpack("<f", _st.pack("<I", vv & 0xFFFFFFFF))[0]) if isinstance(vv, int) else -1.0
++                if fv != fv:
++                    fv = 9e9
++                key = (getattr(state, "pc_sw", 0), (av - vlo) // stride)
++                VW[key] = max(VW.get(key, 0.0), fv)
++            return origw3(state, address, width, value, *a, **k)
++        for m in list(_sys.modules.values()):
++            if getattr(m, "_dm_write", None) is origw3:
++                try:
++                    setattr(m, "_dm_write", w3)
++                except (AttributeError, TypeError):
++                    pass
++
++        def dump3():
++            out = {}
++            for (pc, slot), v in sorted(VW.items()):
++                out.setdefault(hex(pc), {})[slot] = v
++            pathlib.Path(os.environ.get("DNFW_VWATCH_OUT", "vwatch.json")).write_text(json.dumps(out, indent=0))
++        atexit.register(dump3)
 +    ww = os.environ.get("DNFW_WWATCH")                # pass 22 probe: writes in LO-HI, by the count of SITE's executions
 +    if ww:
 +        import json, atexit
@@ -93,7 +126,7 @@
  
  
  def F(f, name):
-@@ -195,6 +274,41 @@
+@@ -195,6 +307,41 @@
  # (ENGINE + 0x1390c + t, one byte a track, as the amp reads it) with I0 stepping 2 bytes, 8 times: its Type 3d/4d
  # accesses (l = x = w = 0, which digikit reads as one byte) are taken here as two bytes. DNFW_F57B=0: as before.
  F57_SHORT_SITES = () if os.environ.get("DNFW_F57B") == "0" else ((0x1C9ABD, 0x1C9ACF),)
@@ -135,7 +168,7 @@
  
  
  class Fixups:
-@@ -214,6 +328,92 @@
+@@ -214,6 +361,92 @@
      def pre(self, runner, insn):
          t = insn.type_name
          s = runner.state
