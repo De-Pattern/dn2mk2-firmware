@@ -3375,3 +3375,62 @@ v0.99 is before v1.05, whose F28 patch puts the page word right after a lost blo
 3. On v1.05 or later with the old project: it should load. Then `dn2diag.py guard 60` right after power-on: `SLIPS` above 0 means that unit still loses a block at power-on (harmless since v1.05, but worth knowing why).
 
 **Not a unit risk:** nothing here touches the hardware; F28's distortion is in the output and ends with the update.
+
+### F57 to the end (the long task): the blank MODIFYs site by site; the tracks-8-to-13 gap is a third misreading (F58, trial AE); FM DRUM, Swarmer and FM TONE are still silent past track 0. Measured
+
+Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main and trial AD, the engine-init snapshot built under them here (2 min 27 s; the voice check passes on it). Probes: `docs/qa/data/pass22-runner-probes.patch` (environment switches in `sharc_dn2_fixups.py`, never gate settings), `scripts/audit_pre_post.py`, `scripts/audit_dump_tab.py`.
+
+**1. Every blank Type 7a/7b MODIFY stock runs here, each on its own evidence** (the build session's plan for v1.14). One logged run (engine init and 13 dispatch calls) meets 18 sites (`docs/qa/data/pass22-blank-modify-sites.json`). In the same run 7a's `(nw)` form runs 44,912 times beside its blank form's 13,552, so the compiler emits both encodings in one program.
+
+| sw | form, runs | I | M | read unscaled | under digikit's x4 | evidence |
+|---|---|---|---|---|---|---|
+| `0x1c8cb8` | 7a, init x16 | `0x24f320` | `0x70 t` | 112-byte records, end `0x24fa20` | only 0, 4, 8, 12 set up | F57 site 1 (trial AD) |
+| `0x1c8ca6` | 7b, init x16 | `0x254bf4` | `28 t` | 28-byte records | 112-byte stride; its records 12..15 land on `0x255134` | the run-time writers (sw `0x1c92e6`, `0x1c9701`, `0x1c92ca`, `0x1c96ea`) write this table at 28 bytes a record |
+| `0x1c8dc5` | 7b, init x16 | `0x255134` | `56 t` | 56-byte records, end `0x2554b4` | 224-byte stride; records 4..15 written past the end, up to `0x255f6c` | init writes 56 bytes a record; the run-time reader (sw `0x1c9afc`, `0x1c9b04`) reads `+0x1c`/`+0x24` of each **56-byte** record |
+| `0x1c90a2` | 7b, dispatch x208 | `0x2412a0` | `576 t` | ends at `0x2436a0` | overlaps the next table | `0x2436a0` is the next site's base |
+| `0x1c9069` | 7b, dispatch | `0x2436a0` | `780 t` | ends at `0x246760` | overlaps | `0x246760` is the next site's base |
+| `0x1c9097` | 7b, dispatch | `0x246760` | `744 t` | ends at `0x2495e0` | overlaps | `0x2495e0` is the next site's base (in M) |
+| `0x1c905f` | 7b, dispatch | `0x55c t` | `0x2495e0` | `0x2495e0 + 1372 t` | `0x925780 + ..`, outside L1 | M holds a base |
+| `0x1c90e1` | 7a, dispatch | `20 t` | `0x250160` | `0x250160 + 20 t` | `0x940580 + ..`, outside L1 | M holds a base |
+| `0x1c9af6`, `0x1c9b0a` | 7a, 7b, dispatch | 0 | `0x80000000` | DDR's base | 0: the runner's null page | |
+| `0x1c9b1e`, `0x1c9b2a` | 7a, x6,448 each | 4, 8, 12 .. | `0x80000000` | `0x80000004` .. | 4, 8, 12 ..: the null page | (F49's null-pointer reads may be these; not checked) |
+| `0x1c9aac` | 7a, dispatch | `0x2547b4` + | 44 | 44 a step | 176 a step | not settled |
+| `0xb83cf9` | 7a, init x16 | `0x800588f8` .. | -248 | | | not settled |
+| `0xb83c9c` .. `0xb83cae` | 7b, x1 each | `0x80059122` .. `25` | 1 | byte pointers | | likely unscaled, not shown |
+| (`0xb85332`, pass 19) | 7b | | 4 | | | F53's site, unscaled by behaviour |
+
+- The four dispatch tables tile exactly under the unscaled reading (`0x2412a0` → `0x2436a0` → `0x246760` → `0x2495e0` → `0x24eba0`). Under x4, track 4's record of each lands on track 0's record of the next, and tracks 5..15 land mid-record: every block, tracks' states overwrite each other.
+- So 12 of the 16 distinct sites (with F53's, 13) point to unscaled and none to x4. Three are not settled.
+
+**2. Every blank 7a/7b unscaled at once** (`DNFW_BLANK=all`, the init snapshot rebuilt under it):
+
+- WaveTone on tracks 0..13: unchanged to 0.1 dB (the gap below is not these sites).
+- FM TONE: its NaN is gone (pass 19 saw the same).
+- FM DRUM: tracks 2, 3 and 7, which sound with AD, go silent.
+- The voice check "the stages before the amp keep our wavetable" fails (gain 0.00016, correlation 0.085), as in pass 19. **One site does it:** `0x1c8dc5` alone unscaled fails it; every other site unscaled passes (and `0x1c8ca6` alone passes). Under x4 that site's records 4..15 are written past its table's end (`0x2554b4..0x255f6c`); unscaled, nothing is. So the check passes only while those out-of-table writes happen. I read that as the check's figures having been set on that layout, but I have not found which word there the stage reads.
+- **The rule's state:** the evidence says "blank = unscaled" at every site it settles, yet taking all at once changes what the gate's checks were set on. Site by site, as the build session plans, is right; take them with the voice check re-derived from the unscaled layout, not tuned to keep passing.
+
+**3. Why tracks 8..13 sit 16.6 dB under 0..6: F58 below.** It is not a blank MODIFY.
+
+**4. FM DRUM, Swarmer and FM TONE past track 0** (`audit_chain_tracks.py --typ 2/3/0`, with AD): FM DRUM sounds on tracks 2, 3 and 7 only, Swarmer and FM TONE on none of 1..13. The same with every blank unscaled and with trial AE. `run_blocks`' `machine` tap is the type-5 loop's (after `0x1c944c`), before stock's engines render, so where they stop is not found yet. Next: a write watch on the track buffers with `--typ 2` (who writes track 2 and not track 1).
+
+**5. The `stock` step with AC, AD and AE: PASS** (all ten checks, 132 s). Its stock run's peaks after the chain: track 0 0.0195, WaveTone (track 1) 0.094 (0.070 with AC and AD), FM TONE (2) 0.00018, FM DRUM (3) and Swarmer (4) 0.0.
+
+### F58. In the runner, tracks 7 to 15 take their gain after the amp from another track's record: digikit steps a long-word access's index by 8 bytes a unit where stock's table is laid out in 4-byte units (sw `0x1c99f3`). Tracks 8..15 read a gain no track writes (16.6 dB under) and track 7 reads track 14's (the gate, every tree; the firmware is not affected). Measured, with a trial fix (AE) under which all fourteen tracks match
+
+**Severity:** medium, for the gate's reach. **Not a unit risk:** the firmware is not touched.
+
+**Measured** (14 tracks of stock WaveTone, AD's worktree):
+
+- The 16.6 dB is made in the loop after the amp (pass 21's sw `0x1c9a16..0x1c9a2e`). Its input, a DDR buffer per track (`0x804acf90 + 0x80 t`), peaks at 0.152 on every track 1..13. The other factor is a gain it reads from `0x254bf4 + 56 t`: 0.7385 on tracks 0..6, 0.577 on track 7, 0.1096 on 8..15. 0.7385/0.1096 is 16.6 dB, and 0.577/0.7385 is track 7's 2.1 dB.
+- The table at `0x254bf4` holds 32 records of **28** bytes. They are written at 28 bytes a record: records 0..15 by sw `0x1c92e6`/`0x1c9331`/`0x1c9334` (every block) and `0x1c9701`/`0x1c9709`/`0x1c9714` (the 14 WaveTone tracks); records 16..31 by sw `0x1c92ca`/`0x1c9323`/`0x1c9326` and `0x1c96ea`/`0x1c96f0`/`0x1c970b`. Each writes words `+0`, `+4`, `+8` (and `+20`) of a record.
+- The reader, sw `0x1c99f3`, is a Type 4b `R2 = DM(I5, 7)` with `l = x = w = 1`: a long-word read with a post-modify of 7. digikit steps I5 by 7 x 8 = 56. It then reads `+8` with a Type 15b at I5 - 20 (sw `0x1c99fb`). So track t reads record 2t's `+0`/`+4` and record 2t+1's `+8`: track 7 reads record 14 (track 14, a MIDI track in this scene), and tracks 8..15 read records 16..30, which no per-track writer writes as theirs.
+- **Stepped by 7 x 4 = 28** (trial AE, this one site), track t reads record t's `+0`, `+4` and `+8`: exactly the three words the writers write. All fourteen tracks then come out alike (-20.5 dB on block 3, -16.4 on block 4, track 0 and 7 included). The voice check and the `stock` step pass; with `DNFW_F58=0` the gap is back.
+- **The general long-word rule is not settled.** Of the 46 long-word sites this run meets, 30 Type 4b sites step by 2 and every Type 3b one by M = 2: consecutive 64-bit pairs in 4-byte units, the same reading as AE. But stepping every long-word post-modify by 4 stops engine init at sw `0x1c4610` after 8,853 instructions (an unseeded read). digikit's own init help (the "17a companion" that fills the sine table's odd half) looks built on the 8-byte stepping, so the global rule needs that unwound first.
+- Three more dispatch sites walk per-track tables with long-word steps: sw `0x1c9114` (5: 20 bytes in 4-byte units, the stride of the table at `0x250160` when `0x1c90e1` is read unscaled), `0x1c9aef` (7, like `0x1c99f3`) and `0x1c90f4` (24). All four stepped by 4 at once: tracks 1..13 alike, but track 0 3 dB under them. Not taken. Next pass.
+
+**What it reaches in the gate:** every check that reads a track buffer after the chain on tracks 1..15 reads it at another track's gain. That is the `stock` step's tracks 1..4 (they read records 2, 4, 6 and 8), the rests' quiet counts, F48's park and the sample rest's count. It does not reach the voices' own output or the cost words.
+
+**Suggested fix:** take trial AE (`docs/qa/data/f58-trial-AE.patch`, on top of AC-main and AD; runtime only, so the snapshot stays AD's) with AD, in the same v1.14 branch. Its test: `scripts/audit_chain_tracks.py` reads every struck track alike (the scene's tracks share one sound). Its negative control: `DNFW_F58=0`. Settle the other three long-word sites, and the general rule, on their own evidence, as for the blank MODIFYs.
+
+**Applies to the sibling firmware:** yes, if its runner uses digikit's SHARC core (the same stock chain).

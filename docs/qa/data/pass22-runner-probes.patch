@@ -1,0 +1,230 @@
+--- a/scripts/sharc_dn2_fixups.py (trials AC-main + AD)
++++ b/scripts/sharc_dn2_fixups.py (pass 22 probes: DNFW_BLANK, DNFW_LW4, DNFW_WWATCH, DNFW_PCWATCH, DNFW_MODLOG, DNFW_INSNLOG)
+@@ -72,6 +72,7 @@
+ import dataclasses
+ import math
+ import os
++import pathlib
+ import struct
+ import sys
+ 
+@@ -99,6 +100,84 @@
+     ACCESS_WIDTHS, UREG_CODES = _aw, _uc
+     _dm_read, _dm_write, _simd_active = _r, _w, _sa
+     Const, _signed = _c, _s
++    pw = os.environ.get("DNFW_PCWATCH")               # pass 22 probe: every read made at a pc in LO-HI: address -> last value
++    if pw:
++        import json, atexit, sys as _sys
++        import sharc_core.memory as _mem
++        plo, phi = (int(x, 16) for x in pw.split("-"))
++        origr2 = _mem._dm_read
++        PCW = {}
++
++        def rd2(state, address, width, *a, **k):
++            v = origr2(state, address, width, *a, **k)
++            pc = getattr(state, "pc_sw", 0)
++            av = getattr(address, "value", address)
++            if plo <= pc <= phi and isinstance(av, int):
++                vv = getattr(v, "value", v)
++                e = PCW.setdefault(av, {"pcs": set(), "n": 0, "v": None})
++                e["pcs"].add(pc); e["n"] += 1; e["v"] = vv if isinstance(vv, int) else str(vv)[:16]
++            return v
++        for m in list(_sys.modules.values()):
++            if getattr(m, "_dm_read", None) is origr2:
++                try:
++                    setattr(m, "_dm_read", rd2)
++                except (AttributeError, TypeError):
++                    pass
++
++        def dump2():
++            out = {hex(a): {"pcs": sorted(hex(x) for x in e["pcs"]), "n": e["n"], "v": (hex(e["v"]) if isinstance(e["v"], int) else e["v"])} for a, e in sorted(PCW.items())}
++            pathlib.Path(os.environ.get("DNFW_PCWATCH_OUT", "pcwatch.json")).write_text(json.dumps(out, indent=1))
++        atexit.register(dump2)
++    ww = os.environ.get("DNFW_WWATCH")                # pass 22 probe: writes in LO-HI, by the count of SITE's executions
++    if ww:
++        import json, atexit
++        import sharc_core.memory as _mem
++        lo, hi = (int(x, 16) for x in ww.split("-"))
++        site = int(os.environ["DNFW_WWATCH_SITE"], 16)
++        log = WWATCH_LOG
++        orig = _mem._dm_write
++
++        def w(state, address, width, value, *a, **k):
++            av = getattr(address, "value", address)
++            if isinstance(av, int) and lo <= av < hi:
++                n = WWATCH_COUNT.get(site, 0)
++                e = log.setdefault(n, {"lo": av, "hi": av + width, "pcs": set(), "n": 0})
++                e["lo"], e["hi"], e["n"] = min(e["lo"], av), max(e["hi"], av + width), e["n"] + 1
++                e["pcs"].add(getattr(state, "pc_sw", 0))
++            return orig(state, address, width, value, *a, **k)
++        origr = _mem._dm_read
++        RW = WWATCH_RW
++
++        def rd(state, address, width, *a, **k):
++            av = getattr(address, "value", address)
++            if isinstance(av, int) and lo <= av < hi:
++                RW.setdefault(("r", av - lo), set()).add(getattr(state, "pc_sw", 0))
++            return origr(state, address, width, *a, **k)
++
++        def w2(state, address, width, value, *a, **k):
++            av = getattr(address, "value", address)
++            if isinstance(av, int) and lo <= av < hi:
++                RW.setdefault(("w", av - lo), set()).add(getattr(state, "pc_sw", 0))
++            return w(state, address, width, value, *a, **k)
++        import sys as _sys
++        for m in list(_sys.modules.values()):
++            if getattr(m, "_dm_read", None) is origr:
++                try:
++                    setattr(m, "_dm_read", rd)
++                except (AttributeError, TypeError):
++                    pass
++        for m in list(_sys.modules.values()):
++            if getattr(m, "_dm_write", None) is orig:
++                try:
++                    setattr(m, "_dm_write", w2)
++                except (AttributeError, TypeError):
++                    pass
++
++        def dump():
++            out = {k: {"lo": hex(v["lo"]), "hi": hex(v["hi"]), "n": v["n"], "pcs": sorted(hex(x) for x in v["pcs"])[:12]} for k, v in sorted(log.items())}
++            out["rw"] = {f"{k[0]} +{k[1]:#x}": sorted(hex(x) for x in v)[:6] for k, v in sorted(RW.items(), key=lambda kv: (kv[0][1], kv[0][0]))}
++            pathlib.Path(os.environ.get("DNFW_WWATCH_OUT", "wwatch.json")).write_text(json.dumps(out, indent=1))
++        atexit.register(dump)
+ 
+ 
+ def F(f, name):
+@@ -195,6 +274,41 @@
+ # (ENGINE + 0x1390c + t, one byte a track, as the amp reads it) with I0 stepping 2 bytes, 8 times: its Type 3d/4d
+ # accesses (l = x = w = 0, which digikit reads as one byte) are taken here as two bytes. DNFW_F57B=0: as before.
+ F57_SHORT_SITES = () if os.environ.get("DNFW_F57B") == "0" else ((0x1C9ABD, 0x1C9ACF),)
++# Stability audit pass 22 (an experiment, never a gate setting): DNFW_BLANK=all reads EVERY Type 7a / 7b MODIFY whose
++# size bits are both 0 (7a: bits 39 w and 23 l; 7b, 7a's top 32 bits: bits 23 and 7) as unscaled, where digikit scales
++# blank like (nw), x4. (nw) keeps x4, (sw) keeps x2. BLANK_SEEN counts the forms met.
++BLANK_ALL = os.environ.get("DNFW_BLANK") in ("all", "log")
++BLANK_APPLY = os.environ.get("DNFW_BLANK") == "all"
++BLANK_SITES = {}
++# pass 22 (an experiment, never a gate setting): DNFW_LW4=all steps the index register of every post-modify long-word
++# Type 4b/4d access (l = x = w = 1) by the immediate x 4 (normal words) where digikit steps it x 8; =log only counts.
++LW4 = os.environ.get("DNFW_LW4", "")
++LW4_ONLY = [int(x, 16) for x in os.environ.get("DNFW_LW4_ONLY", "").split(",") if x]
++LW_SEEN = {}
++INSNLOG_PCS = {int(x, 16) for x in os.environ.get('DNFW_INSNLOG', '').split(',') if x}
++INSNLOG = {}
++MODLOG = {}
++MODLOG_R = [tuple(int(x, 16) for x in os.environ['DNFW_MODLOG'].split('-'))] if os.environ.get('DNFW_MODLOG') else []
++WWATCH_LOG = {}
++WWATCH_RW = {}
++WWATCH_COUNT = {}
++BLANK_SKIP = [tuple(int(x, 16) for x in r.split("-")) if "-" in r else (int(r, 16), int(r, 16)) for r in os.environ.get("DNFW_BLANK_SKIP", "").split(",") if r]
++BLANK_SEEN = collections.Counter()
++if BLANK_ALL or LW4:
++    import atexit
++    def _dump():
++        import json
++        print('BLANK_SEEN', dict(BLANK_SEEN), flush=True)
++        if LW_SEEN:
++            print('LW_SEEN', {f'{k[0]:#x} {k[1]} u{k[2]} {k[3]}': v for k, v in sorted(LW_SEEN.items(), key=str)}, flush=True)
++        if INSNLOG:
++            pathlib.Path(os.environ.get('DNFW_INSNLOG_OUT', 'insnlog.json')).write_text(json.dumps({hex(k): v for k, v in INSNLOG.items()}, indent=1))
++        if MODLOG:
++            print('MODLOG', json.dumps({hex(k): v for k, v in sorted(MODLOG.items())}), flush=True)
++        out = os.environ.get("DNFW_BLANK_OUT")
++        if out:
++            pathlib.Path(out).write_text(json.dumps({hex(k): v for k, v in sorted(BLANK_SITES.items())}, indent=0))
++    atexit.register(_dump)
+ 
+ 
+ class Fixups:
+@@ -214,6 +328,92 @@
+     def pre(self, runner, insn):
+         t = insn.type_name
+         s = runner.state
++        if s.pc_sw in INSNLOG_PCS:
++            e = INSNLOG.setdefault(s.pc_sw, [])
++            if len(e) < 3:
++                regs = {}
++                for k in range(16):
++                    for nm, base in (("I", 16), ("M", 32)):
++                        v = s.uregs.get(base + k)
++                        if isinstance(v, Const):
++                            regs[f"{nm}{k}"] = hex(v.value)
++                e.append({"t": t, "raw": hex(insn.raw or 0), "fields": dict(insn.fields), "regs": regs})
++        if LW4 and t in ("4b", "4d", "3b", "3d"):
++            f = insn.fields
++            try:
++                wf = (F(f, "l"), F(f, "x"), F(f, "w"))
++            except KeyError:
++                wf = None
++            if wf == (1, 1, 1):
++                u = F(f, "u")
++                if t in ("4b", "4d"):
++                    dd = F(f, "data[5:5]") << 5 | F(f, "data[4:0]")
++                    mod = dd - 64 if dd & 32 else dd
++                else:
++                    mb = (8 if F(f, "g") else 0) + F(f, "m")
++                    mvv = s.uregs.get(32 + mb)
++                    mod = f"M{mb}={mvv.value if isinstance(mvv, Const) else '?'}"
++                key = (s.pc_sw, t, u, mod)
++                LW_SEEN[key] = LW_SEEN.get(key, 0) + 1
++                if LW4 == "all" and u and (not LW4_ONLY or s.pc_sw in LW4_ONLY):
++                    bank = 8 if F(f, "g") else 0
++                    try:
++                        i = F(f, "i") + bank
++                    except KeyError:
++                        i = F(f, "i[2:0]") + bank
++                    if t in ("4b", "4d"):
++                        d6 = F(f, "data[5:5]") << 5 | F(f, "data[4:0]")
++                        d6 = d6 - 64 if d6 & 32 else d6
++                    else:
++                        mvv = s.uregs.get(32 + bank + F(f, "m"))
++                        if not isinstance(mvv, Const):
++                            return None
++                        d6 = mvv.value - (1 << 32) if mvv.value & 0x80000000 else mvv.value
++                    iv = s.uregs.get(16 + i)
++                    if isinstance(iv, Const):
++                        want, got = (iv.value + 4 * d6) & 0xFFFFFFFF, (iv.value + 8 * d6) & 0xFFFFFFFF
++                        pc = s.pc_sw
++
++                        def post(r, i=i, want=want, got=got, pc=pc):
++                            now = r.state.uregs.get(16 + i)
++                            if isinstance(now, Const) and now.value == got:
++                                r.state.uregs[16 + i] = Const(want)
++                                self.note("pass 22: long-word post-modify stepped x4", pc)
++                        return post
++        if MODLOG_R and t in ("7a", "7b"):
++            raw = insn.raw or 0
++            wb, lb = ((raw >> 39) & 1, (raw >> 23) & 1) if t == "7a" else ((raw >> 23) & 1, (raw >> 7) & 1)
++            f = insn.fields
++            bank = 8 if F(f, "g") else 0
++            src = (F(f, "is[2:2]") << 2 | F(f, "is[1:0]")) + bank
++            iv, mv = s.uregs.get(16 + src), s.uregs.get(32 + F(f, "m") + bank)
++            if isinstance(iv, Const) and isinstance(mv, Const):
++                lo_, hi_ = MODLOG_R[0]
++                cands = [(iv.value + k * mv.value) & 0xFFFFFFFF for k in (0, 1, 2, 4)]
++                if any(lo_ <= c < hi_ for c in cands):
++                    e = MODLOG.setdefault(s.pc_sw, {"t": t, "form": f"w{wb}l{lb}", "n": 0, "I": [], "M": []})
++                    e["n"] += 1
++                    if len(e["I"]) < 6:
++                        e["I"].append(hex(iv.value)); e["M"].append(mv.value)
++        if BLANK_ALL and t in ("7a", "7b"):
++            raw = insn.raw or 0
++            wb, lb = ((raw >> 39) & 1, (raw >> 23) & 1) if t == "7a" else ((raw >> 23) & 1, (raw >> 7) & 1)
++            BLANK_SEEN[f"{t} w{wb}l{lb}"] += 1
++            if not wb and not lb:
++                f = insn.fields
++                bank = 8 if F(f, "g") else 0
++                src = (F(f, "is[2:2]") << 2 | F(f, "is[1:0]")) + bank
++                iv, mv = s.uregs.get(16 + src), s.uregs.get(32 + F(f, "m") + bank)
++                ln = s.uregs.get(UREG_CODES["L%d" % src])
++                e = BLANK_SITES.setdefault(s.pc_sw, {"t": t, "n": 0, "I": [], "M": [], "L": None})
++                e["n"] += 1
++                WWATCH_COUNT[s.pc_sw] = WWATCH_COUNT.get(s.pc_sw, 0) + 1
++                if len(e["I"]) < 4:
++                    e["I"].append(hex(iv.value) if isinstance(iv, Const) else str(iv)[:20])
++                    e["M"].append(mv.value if isinstance(mv, Const) else str(mv)[:20])
++                    e["L"] = ln.value if isinstance(ln, Const) else str(ln)[:20]
++                if BLANK_APPLY and not any(lo <= s.pc_sw <= hi for lo, hi in BLANK_SKIP):
++                    return self.f53_7b(runner, insn)
+         if t == "7b" and F53_7B_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F53_7B_SITES):
+             return self.f53_7b(runner, insn)
+         if t == "7a" and F57_7A_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_7A_SITES):

@@ -1,0 +1,51 @@
+--- a/scripts/sharc_dn2_fixups.py
++++ b/scripts/sharc_dn2_fixups.py
+@@ -195,6 +195,12 @@
+ # (ENGINE + 0x1390c + t, one byte a track, as the amp reads it) with I0 stepping 2 bytes, 8 times: its Type 3d/4d
+ # accesses (l = x = w = 0, which digikit reads as one byte) are taken here as two bytes. DNFW_F57B=0: as before.
+ F57_SHORT_SITES = () if os.environ.get("DNFW_F57B") == "0" else ((0x1C9ABD, 0x1C9ACF),)
++# Stability audit F58 (pass 22, a trial, AE): the per-track gain read after the amp, sw 0x1c99f3, a long-word Type 4b
++# post-modify `R2 = DM(I5, 7)` (l = x = w = 1). digikit steps I5 by 7 x 8 = 56 bytes a track; the table it walks
++# (0x254bf4) has 28-byte records, written per track at 28 bytes (sw 0x1c92e6/0x1c9701 for tracks 0..15, 0x1c92ca/0x1c96ea
++# for 16..31) and read here at +0/+4 and, 20 bytes back from the stepped I5, +8: stepped 7 x 4 = 28 every word read is
++# its own track's. DNFW_F58=0: as before.
++F58_LW_SITES = () if os.environ.get("DNFW_F58") == "0" else ((0x1C99F3, 0x1C99F3),)
+ 
+ 
+ class Fixups:
+@@ -220,6 +226,8 @@
+             return self.f53_7b(runner, insn)
+         if t in ("3d", "4d") and F57_SHORT_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_SHORT_SITES):
+             return self.f57_short(runner, insn, t)
++        if t == "4b" and F58_LW_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F58_LW_SITES):
++            return self.f58_lw(runner, insn)
+         in_simd = simd(s)
+         if t not in WATCH and not in_simd:
+             return None
+@@ -266,6 +274,26 @@
+                 self.note("Type 7b MODIFY without a width: M unscaled (F53's site)", pc)
+         return post
+ 
++    def f58_lw(self, runner, insn):
++        """audit F58 (trial AE): a long-word Type 4b post-modify at this site steps its index by the immediate x 4"""
++        f, s = insn.fields, runner.state
++        if (F(f, "l"), F(f, "x"), F(f, "w")) != (1, 1, 1) or not F(f, "u"):
++            return None
++        i = F(f, "i[2:0]") + (8 if F(f, "g") else 0)
++        d6 = F(f, "data[5:5]") << 5 | F(f, "data[4:0]")
++        d6 = d6 - 64 if d6 & 32 else d6
++        iv = s.uregs[16 + i]
++        if not isinstance(iv, Const):
++            return None
++        want, got, pc = (iv.value + 4 * d6) & 0xFFFFFFFF, (iv.value + 8 * d6) & 0xFFFFFFFF, s.pc_sw
++
++        def post(r):
++            now = r.state.uregs[16 + i]
++            if isinstance(now, Const) and now.value == got and got != want:
++                r.state.uregs[16 + i] = Const(want)
++                self.note("F58 trial: long-word post-modify stepped in normal words", pc)
++        return post
++
+     def f57_short(self, runner, insn, t):
+         """audit F57 (trial): a one-byte Type 3d/4d access at this site also moves the next byte (a 16-bit access)"""
+         import sharc_core.memory as mem
