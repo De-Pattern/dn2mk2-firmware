@@ -3235,3 +3235,31 @@ Nothing in the count asks why the chain is silent. Stock's own voices keep playi
   - `releases/v1.12.md` (posted): VO-6 "checked against recordings of a real Monomachine". `test_mnm`'s goldens are the Monomachine's DSP code run in an emulator (`test_mnm.py`, `dnfw/mnm/bench.py`: "its DSP code in an emulator"), not recordings. Suggested: "checked against the Monomachine's own DSP code, run in an emulator".
   - `FIRMWARE.md` names the parked machines as FM TONE, WAVETONE and FM DRUM. `park.asm` parks every stock engine, types 0..3, SWARMER too (`gen_park_asm.py`; the posted notes name it). The known issue (SWARMER's parking unchecked) is right; the "What changes" line should name SWARMER.
   - "Every golden case stays within 46.7 dB of v1.11 (the change is far below hearing)": the worst case's difference is 46.7 dB under the signal. That is masked by the signal, but "far below hearing" overstates it. Suggested: "about 47 dB under the signal, masked by it".
+
+### The build session's question (addendum of 17:20 ET): `exp/smprest` fails F36. Measured: the runner, not the rest and not the scene
+
+The question: on a unit, is the post-chain level of a ringing sample at default LEV/AMP far above -96 dB, and are the scenes' samples realistic there?
+
+**The answer.**
+
+- **On a unit: yes, far above.** With the init sound (stock's parameter table: AMP ATK 8, HOLD 127, DEC 32, SUS 96, REL 24, VOL 110, LEV 100) a test sample peaking at about -2.5 dB at the voice comes out of the chain at -26 to -34 dB *in the runner*, on the tracks where the runner computes the chain at all. The runner's chain is about 24 dB quieter than a unit's there (v0.63's `TRK_HW_DB`, the owner's own measure: "the stages the runner lacks take those 24 dB"), so a unit leaves roughly -2 to -10 dB. The scenes' samples are realistic: the test sounds at the init sound, nothing extreme.
+- **In the runner, the post-chain block of 12 of the 16 tracks is exactly 0.0 from the first block**, whatever plays on them. That is F57 below. Three of the six samples in F36's six-sample case sit on such tracks (6, 7 and 10, 1-based) and so does an eighth (track 8). Their quiet count runs from block 2, GATE stays 0 (the voices themselves are loud), and `quiet_retire` ends them at block 66 exactly (64 + 2). Track 8 survives only because its own sample goes quiet for a while (GATE 1 from about block 60), which resets the count.
+- So the failure says nothing about the rest's rule on a unit. It does mean **the runner cannot check the rest on 12 of 16 tracks** until F57 is understood.
+
+**Measured** (`scripts/audit_smprest_chain.py`, new: the gate's own case and frames, logged at every block's start; `exp/smprest` `f0134cdd` unless said):
+
+| run | ended (F36's rule) | left out | tracks whose post-chain block is 0.0 from block 3 |
+|---|---|---|---|
+| the gate's case as the gate runs it (`steady after=TRX-CH samples=6 load=1 change=10`, 235 blocks) | **6, 7, 10** (at block 66) | 0 | 6, 7, 8, 10 |
+| the same, 40 blocks, every trig note 60 (`--same-note 1`) | (40 blocks) | 0 | 6, 7, 8, 10 |
+| the same, the samples' strike without the release mask 36 (`--held 1`) | (40 blocks) | 0 | 6, 7, 8, 10 |
+| the same with trial AC (F53's fix, main's runner) | (40 blocks) | 0 | 6, 7, 8, 10 |
+| `exp/v114-dens` (no rest), the gate's case with the loader on (`--load 1`) | none | 0 | 6, 7, 8, 10 (their counts reach 64 at block 66; nothing reads them) |
+
+- Not the note, not the release bit, not F53. Tracks 5 and 9 (1-based) read -25 and -42 dB through block 110, and their counts stay 0.
+- **The scene's strike frames set all four trigger masks at once** (`frame.Frame.trigger`: note 34 and release 36 together). The runner's amp does not release on that (the held run is the same to the bit on the tracks that sound), so the scenes' notes are held as far as stock's amp goes. Worth knowing for any check of a rule that reads the gate: F48's park reads "both in one frame" as held too.
+
+**Recommendation for the rest:**
+
+- Port it with F55's condition (count only after the note's release, from the frame's masks as the park reads them). In the runner the scenes' samples are then held for the whole scene and the count never starts, so F36 passes whatever F57 does; on a unit the count starts only after a trig's end, where the chain's level is the real one.
+- Until F57 is fixed, the runner can check the rest's chain-level part only on tracks 1, 5, 9 and 13 (1-based). A rest scene should put its sample there, or read the count where it counts.
