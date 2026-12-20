@@ -159,13 +159,13 @@ Gate: CLEARED TO FLASH, 2026-12-19 on the laptop runner (run 50501069140, every 
 (branch `stab/v112b`).
 
 **What changes** (v1.11 underneath):
-- **A silent stock voice is parked until its next trigger** (audit F48, the auditor's trial AB). An FM TONE, WAVETONE or
-  FM DRUM voice that has gone quiet is skipped until its track is triggered again, which gives back about 12,000 DSP
+- **A silent stock voice is parked until its next trigger** (audit F48, the auditor's trial AB). An FM TONE, WAVETONE,
+  FM DRUM or SWARMER voice that has gone quiet is skipped until its track is triggered again, which gives back about 12,000 DSP
   cycles a block per parked voice to the other tracks. Its next note is the same as an unparked voice's (to 1e-30) and
   starts on the same block; a held note is never parked. New gate step `park`.
 - **VO-6 about a quarter lighter.** Its formant ramps, consonant filter and voiced/unvoiced crossfade run in float
-  instead of the Monomachine DSP's exact arithmetic: worst block 40,889 -> 30,577 cycles. Every golden case stays
-  within 46.7 dB of v1.11 (the change is far below hearing).
+  instead of the Monomachine DSP's exact arithmetic: worst block 40,889 -> 30,577 cycles. In every golden case the
+  difference from v1.11 sits about 47 dB under the signal.
 - The DSP bench's table cache is keyed correctly (a test-order effect found by the fresh-eyes pass; tests only).
 
 **Tests**
