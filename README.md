@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.13 | 2026-12-20 | **Lighter** (TRX, EFM and P-I about half the DSP time at their heaviest, DENS/DDRW and the sample decimator lighter, every sound bit-identical; GRID cell 64 and SLICE slice 64 playable; GRID cells meet exactly) | `builds/v1.13-LIGHTER/` | yes |
 | v1.12 | 2026-12-20 | **Park** (a silent stock voice parked until its next trigger; VO-6 about a quarter lighter) | `builds/v1.12-PARK/` | yes |
 | v1.11 | 2026-12-19 | **Switch** (an owed note is dropped when its track's machine changed, not played on the new machine) | `builds/v1.11-SWITCH/` | yes |
 | v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
@@ -150,6 +151,36 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.13 — LIGHTER (drum machines and DENS lighter on the DSP)
+
+`DN2mod_v1.13_LIGHTER_OS1.11.syx` (on `builds` under `v1.13-LIGHTER/`)
+sha256 `24c3a354344c3f0a0e6c7228c365ce7136c8749f0abeb0dead94b0fda369423a`
+Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (85 gates; the slow steps passed one by one with
+`--only`, then reused by the full run under exact reuse). Source: commit `173ba8fa` (branch `exp/v114-dens`).
+
+**What changes** (v1.12 underneath):
+- **TRX, EFM and P-I take about half the DSP time at their heaviest.** Their working memory sits in the DSP's
+  fast L1 and their arithmetic is recoded: TRX-CY 39,000 -> 18,000 cycles, TRX-CP 37,000 -> 12,000, EFM-CY
+  35,000 -> 17,000, PI-ML 30,000 -> 15,000. Every sample bit-identical to v1.12.
+- **DENS and DDRW lighter**: wave tables read from L1 (DENS 35,000 -> 29,000, DDRW 20,000 -> 17,000), same sound.
+- **The sample decimator reads its coefficients from L1**, same sound.
+- **GRID's cell 64 and SLICE's slice 64 are playable** (SLCE 127); **GRID's cells meet exactly** (no frame dropped or
+  repeated at a boundary; the overview highlights the cell that plays). From kittito's fork (shared).
+- Gate: the scenes step's load cases really run the loader now (audit F56), with checks that packets were taken
+  and VERIFY answered.
+
+**Tests**
+1. Your usual kits, especially with TRX, EFM, P-I, DENS and DDRW: everything sounds as on v1.12.
+2. Busy kits that used to drop or steal voices: fewer dropouts.
+3. GRID at 64 cells: SLCE at the top plays cell 64; SLCE locked to different cells on a few steps plays them back.
+4. SLICE with 64 slices: SLCE at the top plays slice 64.
+
+**Known issues**
+- Everything listed for v1.12. PERFORM is still switched off (it comes back in the next build).
+
+**Not proven by the gate**
+- Everything on hardware.
 
 ## v1.12 — PARK (silent stock voices parked; VO-6 lighter)
 
