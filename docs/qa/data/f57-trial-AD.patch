@@ -1,0 +1,75 @@
+--- a/scripts/sharc_dn2_fixups.py	2026-12-19 23:04:17.817170695 -0500
++++ b/scripts/sharc_dn2_fixups.py	2026-12-19 23:53:35.407629889 -0500
+@@ -187,6 +187,14 @@
+ # this loop, so snapshots are unchanged. DNFW_G12_F53=0 (dev): as before, the negative control of sharc_memmap's check.
+ # (The stereo line has this as G12's second site; this line has no G12.)
+ F53_7B_SITES = () if os.environ.get("DNFW_G12_F53") == "0" else ((0xB85320, 0xB85370),)
++# Stability audit F57 (pass 21, a trial): the per-track stage-state init's pointer, sw 0x1c8cb8 (a blank Type 7a
++# MODIFY, `I0 = MODIFY(I2, M2)`, M2 = the track's offset in bytes): scaled x4 the loop at sw 0xb80ba5 initializes
++# records 0, 4, .. 60 of a 16-record table (0x24f320 + 0x70 t) instead of 0..15. DNFW_F57=0: as before.
++F57_7A_SITES = () if os.environ.get("DNFW_F57") == "0" else ((0x1C8CB8, 0x1C8CB8),)
++# F57's second site (pass 21, a trial): the loop at sw 0x1c9abd..0x1c9acf copies each track's pending trigger cell
++# (ENGINE + 0x1390c + t, one byte a track, as the amp reads it) with I0 stepping 2 bytes, 8 times: its Type 3d/4d
++# accesses (l = x = w = 0, which digikit reads as one byte) are taken here as two bytes. DNFW_F57B=0: as before.
++F57_SHORT_SITES = () if os.environ.get("DNFW_F57B") == "0" else ((0x1C9ABD, 0x1C9ACF),)
+ 
+ 
+ class Fixups:
+@@ -208,6 +216,10 @@
+         s = runner.state
+         if t == "7b" and F53_7B_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F53_7B_SITES):
+             return self.f53_7b(runner, insn)
++        if t == "7a" and F57_7A_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_7A_SITES):
++            return self.f53_7b(runner, insn)
++        if t in ("3d", "4d") and F57_SHORT_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_SHORT_SITES):
++            return self.f57_short(runner, insn, t)
+         in_simd = simd(s)
+         if t not in WATCH and not in_simd:
+             return None
+@@ -254,6 +266,46 @@
+                 self.note("Type 7b MODIFY without a width: M unscaled (F53's site)", pc)
+         return post
+ 
++    def f57_short(self, runner, insn, t):
++        """audit F57 (trial): a one-byte Type 3d/4d access at this site also moves the next byte (a 16-bit access)"""
++        import sharc_core.memory as mem
++        f, s = insn.fields, runner.state
++        bank = 8 if F(f, "g") else 0
++        i = F(f, "i") + bank
++        iv = s.uregs[16 + i]
++        if not isinstance(iv, Const):
++            return None
++        if t == "3d":
++            mv = s.uregs[32 + F(f, "m") + bank]
++            if not isinstance(mv, Const):
++                return None
++            a = iv.value if F(f, "u") else (iv.value + mv.value) & 0xFFFFFFFF
++            reg = F(f, "ureg")
++        else:
++            d6 = F(f, "data[5:5]") << 5 | F(f, "data[4:0]")
++            d6 = d6 - 64 if d6 & 32 else d6
++            a = (iv.value + d6) & 0xFFFFFFFF
++            reg = F(f, "dreg")
++        pc = s.pc_sw
++        if F(f, "d"):
++            v = s.uregs.get(reg)
++            if not isinstance(v, Const):
++                return None
++            hi = (v.value >> 8) & 0xFF
++
++            def post(r):
++                mem._dm_write(r.state, a + 1, 1, Const(hi))
++                self.note("F57 trial: 3d/4d store as 16 bits", pc)
++            return post
++
++        def post_load(r):
++            lo = r.state.uregs.get(reg)
++            hb = mem._dm_read(r.state, a + 1, 1)
++            if isinstance(lo, Const) and isinstance(hb, Const):
++                r.state.uregs[reg] = Const((lo.value & 0xFF) | (hb.value & 0xFF) << 8)
++                self.note("F57 trial: 3d/4d load as 16 bits", pc)
++        return post_load
++
+     @staticmethod
+     def _halt(runner, insn, why):
+         raise sr.Halt(why, runner.state.pc_sw, insn.type_name)

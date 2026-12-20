@@ -3244,7 +3244,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 
 - **On a unit: yes, far above.** With the init sound (stock's parameter table: AMP ATK 8, HOLD 127, DEC 32, SUS 96, REL 24, VOL 110, LEV 100) a test sample peaking at about -2.5 dB at the voice comes out of the chain at -26 to -34 dB *in the runner*, on the tracks where the runner computes the chain at all. The runner's chain is about 24 dB quieter than a unit's there (v0.63's `TRK_HW_DB`, the owner's own measure: "the stages the runner lacks take those 24 dB"), so a unit leaves roughly -2 to -10 dB. The scenes' samples are realistic: the test sounds at the init sound, nothing extreme.
 - **In the runner, the post-chain block of 12 of the 16 tracks is exactly 0.0 from the first block**, whatever plays on them. That is F57 below. Three of the six samples in F36's six-sample case sit on such tracks (6, 7 and 10, 1-based) and so does an eighth (track 8). Their quiet count runs from block 2, GATE stays 0 (the voices themselves are loud), and `quiet_retire` ends them at block 66 exactly (64 + 2). Track 8 survives only because its own sample goes quiet for a while (GATE 1 from about block 60), which resets the count.
-- So the failure says nothing about the rest's rule on a unit. It does mean **the runner cannot check the rest on 12 of 16 tracks** until F57 is understood.
+- So the failure says nothing about the rest's rule on a unit. It does mean **the runner cannot check the rest on 12 of 16 tracks** until F57 is fixed. **With F57's trial AD (and AC) the same case passes**: no sample ended or left out, every sample track at -25 to -42 dB after the chain (F57 below).
 
 **Measured** (`scripts/audit_smprest_chain.py`, new: the gate's own case and frames, logged at every block's start; `exp/smprest` `f0134cdd` unless said):
 
@@ -3262,7 +3262,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 **Recommendation for the rest:**
 
 - Port it with F55's condition (count only after the note's release, from the frame's masks as the park reads them). In the runner the scenes' samples are then held for the whole scene and the count never starts, so F36 passes whatever F57 does; on a unit the count starts only after a trig's end, where the chain's level is the real one.
-- Until F57 is fixed, the runner can check the rest's chain-level part only on tracks 1, 5, 9 and 13 (1-based). A rest scene should put its sample there, or read the count where it counts.
+- Or run F36 on a runner with F57's trial AD, where it passes as the rest stands. Without AD, the runner can check the rest's chain-level part only on tracks 1, 5, 9 and 13 (1-based).
 
 ### F56. The gate's two F36 cases never run the loader: `step_scenes` does not set `audit_guard_scenes.LOAD`, so "the loader's real sequence" is 235 blocks of ringing samples with no packet and no VERIFY (the gate: a check that tests less than it says). Measured
 
@@ -3290,7 +3290,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 
 **Applies to the sibling firmware:** if it ported `step_scenes`' load cases.
 
-### F57. In the runner, stock's chain leaves 12 of the 16 track buffers silent: engine init sets up the per-track stage state of tracks 0, 4, 8 and 12 only, because digikit scales a blank Type 7a MODIFY by four (sw `0x1c8cb8`), so the stage at sw `0xb80c60` multiplies the other twelve by zero. The stock-identity check, the rests, the park and the sample rest read zeros there (the gate, every tree, the stock image included; the firmware is not affected). Measured
+### F57. In the runner, stock's chain leaves 12 of the 16 track buffers silent, from two misreadings in digikit: engine init sets up the per-track stage state of tracks 0, 4, 8 and 12 only (a blank Type 7a MODIFY scaled by four, sw `0x1c8cb8`), and the amp's trigger cells are moved one byte wide where the loop steps two (sw `0x1c9abd..0x1c9acf`), so odd tracks never start their envelope. The stock-identity check, the rests, the park and the sample rest read zeros there (the gate, every tree, the stock image included; the firmware is not affected). Measured, with a trial fix (AD) under which every track tested sounds
 
 **Severity:** high, for the gate's reach. **Not a unit risk:** the firmware is not touched; a unit plays all sixteen tracks.
 
@@ -3308,10 +3308,13 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
   - the init routine at sw `0xb80ba5..0xb80bf5` runs once per track, **16 times, writing records 0, 4, 8, .. 60**: a 0x1c0-byte stride, four times the record;
   - so 12 of the 16 records stay zero, and **12 records are written past the table's end** (`0x24fa20..0x250dcc`, where the caller's next per-track table starts, `0x24fa20`).
   - Its pointer comes from the caller's `I0 = MODIFY(I2, M2)` at sw `0x1c8cb8`: a Type 7a with `w` and `l` both 0 (blank), which digikit scales by the normal word, x4. The same family as F53's Type 7b (pass 19: digikit scales blank 7a and 7b alike).
-- **That site unscaled alone, the snapshot rebuilt under it** (`docs/qa/data/f57-trial-AD-partial.patch`, on top of trial AC-main; 15 corrections in init, the first entry has M2 = 0):
+- **That site unscaled alone, the snapshot rebuilt under it** (trial AD's first part; 15 corrections in init, the first entry has M2 = 0):
   - stage `0xb80c60` now passes every track (tracks 2 and 3 alike at 0.099);
-  - after the chain, tracks 0, 2, 4, .. 12 carry sound, the odd ones still 0.0;
-  - the odd tracks now stop at the amp: track 2 takes sw `0xb803e8` (0.094), track 3 the branch at sw `0xb804e5`, which writes zeros. **So at least one more init site of the same kind remains** (the amp's per-track state, every second track), not found in this pass.
+  - after the chain, tracks 0, 2, 4, .. 12 carry sound, the odd ones still 0.0: they stop at the amp, whose envelope never starts on an odd track (its state word stays 5 where the even tracks go to 2; the zeros come from the branch at sw `0xb804e5`).
+- **The second site:** the amp reads each track's trigger cell as one byte, `ENGINE + 0x1390c + t` (`0x254ba4 + t`). The loop that moves the pending cells into those (sw `0x1c9abd..0x1c9acf`) steps its pointer 2 bytes at a time, 8 times, with Type 3d/4d accesses (`l = x = w = 0`) that digikit makes one byte wide. So it moves the cells at even offsets only, reading at the same doubled stride: an even track reads its own flag by the two errors cancelling, an odd track's cell is never written. Taking that loop's accesses as two bytes (trial AD's second part, runtime only) completes it.
+- **Trial AD, both parts** (`docs/qa/data/f57-trial-AD.patch`, on top of trial AC-main; the engine-init snapshot rebuilt under it):
+  - **the stock image, tracks 0..13: all fourteen carry sound after the chain** (-19 dB on tracks 0..6, -21 dB on 7, -35.6 dB on 8..13 by block 4). Why tracks 8..13 sit 16.6 dB under 0..6 is not followed; it was so for 8 and 12 before too;
+  - **`exp/smprest` with AC and AD, F36's six-sample case as the gate runs it: no sample ended, none left out, the drums hear 28 of 28.** Every sample track reads -25 to -42 dB after the chain; their counts stay 0 until their own sample goes quiet (GATE 1 from about block 120).
 - **The stereo line's runner** (G12, G13, the 6b SIMD fix; its own `_g13` snapshot): the same four tracks, 0, 4, 8 and 12, carry anything, but stock WaveTone comes out at about -83 dB there (main's runner: -20 dB). The site above added to G12's window and that snapshot rebuilt under it (G12 fired 15 times in init) changes nothing on that line: under G13 its init differs, not followed in this pass.
 - **The level, a likely second effect:** on the tracks it passes, stage `0xb80c60` takes the block from 1.585 to 0.0992, a ratio of 0.0626, **-24.07 dB, 1/16**. That is v0.63's `TRK_HW_DB` exactly: the 24 dB the owner measured on his unit, which the runner was said to lack. A double x4 in the same stage's state would give exactly 1/16. Not proven here.
 
@@ -3319,13 +3322,13 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 
 - **`stock`, the "types 0-4 bit-identical to stock" step:** its kit puts WaveTone, FM Tone, FM Drum and Swarmer on tracks 1 to 4. The post-chain comparisons ("all 16 track buffers bit-identical", "tracks 1-15 bit-identical to the stock run" with each machine of ours on track 0) compare 0.0 with 0.0 on tracks 1, 2 and 3; only Swarmer on track 4 is compared. "stock machines wrote their tracks (non-zero bits on at least one of tracks 1-4)" passes on track 4 alone. (FM TONE's NaN of F49 most likely showed on track 2 because NaN times zero stays NaN.)
 - **The rests (v0.29, v0.31) and F55:** a Monomachine or Machinedrum voice on those tracks reads silent after the chain from its first block and rests 64 blocks after its last strike, in every scene. On a unit it plays on. Scenes with notes longer than 64 blocks run lighter than a unit on those tracks.
-- **F48's park (v1.12):** the step tests track 0 only. On the other tracks the runner would park a stock voice 8 blocks after its release whatever it sounds like; the runner cannot check the park there. On a unit the park reads the real chain.
+- **F48's park (v1.12):** the step tests track 0 only. On the other tracks the runner would park a stock voice 8 blocks after its release whatever it sounds like; the runner cannot check the park there. On a unit the park reads the real chain. (v1.12's test 3, long releases, covers it on the owner's unit.)
 - **`exp/smprest`:** as above; F36's failure.
 - Not reached: the guard's cost words, `notes heard` (our voices' own output), the memmap, PERC/MnM model-against-DSP checks (before the chain).
 
 **Suggested fix:**
 
-1. Take the partial trial (the site at sw `0x1c8cb8`) and find the second site the same way: a write watch on engine init over the amp's per-track state; `scripts/audit_chain_tracks.py` is the test (every struck track carries sound after the chain).
+1. Take trial AD (both sites), with `scripts/audit_chain_tracks.py` as its test (every struck track carries sound after the chain), its negative control `DNFW_F57=0 DNFW_F57B=0`, and the snapshot rebuilt under it (its name stays; build it once per tree). Then rerun every step that reads a buffer after the chain: `stock` (whose comparisons then see tracks 1 to 3 for the first time), the rests in `perc`/`mnm`, `park`, `scenes`.
 2. Better, settle digikit's blank 7a/7b rule from the manual's encode table (pass 19's open item): F53 and F57 are the same misreading, and pass 19 showed that unscaling every blank 7a/7b breaks other things, so the rule is per encoding, not per site.
 3. Until then, make the `stock` step's kit sit on tracks 4, 8 and 12 (and Swarmer in a second run), and add a check that every stock track carries sound after the chain at some block, so the step fails when the chain goes silent.
 4. Recheck `TRK_HW_DB` once the stage is right: the runner may then show the unit's 24 dB itself.
@@ -3337,4 +3340,4 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 - **New, waiting for a decision:** F56, F57; with trial AC (F53), F54 and F55 still undecided, five (the limit is eight).
 - **Accepted and open:** F49, its silence (the voice word `+0x7c`); F57 may bear on it (FM TONE's track 2 is one of the twelve).
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
-- **Answered:** the build session's question on `exp/smprest` (above): port the rest with F55's condition; until F57 is fixed the runner can check its chain-level part on tracks 1, 5, 9 and 13 (1-based) only.
+- **Answered:** the build session's question on `exp/smprest` (above): the failure is F57's; with trial AD it passes. Port the rest with F55's condition either way.
