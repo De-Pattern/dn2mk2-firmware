@@ -627,3 +627,24 @@ scripts into it untracked.
   4. FM DRUM's and Swarmer's tracks are 0.0 after the chain in the `stock` step even with AD.
   5. AC + AD on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`, `stock`), to see what moves.
 - **Next pass otherwise:** the decisions on AC, F54-F57; v1.13 LIGHTER's gate (queued after the sibling firmware's gate) and its FIRMWARE.md entry; F49's voice word `+0x7c`; the 7b/7a/3d encode tables.
+
+### Pass 22, 2026-12-20 16:47 to about 18:25 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems (about 12 minutes, mostly building unicorn). Worktrees under `/home/claude/dn2` (gone with the container): `ad-wt` (`exp/v114-dens` `173ba8fa` + AC-main + AD, its own init snapshot; trial AE added late), `g-wt` (the same + the pass-22 probes, `docs/qa/data/pass22-runner-probes.patch`).
+- **New since pass 21:** the build session's reply (F56 accepted and fixed in `173ba8fa`; F57/AD accepted for v1.14; `exp/smprest` and F55 wait for AD; AC and F54 unchanged); `main` `05961d27`, `9417e612` (v1.12's notes); v1.13 LIGHTER on the gate in the build session's own parts (`173ba8fa`); QA 12-20: Q-D-34.
+- **Checked:** `173ba8fa` right (optional: also require no refused packets); v1.12's corrected notes right.
+- **Q-D-34** read against F35: the same signature as Q-D-28 (fixed in v1.05; the reporter is on v0.99); the reboot fits a block lost at every power-on. Questions for QA in the section. Not a finding.
+- **F57's long task:** the 18 blank 7a/7b sites stock runs here, one by one (table in the section; `docs/qa/data/pass22-blank-modify-sites.json`): 12 of 16 distinct sites point to unscaled, none to x4, three not settled. Every blank site unscaled at once: WaveTone unchanged, FM TONE's NaN gone, FM DRUM's three tracks silenced, the voice check fails, traced to `0x1c8dc5` alone (its x4 records written past the table's end). FM DRUM's silence is in its render (only zeros, every track), not the chain.
+- **New: F58** (the per-track gain after the amp, sw `0x1c99f3`, a long-word post-modify stepped x8 where the table is laid out in 4-byte units: tracks 7..15 read another track's gain, the 16.6 dB). **Trial AE** (`docs/qa/data/f58-trial-AE.patch`): all 14 tracks alike; voice check and `stock` step pass; `DNFW_F58=0` the control.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-22-f56-checked-blank-modify-sites-f58-trial-AE-2026-12-20.md`. The owner's page: two short notes (F58; Q-D-34 needs nothing). No message to the owner: no unit risk, no decision only he can make.
+- **Traps:**
+  - `run_blocks`' `machine` tap is after the type-5 loop (`0x1c944c`), before stock's engines render: for a stock machine's own output use a value watch on the track buffers (`DNFW_VWATCH=0x804acf90-0x804ad790:0x80`; the buffers are in DDR at `0x804acf90 + 0x80 t`, pointers at `0x254a60 + 4t`).
+  - `sharc_waverider_voice.py --fresh` rebuilds the snapshot under whatever switches are set: rebuild it again (or copy `ad-wt`'s) before a run that should see AD's init.
+  - Stepping every long-word post-modify by 4 stops init at sw `0x1c4610` (an unseeded read): do not use `DNFW_LW4=all` without `DNFW_LW4_ONLY`.
+  - In `audit_chain_tracks.py`, track 0 reads alike for `--typ 0`, 2 and 3 (its own sound, not the type).
+- **Long task under way: F57 to the end.** Where it stopped:
+  1. FM DRUM's render writes zeros on every track (with AD, with every blank unscaled, with AE). Next: follow its trigger from the frame into the render (its per-track words at `0x246760 + 0x1f4 + 744 t`), and what sw `0x1c949e` adds to tracks 2, 3, 4, 6, 7. Then Swarmer and FM TONE the same way.
+  2. The voice check under `0x1c8dc5` unscaled: which word in `0x2554b4..0x255f6c` the stage before the amp reads (a read watch on that span, with and without).
+  3. The three blank sites not settled (`0x1c9aac`, `0xb83cf9`, `0xb83c9c..ae`) and the three long-word dispatch sites (`0x1c9114`, `0x1c9aef`, `0x1c90f4`): each on its own evidence, as `0x1c99f3`.
+  4. AD's site 2 and AE on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
+  5. AC + AD + AE on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`).
+- **Next pass otherwise:** the decisions on F58 (and F54, F55 when they come); v1.13 LIGHTER's gate result and its FIRMWARE.md entry; QA's answers on Q-D-34.
