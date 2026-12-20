@@ -3350,3 +3350,28 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 
 - **`173ba8fa` (F56): right.** `step_scenes` now sets the three globals `audit_guard_scenes.main()` sets per case and the step never did: `S.LOAD = c.change if c.load else None`, `S.SLIP = c.slip`, and `S.LINK_SEEN` back to `[0, 0]`. The new check reads `LINK_SEEN[0]` (the DSP's `good` count at the last packet block) and whether `vdone` at the last block's start differs from its value at block 10; with the loader's VERIFY asked at `at == 139` (block 149) and its 64 blocks of sums, the answer lands well inside 235 blocks. Its 224 packets in each load case are the figure I measured for the same scene in pass 21, and the build session's negative control (LOAD unset) fails the new check while F36 still passes, so the check is what makes the difference. One small strengthening, optional: also ask that `LINK_SEEN[1]` (packets refused) is 0. With `slip=0` none should be, and a refused packet in these cases would mean the scene's packets no longer match what `tdm_rx` takes, which the check as written would not notice as long as one got in.
 - **`05961d27`, `9417e612` (v1.12's notes): right**, all three lines as suggested (SWARMER named; "about 47 dB under the signal" in both places; "the Monomachine's own DSP code run in an emulator").
+
+### Q-D-34 (QA, 12-20: v0.99, "empty sample", sampling impossible, NO LINK TO DSP, a reboot does not change it), read against F35: the same signature as Q-D-28, fixed in v1.05; the one difference, the reboot, fits a block lost at every power-on. Not a finding, not a unit risk
+
+**What the screen says, from the code.** "NO LINK / TO DSP" is the RECORD box's text when the DSP's status has been heard within the last second but our last command's echo has not come back within one (`smp_page.c:2762`, `heard = rec_heard && FRAMES - rec_heard < 1500`; `rec.c:761`, `rec_link = -1`). Without status it would say "NO DSP / STATUS". So the DSP runs and sends; what it does not do is take our packets. Samples come over the same packets: the loader sends each chunk, asks VERIFY, and after seven wrong or unanswered tries stops with `fast_on = 0` (`link.c:1569`), until the next project load or power-on. Empty sample slots and a recorder that gets no echo are the two faces of that one stop.
+
+**Against F35 (pass 12, Q-D-28):**
+
+| | Q-D-28 (v0.99, v1.02) | Q-D-34 (v0.99) |
+|---|---|---|
+| samples load silent / empty | yes | yes |
+| recorder, REC trigs | stop (their commands are packets) | "sampling impossible", NO LINK |
+| stock tracks harsh, "8-bit" | yes (F28) | not said |
+| a reboot | clears it | **does not** |
+
+v0.99 is before v1.05, whose F28 patch puts the page word right after a lost block; from v1.05 a lost block costs one packet and the loader sends the chunk again (F35). So the update the reporter plans is also the fix for this mechanism.
+
+**The difference.** F35's state lasts until a reboot because nothing else puts the page word back. It comes back at every power-on only if the unit loses a block at every power-on: the likeliest thing that happens at each power-on and not later is the last project's load (its machines' setup, then every sample's chunks and VERIFYs). That is a reading, not shown.
+
+**What would settle it (for QA's questions, beside the three already planned):**
+
+1. Do the stock machines sound harsh or "8-bit" on v0.99 while it happens? Yes: it is F28/F35.
+2. A new empty project, then a power cycle: if samples and the recorder work, the old project's power-on is what loses the block.
+3. On v1.05 or later with the old project: it should load. Then `dn2diag.py guard 60` right after power-on: `SLIPS` above 0 means that unit still loses a block at power-on (harmless since v1.05, but worth knowing why).
+
+**Not a unit risk:** nothing here touches the hardware; F28's distortion is in the output and ends with the update.
