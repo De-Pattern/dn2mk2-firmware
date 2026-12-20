@@ -628,7 +628,7 @@ scripts into it untracked.
   5. AC + AD on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`, `stock`), to see what moves.
 - **Next pass otherwise:** the decisions on AC, F54-F57; v1.13 LIGHTER's gate (queued after the sibling firmware's gate) and its FIRMWARE.md entry; F49's voice word `+0x7c`; the 7b/7a/3d encode tables.
 
-### Pass 22, 2026-12-20 16:47 to about 18:30 (scheduled task)
+### Pass 22, 2026-12-20 16:47 to about 18:10 (scheduled task)
 - **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems (about 12 minutes, mostly building unicorn). Worktrees under `/home/claude/dn2` (gone with the container): `ad-wt` (`exp/v114-dens` `173ba8fa` + AC-main + AD, its own init snapshot; trial AE added late), `g-wt` (the same + the pass-22 probes, `docs/qa/data/pass22-runner-probes.patch`).
 - **New since pass 21:** the build session's reply (F56 accepted and fixed in `173ba8fa`; F57/AD accepted for v1.14; `exp/smprest` and F55 wait for AD; AC and F54 unchanged); `main` `05961d27`, `9417e612` (v1.12's notes); v1.13 LIGHTER on the gate in the build session's own parts (`173ba8fa`); QA 12-20: Q-D-34.
 - **Checked:** `173ba8fa` right (optional: also require no refused packets); v1.12's corrected notes right.
@@ -643,7 +643,7 @@ scripts into it untracked.
   - In `audit_chain_tracks.py`, track 0 reads alike for `--typ 0`, 2 and 3 (its own sound, not the type).
 - **Long task under way: F57 to the end.** Where it stopped:
   1. FM DRUM's render writes zeros on every track (with AD, with every blank unscaled, with AE). Next: follow its trigger from the frame into the render (its per-track words at `0x246760 + 0x1f4 + 744 t`), and what sw `0x1c949e` adds to tracks 2, 3, 4, 6, 7. Then Swarmer and FM TONE the same way.
-  2. (Closed in this pass: under x4, table B's record 6 lands on the first 564-byte record at `0x25566c` and gives it B's smoother words, which the dispatch reads; unscaled they are 0. Next: who sets those words on a unit, i.e. what the runner does not feed; likely the same gap as item 1.)
+  2. (Closed in this pass: under x4, table B's record 6 lands on the first 564-byte record at `0x25566c` and gives it B's smoother words, which the dispatch reads; unscaled they are 0. A struck note sets them (checked with `audit_chain_tracks.py`, which strikes every track); the voice check hand-arms without a note, so with `0x1c8dc5` unscaled it needs to strike one.)
   3. The three blank sites not settled (`0x1c9aac`, `0xb83cf9`, `0xb83c9c..ae`) and the three long-word dispatch sites (`0x1c9114`, `0x1c9aef`, `0x1c90f4`): each on its own evidence, as `0x1c99f3`.
   4. AD's site 2 and AE on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
   5. AC + AD + AE on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`).
