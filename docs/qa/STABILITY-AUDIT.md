@@ -3316,7 +3316,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
   - **the stock image, tracks 0..13: all fourteen carry sound after the chain** (-19 dB on tracks 0..6, -21 dB on 7, -35.6 dB on 8..13 by block 4). Why tracks 8..13 sit 16.6 dB under 0..6 is not followed; it was so for 8 and 12 before too;
   - **`exp/smprest` with AC and AD, F36's six-sample case as the gate runs it: no sample ended, none left out, the drums hear 28 of 28.** Every sample track reads -25 to -42 dB after the chain; their counts stay 0 until their own sample goes quiet (GATE 1 from about block 120).
 - **The stereo line's runner** (G12, G13, the 6b SIMD fix; its own `_g13` snapshot): the same four tracks, 0, 4, 8 and 12, carry anything, but stock WaveTone comes out at about -83 dB there (main's runner: -20 dB). The site above added to G12's window and that snapshot rebuilt under it (G12 fired 15 times in init) changes nothing on that line: under G13 its init differs, not followed in this pass.
-- **The level, a likely second effect:** on the tracks it passes, stage `0xb80c60` takes the block from 1.585 to 0.0992, a ratio of 0.0626, **-24.07 dB, 1/16**. That is v0.63's `TRK_HW_DB` exactly: the 24 dB the owner measured on his unit, which the runner was said to lack. A double x4 in the same stage's state would give exactly 1/16. Not proven here.
+- **The level (checked after the first write-up; not F57's):** on the tracks it passes, stage `0xb80c60` scales by 0.0626, -24.07 dB, which is v0.63's `TRK_HW_DB`. But its coefficients say it is by design: it is a DC blocker (pole 0.99869) whose b0 = -b1 = 0.0624591 = (1 + 0.99869)/2 x **1/16** exactly, an explicit headroom factor computed in init, the same with AD. So the unit most likely has it too, and the 24 dB the owner measured is gained back elsewhere (a stage the runner does not reach). I withdraw the guess that it is the same misreading.
 
 **What it reaches in the gate** (every runner check that reads a track buffer after the chain on any track but 0, 4, 8, 12 reads 0.0):
 
@@ -3331,7 +3331,7 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 1. Take trial AD (both sites), with `scripts/audit_chain_tracks.py` as its test (every struck track carries sound after the chain), its negative control `DNFW_F57=0 DNFW_F57B=0`, and the snapshot rebuilt under it (its name stays; build it once per tree). Then rerun every step that reads a buffer after the chain: `stock` (whose comparisons then see tracks 1 to 3 for the first time), the rests in `perc`/`mnm`, `park`, `scenes`.
 2. Better, settle digikit's blank 7a/7b rule from the manual's encode table (pass 19's open item): F53 and F57 are the same misreading, and pass 19 showed that unscaling every blank 7a/7b breaks other things, so the rule is per encoding, not per site.
 3. Until then, make the `stock` step's kit sit on tracks 4, 8 and 12 (and Swarmer in a second run), and add a check that every stock track carries sound after the chain at some block, so the step fails when the chain goes silent.
-4. Recheck `TRK_HW_DB` once the stage is right: the runner may then show the unit's 24 dB itself.
+4. (`TRK_HW_DB` is not explained by F57: see "The level" above.)
 
 **Applies to the sibling firmware:** yes, if its runner uses digikit's SHARC core (the same init, the same stage).
 
