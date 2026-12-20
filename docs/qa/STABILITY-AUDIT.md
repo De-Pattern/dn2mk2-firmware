@@ -3263,3 +3263,70 @@ The question: on a unit, is the post-chain level of a ringing sample at default 
 
 - Port it with F55's condition (count only after the note's release, from the frame's masks as the park reads them). In the runner the scenes' samples are then held for the whole scene and the count never starts, so F36 passes whatever F57 does; on a unit the count starts only after a trig's end, where the chain's level is the real one.
 - Until F57 is fixed, the runner can check the rest's chain-level part only on tracks 1, 5, 9 and 13 (1-based). A rest scene should put its sample there, or read the count where it counts.
+
+### F56. The gate's two F36 cases never run the loader: `step_scenes` does not set `audit_guard_scenes.LOAD`, so "the loader's real sequence" is 235 blocks of ringing samples with no packet and no VERIFY (the gate: a check that tests less than it says). Measured
+
+**Severity:** medium, for the gate. Not a unit risk: v1.13's candidate passes the real case (below).
+
+**What happens.** `audit_guard_scenes.keep_smp` sends the loader's packets and its VERIFY only while the module's `LOAD` is set. Only its own `main()` sets it (`globals().update(..., LOAD=c.change if c.load else None)`). The gate's `step_scenes` sets `S.VERIFY`, `S.REC` and `S.LINK` and never `S.LOAD`, so `load=1` in a case's text changes nothing but its length. It has been so since the cases came in (v1.09, `97e2b4d7`; `0b7fee09` moved them to the auditor's block 10 and 235 blocks).
+
+**Measured** (`scripts/audit_smprest_chain.py`, `--load 0` is the gate's path, `--load 1` is `audit_guard_scenes.py`'s):
+
+| tree, case | loader | link packets good / bad | VERIFY done | F36: ended, left out | TRX-CH notes heard (of 28) |
+|---|---|---|---|---|---|
+| `exp/smprest`, six samples, as the gate runs it | off | 0 / 0 | 0 | 6, 7, 10 (F57), 0 | 28, 28, 28, 28 |
+| `exp/v114-dens` (the v1.13 candidate), six samples | **on** | 224 / 0 | 1 | none, 0 | 28, 28, 28, 28 |
+| `exp/v114-dens`, eight samples | **on** | 224 / 0 | 1 | none, 0 | **26, 23, 18, 27** |
+
+- So the real case still passes on the v1.13 candidate: no sample ended or left out. Under the real load the four drums give way instead (track 3 hears 18 of 28 notes; ran 131 of 227 blocks). That is the guard's order (ringing samples kept), the same trade pass 20 saw on the stereo line, and F36 does not look at the drums.
+- **It also explains pass 20's unreconciled count** (18 sample voice-blocks out with AC by my script, 2 by the gate's check): my script runs the loader, the gate's step does not.
+- The negative control the docstring names (v1.08 ends voices 9 and 10, 101 left out) was run on 2026-12-16 with the scripts copied into its tree; the bench note does not say whether through the step or `audit_guard_scenes.py`. Through the step it could not have run the loader either.
+
+**Suggested fix:**
+
+- In `step_scenes`, beside `S.LINK`: `S.LOAD = c.change if c.load else None` and `S.SLIP = c.slip`.
+- Then check that the loader ran: `S.LINK_SEEN[0] > 0` and the VERIFY done word set, so a harness change cannot empty the case again unseen.
+- Rerun its negative control (v1.08 CHANGE) through the step, and decide whether F36 should also bound the drums' lost notes under the load.
+
+**Applies to the sibling firmware:** if it ported `step_scenes`' load cases.
+
+### F57. In the runner, stock's chain leaves 12 of the 16 track buffers silent: engine init sets up the per-track stage state of tracks 0, 4, 8 and 12 only, because digikit scales a blank Type 7a MODIFY by four (sw `0x1c8cb8`), so the stage at sw `0xb80c60` multiplies the other twelve by zero. The stock-identity check, the rests, the park and the sample rest read zeros there (the gate, every tree, the stock image included; the firmware is not affected). Measured
+
+**Severity:** high, for the gate's reach. **Not a unit risk:** the firmware is not touched; a unit plays all sixteen tracks.
+
+**Measured.**
+
+- **The stock image, no code of ours** (`scripts/audit_chain_tracks.py`, new): stock WaveTone on tracks 0..13, all struck on block 1. After the chain only tracks 0, 4, 8 and 12 carry anything (-20 and -37 dB by block 4); the other ten are exactly 0.0 on every block. The mod's image is the same.
+- **The same in every scene I ran:** F36's scene on `exp/smprest`, on `exp/v114-dens`, with trial AC, and on the stereo line's runner (`stab/stereo-v111`, with G12/G13/6b): post-chain blocks only on tracks 0, 4 and 8; the PERC drums on tracks 1-3 too.
+- **Where it happens** (a write watch on the buffers, F36's scene, block 3):
+  - our sample machines write tracks 4 and 5 alike (peaks 0.756, 0.746);
+  - stock's first stage (sw `0x1cdbe4`) leaves both at about 1.19;
+  - **the next stage, sw `0xb80c60`, writes track 4 at 0.072 and track 5 at exactly 0**; everything after works on that.
+  - The stage is handed a per-track record at `0x24f320 + 0x70 t` (and the buffer pointer `0x254a60 + 4t`, which is right for every track).
+- **The records:** in the engine-init snapshot, only every fourth record holds anything (0.995, 32, 1/32 and three filter-like coefficients); the rest are zeros.
+- **Who writes them** (a write watch on engine init, `sharc_waverider_voice.run_init`, 5,019,618 instructions):
+  - the init routine at sw `0xb80ba5..0xb80bf5` runs once per track, **16 times, writing records 0, 4, 8, .. 60**: a 0x1c0-byte stride, four times the record;
+  - so 12 of the 16 records stay zero, and **12 records are written past the table's end** (`0x24fa20..0x250dcc`, where the caller's next per-track table starts, `0x24fa20`).
+  - Its pointer comes from the caller's `I0 = MODIFY(I2, M2)` at sw `0x1c8cb8`: a Type 7a with `w` and `l` both 0 (blank), which digikit scales by the normal word, x4. The same family as F53's Type 7b (pass 19: digikit scales blank 7a and 7b alike).
+- **That site unscaled alone, the snapshot rebuilt under it** (`docs/qa/data/f57-trial-AD-partial.patch`, on top of trial AC-main; 15 corrections in init, the first entry has M2 = 0):
+  - stage `0xb80c60` now passes every track (tracks 2 and 3 alike at 0.099);
+  - after the chain, tracks 0, 2, 4, .. 12 carry sound, the odd ones still 0.0;
+  - the odd tracks now stop at the amp: track 2 takes sw `0xb803e8` (0.094), track 3 the branch at sw `0xb804e5`, which writes zeros. **So at least one more init site of the same kind remains** (the amp's per-track state, every second track), not found in this pass.
+- **The level, a likely second effect:** on the tracks it passes, stage `0xb80c60` takes the block from 1.585 to 0.0992, a ratio of 0.0626, **-24.07 dB, 1/16**. That is v0.63's `TRK_HW_DB` exactly: the 24 dB the owner measured on his unit, which the runner was said to lack. A double x4 in the same stage's state would give exactly 1/16. Not proven here.
+
+**What it reaches in the gate** (every runner check that reads a track buffer after the chain on any track but 0, 4, 8, 12 reads 0.0):
+
+- **`stock`, the "types 0-4 bit-identical to stock" step:** its kit puts WaveTone, FM Tone, FM Drum and Swarmer on tracks 1 to 4. The post-chain comparisons ("all 16 track buffers bit-identical", "tracks 1-15 bit-identical to the stock run" with each machine of ours on track 0) compare 0.0 with 0.0 on tracks 1, 2 and 3; only Swarmer on track 4 is compared. "stock machines wrote their tracks (non-zero bits on at least one of tracks 1-4)" passes on track 4 alone. FM TONE's NaN of F49 showed on track 2 only because NaN times zero stays NaN.
+- **The rests (v0.29, v0.31) and F55:** a Monomachine or Machinedrum voice on those tracks reads silent after the chain from its first block and rests 64 blocks after its last strike, in every scene. On a unit it plays on. Scenes with notes longer than 64 blocks run lighter than a unit on those tracks.
+- **F48's park (v1.12):** the step tests track 0 only. On the other tracks the runner would park a stock voice 8 blocks after its release whatever it sounds like; the runner cannot check the park there. On a unit the park reads the real chain.
+- **`exp/smprest`:** as above; F36's failure.
+- Not reached: the guard's cost words, `notes heard` (our voices' own output), the memmap, PERC/MnM model-against-DSP checks (before the chain).
+
+**Suggested fix:**
+
+1. Take the partial trial (the site at sw `0x1c8cb8`) and find the second site the same way: a write watch on engine init over the amp's per-track state; `scripts/audit_chain_tracks.py` is the test (every struck track carries sound after the chain).
+2. Better, settle digikit's blank 7a/7b rule from the manual's encode table (pass 19's open item): F53 and F57 are the same misreading, and pass 19 showed that unscaling every blank 7a/7b breaks other things, so the rule is per encoding, not per site.
+3. Until then, make the `stock` step's kit sit on tracks 4, 8 and 12 (and Swarmer in a second run), and add a check that every stock track carries sound after the chain at some block, so the step fails when the chain goes silent.
+4. Recheck `TRK_HW_DB` once the stage is right: the runner may then show the unit's 24 dB itself.
+
+**Applies to the sibling firmware:** yes, if its runner uses digikit's SHARC core (the same init, the same stage).
