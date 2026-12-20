@@ -2048,6 +2048,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 S.VERIFY = (c.change, c.verify) if c.verify else None
                 S.REC = None
                 S.LINK = c.change if c.link else None
+                S.LOAD = c.change if c.load else None   # audit F56: the load=1 cases now run the loader (before, never set)
+                S.SLIP = c.slip
+                S.LINK_SEEN[:] = [0, 0]
                 rows = A.run(init, S.frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 res = S.report(rows, tr, ring, struck, c)
                 first, last = S.SMP_ON[c.change], S.SMP_ON[-1]
@@ -2055,7 +2058,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 got[text] = {"tracks": res["tracks"], "ended": ended,
                              "samples left out": res["sample voice-blocks left out"],
                              "notes struck again": res.get("notes struck again"),     # (audit pass 15: the F40 check reads it)
-                             "changed tracks": res.get("changed tracks")}             # (audit trial AA: the F51 check reads it)
+                             "changed tracks": res.get("changed tracks"),             # (audit trial AA: the F51 check reads it)
+                             "packets taken": S.LINK_SEEN[0],                         # (audit F56: the loader really ran)
+                             "verify answered": bool(S.VDONE) and S.VDONE[-1] != S.VDONE[min(c.change, len(S.VDONE) - 1)]}
     finally:
         undo()
         m4.unpack_call = S.real_call
@@ -2074,6 +2079,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
               "F36: the loader's real sequence (133 packets, 6 periods, VERIFY over 64 blocks) beside six, then eight, ringing "
               "samples and four TRX-CH tracks ends none and leaves none out (v1.07 STEADY: ends 2 and 2)":
                   all(not got[c]["ended"] and got[c]["samples left out"] == 0 for c in cases[4:6]),
+              "F56: those two cases really run the loader: packets taken and VERIFY answered (before v1.13 they never did)":
+                  all(got[c]["packets taken"] > 0 and got[c]["verify answered"] for c in cases[4:6]),
               "F40: eight ringing sample tracks struck again beside a TRX-BD: every new note begins within 8 blocks "
               "(v1.09: tracks 11 and 12 lost at both strikes)":
                   bool(got[cases[6]].get("notes struck again"))
