@@ -190,9 +190,17 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     l2 = {a: p for _, a, p in dsp.l2_spans()}
     assert L.md.state == dsp.MD_STATE_L2 and L.md.mnm.scratch == dsp.MNM_SCRATCH_L2
     assert L.md.delay == dsp.MD_DELAY_DDR                 # not state + 1 MB: L2 has no room for it
-    assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
-    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2
-    assert 0x20088400 <= dsp.MD_STATE_L2 and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
+    if dsp.MD_STATE_L1:                        # fresh-eyes: the slots in L1, zeros in the shared tail's padded span
+        l1 = {n: (a, p) for n, a, p in dsp.spans()}
+        ta, tp = l1["ping.asm (wr_ping: the shared tail)"]
+        lo = dsp.dm_to_load(dsp.MD_STATE_L2) - ta
+        assert 0 < lo and lo + 16 * MDK.MD_STRIDE <= len(tp) and not any(tp[lo:lo + 16 * MDK.MD_STRIDE])
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_RENDER_DM and dsp.MD_STATE_L2 not in l2
+        assert any(tp[:lo]) and not any(tp[lo - 64:lo])       # the tail's code ends well below them
+    else:
+        assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2 and 0x20088400 <= dsp.MD_STATE_L2
+    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
     # v0.43: the Monomachine render scratch in L1, after GRAN's state, inside the region (zeros
     # at boot: the region's tail is padding), its bookkeeping still in L2
     from dnfw.mnm import core as MNC
@@ -444,6 +452,23 @@ def test_the_voice_order_lives_in_the_monomachine_scratch_tail():
     assert PP.MNM_SCRATCH + PP.SMP_I + 4 <= dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES
 
 
+def test_the_voice_order_words_in_l1_sit_after_the_shared_tail_and_load_as_zeros():
+    """2026-12-19 (audit pass 19): KEYS .. SMP_I at dsp.ORD_DM, past the shared tail's code (ping.asm) and inside its
+    zero-padded span, before the next thing of ours; every address the program uses for them is in that range"""
+    from dnfw.perc import program as PP
+    from dnfw.perc import live as PL
+    assert PP.ORD_L1 and PP.ORD_DM == dsp.ORD_DM
+    spans = {what: (at, at + len(b)) for what, at, b in dsp.spans()}
+    tail = [v for k, v in spans.items() if k.startswith("ping.asm")][0]
+    lo, hi = dsp.dm_to_load(PP.ORD_DM), dsp.dm_to_load(PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST)
+    assert tail[0] <= lo and hi <= tail[1]
+    assert PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST <= 0x2E0800          # the room before fresh-eyes' ST_L1 (stereo line)
+    L = PL.layout()
+    for off in (PP.MNM_KEYS_OFF, PP.MNM_COSTS_OFF, PP.ORDER_OFF, PP.RANK_U, PP.RANK_N, PP.PERC_I, PP.SMP_I):
+        assert PP.ORD_DM <= PP.ordw(L, off) < PP.ORD_DM + 0xD0
+    assert PP.ORDER == PP.ordw(L, PP.ORDER_OFF) and PP.SMP_I_ADDR == PP.ordw(L, PP.SMP_I)
+
+
 def test_every_table_perc_reads_is_loaded_by_a_span():
     """v0.31: v0.28 dropped SHFT's tables, and with them the sine PERC's amp modulation
     reads (L.sin): AMD then read whatever the DDR held, and on the instrument any AMD above
@@ -483,7 +508,8 @@ def test_the_plate_reverb_places_overlap_nothing():
     code = dsp.objects()["plate"]
     assert dsp.SMP_TABLES_L2 + dsp.SMP_TABLES_BYTES <= dsp.PLATE_L2_LOAD
     assert dsp.PLATE_L2_LOAD + len(code) + 256 <= dsp.PLATE_SAVE_L2 and dsp.PLATE_SAVE_L2 + 4 * 29 <= 0x200B0000
-    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= dsp.MD_STATE_L2
+    assert dsp.L2_IMAGE_END + 0x10000 <= dsp.PLATE_LINES_L2 and dsp.PLATE_LINES_L2 + dsp.PLATE_LINES_BYTES <= (
+        dsp.MNM_SCRATCH_L2 if dsp.MD_STATE_L1 else dsp.MD_STATE_L2)   # MD_STATE_L1: the slots left L2; the next of ours there is the Monomachine scratch
     short = ("i0", "i1", "i2", "i3", "a_ap")
     assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
     long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)

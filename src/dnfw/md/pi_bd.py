@@ -30,7 +30,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import pitch_word
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 Q = K.Q23
 TOP = K.TOP
@@ -66,7 +66,32 @@ def _split(p: Prog, x: int, hi: int, lo: int) -> None:
     p.float_(lo, lo, 12)
 
 
+# 2026-12-19 (fresh-eyes, the budget), XMUL: the accumulated products on the SHARC's fixed-point multiplier
+# (as pi_ml's xmul, TRX-CP's filters and vo6._ser_body): R8 += floor(p / 2^19) ((a << 6) (b << 6), SSF), R10 +=
+# p mod 2^19 (SSI, masked), R9 stays 0; _floor: floor(P / 2^sh) = (R8 + (R10 >> 19)) >> (sh - 19). The same
+# words bit for bit (scripts/fresh_hash.py); 13 instructions a product where the split float products took 30.
+# Words under 2^25 (asserted in the model). XMUL = False: the old code.
+XMUL = True
+
+
 def _mac_body(p: Prog) -> None:
+    if XMUL:
+        p.fconst(12, 2.0 ** 23)
+        p.fop(0, 0, "*", 12)
+        p.trunc(0, 0)
+        p.fop(2, 2, "*", 12)
+        p.trunc(2, 2)
+        if p.run:
+            assert abs(s32(p.r[0])) < 1 << 25 and abs(s32(p.r[2])) < 1 << 25, "pibd mac: a word of 2^25 or more"
+        p.lsh(1, 0, 6)
+        p.lsh(3, 2, 6)
+        p.mul_ssf(13, 1, 3)
+        p.iop(8, 8, "+", 13)
+        p.mul_ssi(13, 0, 2)
+        p.iconst(12, 0x7FFFF)
+        p.iop(13, 13, "AND", 12)
+        p.iop(10, 10, "+", 13)
+        return
     _split(p, 0, 0, 1)
     _split(p, 2, 2, 3)
     for x, y, acc in ((0, 2, 8), (0, 3, 9), (1, 2, 9), (1, 3, 10)):
@@ -90,6 +115,12 @@ def _mac(p: Prog, a: int, b: int, neg: bool = False) -> None:
 
 def _floor(p: Prog, d: int, sh: int) -> None:
     """Rd = floor(P / 2^sh) (12 < sh <= 24). Clobbers R12, R13 (d not R12, R13)."""
+    if XMUL:
+        assert 19 < sh <= 24
+        p.ash(13, 10, -19)
+        p.iop(13, 13, "+", 8)
+        p.ash(d, 13, -(sh - 19))
+        return
     p.ash(13, 10, -12)
     p.iop(13, 9, "+", 13)
     p.ash(13, 13, -(sh - 12))

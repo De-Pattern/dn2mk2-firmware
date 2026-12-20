@@ -24,7 +24,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import out_loop
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 Q = K.Q23
 X = "X140000"
@@ -248,6 +248,15 @@ def _wmul_body(p: Prog, k: int = 23, flag: bool = False, exact: bool = False) ->
             p.iconst(12, 0x7FFFFF)
             p.iop(4, 4, "MIN", 12)
         return
+    if XMUL and exact and not flag and k == 23:
+        # floor(a b / 2^23) = floor((a << 8) b / 2^31): one SSF product of two 24-bit words, exactly
+        if p.run:
+            assert all(-(1 << 23) <= s32(p.r[r]) < (1 << 23) for r in (5, 6)), "wmul: not 24-bit words"
+        p.lsh(5, 5, 8)
+        p.mul_ssf(4, 5, 6)
+        p.iconst(12, 0x7FFFFF)
+        p.iop(4, 4, "MIN", 12)
+        return
     p.ash(7, 5, -12)
     p.ash(8, 6, -12)
     p.iconst(12, 4095)
@@ -283,6 +292,14 @@ def _wmul_body(p: Prog, k: int = 23, flag: bool = False, exact: bool = False) ->
 
 _EXACT_HERE = False                          # v0.72: True while TRX-CP's code is written
 
+# 2026-12-19 (fresh-eyes, the budget): the exact products (TRX-CP's filters and its wmul) on the SHARC's fixed-point
+# multiplier, as VO-6's series resonator has been since v0.42 (vo6._ser_body), not four float partial products of
+# 12-bit pieces. A coefficient c (|c| < 2^28) is kept as the words c << 3 and c; a product p = c x (x a 24-bit
+# word) is hi = floor(p / 2^20) ((c << 3) (x << 8), SSF) and lo = p mod 2^20 (SSI, masked); the terms' sums H, L
+# give floor(S / 2^22) = floor((H + floor(L / 2^20)) / 4). The same words as the split products, bit for bit
+# (scripts/fresh_hash.py; the golden vectors). XMUL = False is the old code.
+XMUL = True
+
 
 def wmul(p: Prog) -> None:
     """R4 = sat(mpy(R5, R6)) (float, within an LSB; exactly in TRX-CP). Clobbers R3-R10,
@@ -310,7 +327,22 @@ def wmul2(p: Prog) -> None:
 
 def _term(p: Prog, ch: int, cl: int, first: bool) -> None:
     """The accumulators R9 (hh), R10 (mid), R15 (ll) += the coefficient at I1 + ch, cl
-    (its 12-bit pieces, floats) times the word R4."""
+    (its 12-bit pieces, floats) times the word R4. XMUL: R9 (H), R10 (L) += the coefficient
+    (I1 + ch: c << 3, I1 + cl: c, integers) times the word R4; R6 holds 0xFFFFF."""
+    if XMUL:
+        if p.run:
+            assert -(1 << 23) <= s32(p.r[4]) <= (1 << 23) - 1, "an exact filter's word is not 24-bit"
+        hi, lo = (9, 10) if first else (7, 8)
+        p.ldi(7, ch, 1)
+        p.ldi(8, cl, 1)
+        p.lsh(13, 4, 8)
+        p.mul_ssf(hi, 7, 13)
+        p.mul_ssi(lo, 8, 4)
+        p.iop(lo, lo, "AND", 6)
+        if not first:
+            p.iop(9, 9, "+", 7)
+            p.iop(10, 10, "+", 8)
+        return
     p.ash(5, 4, -12)
     p.iconst(12, 4095)
     p.iop(6, 4, "AND", 12)
@@ -339,6 +371,11 @@ def _term(p: Prog, ch: int, cl: int, first: bool) -> None:
 
 def _sum22(p: Prog) -> None:
     """R9 = floor(the accumulated sum / 2^22) (the products' sum, << 1, through A1)."""
+    if XMUL:
+        p.lsh(10, 10, -20)
+        p.iop(9, 9, "+", 10)
+        p.ash(9, 9, -2)
+        return
     p.lsh(15, 15, -12)
     p.iop(10, 10, "+", 15)
     p.ash(10, 10, -10)
@@ -355,6 +392,8 @@ def _clamp(p: Prog, r: int) -> None:
 
 def _hp1_body(p: Prog) -> None:
     # I1: [cbh, cbl, gh, gl, y2, y1, u2, u1]; R4 the input -> R4 the output
+    if XMUL:
+        p.iconst(6, 0xFFFFF)
     p.ipass(3, 4)
     p.ldi(4, 4, 1)
     _term(p, 0, 1, True)                     # cb y[-2]
@@ -377,6 +416,8 @@ def _hp1_body(p: Prog) -> None:
 
 def _res2_body(p: Prog) -> None:
     # I1: [c1h, c1l, gh, gl, c0h, c0l, y2, y1]; R4 the input -> R4 the output
+    if XMUL:
+        p.iconst(6, 0xFFFFF)
     p.ipass(3, 4)
     p.ldi(4, 6, 1)
     _term(p, 0, 1, True)                     # c1 y[-2]
@@ -398,8 +439,20 @@ def _res2_body(p: Prog) -> None:
 EXACT = False
 
 
+# 2026-12-19 (fresh-eyes, the budget): a float filter's coefficient is kept whole. float(word) is h*4096 + l
+# exactly (a 24-bit word in float32's 24-bit mantissa; both the pieces and their sum are exact), so the per-sample
+# rebuild (4 instructions x 10 coefficients x 64 samples in TRX-CY) gave the same float the setter can store once.
+# The whole float sits in the high piece's word; the low piece's word is not written. COEF_WHOLE = False is the old
+# code. The exact filters (TRX-CP's, or EXACT) keep their pieces (_PIECES_HERE).
+COEF_WHOLE = True
+_PIECES_HERE = False                         # True while TRX-CP's setters are written
+
+
 def _coef(p: Prog, d: int, h: int, l: int) -> None:
     """Fd = the coefficient whose 12-bit pieces (floats) are at I1 + h, l. Clobbers F12, F13."""
+    if COEF_WHOLE and not EXACT:
+        p.ldi(d, h, 1)
+        return
     p.ldi(d, h, 1)
     p.fconst(12, 4096.0)
     p.fop(d, d, "*", 12)
@@ -705,6 +758,18 @@ def _coefs_body(p: Prog, L: K.Layout) -> None:
 def _pieces(p: Prog, k: int, r: int) -> None:
     """S[k], S[k + 1] = the word Rr's 12-bit pieces (high signed), as floats.
     Clobbers R12-R14."""
+    if XMUL and (EXACT or _PIECES_HERE):
+        if p.run:
+            assert abs(s32(p.r[r])) < 1 << 28, "an exact filter's coefficient is too wide for c << 3"
+        p.lsh(13, r, 3)
+        ss(p, k, 13)
+        ss(p, k + 1, r)
+        return
+    if COEF_WHOLE and not EXACT and not _PIECES_HERE:
+        p.iconst(12, 0)
+        p.float_(13, r, 12)
+        ss(p, k, 13)
+        return
     p.ash(13, r, -12)
     p.iconst(12, 4095)
     p.iop(14, r, "AND", 12)
@@ -812,10 +877,15 @@ class TRXCP:
             p.lsh(1, 1, -23)
             iaddk(p, 1, 1, 1)
             ws(p, 13, 1)
-            for k, off in ((5, TRXCP.HP), (7, TRXCP.RC), (9, TRXCP.RR)):
-                w(p, 9, k)
-                w(p, 10, k + 1)
-                (set_hpc if k == 5 else set_res4)(p, L, off)
+            global _PIECES_HERE
+            _PIECES_HERE = True                       # the clap's filters are the exact ones: pieces
+            try:
+                for k, off in ((5, TRXCP.HP), (7, TRXCP.RC), (9, TRXCP.RR)):
+                    w(p, 9, k)
+                    w(p, 10, k + 1)
+                    (set_hpc if k == 5 else set_res4)(p, L, off)
+            finally:
+                _PIECES_HERE = False
         note_only(p, words)
 
     @staticmethod

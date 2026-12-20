@@ -297,6 +297,23 @@ def xround(p: Prog, d: int, ah: int, al: int, b: int) -> None:
     p.if_(13, "EQ", 12, lambda: (p.iconst(12, -2), p.iop(d, d, "AND", 12)), kind="i")
 
 
+# 2026-12-19 (fresh-eyes, the budget): EFM-CY's float xround with A whole. Its halves were only ever joined
+# again (Fah 4096 + Fal, three instructions and a second state read in each of 13 xrounds a sample); float(A) is
+# that sum exactly (A = 2a is even and under 2^25, so float32 holds it, as it held the sum), kept in the first
+# of the two state words. The same float, the same product, the same FIX: bit for bit (scripts/fresh_hash.py).
+# CY_WHOLE = False (or EXACT) is the old code.
+CY_WHOLE = True
+
+
+def xround_w(p: Prog, d: int, a: int, b: int) -> None:
+    """xround's float form with A whole in Fa. d may be b. Clobbers R1, R2, R12."""
+    p.iconst(12, 0)
+    p.float_(2, b, 12)
+    p.fop(1, a, "*", 2)
+    p.iconst(12, -24)
+    p.fix_by(d, 1, 12)
+
+
 def ld(p: Prog, d: int, k: int, ix: int = 3) -> None:
     """Rd = state word k, through I3 (the slot) or I1 (a pair's base, C['b'])."""
     p.ldi(d, K.S0 + k, ix)
@@ -1270,9 +1287,23 @@ class EFMCY:
     @staticmethod
     def render(p: Prog, L: K.Layout) -> None:
         o = CY
+        whole = CY_WHOLE and not EXACT
+
+        def xr(k):                             # R7 = round(the A at state word k x R7)
+            if whole:
+                s(p, 5, k)
+                xround_w(p, 7, 5, 7)
+            else:
+                s(p, 5, k)
+                s(p, 6, k + 1)
+                xround(p, 7, 5, 6, 7)
         for k, kk in ((10, o["w10"]), (12, o["w12"])):
             w(p, 1, k)
             p.lsh(1, 1, 1)
+            if whole:
+                ifloat(p, 2, 1)
+                ss(p, kk, 2)
+                continue
             split(p, 1, 2, 3)
             ss(p, kk, 2)
             ss(p, kk + 1, 3)
@@ -1289,12 +1320,8 @@ class EFMCY:
             p.iop(13, 13, "AND", 12)
             p.sti(K.S0 + o["mph"], 1, 13)
             sine_i(p, L, 7, 4, 11)
-            s(p, 5, o["w10"])
-            s(p, 6, o["w10"] + 1)
-            xround(p, 7, 5, 6, 7)              # round(MOD * sine)
-            s(p, 5, o["env2"])
-            s(p, 6, o["env2"] + 1)
-            xround(p, 7, 5, 6, 7)              # * the mod env (rounded)
+            xr(o["w10"])                       # round(MOD * sine)
+            xr(o["env2"])                      # * the mod env (rounded)
             cy_base(p, L)
             p.ldi(11, K.S0 + o["fb"], 1)
             p.iop(7, 11, "+", 7)               # b = fb + mod
@@ -1309,9 +1336,7 @@ class EFMCY:
             s(p, 11, o["sum"])
             p.iop(11, 11, "+", 7)
             ss(p, o["sum"], 11)
-            s(p, 5, o["w12"])
-            s(p, 6, o["w12"] + 1)
-            xround(p, 7, 5, 6, 7)              # fb = round(FB * sine)
+            xr(o["w12"])                       # fb = round(FB * sine)
             cy_base(p, L)
             p.sti(K.S0 + o["fb"], 1, 7)
             p.ld(13, L.C["b"])
@@ -1325,17 +1350,25 @@ class EFMCY:
             p.st(L.C["b"], 13)
             s(p, 11, o["menv"])
             p.lsh(11, 11, 1)
-            split(p, 11, 2, 3)
-            ss(p, o["env2"], 2)
-            ss(p, o["env2"] + 1, 3)
+            if whole:
+                ifloat(p, 2, 11)
+                ss(p, o["env2"], 2)
+            else:
+                split(p, 11, 2, 3)
+                ss(p, o["env2"], 2)
+                ss(p, o["env2"] + 1, 3)
             p.loop(L.C["n2"], 4, op)
             edec(p, o["menv"], o["mdec"])
             s(p, 7, o["sum"])
             p.ash(7, 7, -2)                    # the mix
             s(p, 11, o["amp"])
             p.lsh(11, 11, 1)
-            split(p, 11, 5, 6)
-            xround(p, 7, 5, 6, 7)
+            if whole:
+                ifloat(p, 5, 11)
+                xround_w(p, 7, 5, 7)
+            else:
+                split(p, 11, 5, 6)
+                xround(p, 7, 5, 6, 7)
             ss(p, TMP, 7)
             edec(p, o["amp"], o["dec"])
             s(p, 1, TMP)

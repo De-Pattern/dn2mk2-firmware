@@ -27,7 +27,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import pitch_word
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 Q = K.Q23
 TBASE = 0x143F38                  # PIML_T's first word: the mode tables, then the excitation
@@ -39,10 +39,58 @@ MAXW, MINW = 0x7FFFFF, -0x800000
 
 
 # -- exact integer helpers (shared with pi_ma) ------------------------------------------------
+XMUL = True
+
+
 def _xmul_body(p: Prog, sh: int, two: bool, rne: bool) -> None:
     """R2 = floor((R4 R5 [+ R6 R7] + R3) / 2^sh) (signed 24-bit words; |R3| < 2^25), or
     with RNE the 56300's convergent rounding of it (R3 = 2^(sh-1)). Clobbers R0, R1,
-    R8-R15."""
+    R8-R15.
+
+    2026-12-19 (fresh-eyes, the budget), XMUL: on the SHARC's fixed-point multiplier, as VO-6's series resonator
+    (vo6._ser_body) and TRX-CP's filters: a product p of two words as hi = floor(p / 2^19) ((a << 6) (b << 6),
+    SSF) and lo = p mod 2^19 (SSI, masked); with H, L their sums, floor((S + K) / 2^sh) =
+    floor((H + floor((L + K) / 2^19)) / 2^(sh - 19)), and a tie is both remainders zero. The operands here reach
+    2^24 (measured: R5 = 2^24 exactly, R4 2^23.58 in PI-ML), so each is shifted 6, good for |word| < 2^25, twice
+    the widest seen; the model asserts it, and that the sum of products stays under 2^49. The same words bit for
+    bit (scripts/fresh_hash.py), 9 instructions where the split float products took 27. XMUL = False: the old."""
+    if XMUL:
+        assert sh >= 19
+        if p.run:
+            for r in (4, 5) + ((6, 7) if two else ()):
+                assert abs(s32(p.r[r])) < 1 << 25, "xmul: a word of 2^25 or more"
+            assert abs(s32(p.r[3])) < 1 << 26
+            assert abs(s32(p.r[4]) * s32(p.r[5])) + (abs(s32(p.r[6]) * s32(p.r[7])) if two else 0) < 1 << 49
+        p.lsh(8, 4, 6)
+        p.lsh(9, 5, 6)
+        p.mul_ssf(10, 8, 9)                   # H
+        p.mul_ssi(11, 4, 5)
+        p.iconst(12, 0x7FFFF)
+        p.iop(11, 11, "AND", 12)              # L
+        if two:
+            p.lsh(8, 6, 6)
+            p.lsh(9, 7, 6)
+            p.mul_ssf(13, 8, 9)
+            p.iop(10, 10, "+", 13)
+            p.mul_ssi(13, 6, 7)
+            p.iop(13, 13, "AND", 12)
+            p.iop(11, 11, "+", 13)
+        p.iop(11, 11, "+", 3)                 # L + K
+        if rne:
+            p.iop(15, 11, "AND", 12)
+        p.ash(14, 11, -19)
+        p.iop(14, 10, "+", 14)                # u = H + floor((L + K) / 2^19)
+        if sh > 19:
+            p.ash(2, 14, -(sh - 19))
+        else:
+            p.ipass(2, 14)
+        if rne:
+            p.iconst(12, (1 << (sh - 19)) - 1)
+            p.iop(14, 14, "AND", 12)
+            p.iop(14, 14, "OR", 15)
+            p.ifz(14, "EQ", lambda: (p.iconst(12, -2), p.iop(2, 2, "AND", 12)))
+        return
+
     def split(x, lo, hi):
         p.iconst(12, 4095)
         p.iop(lo, x, "AND", 12)
@@ -414,6 +462,8 @@ class PIML:
             p.iop(1, 12, "+", 0)
             p.seti(2, 1)
 
+            K.sat_bounds(p, 15, 3)
+
             def mode():
                 p.ldpost(11, 5)
                 p.fop(13, 9, "*", 5)
@@ -426,9 +476,9 @@ class PIML:
                 floor23(p, 10, 8, 13, 14)                # a's word, before the limiter
                 p.ldi(14, 0, 2)
                 p.fop(14, 14, "+", 10)
-                K.sat(p, 14)
+                K.sat_r(p, 14, 15, 3)
                 p.stpost(2, 14)
-                K.sat(p, 10)                            # x1 takes it through the limiter
+                K.sat_r(p, 10, 15, 3)                   # x1 takes it through the limiter
             p.loop(C["n2"], 32, mode)
             # stored as the firmware stores it: A1 through the limiter, A0 as it is
             floor23(p, 11, 8, 13, 14)

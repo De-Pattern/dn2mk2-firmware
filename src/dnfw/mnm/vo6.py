@@ -845,6 +845,7 @@ def _bqf_body(p: Prog, L: C.Layout) -> None:
     p.ldi(3, 1, 0)
     p.ldi(4, 2, 0)
     p.ldi(5, 3, 0)
+    K.sat_bounds(p, 14, 15)
 
     def one():
         p.ldpost(1, 5)
@@ -857,7 +858,7 @@ def _bqf_body(p: Prog, L: C.Layout) -> None:
         p.fop(11, 11, "-", 13)
         p.fop(13, 10, "*", 5)
         p.fop(11, 11, "-", 13)
-        C.sat(p, 11)
+        K.sat_r(p, 11, 14, 15)
         p.stpost(2, 11)
         p.fpass(3, 2)
         p.fpass(2, 1)
@@ -906,6 +907,7 @@ def _crossfade_f(p, L):
     p.seti(5, 12)
     p.iconst(12, _a(L, "EXC"))
     p.seti(2, 12)
+    K.sat_bounds(p, 13, 14)
 
     def one():
         p.ldpost(5, 5)
@@ -913,7 +915,7 @@ def _crossfade_f(p, L):
         p.ldi(7, 0, 2)
         p.fop(7, 7, "*", 3)
         p.fop(7, 7, "+", 5)
-        C.sat(p, 7)
+        K.sat_r(p, 7, 13, 14)
         p.stpost(2, 7)
     p.loop_r(0, 16, one)
     p.iconst(12, 0)
@@ -1235,6 +1237,7 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
     p.ldi(3, 1, 0)
     p.iconst(12, _a(L, "RAMP"))
     p.seti(1, 12)
+    K.sat_bounds(p, 13, 14)                     # 2026-12-19: the limiter's bounds in F13, F14 through the loop
 
     def one():
         p.ldpost(1, 5)
@@ -1250,12 +1253,12 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
             p.ldi(7, 0, 2)
             p.fop(7, 7, "+", 6)
             _floor(p, 7, 0, 15)
-            C.sat(p, 7)
+            K.sat_r(p, 7, 13, 14)
             p.stpost(2, 7)
         p.fpass(3, 2)
         p.fpass(2, 6)
         _floor(p, 2, 0, 15)
-        C.sat(p, 2)
+        K.sat_r(p, 2, 13, 14)
         if not parallel:
             p.stpost(2, 2)
     p.loop_r(8, 16, one)                       # 2026-12-19: the count in R8, not a scratch word
