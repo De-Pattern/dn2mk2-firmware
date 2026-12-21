@@ -2261,14 +2261,23 @@ def main() -> int:
             _order = list(_cfw.LIST_NEW)
             vo = lay["vc_one_voice"]
             vc = "wait:3," + ",".join(f"call:{vo:#x}:{t}" for t in _order)
-            vjs = {k: work / f"voices1{k}.json" for k in "abc"}
+            # Runs D and E (v1.16, Q-D-35: back on a stock machine the track stayed on one voice): track 1
+            # on PERC (5) at VOICES 1, MACHINE SEL up to the stock machine before it (3). D: the VOICES kept
+            # when PERC took the track (vc_back[0], poked to DYN) comes back. E: nothing kept (0xFF), the
+            # track stays on 1
+            vbk = lay["vc_back"]
+            vd = (f"wait:3,poke:{ty:#x}:05,poke:{vbk:#x}:00,wait:4,tap:2,wait:6,call:{sv:#x}:long@{cs:#x}:0:1,"
+                  f"call:{rv:#x}:0,call:{rv:#x}:0,func-src,wait:20,up,wait:4,yes,wait:20,types,call:{rv:#x}:0")
+            ve = (f"wait:3,poke:{ty:#x}:05,wait:4,tap:2,wait:6,call:{sv:#x}:long@{cs:#x}:0:1,"
+                  f"call:{rv:#x}:0,call:{rv:#x}:0,func-src,wait:20,up,wait:4,yes,wait:20,types,call:{rv:#x}:0")
+            vjs = {k: work / f"voices1{k}.json" for k in "abcde"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                           "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
-                      for k, st in (("a", va), ("b", vb), ("c", vc))}
+                      for k, st in (("a", va), ("b", vb), ("c", vc), ("d", vd), ("e", ve))}
 
             def v_body(tdir):
                 got = {}
-                for k in "abc":
+                for k in "abcde":
                     rc, out = run(f"one voice {k}", v_cmds[k], logs, env=EMU_ENV, trace=tdir)
                     if rc != 0 or not vjs[k].exists():
                         return False, out[-800:]
@@ -2277,6 +2286,7 @@ def main() -> int:
                     c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == fn]
                     got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
                 (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
+                (cd, td), (ce, te) = got["d"], got["e"]
                 from dnfw.mnm import machines as _mm                  # noqa: PLC0415
                 want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
                 rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
@@ -2285,13 +2295,17 @@ def main() -> int:
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want}
+                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want,
+                         "D: a PERC track on VOICES 1": cd[1] == 1,
+                         "D: MACHINE SEL back to a stock machine gives back the DYN it had": td == 3 and cd[2] == 0,
+                         "E: with nothing kept, it stays on VOICES 1": te == 3 and ce[1] == 1 and ce[2] == 1}
                 good = all(facts.values())
                 return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
                               "track on VOICES 3 keeps 3 when switched to another; the rule gives one voice to PERC, "
-                              "SLICE and the Monomachine machines and to nothing else" if good else f"{facts} {got}")
+                              "SLICE and the Monomachine machines and to nothing else; back on a stock machine the track "
+                              "gets the VOICES it had before" if good else f"{facts} {got}")
             later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
-                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
+                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds[k] for k in "abcde"] + [sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).

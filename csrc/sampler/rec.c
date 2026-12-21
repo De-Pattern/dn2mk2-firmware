@@ -1025,6 +1025,8 @@ int vc_track_voices(u32 t)
 /* v0.78: the machine types a track starts on one voice when it is switched to from any other kind
  * (owner: PERC and the Monomachine machines; 2026-11-29, SLICE). Its own function so the gate's step
  * "voices1" can ask the compiled rule for every type */
+u8 vc_back[16] __attribute__((section(".data"))) = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 int vc_one_voice(int ty)
 {
     return ty == 5 || ty == 13 || (ty >= 4 && mnm_index(ty - 4) >= 0);
@@ -1095,12 +1097,25 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
      * to the voices still free, keeps the pattern's voice setup and its change notice). From one
      * of these to another, and on a pattern load, the track's VOICES stay as they are */
     /* v0.78 (owner, 2026-11-29: "slice should definitely be locked to one voice"): SLICE (13) too */
+    /* v1.16 (Q-D-35: a track switched back to FM TONE stayed on one voice): the VOICES a track had
+     * before one of these machines took it is kept in vc_back, and given back when the track goes to
+     * any other kind, if it is still on the 1 we set (a value the user chose since is left alone).
+     * 0xFF: nothing kept */
     int heavy = vc_one_voice((int)type);
     int was_heavy = vc_one_voice(was);
     if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && heavy && !was_heavy) {
         u32 cfg = VC_OF(VC_PATTERN(VC_UI()));
-        if (cfg && VC_VOICES(cfg, track) != 1)
-            VC_SET_VOICES(cfg, track, 1);
+        if (cfg) {
+            int v = VC_VOICES(cfg, track);
+            vc_back[track] = v >= 0 && v < 0xFF ? (u8)v : 0xFFu;
+            if (v != 1)
+                VC_SET_VOICES(cfg, track, 1);
+        }
+    } else if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && !heavy && was_heavy) {
+        u32 cfg = VC_OF(VC_PATTERN(VC_UI()));
+        if (cfg && vc_back[track] != 0xFFu && vc_back[track] != 1u && VC_VOICES(cfg, track) == 1)
+            VC_SET_VOICES(cfg, track, (int)vc_back[track]);
+        vc_back[track] = 0xFFu;
     }
     return r;
 }
