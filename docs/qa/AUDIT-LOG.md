@@ -669,7 +669,7 @@ scripts into it untracked.
   4. AH on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
 - **Next pass otherwise:** whether v1.14 took AF (check the release's `perf.c` and `performwalk` first); the decisions on F60, F61, F58/AH; QA's answers on Q-D-34 and on the first reporter's macro target.
 
-### Pass 24, 2026-12-21 16:47 to about 19:30 (scheduled task)
+### Pass 24, 2026-12-21 16:47 to about 18:50 (scheduled task)
 - **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems. Worktrees under `/home/claude/dn2` (gone with the container): `v115-wt` (`86d0076e`, v1.15's candidate), `ai-wt` (`86d0076e` + trial AI, its SHARC objects regenerated), `ah-wt` (`86d0076e` + AC-main + AD + AH, its own init snapshot), `ahai-wt` (`ah-wt` + AI).
 - **New since pass 23:** v1.14 PERFORM published from `82304f71` with F59 as a known issue; the reply to pass 23 (F59, F60 taken in v1.15 `stab/v115-af` `86d0076e`; AE not taken; AH next; F61 after AH); `ctl/v114-performwalk` `eb67e76c`; `fix/voices-back` `29d75a47` (Q-D-35); QA 12-21 (Q-D-35..38).
 - **Checked:** v1.15 is `82304f71` + AF + AG byte for byte (`perf.c`, `ship_gate.py`), its chunk fresh (`gen_waverider_code.py --check`). Nothing found.
@@ -682,9 +682,9 @@ scripts into it untracked.
   - A waiting loop of `pgrep -f NAME` inside `sh -c "... NAME ..."` matches itself: it never ends.
   - Changing `dnfw.perc` or `dnfw.md` for a runner trial: `scripts/gen_perc_asm.py` (13 s), then `scripts/gen_waverider_sharc.py --assemble` (5 s).
 - **Long task under way: F57/F58 to the end.** Done in this pass: AH reproduced on `86d0076e` (WaveTone -19.0 dB on all fourteen tracks, Swarmer -32 to -49 dB); under AH track 0's chain is exactly 0 with our voice silent (the 0.02 floor was the runner's), so the rests can be measured; FM TONE and FM DRUM stay silent under AH with every header word of F61 (none, vel, all). Where it stopped:
-  1. **Running at the end of this pass:** F55's dip under AH with VOL back at block 300 (`ah-wt`, `audit_rest_dip.py --blocks 310 --dip 3,300 --dip-only`, output in the scratchpad, gone with the container). Expected: the render stops at 69 and stays stopped after VOL returns (the chain's tail falls under -96 dB about 80 blocks after the render stops). If the container is gone, rerun it (about 25 minutes).
+  1. (Done: F55 under AH, VOL back at block 300: the render stops at 69 and stays stopped; the chain's tail is under -96 dB from block 156.)
   2. FM TONE and FM DRUM silent on every track under AH: `DNFW_PCWATCH` (`docs/qa/data/pass22-runner-probes.patch`) on FM DRUM's render (sw `0x1c778b..0x1c8a90`) for its envelope and level words after a strike; FM TONE's (sw `0x1c54c7`, `0xb82728`) after it.
-  3. What header word 84 + 2 t selects (F61; from the unpack, sw `0x1c2712`).
+  3. What header word 84 + 2 t selects (F61). Already in the docs: it is the ColdFire's per-track byte `sound + 0xE0` (copied to `0x80003af0 + 153 t + 3470`), clamped 0..4 at sw `0x1c294c` and used to pick one of five 512-word records (`docs/link-research.md`, `docs/machine-list.md`, `dnfw/waverider/frame.py`'s docstring). Next: what `sound + 0xE0` is on the ColdFire side, and which record each value picks.
   4. The voice check with a struck note under AH (two of its parts fail there: the stages before the amp, and "unarmed oscillator 1 is silent"); `park`, `mnm`, `perc` and `scenes` under AH; AH on the stereo line's runner.
   - To rebuild `ah-wt`: `86d0076e` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` (AD's needs no 3-way), `make_00_resources.py`, then `sharc_waverider_voice.py --fresh` (about 3 minutes here, not 18). `ahai-wt` adds `f62-trial-AI.patch`, then `gen_perc_asm.py` and `gen_waverider_sharc.py --assemble`; AI's objects are the same with or without AH.
 - **Next pass otherwise:** the decisions on F62 and F63; v1.15's gate result; QA's answer on Q-D-36 (consonants?); whether `fix/voices-back` takes F63 before it gates.

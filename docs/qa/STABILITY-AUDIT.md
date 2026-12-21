@@ -3669,7 +3669,8 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 
 - As in pass 20, the count reaches 64 and **the render stops at block 69** (the machine tap exactly 0.0 on blocks 69..73).
 - It came back at block 74 for the same kind of reason as in pass 20, but a real one this time: **stock's chain before the amp keeps a tail** when our voice stops (amp input 5.0e-3, then 5.3e-4, 5.1e-4, 4.9e-4, 4.7e-4, falling about 4 % a block). With VOL back at block 72 that tail reads 3.2e-4 after the chain, over -96 dB, which resets the count.
-- By that rate the tail falls under -96 dB about 80 blocks (55 ms) after the render stops. So the held note stays silent until its next note only when the dip outlasts the rest by more than that: a trigless VOL lock or a slow LFO's trough of about 0.1 s or more. A shorter dip comes back. A longer run (VOL back at block 300) is in the log.
+- **With VOL back at block 300 instead** (310 blocks), the tail is under -96 dB from block 156 (1.5e-4 at 100, 1.3e-5 at 160, 6e-8 at 299). VOL's return gives 4e-8 after the chain, the count runs on (303 at block 309), and **the held note stays silent to the end of the run**: F55's case, measured for the first time with a chain that goes silent.
+- So a held Monomachine or Machinedrum note is lost until its next note when its chain is silent for about 0.1 s or more (the rest's 43 ms plus the tail's 60 ms or so at these defaults): a trigless VOL lock, a fade-in from 0, a slow volume LFO's trough. A shorter dip comes back.
 - **F55's severity and fix are unchanged**; the case is narrower than pass 20's reading said.
 
 ### Where the findings stand
