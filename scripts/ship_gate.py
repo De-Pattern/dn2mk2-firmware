@@ -250,6 +250,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("tunerec", "microtuning: each project's tuning record (ColdFire)"),
        ("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)"),
        ("performrec", "PERFORM: the offsets and each project's macros record (ColdFire)"),
+       ("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)"),
        ("guardrail", "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire)"),
        ("slicefine", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)"),
        ("thres", "THRES on both processors (coupled)"),
@@ -3437,6 +3438,68 @@ def main() -> int:
             later("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
                   "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
                   [pf_cmd, sorted(EMU_ENV.items())], pf_body)
+
+        # v1.14 (Q-D-20/21: two EXCEPTIONs in MODULATION SETUP, the screen once full of random letters; the
+        # owner, 2026-12-20: PERFORM back): a kit of every stock machine (FM TONE, FM DRUM, WAVETONE, SWARMER,
+        # MIDI) and ours on the 16 tracks, booted with this build, track 1 active. MODULATION SETUP for macro
+        # A: F takes target 1 to each track in turn (the target's machine differs from the active track's on
+        # most), G walks its destinations on each. No fault, no EXCEPTION, nothing refused while the OS's names
+        # are its own. Then every record's name pointer in the parameter table is pointed at a string that
+        # starts with a control byte (what a bad pointer shows as "random letters"): SETUP must refuse it
+        # (pf_refused rises, its column reads "--") and keep walking with no fault. The refused count staying
+        # at 0 before and rising after is the check's own control: without the name check nothing is refused
+        if "pf_poll" in lay and "pf_refused" in lay and "pf_off" not in lay:
+            pw_types = [0, 1, 2, 3, 4, 5, 14, 15, 8, 0, 1, 2, 3, 4, 16, 17]
+            pw_snap, pw_bjs, pw_js = work / "performwalk.snap", work / "performwalk-boot.json", work / "performwalk.json"
+            pw_boot = [a.venv, "-u", "scripts/emu_machine_boot.py", "--build", bdir, "--stock",
+                       work / "stock_section_3_MAIN_OS.bin",
+                       "--snapshot", ROOT.parent / f"digikit/out/snapshots/dn2-{OS_V}/boot400M.snap",
+                       "--types", ",".join(map(str, pw_types)), "--out", pw_snap, "--json", pw_bjs]
+            # a stock byte pair 0x01 0x00 in the OS's own image: a 1-character string that is not printable
+            bad = next(MAIN_BASE + o for o in range(0x100000, len(stock3) - 2, 2) if stock3[o] == 1 and stock3[o + 1] == 0)
+            R = lay["pf_refused"]
+            ps = ["wait:6", "press:6", "wait:10", "tap:5", "wait:20", "release:6", "wait:10", "tap:41", "wait:20"]
+            for t in range(16):
+                ps += ["spin:5:2", "wait:6"] + ["spin:6:3", "wait:4"] * 4 + [f"png:t{t + 1}"]
+            ps += [f"mem:{R:#x}:4"]
+            ps += ["spin:5:-2", "wait:6"] * 14                       # back to track 2: FM DRUM, not the active track
+            ps += [f"poke:{0x401F7F94 + 60 * rid + 0x30:#x}:{bad:08x}" for rid in range(1, 321)]
+            ps += ["spin:6:3", "wait:6", "spin:6:-3", "wait:6", f"mem:{R:#x}:4", "png:refused"]
+            ps += ["spin:6:3", "wait:4"] * 6 + ["spin:5:2", "wait:6", "spin:6:3", "wait:6", f"mem:{R:#x}:4", "png:after"]
+            pw_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", pw_snap, "--steps", ",".join(ps), "--png-dir", work / "performwalk", "--json", pw_js]
+            PW_ENV = {**EMU_ENV, "DT2_SYX": str(pathlib.Path(a.stock).resolve()), "DNFW_LOWTRAP": "1", "DNFW_HEAPTRAP": "1"}
+
+            def pw_body(tdir):
+                rc, out = run("PERFORM walk: power-on", pw_boot, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_bjs.exists() or not json.loads(pw_bjs.read_text()).get("ok"):
+                    return False, out[-800:]
+                rc, out = run("PERFORM walk", pw_cmd, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_js.exists():
+                    return False, out[-900:]
+                r = json.loads(pw_js.read_text())
+                mem = r["memory"]
+                a_ = hex(R)
+                ks = sorted((k for k in mem if k == a_ or k.startswith(a_ + "@")),
+                            key=lambda k: int(k.split("@")[1]) if "@" in k else -1)
+                refused = [struct.unpack(">I", bytes.fromhex(mem[k]))[0] for k in ks]
+                shots = {n: pathlib.Path(r["screens"][n]).read_bytes() if n in r["screens"] else b""
+                         for n in [f"t{t + 1}" for t in range(16)] + ["refused", "after"]}
+                facts = {
+                    "no fault and no EXCEPTION": not r.get("faults") and not r.get("fault_reports")
+                                                and "EXCEPTION" not in out.upper(),
+                    "every track's SETUP drawn": all(shots.values()),
+                    "the OS's own names: nothing refused": refused[:1] == [0],
+                    "a name that is not printable: refused, and SETUP walks on":
+                        len(refused) == 3 and refused[1] > 0 and refused[2] >= refused[1],
+                }
+                good = all(facts.values())
+                return good, (f"SETUP on all 16 tracks of a kit of every stock machine and ours (track 1 active): no fault; "
+                              f"every name pointer made unprintable: refused ({refused[1]} then {refused[2]}), no fault"
+                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" refused={refused}")
+            later("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
+                  "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
+                  [pw_boot, pw_cmd, sorted(PW_ENV.items())], pw_body)
 
         # v0.69: PERFORM's offsets and each project's macros record (scripts/emu_perform.py: the offset
         # on the mirror, no piling up, two macros adding, bipolar, PERF MUTE, clamped, the sound untouched;
