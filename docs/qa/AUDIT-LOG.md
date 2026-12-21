@@ -648,3 +648,23 @@ scripts into it untracked.
   4. AD's site 2 and AE on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
   5. AC + AD + AE on the gate's other parts (`perc`/`mnm` rests, `park`, `scenes`).
 - **Next pass otherwise:** the decisions on F58 (and F54, F55 when they come); v1.13 LIGHTER's gate result and its FIRMWARE.md entry; QA's answers on Q-D-34.
+
+### Pass 23, 2026-12-20 22:47 to about 00:45 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems (about 13 minutes, mostly building unicorn). Worktrees under `/home/claude/dn2` (gone with the container): `pb-wt` (`stab/perform-back` `82304f71`, v1.14's candidate; its rebuild is the build session's file, `c7b697ec…`), `v096-wt` (tag v0.96), `af-wt` (`82304f71` + trial AF), `ag-wt` (+ AG), `ad-wt` (`173ba8fa` + AC-main + AD + AE + probes), `ah-wt` (`173ba8fa` + AC-main + AD + AH, its own init snapshot).
+- **New since pass 22:** v1.13 LIGHTER published (`f47b52b2`, `e337f1cf`); `stab/perform-back` `e5a3653f`, `82304f71` (PERFORM back for v1.14, its full gate running in the build session); no reply to pass 22.
+- **Checked:** v1.13's release (nothing found); `82304f71`'s hardening (right as far as it goes); PERFORM's clamp (stock's own); perf.c's unaligned +Drive buffer (stock's bounce buffer covers it).
+- **New: F59** (the PERFORM crash: SETUP calls the set's name function, which returns a `std::string` through `%a0`, as a C function; on a MIDI track's CC values it overwrites stock's code at `0x40036a06`; reproduced on v0.96 and on v1.14's candidate; **trial AF**, with the MIDI walk added to `performwalk`: PASS on the trials, FAIL on `82304f71`). **F60** (PERFORM's interrupt cost; **trial AG**, the same mirror on 4,800 random frames). **F61** (the runner's test frames: notes struck and released at once, five header words at 0).
+- **F58 corrected:** trial AE skipped the pair load (do not take it). **Trial AH**: two general rules (blank 7a/7b unscaled; long-word 4b/3b post-modify x 4), init included; WaveTone and Swarmer sound on all fourteen tracks; `stock` passes.
+- **Handoffs:** `claude/HANDOFF-auditor-to-dn2mk2-pass-23-URGENT-v114-perform-crash-cause-found-f59-2026-12-20.md` (F59, F60) and `claude/HANDOFF-auditor-to-dn2mk2-pass-23-f58-corrected-trial-AH-f61-2026-12-21.md` (the runner). The owner's page: two short notes.
+- **Traps:**
+  - `emu_machine_boot.py --types` makes no MIDI track: poke the kit's mask (`kit + 0x5cda`).
+  - A fixup in `sharc_dn2_fixups.py` that returns its own `post` for a form skips every fixup after it (the pair load G3, SIMD's two passes). Chain them, or put the new step inside the existing one.
+  - Any stock function returning a string or a struct needs `%a0`: `scripts/audit_abi_inputs.py` before calling a new one from C. It does not see calls through a vtable.
+  - `spin:ENC:2` twice within about 6M instructions can merge into one event, one step.
+  - The gate's fastpaths step needs a python with pytest and unicorn: `PYTHONPATH=<digikit venv site-packages> python3 scripts/ship_gate.py ...`.
+- **Long task under way: F57/F58 to the end.** Where it stopped:
+  1. FM TONE and FM DRUM are silent on every track under AH, for one shared reason. Next: `DNFW_PCWATCH` (pass 22's probes) on FM DRUM's render, sw `0x1c778b..0x1c8a90`, for its envelope and level words after a strike; FM TONE's (sw `0x1c54c7`, `0xb82728`) after it.
+  2. What header word 84 + 2 t selects (3 on the unit; with the other words at 0 it silences the output). Follow it from the unpack (sw `0x1c2712`).
+  3. The voice check with a struck note under AH; then `park`, `mnm`, `perc` and `scenes` under AH.
+  4. AH on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
+- **Next pass otherwise:** whether v1.14 took AF (check the release's `perf.c` and `performwalk` first); the decisions on F60, F61, F58/AH; QA's answers on Q-D-34 and on the first reporter's macro target.

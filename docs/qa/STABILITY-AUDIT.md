@@ -3442,11 +3442,11 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Answered:** nothing was asked of me in the reply. Q-D-34 read against F35 (above).
 
-## Pass 23, 2026-12-20, 22:47 (the PERFORM crash, Q-D-20/21, found and reproduced: F59, with trial AF; v1.14 still has it; PERFORM's cost in the audio interrupt: F60, with trial AG; v1.13's release checked)
+## Pass 23, 2026-12-20, 22:47 (the PERFORM crash, Q-D-20/21, found and reproduced: F59, with trial AF; v1.14 still has it; PERFORM's cost in the audio interrupt: F60, with trial AG; F58's trial AE corrected and replaced by two general rules, AH, under which Swarmer sounds on every track; the runner's test frames are not the unit's: F61; v1.13's release checked)
 
 **New since pass 22:** v1.13 LIGHTER published (`f47b52b2`, `e337f1cf`; its tree is `173ba8fa` plus the notes; the gate record on `builds` has 85 gates, none failed). `stab/perform-back` `e5a3653f`, `82304f71`: PERFORM back on for v1.14 (the owner's decision of 12-20), MODULATION SETUP hardened, a new gate step `performwalk`; its full gate is running in the build session. No reply to pass 22 yet. Undecided at the start: F54, F55, F58.
 
-### F59. PERFORM's MODULATION SETUP overwrites stock's own code when a target is a MIDI track's CC value: the cause of Q-D-20/21. `82304f71` (v1.14) still does it on the active track (high; ColdFire). Measured, with a trial fix (AF)
+### F59. PERFORM's MODULATION SETUP overwrites stock's own code when a target is a MIDI track's CC value: it gives both symptoms of Q-D-20/21. `82304f71` (v1.14) still does it on the active track (high; ColdFire). Measured, with a trial fix (AF)
 
 **Severity:** high. A crash that needs a power cycle, on a released feature (v0.69 to v1.01) and in the next release. **Not a unit risk:** the damage is four bytes of code in RAM, and a power cycle reloads it. PERFORM is off in v1.02 to v1.13, so nothing published today has it.
 
@@ -3468,6 +3468,8 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 
 **What v1.14 changes.** On a track that is not the active one it now uses the record's own name, so that road is closed. On the active track it still makes the call. Its new checks all pass, because the set, the vtable and the function are genuine. `safe_name` then refuses the garbage, so the screen reads `--` while the code is already overwritten.
 
+**How sure is it that this is what the reporters met?** The second report (letters, then the exception) is what the emulator shows, letter garbage included. The first (an exception as the destination knob turned) fits only if the target was a MIDI track, which that report does not say. No other track can reach the call: no audio machine's slot table holds a record 168..183 (the five stock tables, the filter and the sound tables read from the boot snapshot), and the build session's walks of every custom machine on audio tracks were clean. Worth one question to the first reporter: was the macro's target a MIDI track?
+
 **Why the walks and `performwalk` missed it.** `emu_machine_boot.py --types` writes the sound's machine byte. A track is MIDI by its bit in the kit's mask (`0x40031274` reads `kit + 0x5cda`), so T5 and T14 with type 4 still answer with the audio set, which has no VAL records. The build session's control walk on the old SETUP code was clean for the same reason. The gate's arp step already pokes that mask (`ship_gate.py`, `midiarp`).
 
 **Trial AF** (`docs/qa/data/f59-trial-AF.patch`, on `82304f71`; run `gen_waverider_code.py` after it):
@@ -3475,7 +3477,7 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 1. The name function is never called. Every record is named by the record's own name, as v1.14 already does for the other tracks. VAL10..VAL16 read `VL10`..`VL16`: four characters would show all of them as `VAL1`.
 2. `performwalk` gains a second walk on the same power-on: tracks 1 (active) and 2 really MIDI, G over VAL16..VAL1 on both, then the 32 bytes at `0x40036a06` compared with stock's, and the record G stopped on, so the check cannot pass without reaching them.
 
-(The step's runs on the trial and on v1.14 are under way; results below when they end.)
+**Results** (`ship_gate.py --only performwalk`, the whole step, about 25 minutes): **PASS on `82304f71` with AF and AG; FAIL on `82304f71` itself**, on the three new checks only (EXCEPTION; the walk stuck on VAL16; the code changed), its own checks passing. AF alone, on the same walk: no fault, stock's function untouched on both tracks; `82304f71`: 103 faults. `perform`, `performrec`, `fastpaths` and `code-fresh` pass on AF with AG.
 
 **Are there more calls like it?** `scripts/audit_abi_inputs.py` reads every stock function our C calls through a cast (70 in this tree) and reports any that reads `%a0`, `%a1`, `%d0` or `%d1` before writing it. None does. Its control, the three name functions, is found. Over the compiled chunk's 92 stock addresses, only the jump and slides hooks do, and those are assembly that sets them. The remaining vtable calls (`slide.c`, `+0x28` and `+0x10`) return plain values.
 
@@ -3501,6 +3503,14 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 
 **Trial AG** (`docs/qa/data/f60-trial-AG.patch`, on top of AF): each track's voices are found once a frame, a target walks only its own voices and the ones it still holds, and a turned macro no longer matches the whole old list against the new one. `test/audit_perform_same.py` plays the old and the new code side by side on 4,800 random frames (macros turned, targets added, moved and cleared, PERF MUTE, voices moved between tracks, stock rewriting cells): the whole mirror is identical after every frame. Its control (AG with the put-back left out) fails at frame 117. `test_interrupt_fastpaths.py` passes on it (9).
 
+**The whole interrupt at its real cadence** (`emu_waverider_menu.py --isr-frame 75000`, about 600 frames; the kit of `performwalk`; the emulator's voices all belong to track 1 there):
+
+| | v1.14: mean, peak | AF + AG: mean, peak |
+|---|---|---|
+| no target | 41,724, 47,895 | 41,724, 47,878 |
+| 40 targets, macros at 0 | 53,396, 59,994 | 42,962, 50,514 |
+| 40 targets, at 100 | 57,119, 65,378 | 44,199, 50,514 |
+
 **Suggested:** AF alone is what v1.14 needs. AG is contained and tested, and can ride with it or follow; if it follows, the release notes should ask testers to keep to a few targets a macro. For the gate: a count of `pf_apply` at 40 targets with a ceiling, in `fastpaths`.
 
 **Applies to the sibling firmware:** yes, with PERFORM.
@@ -3509,4 +3519,59 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 
 - **v1.13 LIGHTER's release: nothing found.** Its tree is `173ba8fa` (checked in passes 21 and 22) plus `FIRMWARE.md` and the notes. The record's sha256 is the notes'. PERFORM is off in it, as the notes say.
 - **`82304f71`'s other hardening: right as far as it goes.** `vfn`, `safe_name` and the clamps do what they say. `pf_dbg` still names the last destination asked. perf.c's +Drive buffer is not 16-byte aligned, unlike the library's: stock's driver copies through its own buffer in that case (`0x4012c634`, `0x4012c840`), so it is safe.
+- **PERFORM's clamp is stock's.** Its offsets clamp a cell to 0..0x7FFF, not to the parameter's own range. Stock's modulation apply (`0x400db22c`) does the same (it saturates, with no per-parameter limit), so a macro sends the DSP nothing stock's own modulation cannot.
 - **`performwalk`'s comment** says the kit holds MIDI; it holds the MIDI machine byte on tracks that are not MIDI (above).
+
+### F58, continued (the long task): trial AE was wrong, and the two misreadings are general rules (trial AH). Under them WaveTone and Swarmer sound on all fourteen tracks. Measured
+
+**Correction to pass 22: do not take trial AE.** Its fixup returned before the runner's long-word fixup (G3), so at sw `0x1c99f3` the index was stepped right but the register pair was never loaded. The tracks came out alike, but 11.7 dB louder than with the pair loaded. The same slip was in pass 22's probe `DNFW_LW4`: "stepping every long word by 4 stops engine init at sw `0x1c4610`" was that slip, not the rule. With the pair loaded, init returns after the same 5,019,618 instructions.
+
+**A second site proves the step.** Swarmer's render reads its voice's state at sw `0x1c8638`, a long word with a post-modify of 31. Stepped by 31 x 8, the index lands on the voice's table of buffer pointers, and the render's next writes (sw `0x1c867d`, `0x1c8692`, `0x1c8694`) go over the pointers at `+0x518` and `+0x51c`: engine init left `0x266e10` and `0x266e90` there, and after one block they hold `0x68c78` and `0xffffc10a`, on every track. The render then mixed from those addresses and read zeros. Stepped by 31 x 4, the same writes land on the three state words the render has just read (`+0x498`, `+0x49c`, `+0x4a0`): a read, an update and a write back.
+
+**Trial AH** (`docs/qa/data/f58-trial-AH.patch`, on AC-main and AD; it replaces AE; `DNFW_AH=0` puts the old reading back) applies two rules everywhere, engine init included:
+
+1. A Type 7a or 7b MODIFY with both size bits 0 adds M unscaled (F53, F57's first site, pass 22's table).
+2. A long-word Type 4b or 3b post-modify steps its index by the modifier x 4. The pair is loaded or stored as before.
+
+Fourteen tracks of each stock machine, struck on block 1, peak on block 4 (`scripts/audit_frame_header.py --set none`):
+
+| machine | AC + AD | AC + AD + AH, init rebuilt |
+|---|---|---|
+| WaveTone | tracks 0..6 alike, 7 and 8..13 lower (F58) | -19.0 dB on all fourteen |
+| Swarmer | a stray signal on track 0, silent on 1..13 | **-32 to -49 dB on all fourteen** |
+| FM TONE | a stray signal on track 0, NaN on track 1 | silent on all fourteen, no NaN |
+| FM DRUM | stray signals on tracks 2, 3 and 7 | silent on all fourteen |
+
+- Swarmer's levels differ from track to track; each track's oscillators start at their own phase, which would do that (not checked).
+- What FM TONE and FM DRUM showed before was not theirs: it goes when the state stops being overwritten. They are now silent for one reason common to every track. That is the next step.
+- The gate's `stock` part passes under AH, all eight checks (93 s). Note that it still compares FM TONE and FM DRUM as silence in both images.
+- The voice check "the stages before the amp keep our wavetable" fails under AH, as pass 22 found for the blank site `0x1c8dc5`: it arms its oscillator by hand, without a note. It needs to strike one.
+
+**Suggested:** take AH in place of AE and of AD's first site, as two rules with one switch, in the v1.14-or-later runner branch; rebuild the init snapshot under it; give the voice check a struck note in the same commit. The rules move every reading taken after stock's chain, so not in the same gate as a DSP change.
+
+### F61. The runner's test frames are not the ones the ColdFire sends: every test note is struck and released in the same block, and header words the unit always sends are 0 (medium for the gate; the firmware is not affected). Measured
+
+**The ColdFire's own frames** (the emulator's, before, at and after a key on track 1) against `dnfw.waverider.frame.init_frame`:
+
+| header offset | the ColdFire | `init_frame` |
+|---|---|---|
+| 34, 38 (masks) | the track's bit at the note | set |
+| **36, 40 (masks)** | the track's bit **at the release** | **set at the note too** |
+| 52 + 2 t | `0x6400` after a note (a velocity of 100) | 0 |
+| **84 + 2 t** | 3, on every track, always | 0 |
+| 0; 212; 216 | 3; `0xffff`; `0x25f8` | 0 |
+
+- `Frame.trigger()` sets all four masks by default, and every DSP part of the gate strikes its notes that way. The coupled steps use the ColdFire's own frames, so they are not affected.
+- **What it changes:** stock WaveTone comes out 9.1 dB lower with the ColdFire's words (-28.1 against -19.0 dB, all tracks). With 84 + 2 t alone set to 3 and the rest at 0 it is silent, so those words are read together with the others. The velocity word and the split masks alone change nothing on WaveTone.
+- **What it can hide:** anything that depends on a note being held. F55 (a held note that rests) and the sample rest's "only after the release" are such cases, and a part that strikes with these frames never has a held note.
+
+**Suggested:** `trigger()` sets 34 and 38, a new `release()` sets 36 and 40, and `init_frame` fills the five words. It moves levels, so take it with the runner's other fixes (AH) and new references, not on its own. First settle what 84 + 2 t selects (next pass).
+
+**Applies to the sibling firmware:** yes, if its runner builds frames with the same module.
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F59 (**before v1.14 is published**), F60, F61. With F54, F55 and F58 that is six; the limit is eight.
+- **Accepted, in hand:** F57 (AD, for the runner branch; its first site is covered by AH), F53 (AC, with the stereo line's build), F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Q-D-34:** nothing new.

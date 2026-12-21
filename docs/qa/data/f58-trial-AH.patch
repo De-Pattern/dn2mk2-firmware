@@ -1,0 +1,63 @@
+diff --git a/scripts/sharc_dn2_fixups.py b/scripts/sharc_dn2_fixups.py
+index fb6c664d..ebbd63d8 100644
+--- a/scripts/sharc_dn2_fixups.py
++++ b/scripts/sharc_dn2_fixups.py
+@@ -191,6 +191,14 @@ F53_7B_SITES = () if os.environ.get("DNFW_G12_F53") == "0" else ((0xB85320, 0xB8
+ # MODIFY, `I0 = MODIFY(I2, M2)`, M2 = the track's offset in bytes): scaled x4 the loop at sw 0xb80ba5 initializes
+ # records 0, 4, .. 60 of a 16-record table (0x24f320 + 0x70 t) instead of 0..15. DNFW_F57=0: as before.
+ F57_7A_SITES = () if os.environ.get("DNFW_F57") == "0" else ((0x1C8CB8, 0x1C8CB8),)
++# Stability audit pass 23 (trial AH): the two rules behind F53, F57 (its first site) and F58, applied everywhere
++# instead of site by site:
++#   1. a Type 7a / 7b MODIFY with BOTH size bits 0 (7a: bits 39 and 23; 7b: bits 23 and 7) adds M unscaled, where
++#      digikit takes the blank form for (nw), x 4. The compiler emits (nw) beside it in the same program.
++#   2. a long-word Type 4b / 3b post-modify steps its index by the modifier x 4 (normal words), where digikit steps
++#      it x 8 (a long word a unit). The pair itself is loaded or stored as before (G3).
++# Both hold in engine init too (rebuild the snapshot: sharc_waverider_voice.py --fresh). DNFW_AH=0: as before.
++AH_RULES = os.environ.get("DNFW_AH") != "0"
+ # F57's second site (pass 21, a trial): the loop at sw 0x1c9abd..0x1c9acf copies each track's pending trigger cell
+ # (ENGINE + 0x1390c + t, one byte a track, as the amp reads it) with I0 stepping 2 bytes, 8 times: its Type 3d/4d
+ # accesses (l = x = w = 0, which digikit reads as one byte) are taken here as two bytes. DNFW_F57B=0: as before.
+@@ -216,6 +224,10 @@ class Fixups:
+         s = runner.state
+         if t == "7b" and F53_7B_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F53_7B_SITES):
+             return self.f53_7b(runner, insn)
++        if AH_RULES and t in ("7a", "7b"):
++            raw = insn.raw or 0
++            if not (raw >> (39 if t == "7a" else 23)) & 1 and not (raw >> (23 if t == "7a" else 7)) & 1:
++                return self.f53_7b(runner, insn)
+         if t == "7a" and F57_7A_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_7A_SITES):
+             return self.f53_7b(runner, insn)
+         if t in ("3d", "4d") and F57_SHORT_SITES and any(lo <= s.pc_sw <= hi for lo, hi in F57_SHORT_SITES):
+@@ -396,6 +408,16 @@ class Fixups:
+             off = _signed(mv.value, 32) * 8
+             code = F(f, "ureg")
+         addr = iv.value if F(f, "u") else (iv.value + off) & 0xFFFFFFFF
++        if not F(f, "u"):
++            self.note(f"lw {t} pre-modify (not covered by trial AH)", pc)
++        ix, got, want = 16 + F(f, "i"), (iv.value + off) & 0xFFFFFFFF, (iv.value + off // 2) & 0xFFFFFFFF
++
++        def step(r):
++            """trial AH, rule 2: the index stepped in normal words"""
++            now = r.state.uregs[ix]
++            if AH_RULES and F(f, "u") and got != want and isinstance(now, Const) and now.value == got:
++                r.state.uregs[ix] = Const(want)
++                self.note(f"lw {t} post-modify stepped in normal words (trial AH)", pc)
+         if F(f, "d"):
+             _, values = fm._lw_store_pair(dict(s.uregs), code)
+ 
+@@ -403,6 +425,7 @@ class Fixups:
+                 for k, v in enumerate(values):
+                     _dm_write(r.state, addr + 4 * k, 4, v)
+                 self.note(f"lw store {t} (G3)", pc)
++                step(r)
+             return post
+         codes = fm._lw_load_codes(code)
+ 
+@@ -412,6 +435,7 @@ class Fixups:
+                 if v is not None:
+                     r.state.uregs[c] = v
+             self.note(f"lw load {t} (G3)", pc)
++            step(r)
+         return post
+ 
+     # -- G1 ------------------------------------------------------------------------------

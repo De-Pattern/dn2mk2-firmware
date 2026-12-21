@@ -42,10 +42,10 @@ index 60c68802..fc1babc8 100644
          n[0] = '-';
          n[1] = '-';
 diff --git a/scripts/ship_gate.py b/scripts/ship_gate.py
-index b86d1529..0141b90e 100644
+index b86d1529..b491c8a7 100644
 --- a/scripts/ship_gate.py
 +++ b/scripts/ship_gate.py
-@@ -3468,6 +3468,23 @@ def main() -> int:
+@@ -3468,6 +3468,25 @@ def main() -> int:
              ps += ["spin:6:3", "wait:4"] * 6 + ["spin:5:2", "wait:6", "spin:6:3", "wait:6", f"mem:{R:#x}:4", "png:after"]
              pw_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                        "--snapshot", pw_snap, "--steps", ",".join(ps), "--png-dir", work / "performwalk", "--json", pw_js]
@@ -54,22 +54,24 @@ index b86d1529..0141b90e 100644
 +            # and 2 are really MIDI, and G walks both over their CC values (records 168..183, slots 48..33: one step
 +            # LEFT of a fresh target is VAL16). The set's name function (0x40036a06) returns a std::string through
 +            # %a0; called as a C function it wrote over its own first instruction and the next draw ran it: its bytes
-+            # must be stock's after each walk. pf_dbg[2] is the record G stopped on (not vacuous: VAL16, then VAL1)
++            # must be stock's after each walk. pf_dbg[2] is the record G stopped on, so the walk is not vacuous (on T2
++            # within the CC values: a turn that comes as uneven events leaves a detent over, and a step can be one short)
 +            NAME_FN, pw_mask, pw_js2 = 0x40036A06, 0x4210C08C + 0x5CDA, work / "performwalk-midi.json"
 +            dbg = lay["pf_dbg"]
 +            pm = [f"mem:{NAME_FN:#x}:32", f"poke:{pw_mask:#x}:0003", "press:6", "wait:10", "tap:5", "wait:20", "release:6",
 +                  "wait:10", "tap:41", "wait:20"]
-+            for tr in (1, 2):                       # T2 keeps T1's slot (VAL1): up to VAL16 first, then down again
-+                pm += ["spin:5:2", "wait:10"] + (["spin:6:-2", "wait:10"] if tr == 1 else ["spin:6:2", "wait:10"] * 15)
++            for tr in (1, 2):                       # T1: VAL16 down to VAL1; T2 keeps that slot: ten up, five down
++                pm += ["spin:5:2", "wait:10"] + (["spin:6:-2", "wait:10"] if tr == 1 else ["spin:6:2", "wait:10"] * 10)
 +                pm += [f"mem:{dbg:#x}:16", f"png:m{tr}a"]
-+                pm += ["spin:6:-2", "wait:10"] * 15 + ["wait:20", f"mem:{dbg:#x}:16", f"mem:{NAME_FN:#x}:32", f"png:m{tr}b"]
++                pm += ["spin:6:-2", "wait:10"] * (15 if tr == 1 else 5)
++                pm += ["wait:20", f"mem:{dbg:#x}:16", f"mem:{NAME_FN:#x}:32", f"png:m{tr}b"]
 +            pm += ["tap:12", "wait:10", "tap:12", "wait:10", "alive:end"]
 +            pm_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
 +                      "--snapshot", pw_snap, "--steps", ",".join(pm), "--png-dir", work / "performwalk-midi", "--json", pw_js2]
              PW_ENV = {**EMU_ENV, "DT2_SYX": str(pathlib.Path(a.stock).resolve()), "DNFW_LOWTRAP": "1", "DNFW_HEAPTRAP": "1"}
  
              def pw_body(tdir):
-@@ -3493,13 +3510,27 @@ def main() -> int:
+@@ -3493,13 +3512,28 @@ def main() -> int:
                      "a name that is not printable: refused, and SETUP walks on":
                          len(refused) == 3 and refused[1] > 0 and refused[2] >= refused[1],
                  }
@@ -83,7 +85,8 @@ index b86d1529..0141b90e 100644
 +                stock_fn = bytes(stock3[NAME_FN - MAIN_BASE:NAME_FN - MAIN_BASE + 32]).hex()
 +                facts |= {
 +                    "MIDI tracks: no fault and no EXCEPTION": not r.get("faults") and not r.get("fault_reports"),
-+                    "MIDI tracks: G walked VAL16 to VAL1 on the active track and on another": rids == [183, 168, 183, 168],
++                    "MIDI tracks: G walked VAL16 to VAL1 on the active track, and their CC values on another":
++                        rids[:2] == [183, 168] and len(rids) == 4 and all(168 < x <= 183 for x in rids[2:]),
 +                    "MIDI tracks: stock's name function is still stock's": code == [stock_fn] * 3,
 +                }
                  good = all(facts.values())
