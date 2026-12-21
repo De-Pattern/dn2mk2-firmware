@@ -3576,3 +3576,83 @@ Fourteen tracks of each stock machine, struck on block 1, peak on block 4 (`scri
 - **Accepted, in hand:** F57 (AD, for the runner branch; its first site is covered by AH), F53 (AC, with the stereo line's build), F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Q-D-34:** nothing new.
+
+## Pass 24, 2026-12-21, 16:47 (v1.15's take of F59 and F60 checked; Q-D-36 explained: a VO-6 note whose consonant delays its vowel past 23 ms is ended by the voice's own rest before it begins, F62, with a trial fix AI; Q-D-35's fix read: the VOICES it keeps are not tied to their pattern, F63)
+
+**New since pass 23:** v1.14 PERFORM published from `82304f71` (`42c4bb74`, `b2217e29`) with F59 as a known issue (`c566667c`); the build session's reply (`claude/REPLY-dn2mk2-to-stability-auditor-pass-23-2026-12-21.md`): F59 and F60 taken in v1.15 (`stab/v115-af` `86d0076e`, gating now), AE not taken, AH next on a runner branch of its own, F61 after AH. A negative control (`ctl/v114-performwalk` `eb67e76c`). `fix/voices-back` `29d75a47` (Q-D-35, VERSION 1.16). QA 12-21: Q-D-35 (a track stays on one voice after trying one of the added machines), Q-D-36 (the Monomachine VO machine does not play every note it is sent). Undecided at the start: F55 (held until AD), F61 (after AH), F58/AH (in hand); under the limit of eight.
+
+### Checked: v1.15 is trials AF and AG exactly
+
+- `86d0076e`'s `csrc/sampler/perf.c` and `scripts/ship_gate.py` are byte for byte `82304f71` with `f59-trial-AF.patch` and `f60-trial-AG.patch` applied (`diff`, both files). Pass 23 ran that tree's `performwalk` (PASS), `perform`, `performrec`, `fastpaths` and `code-fresh` (PASS).
+- What else changed is `VERSION` (1.15) and the compiled chunk: `gen_waverider_code.py --check` passes on `86d0076e` (the chunk is what the sources compile to, the version included).
+- AG's walk uses `of[live[i].trk & 15]`; a live target's track is always under 16, since `pf_publish` drops any with `trk >= 16` (a project's saved `NO_TRK` included), so the mask changes nothing.
+- The negative control `eb67e76c` is `82304f71` with only the new `ship_gate.py`, as the reply says. Pass 23 measured the same step failing on `82304f71` on the three new MIDI checks only.
+- Nothing found. v1.14's known-issue note (avoid VAL1 to VAL16 targets on MIDI tracks, a power cycle clears it) matches F59.
+
+### F62. A VO-6 note never sounds when its consonant delays the vowel past 23 ms: consonant rows 6, 8, 9, 10 and 12 (CONS 37-42, 49-67 and 74-79, 31 of 128 values). The Machinedrum voice's own rest ends the note before it begins. A likely cause of Q-D-36 (medium; DSP). Measured, with a trial fix (AI)
+
+**Severity:** medium. It changes how notes play: notes lost, on a released machine, in every release with VO-6 (the rule below is in v0.31, the oldest tag, and in v1.15). With consonants locked per step, only some of a pattern's notes sound, which is what Q-D-36's reporter describes. **Not a unit risk.**
+
+**The rule.** Two rests count a voice's quiet blocks from its strike, and neither knows whether the note has begun:
+
+1. `dnfw.md.voice.advance` (every Machinedrum and Monomachine voice): a block whose own peak is under 2^-21 adds one to the voice's `quiet` word, a louder one puts it at 0; at `QUIET_BLOCKS` (32, 23 ms) the voice is silent and not rendered until its next note. The strike puts `quiet` at 0.
+2. `perc.program.mnm_ages` (F55's rule, 64 blocks under -96 dB at the track buffer after the chain).
+
+A sound that begins later than 32 blocks after its strike is ended by rule 1 before it begins.
+
+**VO-6 begins late on five consonant rows.** Its consonant set-up (the row CONS x 21 / 128 picks) holds the vowel's onset for a count it reads from the Monomachine's table (`x36`: row 9 sets it to 135, counted down one a half-render). In the host model (`dnfw.mnm.bench`, held to the Monomachine's output by `test_mnm`), struck at its defaults with each row (`test/audit_mnm_onset.py`, new, and a scan of all 128 values):
+
+| consonant row | CONS | first block over 2^-21 after the strike |
+|---|---|---|
+| 0..5, 7, 11, 14..20 | 0-36, 43-48, 68-73, 86-127 | 0 to 2 |
+| 13 | 80-85 | 27 (5 blocks inside the rule) |
+| **12** | **74-79** | **41** |
+| **6, 8, 9, 10** | **37-42, 49-67** | **68** |
+
+CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values, rows 6, 9, 12, 13). The Monomachine's own output in the golden cases agrees as far as they go: CONS 64 and 80 are exactly 0 for all of their 16 blocks, the other CONS cases sound from about sample 20.
+
+**In the runner** (`scripts/audit_mnm_onset_runner.py`, new; v1.15 `86d0076e`; VO-6 on track 0, AMP sustain at the top, struck on block 1):
+
+- CONS 0, 10, 46, 100: our voice sounds from block 2.
+- **CONS 60 and 78: our voice's output is exactly 0.0 on all of blocks 0..99.** The model run on the DSP's memory agrees bit for bit (0 output and 0 state mismatches, 76 blocks), so this is the program, not the runner.
+- Not the inputs: the VO-6 tables in DSP memory are the host model's word for word (`scripts/audit_mnm_tables.py`, new: 40,345 words, 0 differ), and the slot's parameter words, its pitch and its envelope state after the strike are the bench's (`scripts/audit_vo6_words.py`, new: `x36` 0x87 then 0x85, 0x83, ...; `k` 9).
+- **With only the voice's `quiet` word held at 0** (poked at PERC's entry each block, `--hold-quiet`), the same notes sound: CONS 60 from block 76 and CONS 78 from block 46, 68 and 41 rendered blocks after the strike as the host model says (six blocks in between were not rendered, which I did not follow).
+- Rule 2 never fires in these runs: the runner's chain carries about 0.02 on track 0 with our voice silent (as pass 20 found at the amp's input), so its count stays 0. On a unit, with a silent chain, it would end rows 6, 8, 9 and 10 at 64 blocks even with rule 1 fixed.
+
+**Trial AI** (`docs/qa/data/f62-trial-AI.patch`, on `86d0076e`; then `scripts/gen_perc_asm.py` and `scripts/gen_waverider_sharc.py --assemble`): a note that has not yet sounded rests only after 128 blocks (85 ms) of silence. The strike puts both counts at their limit minus 128 (rule 1: -96; rule 2: -64) instead of 0; the first loud block puts them at 0, and from then on both rules are as before. No new word, no new branch.
+
+| run (runner, track 0) | v1.15 | trial AI |
+|---|---|---|
+| VO-6 CONS 0 | sounds from block 2 | the same, bit for bit (machine tap and after the chain, 90 blocks) |
+| VO-6 CONS 60 | silent, blocks 0..89 | sounds from block 76, bit for bit the held-count run |
+| VO-6 CONS 78 | silent, blocks 0..89 | sounds from block 46, bit for bit the held-count run |
+
+- Both runs match the model on the DSP's memory (0 mismatches).
+- `test_perc_live.py` and `test_zero_at_load.py` pass on AI (56, 1 skipped).
+- The runner's `mnm` and `frame` parts on AI: see below.
+- **What it costs:** a note that never sounds at all (a machine set to silence) costs its render for 128 blocks instead of 32 before it rests; one that has sounded is unchanged.
+- F55's mid-note case (a note that has sounded, then a silent chain for 43 ms) is not changed by AI; its own suggested fix stands.
+
+**For the gate:** in `mnm`, VO-6 with CONS 60 struck once: its voice sounds by block 72 (the host model's 68 plus margin), and stays silent on v1.15 (the negative control).
+
+**For QA (Q-D-36):** ask the reporter whether the missed notes have consonants (CONS between about 37 and 79, or locked per step). On a unit: VO-6, CONS 60, any note: silent on every release; CONS 0: sounds.
+
+**Applies to the sibling firmware:** yes, if it carries the Monomachine machines and `dnfw.md.voice`'s rest.
+
+### F63. Q-D-35's fix gives a track back VOICES kept from another pattern or project: the kept values are never tied to the pattern they came from (low; ColdFire). From reading
+
+**Severity:** low. It changes polyphony on a track the player did not touch. **Not a unit risk.**
+
+`fix/voices-back` `29d75a47` keeps a track's VOICES in `vc_back[16]` (ColdFire RAM) when one of the one-voice machines takes it, and gives it back at the next MACHINE SEL to any other kind, if that pattern's VOICES still reads 1. VOICES is the pattern's (the commit reads it through `VC_OF(VC_PATTERN(VC_UI()))`), but `vc_back` is cleared only when it is given back: not on a pattern change, not on a project load.
+
+- **The failure:** on pattern A, track 1 is FM TONE on VOICES 4. Switch it to PERC: 4 is kept, A's track 1 goes to 1. Go to pattern B, whose track 1 is a saved PERC track on VOICES 1, and switch it to FM TONE: **B's track 1 gets VOICES 4**, taken from the free voices. The kept 4 is used up, so back on A, switching to FM TONE leaves A on one voice: Q-D-35's own symptom.
+- The same after a project load: the next project's PERC, SLICE or Monomachine track gets the last project's value.
+- The gate's new runs D and E switch once, on one pattern, so they cannot see it.
+
+**Suggested:** keep the pattern with each value (`SEQ_PATTERN`, as `rectrig.c`'s `pat_seen` reads it) and give it back only on that pattern; clear all sixteen at a project load. A run F for `voices1`: keep a value, change pattern, switch back: VOICES stays 1.
+
+**Applies to the sibling firmware:** only if it takes this fix.
+
+### The long task (F57/F58 to the end): not moved in this pass
+
+F62 took this pass's runner time. Where it stands is unchanged (the log's pass 23 entry, items 1 to 4).
