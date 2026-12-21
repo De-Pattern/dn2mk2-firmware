@@ -3609,7 +3609,7 @@ A sound that begins later than 32 blocks after its strike is ended by rule 1 bef
 | **12** | **74-79** | **41** |
 | **6, 8, 9, 10** | **37-42, 49-67** | **68** |
 
-CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values, rows 6, 9, 12, 13). The Monomachine's own output in the golden cases agrees as far as they go: CONS 64 and 80 are exactly 0 for all of their 16 blocks, the other CONS cases sound from about sample 20.
+CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values, rows 6, 9, 12, 13). The other seven Monomachine machines, at their defaults and 24 random knob sets each, all begin within 8 blocks; of VO-6's 25 sets, the five lost are those whose CONS falls in the rows above. The Monomachine's own output in the golden cases agrees as far as they go: CONS 64 and 80 are exactly 0 for all of their 16 blocks, the other CONS cases sound from about sample 20.
 
 **In the runner** (`scripts/audit_mnm_onset_runner.py`, new; v1.15 `86d0076e`; VO-6 on track 0, AMP sustain at the top, struck on block 1):
 
@@ -3629,11 +3629,14 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 
 - Both runs match the model on the DSP's memory (0 mismatches).
 - `test_perc_live.py` and `test_zero_at_load.py` pass on AI (56, 1 skipped).
-- The runner's `mnm` and `frame` parts on AI: see below.
+- **The runner's `mnm` part on AI: all ten checks PASS** (390 s), with two changes to the step in the patch:
+  - its rest case hushes the chain from block 4, after the note has sounded through it, not from block 0 (a note never heard now rests only after 128 blocks, so the old case FAILed under AI, as it should);
+  - a new check: VO-6 with CONS 60, struck on block 1, is silent through block 59 and sounds by block 80.
+  - **Negative control:** the same step on v1.15 (`86d0076e`): nine PASS, the rest case included, and **the new VO-6 check FAILs**.
 - **What it costs:** a note that never sounds at all (a machine set to silence) costs its render for 128 blocks instead of 32 before it rests; one that has sounded is unchanged.
 - F55's mid-note case (a note that has sounded, then a silent chain for 43 ms) is not changed by AI; its own suggested fix stands.
 
-**For the gate:** in `mnm`, VO-6 with CONS 60 struck once: its voice sounds by block 72 (the host model's 68 plus margin), and stays silent on v1.15 (the negative control).
+**For the gate:** the `mnm` check above (in the patch), and the rest case's hush from block 4. The runner's blocks run late here: six of the first 75 were not rendered, so the note sounds at block 76 there, not 69.
 
 **For QA (Q-D-36):** ask the reporter whether the missed notes have consonants (CONS between about 37 and 79, or locked per step). On a unit: VO-6, CONS 60, any note: silent on every release; CONS 0: sounds.
 
@@ -3656,3 +3659,10 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 ### The long task (F57/F58 to the end): not moved in this pass
 
 F62 took this pass's runner time. Where it stands is unchanged (the log's pass 23 entry, items 1 to 4).
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F62 (with trial AI), F63. With F55 (held until AD) and F61 (after AH) that is four; the limit is eight.
+- **Taken:** F59 and F60, in v1.15 as AF and AG (checked above). AE: not taken, replaced by AH.
+- **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch), F57, F53 (AC, with the stereo line's build), F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.

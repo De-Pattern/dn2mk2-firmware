@@ -668,3 +668,22 @@ scripts into it untracked.
   3. The voice check with a struck note under AH; `park` again once item 1 is done (it matters for v1.12's park of FM TONE and FM DRUM); then `mnm`, `perc` and `scenes` under AH.
   4. AH on the stereo line's runner (pass 21's item 1: WaveTone at -83 dB there).
 - **Next pass otherwise:** whether v1.14 took AF (check the release's `perf.c` and `performwalk` first); the decisions on F60, F61, F58/AH; QA's answers on Q-D-34 and on the first reporter's macro target.
+
+### Pass 24, 2026-12-21 16:47 to about 19:30 (scheduled task)
+- **Setup.** Both clones there; `add_repo` not among the tools, not needed. Stock files from the project's files; `setup.sh` 162 OK, 0 problems. Worktrees under `/home/claude/dn2` (gone with the container): `v115-wt` (`86d0076e`, v1.15's candidate), `ai-wt` (`86d0076e` + trial AI, its SHARC objects regenerated), `ah-wt` (`86d0076e` + AC-main + AD + AH, its own init snapshot being built at the end).
+- **New since pass 23:** v1.14 PERFORM published from `82304f71` with F59 as a known issue; the reply to pass 23 (F59, F60 taken in v1.15 `stab/v115-af` `86d0076e`; AE not taken; AH next; F61 after AH); `ctl/v114-performwalk` `eb67e76c`; `fix/voices-back` `29d75a47` (Q-D-35); QA 12-21 (Q-D-35..38).
+- **Checked:** v1.15 is `82304f71` + AF + AG byte for byte (`perf.c`, `ship_gate.py`), its chunk fresh (`gen_waverider_code.py --check`). Nothing found.
+- **New: F62** (VO-6's consonant rows 6, 8, 9, 10, 12, CONS 37-42/49-67/74-79, begin the vowel 41 to 68 blocks after the strike; `dnfw.md.voice`'s own rest, 32 blocks from the strike, ends them first: they never sound. A likely cause of Q-D-36. **Trial AI**: the strike sets both rest counts to their limit minus 128; runner `mnm` 10/10 PASS on AI, the new VO-6 check FAILs on v1.15). **F63** (Q-D-35's `vc_back` is not tied to its pattern or project; from reading).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-24-f62-vo6-consonant-notes-lost-trial-AI-f63-2026-12-21.md`. The owner's page: one optional one-minute check (VO-6 at CONS 60 is silent) and a note that v1.15 is the PERFORM fix. No message to the owner: no unit risk, no decision only he can make.
+- **Traps:**
+  - `dnfw.mnm.bench` runs a machine's halves directly: it has neither rest (`dnfw.md.voice`'s 32 blocks under 2^-21 at the voice, `mnm_ages`' 64 under -96 dB at the chain). For anything about a note's start, run the runner too.
+  - In the runner, track 0's chain carries about 0.02 with our voice silent and the AMP open, so `mnm_ages`' rest never counts there (step `mnm` hushes the chain by hand). Whether AH changes that is the next step below.
+  - About one block in twelve of a lone VO-6 voice was not rendered in these runs (its `quiet` word unchanged): not followed; it delays the runner's onset (block 76, not 69).
+  - A waiting loop of `pgrep -f NAME` inside `sh -c "... NAME ..."` matches itself: it never ends.
+  - Changing `dnfw.perc` or `dnfw.md` for a runner trial: `scripts/gen_perc_asm.py` (13 s), then `scripts/gen_waverider_sharc.py --assemble` (5 s).
+- **Long task under way: F57/F58 to the end** (not moved by F62). Where it stopped:
+  1. **Started at the end of this pass:** the init snapshot under AH in `ah-wt` (`sharc_waverider_voice.py --fresh`, about 18 minutes). With it: does track 0's chain go silent with our voice silent under AH (`scripts/audit_mnm_onset_runner.py --cons 60` in `ah-wt`)? If so, `mnm_ages`' rest can be measured in the runner, F55's and F62's second rule with it.
+  2. FM TONE and FM DRUM silent on every track under AH: `DNFW_PCWATCH` on FM DRUM's render (sw `0x1c778b..0x1c8a90`) for its envelope and level words after a strike; FM TONE's (sw `0x1c54c7`, `0xb82728`) after it.
+  3. What header word 84 + 2 t selects (F61; from the unpack, sw `0x1c2712`).
+  4. The voice check with a struck note under AH; `park`, `mnm`, `perc` and `scenes` under AH; AH on the stereo line's runner.
+- **Next pass otherwise:** the decisions on F62 and F63; v1.15's gate result; QA's answer on Q-D-36 (consonants?); whether `fix/voices-back` takes F63 before it gates.
