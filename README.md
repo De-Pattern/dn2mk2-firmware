@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.14 | 2026-12-21 | **PERFORM back** ([MOD] + [FX] macros on again; MODULATION SETUP hardened: names and machine-parameter lookups it cannot trust are refused, never followed) | `builds/v1.14-PERFORM/` | yes |
 | v1.13 | 2026-12-20 | **Lighter** (TRX, EFM and P-I about half the DSP time at their heaviest, DENS/DDRW and the sample decimator lighter, every sound bit-identical; GRID cell 64 and SLICE slice 64 playable; GRID cells meet exactly) | `builds/v1.13-LIGHTER/` | yes |
 | v1.12 | 2026-12-20 | **Park** (a silent stock voice parked until its next trigger; VO-6 about a quarter lighter) | `builds/v1.12-PARK/` | yes |
 | v1.11 | 2026-12-19 | **Switch** (an owed note is dropped when its track's machine changed, not played on the new machine) | `builds/v1.11-SWITCH/` | yes |
@@ -152,6 +153,42 @@ Every flash, every version:
 
 ---
 
+## v1.14 — PERFORM (PERFORM back, MODULATION SETUP hardened)
+
+`DN2mod_v1.14_PERFORM_OS1.11.syx` (on `builds` under `v1.14-PERFORM/`)
+sha256 `c7b697ec630435b41da2d647d9ee8f4b4297d00b7ebea825ccbfe6f5b4d5906b`
+Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow steps passed in batches with
+`--only`, then reused by the full run under exact reuse). Source: commit `82304f71` (branch `stab/perform-back`).
+
+**What changes** (v1.13 underneath):
+- **PERFORM is back on** (off since v1.02): [MOD] + [FX], the eight macros, MODULATION SETUP, PERF MUTE. Each
+  project's macros, kept while it was off, come back as they were saved.
+- **MODULATION SETUP hardened** (the two EXCEPTION reports on v0.96, one with the screen full of random
+  letters). The crash never reproduced in the emulator, on the old code or the new, so its exact cause is not
+  proven; the fix removes every unchecked step it could have come from. Every parameter and group name is
+  checked before it is drawn (printable, ended within its length, in RAM), and drawn as `--` otherwise. A
+  machine's own parameter-name function is called only for the track on screen, and only after its table and
+  function are checked to be real code. A track or parameter number out of range is ignored rather than used.
+- New gate step `performwalk`: MODULATION SETUP walked across all 16 tracks of a kit mixing stock and custom
+  machines, then again with every name pointer deliberately broken: no fault, and the broken names refused.
+  A random SETUP fuzz on the same kit (two seeds) also ran clean.
+
+**Tests**
+1. [MOD] + [FX]: PERFORM opens. Turn a macro: its targets move, as on v0.99.
+2. MODULATION SETUP: give one macro targets on tracks with different machines (stock FM TONE, PERC, ONESHOT,
+   a Monomachine or MD track). Turn F through all 16 tracks and G through the parameters on each: names drawn,
+   no EXCEPTION, no random letters.
+3. A project saved with macros before v1.02: load it; the macros are there and work.
+4. NAME a macro; PERF MUTE on and off.
+
+**Known issues**
+- Everything listed for v1.13.
+- A name SETUP cannot check shows as `--`. If you see `--` where a real name should be, tell us the machine and
+  parameter.
+
+**Not proven by the gate**
+- Everything on hardware, and the original EXCEPTION's exact cause.
+
 ## v1.13 — LIGHTER (drum machines and DENS lighter on the DSP)
 
 `DN2mod_v1.13_LIGHTER_OS1.11.syx` (on `builds` under `v1.13-LIGHTER/`)
@@ -177,7 +214,7 @@ Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (85 gates; the slow
 4. SLICE with 64 slices: SLCE at the top plays slice 64.
 
 **Known issues**
-- Everything listed for v1.12. PERFORM is still switched off (it comes back in the next build).
+- Everything listed for v1.12. PERFORM is still switched off (it is back in v1.14).
 
 **Not proven by the gate**
 - Everything on hardware.
