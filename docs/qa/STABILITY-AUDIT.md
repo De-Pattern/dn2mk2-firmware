@@ -3441,3 +3441,72 @@ Worktrees: `exp/v114-dens` `173ba8fa` (the v1.13 candidate) with trial AC-main a
 - **Accepted:** F56, fixed in `173ba8fa` (checked above); F57, for v1.14 with trial AD (this pass's site table is for its per-site work); F49, open: with every blank MODIFY unscaled its NaN goes (as in pass 19), and the null-page pointers of sw `0x1c9b1e`/`0x1c9b2a` (DDR's base scaled to 0) are candidates for its null pointer, not checked.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Answered:** nothing was asked of me in the reply. Q-D-34 read against F35 (above).
+
+## Pass 23, 2026-12-20, 22:47 (the PERFORM crash, Q-D-20/21, found and reproduced: F59, with trial AF; v1.14 still has it; PERFORM's cost in the audio interrupt: F60, with trial AG; v1.13's release checked)
+
+**New since pass 22:** v1.13 LIGHTER published (`f47b52b2`, `e337f1cf`; its tree is `173ba8fa` plus the notes; the gate record on `builds` has 85 gates, none failed). `stab/perform-back` `e5a3653f`, `82304f71`: PERFORM back on for v1.14 (the owner's decision of 12-20), MODULATION SETUP hardened, a new gate step `performwalk`; its full gate is running in the build session. No reply to pass 22 yet. Undecided at the start: F54, F55, F58.
+
+### F59. PERFORM's MODULATION SETUP overwrites stock's own code when a target is a MIDI track's CC value: the cause of Q-D-20/21. `82304f71` (v1.14) still does it on the active track (high; ColdFire). Measured, with a trial fix (AF)
+
+**Severity:** high. A crash that needs a power cycle, on a released feature (v0.69 to v1.01) and in the next release. **Not a unit risk:** the damage is four bytes of code in RAM, and a power cycle reloads it. PERFORM is off in v1.02 to v1.13, so nothing published today has it.
+
+**The mechanism, from the disassembly:**
+
+- `dest_names` asks a set for a parameter's name through its vtable's `+0x58`, as stock's LFO page does. That function **returns a `std::string` by value**: the caller passes, in `%a0`, the address of a 4-byte string object. Stock does (`0x400c2626 movea.l %d5,%a0`, a stack slot, and the string's destructor `0x401ccbee` at `0x400c265c`).
+- A C function pointer cannot say so. perf.c calls it as `u32 f(void *, int)`, and `%a0` holds whatever the compiler left. In both builds that is the function's own address: v0.96 `0x46ae0690 movea.l 88(%a1),%a0` then `0x46ae0694 jsr (%a0)`; v1.14 `0x46ae08c6 jsr (%a0)`, with `%a0` from `vfn()`.
+- So `0x40036a06` (the MIDI set's name function, vtable `0x401db994`) stores the new string's pointer over its own first instruction (`link.w %fp,#-24`) and returns `0x40036a06`. v0.96 then printed the bytes there as the name.
+- The next call runs a heap pointer as an instruction: SETUP's next draw, or stock's own LFO page on a MIDI track. On the unit the instruction cache may still hold the old line for a while, which would make the crash look random.
+- Only records 168..183 reach that call: a MIDI track's CC values VAL1..VAL16, slots 33..48, all LFO destinations (mask `0x1e00`). From a fresh target (slot 0) **one step left on G wraps to slot 48, VAL16**.
+
+**Reproduced** (ColdFire emulator; v0.96 rebuilt from its tag, v1.14 rebuilt from `82304f71`, sha256 `c7b697ec…` as the build session's own file). Track 1 active and really MIDI (its bit in the kit's mask, `kit + 0x5cda`); [MOD] + [FX], A pushed, F to T1, G one step left:
+
+| | v0.96 | v1.14 |
+|---|---|---|
+| the target's two lines | `CC`, `D~&` (the reporter's "random letters") | `CC`, `--` |
+| bytes at `0x40036a06` | `4e56ffe8` → `447e269c` | `4e56ffe8` → `447e269c` |
+| next draw | EXCEPTION, vector 4 (illegal instruction), PC `0x40036a06` | the same |
+
+**What v1.14 changes.** On a track that is not the active one it now uses the record's own name, so that road is closed. On the active track it still makes the call. Its new checks all pass, because the set, the vtable and the function are genuine. `safe_name` then refuses the garbage, so the screen reads `--` while the code is already overwritten.
+
+**Why the walks and `performwalk` missed it.** `emu_machine_boot.py --types` writes the sound's machine byte. A track is MIDI by its bit in the kit's mask (`0x40031274` reads `kit + 0x5cda`), so T5 and T14 with type 4 still answer with the audio set, which has no VAL records. The build session's control walk on the old SETUP code was clean for the same reason. The gate's arp step already pokes that mask (`ship_gate.py`, `midiarp`).
+
+**Trial AF** (`docs/qa/data/f59-trial-AF.patch`, on `82304f71`; run `gen_waverider_code.py` after it):
+
+1. The name function is never called. Every record is named by the record's own name, as v1.14 already does for the other tracks. VAL10..VAL16 read `VL10`..`VL16`: four characters would show all of them as `VAL1`.
+2. `performwalk` gains a second walk on the same power-on: tracks 1 (active) and 2 really MIDI, G over VAL16..VAL1 on both, then the 32 bytes at `0x40036a06` compared with stock's, and the record G stopped on, so the check cannot pass without reaching them.
+
+(The step's runs on the trial and on v1.14 are under way; results below when they end.)
+
+**Are there more calls like it?** `scripts/audit_abi_inputs.py` reads every stock function our C calls through a cast (70 in this tree) and reports any that reads `%a0`, `%a1`, `%d0` or `%d1` before writing it. None does. Its control, the three name functions, is found. Over the compiled chunk's 92 stock addresses, only the jump and slides hooks do, and those are assembly that sets them. The remaining vtable calls (`slide.c`, `+0x28` and `+0x10`) return plain values.
+
+**Applies to the sibling firmware:** yes, if it took PERFORM from v0.69 to v1.01.
+
+### F60. PERFORM's offsets cost the audio interrupt up to 23,000 instructions a frame, and 17,500 with every macro at 0, on top of an interrupt of about 40,300 (medium; ColdFire). Measured, with a trial fix (AG)
+
+**Severity:** medium. With enough targets the interrupt can run longer than its frame: the screen and keys stall and notes come late, until macros are cleared (`docs/timing-model.md`, "the ISR starves the UI"). Not a unit risk.
+
+`pf_apply` runs in the audio interrupt every frame. For every target with a depth, it walks all sixteen voices, reads each one's track and sound, and applies or puts back a cell, whether the macro is at 0 or not. Counted with the harness of `test_interrupt_fastpaths.py` (`test/audit_perform_cost.py`; perf.c compiled and run alone):
+
+| scene | v1.14, instructions a frame | share of the stock interrupt | trial AG |
+|---|---|---|---|
+| no target | 6 | 0 % | 6 |
+| 1 target, macro at 100 | 599 | 1 % | 485 |
+| 8 targets (one a macro), at 100 | 4,616 | 11 % | 1,351 |
+| 40 targets over 16 tracks, **every macro at 0** | 17,505 | 43 % | 1,840 |
+| 40 targets over 16 tracks, at 100 | 22,985 | 57 % | 6,480 |
+| 40 targets on one track holding all 16 voices, at 100 | 37,382 | 93 % | 25,973 |
+| the frame after a knob moved, 40 targets at 100 | 39,278 | 97 % | 7,266 |
+
+**Against the room there is.** On a unit the interrupt takes about 55 % of the frame on average and peaks at 75 to 83 % (`docs/coldfire-tasks.md`). If instructions cost our loop what they cost stock's code, 17,500 more is about 24 % of a frame: the peaks reach 99 to 107 %. That conversion is an estimate, not a measurement on a unit. The gate has no scene with more than a few targets: `perform` sets one a macro.
+
+**Trial AG** (`docs/qa/data/f60-trial-AG.patch`, on top of AF): each track's voices are found once a frame, a target walks only its own voices and the ones it still holds, and a turned macro no longer matches the whole old list against the new one. `test/audit_perform_same.py` plays the old and the new code side by side on 4,800 random frames (macros turned, targets added, moved and cleared, PERF MUTE, voices moved between tracks, stock rewriting cells): the whole mirror is identical after every frame. Its control (AG with the put-back left out) fails at frame 117. `test_interrupt_fastpaths.py` passes on it (9).
+
+**Suggested:** AF alone is what v1.14 needs. AG is contained and tested, and can ride with it or follow; if it follows, the release notes should ask testers to keep to a few targets a macro. For the gate: a count of `pf_apply` at 40 targets with a ceiling, in `fastpaths`.
+
+**Applies to the sibling firmware:** yes, with PERFORM.
+
+### Checked
+
+- **v1.13 LIGHTER's release: nothing found.** Its tree is `173ba8fa` (checked in passes 21 and 22) plus `FIRMWARE.md` and the notes. The record's sha256 is the notes'. PERFORM is off in it, as the notes say.
+- **`82304f71`'s other hardening: right as far as it goes.** `vfn`, `safe_name` and the clamps do what they say. `pf_dbg` still names the last destination asked. perf.c's +Drive buffer is not 16-byte aligned, unlike the library's: stock's driver copies through its own buffer in that case (`0x4012c634`, `0x4012c840`), so it is safe.
+- **`performwalk`'s comment** says the kit holds MIDI; it holds the MIDI machine byte on tracks that are not MIDI (above).

@@ -1,0 +1,91 @@
+--- a/csrc/sampler/perf.c
++++ b/csrc/sampler/perf.c
+@@ -228,10 +228,15 @@
+ 
+ static void put_back(int i)
+ {
+-    for (int v = 0; v < 16; v++)
+-        put_back_voice(i, v);
++    u32 h = held[i];
++    for (int v = 0; h; v++, h >>= 1)
++        if (h & 1u)
++            put_back_voice(i, v);
+ }
+ 
++/* audit F60: this ran sixteen voices a target every frame, targets at rest included: 17,500 instructions a frame
++ * for forty targets with every macro at 0, on top of an interrupt of about 40,300. Now each track's voices are
++ * found once a frame and a target walks only its own (and those it still holds): the same cells, the same values */
+ static __attribute__((noinline)) void pf_apply_active(void)
+ {
+     int s = pf_tsel;
+@@ -241,33 +246,52 @@
+         int same = p->n == nlive;
+         for (int i = 0; same && i < nlive; i++)
+             same = p->a[i].trk == live[i].trk && p->a[i].slot == live[i].slot;
+-        for (int i = 0; i < p->n; i++) {         /* a cell still moved keeps its glide */
+-            ncur[i] = 0;
+-            for (int j = 0; j < nlive; j++)
+-                if (live[j].trk == p->a[i].trk && live[j].slot == p->a[i].slot)
+-                    ncur[i] = cur[j];
+-        }
+-        if (!same) {
++        if (same)                              /* a macro turned: the same cells, new offsets */
++            for (int i = 0; i < nlive; i++)
++                live[i].off = p->a[i].off;
++        else {
++            for (int i = 0; i < p->n; i++) {     /* a cell still moved keeps its glide */
++                ncur[i] = 0;
++                for (int j = 0; j < nlive; j++)
++                    if (live[j].trk == p->a[i].trk && live[j].slot == p->a[i].slot) {
++                        ncur[i] = cur[j];
++                        break;
++                    }
++            }
+             for (int i = 0; i < nlive; i++)
+                 put_back(i);
+             nlive = p->n;
+-        }
+-        for (int i = 0; i < p->n; i++) {
+-            live[i].trk = p->a[i].trk;          /* (field by field: a 12-byte copy is a memcpy call) */
+-            live[i].slot = p->a[i].slot;
+-            live[i].off = p->a[i].off;
+-            cur[i] = ncur[i];
++            for (int i = 0; i < nlive; i++) {
++                live[i].trk = p->a[i].trk;      /* (field by field: a 12-byte copy is a memcpy call) */
++                live[i].slot = p->a[i].slot;
++                live[i].off = p->a[i].off;
++                cur[i] = ncur[i];
++            }
+         }
+         seen_gen = g;
+     }
++    if (!nlive)
++        return;
++    u16 of[16];                                 /* each track's voices, a bit each */
++    for (int t = 0; t < 16; t++)
++        of[t] = 0;
++    for (int v = 0; v < 16; v++) {
++        u32 t = VOICE_TRACK[v];
++        if (t < 16u && VOICE_SOUND(v))
++            of[t] |= (u16)(1u << v);
++    }
+     for (int i = 0; i < nlive; i++) {
+-        int t = live[i].trk, off = cur[i] = glide(cur[i], live[i].off);
+-        for (int v = 0; v < 16; v++) {
+-            if (t > 15 || !off || VOICE_TRACK[v] != (u32)t || !VOICE_SOUND(v)) {
++        int off = cur[i];
++        if (off != live[i].off)
++            off = cur[i] = glide(off, live[i].off);
++        u32 mine = off ? of[live[i].trk & 15] : 0, gone = held[i] & ~mine;
++        for (int v = 0; gone; v++, gone >>= 1)
++            if (gone & 1u)
+                 put_back_voice(i, v);
++        volatile u16 *cell = MIRROR_CELL(0, live[i].slot);
++        for (int v = 0; mine; v++, mine >>= 1, cell += 101) {
++            if (!(mine & 1u))
+                 continue;
+-            }
+-            volatile u16 *cell = MIRROR_CELL(v, live[i].slot);
+             u16 now = *cell;
+             u16 was = (held[i] >> v & 1u) && now == wrote[i][v] ? base[i][v] : now;
+             int nv = clamp((int)was + off, 0, 0x7FFF);
