@@ -182,6 +182,9 @@ Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow
 4. NAME a macro; PERF MUTE on and off.
 
 **Known issues**
+- **MODULATION SETUP still crashes on a MIDI track's CC values** (audit F59, found after release): a target set to VAL1..VAL16
+  on the active track, when that track is MIDI, overwrites a stock function and the next draw gives the EXCEPTION. Avoid
+  those targets; a power cycle clears it (nothing saved is harmed). Fixed in v1.15.
 - Everything listed for v1.13.
 - A name SETUP cannot check shows as `--`. If you see `--` where a real name should be, tell us the machine and
   parameter.
