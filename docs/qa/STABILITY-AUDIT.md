@@ -3617,7 +3617,10 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 - **CONS 60 and 78: our voice's output is exactly 0.0 on all of blocks 0..99.** The model run on the DSP's memory agrees bit for bit (0 output and 0 state mismatches, 76 blocks), so this is the program, not the runner.
 - Not the inputs: the VO-6 tables in DSP memory are the host model's word for word (`scripts/audit_mnm_tables.py`, new: 40,345 words, 0 differ), and the slot's parameter words, its pitch and its envelope state after the strike are the bench's (`scripts/audit_vo6_words.py`, new: `x36` 0x87 then 0x85, 0x83, ...; `k` 9).
 - **With only the voice's `quiet` word held at 0** (poked at PERC's entry each block, `--hold-quiet`), the same notes sound: CONS 60 from block 76 and CONS 78 from block 46, 68 and 41 rendered blocks after the strike as the host model says (six blocks in between were not rendered, which I did not follow).
-- Rule 2 never fires in these runs: the runner's chain carries about 0.02 on track 0 with our voice silent (as pass 20 found at the amp's input), so its count stays 0. On a unit, with a silent chain, it would end rows 6, 8, 9 and 10 at 64 blocks even with rule 1 fixed.
+- Rule 2 never fires in these runs: the runner's chain carries about 0.02 on track 0 with our voice silent (as pass 20 found at the amp's input), so its count stays 0.
+- **Under AH** (`86d0076e` + AC-main + AD + AH, the init snapshot rebuilt under it), track 0's chain is **exactly 0.0** while our voice is silent: the 0.02 was the runner's. Rule 2 then runs as on a unit (64 at block 66), and:
+  - with rule 1's count held at 0, CONS 60 is **still silent for 90 blocks**: rule 2 ends it at block 66, before its vowel. Fixing rule 1 alone is not enough;
+  - **with AI under AH**, CONS 60 sounds from block 76 at the voice and after the chain; CONS 0 sounds from block 2, its rule-2 count at 0 from block 4. Both match the model on the DSP's memory.
 
 **Trial AI** (`docs/qa/data/f62-trial-AI.patch`, on `86d0076e`; then `scripts/gen_perc_asm.py` and `scripts/gen_waverider_sharc.py --assemble`): a note that has not yet sounded rests only after 128 blocks (85 ms) of silence. The strike puts both counts at their limit minus 128 (rule 1: -96; rule 2: -64) instead of 0; the first loud block puts them at 0, and from then on both rules are as before. No new word, no new branch.
 
@@ -3656,9 +3659,11 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 
 **Applies to the sibling firmware:** only if it takes this fix.
 
-### The long task (F57/F58 to the end): not moved in this pass
+### The long task (F57/F58 to the end): AH on v1.15's tree; FM TONE and FM DRUM are not silent for want of header words
 
-F62 took this pass's runner time. Where it stands is unchanged (the log's pass 23 entry, items 1 to 4).
+- **AH reproduced on `86d0076e`** (AC-main + AD + AH, init snapshot rebuilt): WaveTone -19.0 dB on all fourteen tracks at block 4, Swarmer -32 to -49 dB, as in pass 23. Two of the voice check's parts fail under AH, both from its hand-armed oscillator: "the stages before the amp keep our wavetable" (pass 22) and "control: unarmed oscillator 1 is silent".
+- **FM TONE and FM DRUM stay silent under AH with F61's header words**: none, the velocity (52 + 2 t = `0x6400`), and all of them (velocity, 84 + 2 t = 3, words 0, 212 and 216, the note's masks without its release): every track, blocks 0..5, exactly 0. So the test frames' words are not the reason (pass 23's item 1 stands: follow their renders).
+- **Under AH the chain is silent when our voice is** (F62 above): a runner on AH can measure the Machinedrum and Monomachine rests directly, and `mnm`'s hand-made hush is no longer needed there.
 
 ### Where the findings stand
 
