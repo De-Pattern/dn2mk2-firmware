@@ -3665,6 +3665,13 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 - **FM TONE and FM DRUM stay silent under AH with F61's header words**: none, the velocity (52 + 2 t = `0x6400`), and all of them (velocity, 84 + 2 t = 3, words 0, 212 and 216, the note's masks without its release): every track, blocks 0..5, exactly 0. So the test frames' words are not the reason (pass 23's item 1 stands: follow their renders).
 - **Under AH the chain is silent when our voice is** (F62 above): a runner on AH can measure the Machinedrum and Monomachine rests directly, and `mnm`'s hand-made hush is no longer needed there.
 
+### F55 under AH (`scripts/audit_rest_dip.py`, FM+STAT on track 0, VOL at 0 on blocks 3..71, v1.15 + AH)
+
+- As in pass 20, the count reaches 64 and **the render stops at block 69** (the machine tap exactly 0.0 on blocks 69..73).
+- It came back at block 74 for the same kind of reason as in pass 20, but a real one this time: **stock's chain before the amp keeps a tail** when our voice stops (amp input 5.0e-3, then 5.3e-4, 5.1e-4, 4.9e-4, 4.7e-4, falling about 4 % a block). With VOL back at block 72 that tail reads 3.2e-4 after the chain, over -96 dB, which resets the count.
+- By that rate the tail falls under -96 dB about 80 blocks (55 ms) after the render stops. So the held note stays silent until its next note only when the dip outlasts the rest by more than that: a trigless VOL lock or a slow LFO's trough of about 0.1 s or more. A shorter dip comes back. A longer run (VOL back at block 300) is in the log.
+- **F55's severity and fix are unchanged**; the case is narrower than pass 20's reading said.
+
 ### Where the findings stand
 
 - **New, waiting for a decision:** F62 (with trial AI), F63. With F55 (held until AD) and F61 (after AH) that is four; the limit is eight.
