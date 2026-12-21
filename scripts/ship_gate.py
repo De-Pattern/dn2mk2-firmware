@@ -3468,6 +3468,25 @@ def main() -> int:
             ps += ["spin:6:3", "wait:4"] * 6 + ["spin:5:2", "wait:6", "spin:6:3", "wait:6", f"mem:{R:#x}:4", "png:after"]
             pw_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                       "--snapshot", pw_snap, "--steps", ",".join(ps), "--png-dir", work / "performwalk", "--json", pw_js]
+            # audit F59 (the cause of Q-D-20/21): a track is MIDI by its bit in the kit's mask (kit + 0x5cda, read by
+            # 0x40031274), not by its machine byte, so the kit above has no MIDI set. Here tracks 1 (the active one)
+            # and 2 are really MIDI, and G walks both over their CC values (records 168..183, slots 48..33: one step
+            # LEFT of a fresh target is VAL16). The set's name function (0x40036a06) returns a std::string through
+            # %a0; called as a C function it wrote over its own first instruction and the next draw ran it: its bytes
+            # must be stock's after each walk. pf_dbg[2] is the record G stopped on, so the walk is not vacuous (on T2
+            # within the CC values: a turn that comes as uneven events leaves a detent over, and a step can be one short)
+            NAME_FN, pw_mask, pw_js2 = 0x40036A06, 0x4210C08C + 0x5CDA, work / "performwalk-midi.json"
+            dbg = lay["pf_dbg"]
+            pm = [f"mem:{NAME_FN:#x}:32", f"poke:{pw_mask:#x}:0003", "press:6", "wait:10", "tap:5", "wait:20", "release:6",
+                  "wait:10", "tap:41", "wait:20"]
+            for tr in (1, 2):                       # T1: VAL16 down to VAL1; T2 keeps that slot: ten up, five down
+                pm += ["spin:5:2", "wait:10"] + (["spin:6:-2", "wait:10"] if tr == 1 else ["spin:6:2", "wait:10"] * 10)
+                pm += [f"mem:{dbg:#x}:16", f"png:m{tr}a"]
+                pm += ["spin:6:-2", "wait:10"] * (15 if tr == 1 else 5)
+                pm += ["wait:20", f"mem:{dbg:#x}:16", f"mem:{NAME_FN:#x}:32", f"png:m{tr}b"]
+            pm += ["tap:12", "wait:10", "tap:12", "wait:10", "alive:end"]
+            pm_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", pw_snap, "--steps", ",".join(pm), "--png-dir", work / "performwalk-midi", "--json", pw_js2]
             PW_ENV = {**EMU_ENV, "DT2_SYX": str(pathlib.Path(a.stock).resolve()), "DNFW_LOWTRAP": "1", "DNFW_HEAPTRAP": "1"}
 
             def pw_body(tdir):
@@ -3493,13 +3512,28 @@ def main() -> int:
                     "a name that is not printable: refused, and SETUP walks on":
                         len(refused) == 3 and refused[1] > 0 and refused[2] >= refused[1],
                 }
+                rc, out = run("PERFORM walk, MIDI tracks", pm_cmd, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_js2.exists():
+                    return False, out[-900:]
+                r = json.loads(pw_js2.read_text())
+                m2 = list(r["memory"].items())
+                code = [v for k, v in m2 if k.startswith(hex(NAME_FN))]
+                rids = [int(v[16:24], 16) for k, v in m2 if k.startswith(hex(dbg))]
+                stock_fn = bytes(stock3[NAME_FN - MAIN_BASE:NAME_FN - MAIN_BASE + 32]).hex()
+                facts |= {
+                    "MIDI tracks: no fault and no EXCEPTION": not r.get("faults") and not r.get("fault_reports"),
+                    "MIDI tracks: G walked VAL16 to VAL1 on the active track, and their CC values on another":
+                        rids[:2] == [183, 168] and len(rids) == 4 and all(168 < x <= 183 for x in rids[2:]),
+                    "MIDI tracks: stock's name function is still stock's": code == [stock_fn] * 3,
+                }
                 good = all(facts.values())
                 return good, (f"SETUP on all 16 tracks of a kit of every stock machine and ours (track 1 active): no fault; "
+                              f"two real MIDI tracks' CC values walked, stock's name function untouched; "
                               f"every name pointer made unprintable: refused ({refused[1]} then {refused[2]}), no fault"
-                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" refused={refused}")
+                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" refused={refused} rids={rids}")
             later("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
                   "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
-                  [pw_boot, pw_cmd, sorted(PW_ENV.items())], pw_body)
+                  [pw_boot, pw_cmd, pm_cmd, sorted(PW_ENV.items())], pw_body)
 
         # v0.69: PERFORM's offsets and each project's macros record (scripts/emu_perform.py: the offset
         # on the mirror, no piling up, two macros adding, bipolar, PERF MUTE, clamped, the sound untouched;
