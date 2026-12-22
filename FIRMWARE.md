@@ -191,7 +191,7 @@ Gate: CLEARED TO FLASH, 2026-12-22, run in the build session (86 gates; the slow
 
 `DN2mod_v1.14_PERFORM_OS1.11.syx` (on `builds` under `v1.14-PERFORM/`)
 sha256 `c7b697ec630435b41da2d647d9ee8f4b4297d00b7ebea825ccbfe6f5b4d5906b`
-Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (86 gates; the slow steps passed in batches with
+Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow steps passed in batches with
 `--only`, then reused by the full run under exact reuse). Source: commit `82304f71` (branch `stab/perform-back`).
 
 **What changes** (v1.13 underneath):
@@ -230,7 +230,7 @@ Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (86 gates; the slow
 
 `DN2mod_v1.13_LIGHTER_OS1.11.syx` (on `builds` under `v1.13-LIGHTER/`)
 sha256 `24c3a354344c3f0a0e6c7228c365ce7136c8749f0abeb0dead94b0fda369423a`
-Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (86 gates; the slow steps passed one by one with
+Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (85 gates; the slow steps passed one by one with
 `--only`, then reused by the full run under exact reuse). Source: commit `173ba8fa` (branch `exp/v114-dens`).
 
 **What changes** (v1.12 underneath):
