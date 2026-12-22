@@ -3833,3 +3833,11 @@ The worklog (12-22, 11:50) found that with 16 tracks struck the amp stage's inpu
 **Suggested:** (1) declare `inkey`'s two chunks in `waverider.ram()` (an `Extent` per `IK.chunks()` entry, as `_chunks()` does), so the pairwise comparison sees them; (2) disassemble the rest and list them in `waverider.NOT_RAM` with their places, as the other mods do (a generated list would wave the next real miss through, which the module's docstring forbids); (3) put `test/test_mods_ramcheck.py` in `TESTS`, where F65's allow-list would then hold it to pass. The same goes for deciding the other 59 files in the open: in the list, or out with a line saying why (`test_md.py`'s docstring, for one, says the ship gate fails without its reference, but it has never been in the gate's list: `git log -S'test_md.py' -- scripts/` is empty).
 
 **Applies to the sibling firmware:** if it carries the same `inkey` chunks or other chunks placed outside `_chunks()`; its own `test_mods_ramcheck.py` run would show it in a minute.
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F65 (the unit step's skips), F66 (`test_mods_ramcheck`, `inkey`'s chunks). With F55 (held until AD) and F61 (after AH) that is four; the limit is eight.
+- **Taken and checked:** F64 (trial AJ, `7d508f08`) and pass 25's nit on failed LOADs.
+- **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch; it also lifts the 16-track "limit" above), F57, F53 (AC, with the stereo line's build), F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Notes for the build session, not numbered:** the runner accepts step names it has no block for; `docs/machine-list.md` and `docs/waverider-feasibility.md` still say "512-word records" in their historical lists; the stereo line (`ba1d6d4a`) has the same `inkey` gap as v1.16.
