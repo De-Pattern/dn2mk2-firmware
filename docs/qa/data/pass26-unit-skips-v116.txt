@@ -1,0 +1,10 @@
+SKIPPED [1] test/test_osport.py:26: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:35: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:43: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:56: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:66: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:79: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_osport.py:99: stock 1.11 and 1.12 not beside the repo
+SKIPPED [1] test/test_perc_live.py:76: knob 16 is not on a 100-step record
+SKIPPED [1] test/test_apopt.py:109: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Resources/00_Firmware
+947 passed, 9 skipped in 768.52s (0:12:48)

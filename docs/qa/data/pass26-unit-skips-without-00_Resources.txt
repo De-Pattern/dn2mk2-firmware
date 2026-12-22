@@ -1,0 +1,8 @@
+      1 131 passed, 53 skipped in 339.90s (0:05:39)
+      1 test/test_apopt.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/nores-wt/00_Resources/00_Firmware
+     13 test/test_mods_platform.py: no stock 1.11 image
+      7 test/test_osport.py: stock 1.11 and 1.12 not beside the repo
+      6 test/test_safety.py: Digitone II 1.11 is not in 00_Resources
+      2 test/test_slides.py: Digitone II 1.11 is not in 00_Resources
+      7 test/test_waverider_dsp.py: Digitone_II_OS1.11_dist.zip not present
+     15 test/test_waverider_mod.py: Digitone II 1.11 is not in 00_Resources

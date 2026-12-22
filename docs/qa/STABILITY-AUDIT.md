@@ -3762,3 +3762,40 @@ Tree: `e4a222ba` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial
 - **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch), F57, F53 (AC, with the stereo line's build), F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Notes for the build session, not numbered:** the bench's `setup.sh` misses the MnM FM goldens; F63's give-back happens only at MACHINE SEL, so a track left by a sound from the pool stays on 1 (low); F63's project count could use `smp_pj_begins`; the two docs' "512-word records" are 512 bytes.
+
+## Pass 26, 2026-12-22, 16:47 (AJ and the failed-LOAD nit checked in v1.16; the `frame` gap the build session found, and my miss of it in pass 25; the "runner limit" with 16 tracks struck is F57/F58, gone under AD + AH; the gate's unit step passes whatever tests skip: 28 a run on the laptop runner from v0.79 to v1.12, 9 now, F65)
+
+**New since pass 25:** `fix/voices-back` `7d508f08` (v1.16: trial AJ; the kept VOICES counts a LOAD begun) and `477e8f25` (the 512-byte docs); `gate/frame` `803d7ed2` (the runner's `frame` step fails without a frame, runs warm, says which voices ran); `stab/stereo-v116` `ba1d6d4a` (the stereo line merged onto v1.16, VERSION 1.16-t1, its memmap footprint to be reviewed before a gate); `main` `cb037f8b` (v1.15 MACROS published). The bench: the reply to passes 24 and 25 (F64 and the nit taken; v1.16 rebuilt as `de031df4`), v1.16's gate in batches (every DSP part and `memmap` PASS), TAKEN 12-22, and the worklog's "the `frame` step never ran". Undecided at the start: F55 (held until AD), F61 (after AH). Under the limit of eight.
+
+### Checked: v1.16's take of F64 and of the nit
+
+- `scripts/sharc_waverider_m5.py` at `7d508f08` is `e4a222ba` with `f64-trial-AJ.patch` applied, byte for byte (`cmp`).
+- The nit: `vc_back_prj` now keeps `smp_pj_begins + smp_pj_news`, and the give-back compares the same sum. `smp_pj_begins` is counted at the LOAD's entry (`smp_pj_begin_hook`, `csrc/sampler/hooks.S`, before the load can fail), so a failed LOAD now forgets a kept value too, as asked.
+- The docs: `docs/waverider-m5-dsp.md` and `docs/sharc-voice-path.md` say 512-byte velocity curves now. `docs/machine-list.md` and `docs/waverider-feasibility.md` still say "512-word records" in their M3-era candidate lists; both are marked superseded or historical, so I leave it there.
+
+### The `frame` step: my miss in pass 25, and `gate/frame` `803d7ed2` read
+
+- **My miss.** Pass 25 wrote: "`frame` alone runs nothing without a caller's frame ... in the gate it shares a part with `mnm`, which decides it. Not a finding." That was the gap itself: the gate's part `mnm,frame` gives no frame, so the runner's `frame` step never ran in any release since v0.28, and the part passed on `mnm` alone. The build session found it the next morning. I had the fact in hand and judged it wrongly.
+- **The fix, read:** a step asked for with no frame now fails (`5_frame` with one false check); the step runs on the warm image; every struck type-5 track must have run (`model_steps > 0`) and peak above 0.001 as PERC left it. Correct as far as it goes. `struct.unpack_from("<H", fr, FR.TRIG_NOTE)[0] >> t & 1` is `(word >> t) & 1` in Python's precedence, as meant.
+- **What is still open there** (the build session's own list): no gate step yet captures the ColdFire's frame from the build; the part still names `frame` with no frame, so v1.16's gate must run it by hand (done on 12-22, 4 and 16 tracks). And the 16-track run's failure at the amp, next.
+- **The runner still runs nothing, silently, for a step name it does not know** (`steps = set(a.steps.split(","))`; no check against the names it has). Today it cannot bite: each of the 30 default names has its own block in `main()`, and `gate_sharc.parts()` asserts that the parts are exactly the default list. A step whose block is later removed while its name stays would pass in silence again. The sibling firmware's runner now refuses an unknown name and holds that in a test; the same few lines would do here. A note, not a finding.
+
+### The "limit of the runner" with 16 tracks struck is F57/F58: under trials AD and AH every struck track reaches the amp and the end of the chain (measured)
+
+The worklog (12-22, 11:50) found that with 16 tracks struck the amp stage's input is 0 on most tracks, untouched stock too, track 0 at the amp included (its `amp16` run fails "track 0 audible at the amp's output"), and called it a limit of the runner. It is the runner's, but it is not a limit: it is F57 (pass 21: only tracks 0, 4, 8 and 12 carry anything after stock's chain; trial AD) and F58 (tracks 7..15 read another track's record; trials AE, then AH). Both are accepted and in hand for the runner branch.
+
+`scripts/audit_amp16.py` (new): one machine on tracks 0..N-1, all struck on block 1; per track the peak after the machines, at the amp stage's input (R12 = the track's buffer at `m3.AMP_STAGE`, as the worklog's `ampcalls.py` reads it) and at the end of the per-block call. Trees: `v116-wt` = `477e8f25` as committed; `ah116` = `477e8f25` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch`, its own init snapshot. Data: `docs/qa/data/pass26-amp16-v116-vs-AH.json`.
+
+| run | tree | tracks with anything at the amp's input | at the end of the chain |
+|---|---|---|---|
+| stock image, WaveTone on 16 tracks (with or without `--route`, the same) | `477e8f25` | 0, 2, 4, 8, 12 | 0, 4, 8, 12 |
+| the same | + AC, AD, AH | **all 16** (0.162 each) | **all 16** (0.099 each) |
+| stock image, WaveTone on 4 tracks, `--route` | `477e8f25` | 0, 2 | 0 |
+| the same | + AC, AD, AH | 0, 1, 2, 3 | 0, 1, 2, 3 (0.119 each) |
+| mod image, PERC on 16 tracks, warm, `--route` | `477e8f25` | 0, 2, 4, 8, 12 | 0, 4, 8, 12 |
+| the same | + AC, AD, AH | **all 16** | **all 16** |
+
+- On `477e8f25`'s runner, striking 16 tracks also takes track 0 down: its end-of-chain peak is 0.1185 with 4 tracks struck and 0.0063 with 16 (19 times lower), and track 2's amp input reads 1.156, a buffer that is not its own sound. That is the `amp16` failure of the build session's run. Under AH track 0 is 0.119 with 4 and 0.099 with 16, every track alike.
+- So nothing the build did is lost after the filter: the runner misreads stock's own chain on those tracks, as in passes 21-23.
+- **Suggested:** the `frame` gate step goes in with the runner branch (AH, AD's first site), as the worklog already plans, and under AH its amp check can ask that **every** struck track be heard at the amp's output and at the end of the chain, not track 0 only. Until then, a 16-track hand run proves the voices bit-exact and nothing after the machines.
+- **Applies to the sibling firmware:** yes, it shares the runner. Its reply says its scenes compare its voices before the filter; under AH they could compare after it too.
