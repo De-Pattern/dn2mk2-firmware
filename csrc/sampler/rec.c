@@ -1026,9 +1026,9 @@ int vc_track_voices(u32 t)
 u8 vc_back[16] __attribute__((section(".data"))) = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 u32 vc_back_pat[16] __attribute__((section(".data"))) = {0};   /* the pattern each came from */
-u32 vc_back_prj[16] __attribute__((section(".data"))) = {0};   /* and the project loads and NEWs by then */
+u32 vc_back_prj[16] __attribute__((section(".data"))) = {0};   /* and the project LOADs begun (a failed one too) and NEWs by then */
 #define VC_SEQ_PATTERN (*(volatile u32 *)0x42C5A9A0u)
-extern volatile u32 smp_pj_loads, smp_pj_news;
+extern volatile u32 smp_pj_begins, smp_pj_news;
 
 /* v0.78: the machine types a track starts on one voice when it is switched to from any other kind
  * (owner: PERC and the Monomachine machines; 2026-11-29, SLICE). Its own function so the gate's step
@@ -1117,12 +1117,12 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
             int v = VC_VOICES(cfg, track);
             vc_back[track] = v >= 0 && v < 0xFF ? (u8)v : 0xFFu;
             vc_back_pat[track] = VC_SEQ_PATTERN;
-            vc_back_prj[track] = smp_pj_loads + smp_pj_news;
+            vc_back_prj[track] = smp_pj_begins + smp_pj_news;
             if (v != 1)
                 VC_SET_VOICES(cfg, track, 1);
         }
     } else if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && !heavy && was_heavy) {
-        if (vc_back_prj[track] != smp_pj_loads + smp_pj_news)
+        if (vc_back_prj[track] != smp_pj_begins + smp_pj_news)
             vc_back[track] = 0xFFu;             /* another project's */
         else if (vc_back_pat[track] == VC_SEQ_PATTERN) {
             u32 cfg = VC_OF(VC_PATTERN(VC_UI()));
