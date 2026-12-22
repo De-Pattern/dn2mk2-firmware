@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.15 | 2026-12-22 | **MODULATION SETUP's crash fixed** (a MIDI track's VAL1..VAL16 as a target overwrote a stock function: audit F59), PERFORM's interrupt work cut to about a tenth at rest | `builds/v1.15-MACROS/` | yes |
 | v1.14 | 2026-12-21 | **PERFORM back** ([MOD] + [FX] macros on again; MODULATION SETUP hardened: names and machine-parameter lookups it cannot trust are refused, never followed) | `builds/v1.14-PERFORM/` | yes |
 | v1.13 | 2026-12-20 | **Lighter** (TRX, EFM and P-I about half the DSP time at their heaviest, DENS/DDRW and the sample decimator lighter, every sound bit-identical; GRID cell 64 and SLICE slice 64 playable; GRID cells meet exactly) | `builds/v1.13-LIGHTER/` | yes |
 | v1.12 | 2026-12-20 | **Park** (a silent stock voice parked until its next trigger; VO-6 about a quarter lighter) | `builds/v1.12-PARK/` | yes |
@@ -153,11 +154,44 @@ Every flash, every version:
 
 ---
 
+## v1.15 — MACROS (MODULATION SETUP's crash fixed, PERFORM lighter)
+
+`DN2mod_v1.15_MACROS_OS1.11.syx` (on `builds` under `v1.15-MACROS/`)
+sha256 `d64899a3b1fb2d35694863d57dff43f083c1d5b39088c6dc54da99cdd9f8b121`
+Gate: CLEARED TO FLASH, 2026-12-22, run in the build session (86 gates; the slow steps passed in batches with
+`--only`, then reused by the full run under exact reuse). Source: commit `86d0076e` (branch `stab/v115-af`).
+
+**What changes** (v1.14 underneath):
+- **MODULATION SETUP's crash** (audit F59). A MIDI track's CC values take their names from a stock function that
+  returns a string object; SETUP called it as if it returned a pointer, and it wrote over its own first
+  instruction. The next draw ran that and gave EXCEPTION (vector 4). Reached by setting a target to VAL1..VAL16 on
+  the active track when that track is MIDI (one step left on G from the first slot lands on VAL16). SETUP now takes
+  those names from the parameter table and never calls the function. It fits the two v0.96 reports; that it was
+  the cause of both is not proven.
+- **PERFORM in the audio interrupt** (audit F60): with 40 targets, 17,505 instructions a frame down to 1,840 with
+  every macro at 0, and 22,985 down to 6,480 with every macro at 100 (emulator).
+- Gate step `performwalk` also walks MIDI tracks (VAL16 to VAL1 on the active track, the CC values on another) and
+  checks that the stock function is untouched. Negative control: v1.14 fails exactly those three checks.
+
+**Tests**
+1. On a MIDI track, [MOD] + [FX], MODULATION SETUP: turn G through VAL16 to VAL1. Names drawn, no EXCEPTION.
+2. One macro with targets on synth tracks and a MIDI track's CC values, turned while a pattern plays.
+3. A project with macros saved on v1.14 or earlier: they load and work.
+
+**Known issues**
+- Everything listed for v1.13.
+- MnM VO-6 with CONS 37-42, 49-67 or 74-79: a note may not sound (audit F62; in every release with VO-6). Fix in v1.16.
+- A track moved from PERC, SLICE or a Monomachine machine to a stock machine stays on one voice; raise VOICES by
+  hand. Fix in v1.16.
+
+**Not proven by the gate**
+- Everything on hardware.
+
 ## v1.14 — PERFORM (PERFORM back, MODULATION SETUP hardened)
 
 `DN2mod_v1.14_PERFORM_OS1.11.syx` (on `builds` under `v1.14-PERFORM/`)
 sha256 `c7b697ec630435b41da2d647d9ee8f4b4297d00b7ebea825ccbfe6f5b4d5906b`
-Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow steps passed in batches with
+Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (86 gates; the slow steps passed in batches with
 `--only`, then reused by the full run under exact reuse). Source: commit `82304f71` (branch `stab/perform-back`).
 
 **What changes** (v1.13 underneath):
@@ -196,7 +230,7 @@ Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow
 
 `DN2mod_v1.13_LIGHTER_OS1.11.syx` (on `builds` under `v1.13-LIGHTER/`)
 sha256 `24c3a354344c3f0a0e6c7228c365ce7136c8749f0abeb0dead94b0fda369423a`
-Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (85 gates; the slow steps passed one by one with
+Gate: CLEARED TO FLASH, 2026-12-20, run in the build session (86 gates; the slow steps passed one by one with
 `--only`, then reused by the full run under exact reuse). Source: commit `173ba8fa` (branch `exp/v114-dens`).
 
 **What changes** (v1.12 underneath):
