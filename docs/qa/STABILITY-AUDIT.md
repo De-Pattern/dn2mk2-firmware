@@ -3719,3 +3719,25 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 - That is the Digitone II manual's **VELOCITY TO VOL**, five choices in this order: OFF, LOG, LIN, EXP, EXP 2 (SETUP > TRACK, OS 1.00A manual p. 36). The factory project's 3 is EXP; a new sound's 4 is EXP 2.
 - **What it means for the runner (F61):** every test frame leaves the word at 0, so the runner plays every note at full level whatever its velocity. A unit on the factory project plays velocity 100 at about 0.36 of that (-9 dB). This is not why FM TONE and FM DRUM are silent in the runner (pass 24 tried 3 with the velocity set), and it does not move any rest: the rests count an absolute level after the chain, which a softer note only reaches sooner, under -96 dB either way.
 - **Suggested (low, documentation):** correct "512-word" to "512-byte (128 floats)" in those two docs, and name the field in `dnfw/waverider/frame.py`'s docstring. A runner frame that wants the unit's level can set `84 + 2t` to 3.
+
+### v1.16 + AJ through the runner's other parts that run our Machinedrum and Monomachine voices (pass 25, one part at a time)
+
+| part | result | time here |
+|---|---|---|
+| `voice` (in `decode,map,voice,guard`) | 16 of 16 PASS with AJ (without it: the v0.31 rest check FAILs, F64) | 406 s |
+| `decode,map,guard` | PASS | 68 s |
+| `scenes` | PASS, every case (F31, F34, F33, F36, F56, F40, F32, F51). The eight-sample load case: TRX-CH hears 26, 23, 18 and 27 of 28 notes, inside the 18..27 recorded in pass 21's reply | 1,293 s |
+| `park` | PASS | 603 s |
+| `stress` | PASS | 332 s |
+| `chords` | PASS | 412 s |
+| `lockout`, `lateguard`, `reserve` | PASS | 129, 84, 29 s |
+| `mnm` | PASS 10 of 10 (pass 24, on `86d0076e` + AI: the same DSP objects and the same step) | |
+
+- `frame` alone runs nothing without a caller's frame (`--frame`/`--frames`) and so reports FAIL by having no step; in the gate it shares a part with `mnm`, which decides it. Not a finding.
+- So AI's longer wait for a never-heard note moves nothing these parts measure: in their scenes every note is heard, or is left out and stolen, which writes `REST_BLOCKS` directly.
+- Running next, same tree: `stock`, `mtune`, `slotedge`, `pageslip`, `garbage`, `wipe`, `smpcost`.
+
+### Unit tests on v1.16 (`test_md.py`, `test_mnm.py`, `test_perc_live.py`, 492 tests): one failure, the bench's, not v1.16's
+
+- `test_mnm.py::test_fm_chaotic_cases_are_only_the_self_feedback_ones` fails in a container built by the bench's `setup.sh`: it reads `mnm132/research/golden/FMSTAT.json`, and `setup.sh` installs only `goldens/mnm-out/*.json` (five files, and it checks for exactly five). The three FM goldens are in the bench (`goldens/mnm-fm/FMSTAT.json`, `FMPAR.json`, `FMDYN.json`) but never installed. With them copied in, the test passes. `bench_selfcheck` reports 162 OK without them.
+- **Bench nit (not numbered):** `setup.sh` should install `goldens/mnm-fm/*.json` too (and check for eight), and `bench_selfcheck` should list them. The laptop's bench must have them, or its unit step would fail; a fresh one does not.
