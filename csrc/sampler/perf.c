@@ -228,10 +228,15 @@ static void put_back_voice(int i, int v)
 
 static void put_back(int i)
 {
-    for (int v = 0; v < 16; v++)
-        put_back_voice(i, v);
+    u32 h = held[i];
+    for (int v = 0; h; v++, h >>= 1)
+        if (h & 1u)
+            put_back_voice(i, v);
 }
 
+/* audit F60: this ran sixteen voices a target every frame, targets at rest included: 17,500 instructions a frame
+ * for forty targets with every macro at 0, on top of an interrupt of about 40,300. Now each track's voices are
+ * found once a frame and a target walks only its own (and those it still holds): the same cells, the same values */
 static __attribute__((noinline)) void pf_apply_active(void)
 {
     int s = pf_tsel;
@@ -241,33 +246,52 @@ static __attribute__((noinline)) void pf_apply_active(void)
         int same = p->n == nlive;
         for (int i = 0; same && i < nlive; i++)
             same = p->a[i].trk == live[i].trk && p->a[i].slot == live[i].slot;
-        for (int i = 0; i < p->n; i++) {         /* a cell still moved keeps its glide */
-            ncur[i] = 0;
-            for (int j = 0; j < nlive; j++)
-                if (live[j].trk == p->a[i].trk && live[j].slot == p->a[i].slot)
-                    ncur[i] = cur[j];
-        }
-        if (!same) {
+        if (same)                              /* a macro turned: the same cells, new offsets */
+            for (int i = 0; i < nlive; i++)
+                live[i].off = p->a[i].off;
+        else {
+            for (int i = 0; i < p->n; i++) {     /* a cell still moved keeps its glide */
+                ncur[i] = 0;
+                for (int j = 0; j < nlive; j++)
+                    if (live[j].trk == p->a[i].trk && live[j].slot == p->a[i].slot) {
+                        ncur[i] = cur[j];
+                        break;
+                    }
+            }
             for (int i = 0; i < nlive; i++)
                 put_back(i);
             nlive = p->n;
-        }
-        for (int i = 0; i < p->n; i++) {
-            live[i].trk = p->a[i].trk;          /* (field by field: a 12-byte copy is a memcpy call) */
-            live[i].slot = p->a[i].slot;
-            live[i].off = p->a[i].off;
-            cur[i] = ncur[i];
+            for (int i = 0; i < nlive; i++) {
+                live[i].trk = p->a[i].trk;      /* (field by field: a 12-byte copy is a memcpy call) */
+                live[i].slot = p->a[i].slot;
+                live[i].off = p->a[i].off;
+                cur[i] = ncur[i];
+            }
         }
         seen_gen = g;
     }
+    if (!nlive)
+        return;
+    u16 of[16];                                 /* each track's voices, a bit each */
+    for (int t = 0; t < 16; t++)
+        of[t] = 0;
+    for (int v = 0; v < 16; v++) {
+        u32 t = VOICE_TRACK[v];
+        if (t < 16u && VOICE_SOUND(v))
+            of[t] |= (u16)(1u << v);
+    }
     for (int i = 0; i < nlive; i++) {
-        int t = live[i].trk, off = cur[i] = glide(cur[i], live[i].off);
-        for (int v = 0; v < 16; v++) {
-            if (t > 15 || !off || VOICE_TRACK[v] != (u32)t || !VOICE_SOUND(v)) {
+        int off = cur[i];
+        if (off != live[i].off)
+            off = cur[i] = glide(off, live[i].off);
+        u32 mine = off ? of[live[i].trk & 15] : 0, gone = held[i] & ~mine;
+        for (int v = 0; gone; v++, gone >>= 1)
+            if (gone & 1u)
                 put_back_voice(i, v);
+        volatile u16 *cell = MIRROR_CELL(0, live[i].slot);
+        for (int v = 0; mine; v++, mine >>= 1, cell += 101) {
+            if (!(mine & 1u))
                 continue;
-            }
-            volatile u16 *cell = MIRROR_CELL(v, live[i].slot);
             u16 now = *cell;
             u16 was = (held[i] >> v & 1u) && now == wrote[i][v] ? base[i][v] : now;
             int nv = clamp((int)was + off, 0, 0x7FFF);
@@ -480,9 +504,13 @@ static void *pset(int t) { return (void *)PSET(UI_B(UI_A()), t); }
 /* v1.14 (Q-D-20/21: two EXCEPTIONs in MODULATION SETUP, one with the screen full of random letters,
  * neither reproduced): nothing this screen reads from another track's parameter set is trusted. A set
  * is called through its vtable only when the set, the vtable and the function are where the OS keeps
- * them; a name is shown only when it is a short, NUL-ended, printable string in RAM, else "--". A
- * machine parameter's own name (records 168..183, the set's name function, as the LFO page asks it of
- * the ACTIVE track) is asked only of the active track's set: on any other track the record's own name. */
+ * them; a name is shown only when it is a short, NUL-ended, printable string in RAM, else "--".
+ * The cause of both (audit F59): the set's name function (vtable +0x58) returns a std::string by value,
+ * through the address the caller puts in %a0 (stock's LFO page: 0x400c2626), which a C call cannot give.
+ * Called as a C function, %a0 was the function's own address: it wrote the new string's pointer over its
+ * first instruction (0x40036a06) and answered that address, so SETUP drew the pointer's bytes ("random
+ * letters") and the next call ran them. Only a MIDI track's CC values (records 168..183, VAL1..VAL16) asked
+ * it. Never call it from C: every record is named by the record's own name. */
 #define IN_RAM(a) ((u32)(a) >= 0x40000000u && (u32)(a) < 0x48000000u)
 static int code_ok(u32 f)
 {
@@ -571,13 +599,15 @@ static void dest_names(int trk, int slot, char *g, char *n)
     safe_name(rid == 19 ? (const char *)0x40218572u : (const char *)GROUP_NAME(REC_GROUP(rid)), g, 4);
     if (g[0] == '-' && g[1] == '-')
         g[0] = 0;
-    const char *nm = *(const char *const *)(PARAM_TABLE + 60u * (u32)rid + 0x30u);
-    if (rid >= 168 && rid <= 183 && trk == (int)UI_TRACK) {
-        u32 (*f)(void *, int) = (u32 (*)(void *, int))vfn(set, 0x58);
-        if (f)
-            nm = (const char *)f(set, rid);
+    if (rid >= 177 && rid <= 183) {             /* VAL10..VAL16: four characters would all read VAL1 */
+        n[0] = 'V';
+        n[1] = 'L';
+        n[2] = '1';
+        n[3] = (char)('0' + rid - 177);
+        n[4] = 0;
+        return;
     }
-    safe_name(nm, n, 4);
+    safe_name(*(const char *const *)(PARAM_TABLE + 60u * (u32)rid + 0x30u), n, 4);
     if (!n[0]) {
         n[0] = '-';
         n[1] = '-';
