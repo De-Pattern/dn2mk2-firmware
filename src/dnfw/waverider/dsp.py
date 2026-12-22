@@ -94,7 +94,15 @@ MD_TABLES_DDR = 0x82000000
 # keep theirs in the same slots), then the Monomachine's shared scratch (and the voice order
 # in its tail). The P-I delay lines (128 KB, too big for the room) stay in DDR, at the
 # address they always had, now loaded with zeros at power-on too.
-MD_STATE_L2 = 0x200A0000
+# fresh-eyes, 2026-12-18 (MD_STATE_L1): the sixteen 1 KB slots out of L2 into L1, in the room PING's, GRAN's and
+# SHFT's state left when they were removed (0x2e1400..0x2e5400, zeros: the shared tail's span is padded to
+# REGION's end, so it loads as zeros as before). Addresses only: every instruction and value is the same.
+# Every Machinedrum and Monomachine voice reads and writes its slot all through its block (TRX-CY about 3,500
+# accesses a block, EFM-CY 3,200, TRX-CP 2,900: docs/fresh-eyes/machines/COST-PROFILE.md), and on the gate's
+# clock an L2 access costs 3.6 and an L1 access nothing over its instruction (as v0.43 and v0.75 moved the
+# render scratches). MD_STATE_L1 = 0 puts them back at 0x200a0000. The name MD_STATE_L2 is kept for its users.
+MD_STATE_L1 = 1
+MD_STATE_L2 = 0x2E1400 if MD_STATE_L1 else 0x200A0000
 MNM_SCRATCH_L2 = 0x200A4000
 MNM_SCRATCH_BYTES = 0x4000
 # v0.36: the DPRO tables (DDRW's and DENS's busiest DDR reads, dnfw.mnm.core DP_TABLES: 976
@@ -159,11 +167,26 @@ GRAN_STATE_DM, GRAN_STATE_STRIDE = SHFT_STATE_DM + 16 * SHFT_STATE_STRIDE, 128  
 # every Monomachine voice reads and writes it all through its block (SID about 7,000 accesses,
 # DDRW 6,800, docs/dsp-cost.md), and an L1 access costs no more than its instruction. The
 # bookkeeping (keys, costs, the voice order, rests, strikes) stays at MNM_SCRATCH_L2.
+# 2026-12-19 (audit pass 19): the voice order's words (perc.program.ORD_DM: KEYS .. SMP_I, 0xd0 bytes), after the shared
+# tail's code (ping.asm, 182 bytes at PING_CODE_DM) in its zero-padded span, so they load as zeros
+ORD_DM = 0x2E0600
 MNM_RENDER_DM = 0x2E5400
 MNM_RENDER_BYTES = 0x1000                                    # to 0x2e6400 (core.RENDER_BYTES used)
 # v0.75: the P-I machines' block scratch (dnfw.md.core.Layout.pi, PI_SCRATCH_WORDS floats), one
 # for all voices, after the Monomachine's render scratch: out of each slot's delay area in DDR
 # (PI-SD and PI-RS: about 1,800 DDR accesses a block, most of them these arrays)
+# v1.14 (budget): DPRO's interpolator words in L1: the 160 a's in the render scratch's unused tail
+# (0x2e60d0..0x2e6350), the 160 b's after the plate's words (0x2e6cc0..0x2e6f40)
+DP_INTERP_L1 = True
+DP_INTERP_DM = MNM_RENDER_DM + 0xCD0                         # 0x2e60d0 (core.RENDER_BYTES = 0xcd0)
+DP_INTERP_B_DM = 0x2E6CC0
+assert DP_INTERP_B_DM - DP_INTERP_DM == 0xBF0 and DP_INTERP_DM + 640 <= MNM_RENDER_DM + MNM_RENDER_BYTES
+assert DP_INTERP_B_DM + 640 <= REGION[1]
+# v1.14 (budget): the sample decimator's four coefficients, copied there once a voice block (sampler.program
+# render): the 16 bytes after DPRO's a's in the render scratch's tail
+SMP_DCOEF_L1 = True
+SMP_DCOEF_DM = DP_INTERP_DM + 640                            # 0x2e6350..0x2e6360
+assert SMP_DCOEF_DM + 16 <= MNM_RENDER_DM + MNM_RENDER_BYTES
 PI_SCRATCH_DM = MNM_RENDER_DM + MNM_RENDER_BYTES             # 0x2e6400
 PI_SCRATCH_BYTES = 0x800                                     # to 0x2e6c00
 GRAN_TABLES_DDR = 0x81214000
@@ -251,6 +274,16 @@ PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), th
 PLATE_SITE_SW = 0xB8370C
 PLATE_SITE_STOCK = bytes.fromhex("0418b8001a2dfe5f0281d014c09fb8001437")
 PLATE_RESUME_SW = 0xB83715
+# stability audit F48, trial AB (pass 18): park.asm (wr_park). entry_mark.asm jumps to it instead of back to the call;
+# it writes 4 (MIDI, no engine) into the frame's machine word of each stock voice that has been silent with its gate off
+# for PARK_BLOCKS blocks, until its next trigger, then does the displaced load and jumps back to the call. Its code and
+# state: L2 between the sample machines' span (v1.08: 0x200b0000..0x200b8000) and PERC's (0x200c0000), where nothing of
+# ours or stock's is on main or the stereo line
+PARK_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN                # 0x200b8000
+PARK_SW = 0xB80000 + (PARK_L2_LOAD - 0x20000000) // 2      # 0xbdc000
+PARK_ROOM = 0x1000                                       # its code (about 3 KB), then its state
+PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: 0x100 bytes, zeros
+PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
 
 
 class DspError(ValueError):
@@ -294,7 +327,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump", "plate", "plate_jump")}
+                         "pvmix", "pvmix_jump", "plate", "plate_jump", "park")}
 
 
 def pvmix_object() -> bytes:
@@ -438,8 +471,13 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
             raise DspError(f"{name}.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 span")
         out.append((what, at, code + bytes(span - len(code))))
     # v0.32: the voices' working state (zeros)
-    out.append(("Machinedrum voices: 16 slots x 1 KB, in L2 (zeros; v0.32)", MD_STATE_L2,
-                bytes(16 * _md_core().MD_STRIDE)))
+    if MD_STATE_L1:                             # in L1: zeros from the shared tail's padded span
+        if not (PING_CODE_DM + len(obj["ping"]) + 64 <= MD_STATE_L2
+                and MD_STATE_L2 + 16 * _md_core().MD_STRIDE <= MNM_RENDER_DM):
+            raise DspError("the Machinedrum voices' slots do not fit between the shared tail and the Monomachine's render scratch")
+    else:
+        out.append(("Machinedrum voices: 16 slots x 1 KB, in L2 (zeros; v0.32)", MD_STATE_L2,
+                    bytes(16 * _md_core().MD_STRIDE)))
     out.append(("Monomachine scratch and the voice order, in L2 (zeros; v0.32)", MNM_SCRATCH_L2,
                 bytes(MNM_SCRATCH_BYTES)))
     out.append(("the DPRO tables' room in L2 (zeros, filled by the build; v0.36)", MNM_DT_L2,
@@ -471,6 +509,12 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
                        (PLATE_LINES_L2, PLATE_LINES_L2 + PLATE_LINES_BYTES), (PLATE_SAVE_L2, PLATE_SAVE_L2 + 4 * 29)):
             if lo < ST.DATA_L2 + ST.DATA_BYTES and ST.CODE_L2 < hi:
                 raise DspError(f"the plate's {lo:#x}..{hi:#x} overlaps the stereo R pass's room")
+    # audit F48, trial AB: park.asm's code, NOPs to its state, its state (zeros)
+    code = obj["park"]
+    if PARK_ROOM - len(code) < 64:
+        raise DspError(f"park.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
+    out.append(("park.asm (wr_park) and its state, in L2 (audit F48, trial AB)", PARK_L2_LOAD,
+                code + bytes(PARK_ROOM - len(code)) + bytes(0x100)))
     return out
 
 

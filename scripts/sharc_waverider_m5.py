@@ -537,7 +537,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -687,6 +687,13 @@ def main(argv=None):
             results["3g_scenes"] = step_scenes(dk, stock, sound, machines)
             print(json.dumps(results["3g_scenes"]["numbers"]))
             show(results["3g_scenes"])
+            gc.collect()
+
+        if "park" in steps:
+            print("\nstep 3k: a silent stock voice is parked until its next trigger (audit F48, trial AB)")
+            results["3k_park"] = step_park(warm(), sound, machines)
+            print(json.dumps(results["3k_park"]["numbers"]))
+            show(results["3k_park"])
             gc.collect()
 
         if "pageslip" in steps:
@@ -1020,12 +1027,16 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
     # PP.MNM_QUIET_BLOCKS blocks (as the Monomachine's, v0.29), and its next note wakes it.
     # GND-SN with every control at its top never decays; the chain's silence is made right
     # after track 0's amp, as in step_mnm's rest run. The control: the same without it.
-    rest_at = PP.MNM_QUIET_BLOCKS + 4
+    # audit F62 (trial AI) and pass 25 (trial AJ): a note rests early only once it has been heard, so the chain is
+    # hushed from block HUSH_FROM, after the note has sounded through it, as in step_mnm (before, from block 0: a
+    # note never heard, which since AI rests only after PP.MNM_PRE_BLOCKS)
+    HUSH_FROM = 4
+    rest_at = PP.MNM_QUIET_BLOCKS + HUSH_FROM + 4
     sn = PM.NAMES.index("GND-SN")
     hushed = {"on": True}
 
     def hush(r):
-        if hushed["on"] and len(r_seen) < rest_at - 1:
+        if hushed["on"] and HUSH_FROM + 1 <= len(r_seen) < rest_at - 1:
             buf = m2.word(r.state, PP.BUFFERS) or 0
             for k in range(BLOCK):
                 m2.poke(r.state, buf + 4 * k, 0)
@@ -1901,6 +1912,74 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
 
 
+def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
+    """Audit F48, trial AB (park.asm): one stock voice, its machine's default sound with a short release: a note at block
+    1, its release at OFF, the next note at SECOND; the other fifteen voices MIDI. Each run twice, park.asm run (as the
+    unit runs it, after entry_mark) and not run (the image the same: stock as it was). For FM TONE, WAVETONE and FM DRUM:
+    the voice is parked once its block after the chain has been under 2^-16 for PARK_BLOCKS blocks with its gate off;
+    while parked the block costs at least 8,000 instructions less; the next note is the unparked one's to 1e-30 and
+    sounds from the same block. A held note (no release) is never parked. A trigger with no note bit (masks 38 and 40
+    alone, at SECOND - 4) unparks the voice on that block (the frame keeps its machine; the record follows a block later,
+    as stock's unpack does for any machine change, and as it does for the note on a parked voice too)."""
+    import audit_park_trial as PT
+
+    class Arg:
+        pass
+    counts, undo = _count_memory()
+    nums, bad = {}, []
+    try:
+        def both(typ, **kw):
+            a = Arg()
+            a.off, a.second, a.blocks, a.release, a.lock_at = off, second, blocks, 2, -1
+            for k, v in kw.items():
+                setattr(a, k, v)
+            got = {}
+            for on in (False, True):
+                m4.PARK = on
+                got[on] = PT.run(init, PT.frames(sound, machines, a, typ), blocks, counts)
+            m4.PARK = True
+            return got[False], got[True]
+        pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                       # noqa: E731
+        for typ, name in enumerate(("FM TONE", "WAVETONE", "FM DRUM")):
+            no, yes = both(typ)
+            parked = [r["b"] for r in yes if r["mask"] & 1]
+            span = [b for b in parked if parked and b > parked[0]]
+            gain = (sum(no[b]["instr"] - yes[b]["instr"] for b in span) // len(span)) if span else 0
+            diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
+            strike = [next((b for b in range(second, blocks) if pk(rows, b) > 1e-6), None) for rows in (no, yes)]
+            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "instructions back": gain,
+                          "next note's most different sample": diff, "strike": strike}
+            if not parked or parked[0] > off + 6 + 3 * 16 or parked[-1] != second - 1:
+                bad.append(f"{name}: parked {parked[:1]}..{parked[-1:]} (want from its quiet blocks to {second - 1})")
+            if gain < 8000:
+                bad.append(f"{name}: {gain} instructions a block back while parked (want 8,000 or more)")
+            if diff > 1e-30 or strike[0] != strike[1] or strike[0] is None:
+                bad.append(f"{name}: next note differs by {diff:.1e}, strikes {strike}")
+        no, yes = both(0, off=-1)
+        held = [r["b"] for r in yes if r["mask"] & 1]
+        nums["held"] = len(held)
+        if held:
+            bad.append(f"a held note was parked at blocks {held[:4]}")
+        no, yes = both(0, lock_at=second - 4)
+        k = {r["b"]: r["mask"] & 1 for r in yes}
+        t = {r["b"]: r["type"] for r in yes}
+        nums["trigless"] = {"parked": [k.get(second - 5), k.get(second - 4)], "record": [t.get(second - 4), t.get(second - 3)]}
+        # the unpack's record follows the frame's machine one block later, as for any machine change (and as for the
+        # note on a parked voice, whose sound is the same all the same): parked until the trigger's block, then MIDI no more
+        if k.get(second - 5) != 1 or k.get(second - 4) != 0 or t.get(second - 3) != 0:
+            bad.append(f"a trigger with no note: parked {k.get(second - 5)}, {k.get(second - 4)} (want 1, then 0), "
+                       f"the record's machine a block on {t.get(second - 3)} (want 0)")
+    finally:
+        undo()
+        m4.PARK = True
+    checks = {"FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
+                  "parked" in b or "instructions" in b for b in bad),
+              "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
+              "a held note is never parked": not any("held" in b for b in bad),
+              "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}
+    return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
+
+
 def step_lockout(dk, snap, m2mach, stock, sound, machines, change=12, blocks=36) -> dict:
     """v1.06 (stability audit F29, F27): six ONESHOT voices ringing, four PERC tracks struck every 8 blocks, their
     machine changed from TRX-BD to TRX-SD at block CHANGE (the auditor's scripts/audit_locked_out.py). With each
@@ -2002,6 +2081,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 S.VERIFY = (c.change, c.verify) if c.verify else None
                 S.REC = None
                 S.LINK = c.change if c.link else None
+                S.LOAD = c.change if c.load else None   # audit F56: the load=1 cases now run the loader (before, never set)
+                S.SLIP = c.slip
+                S.LINK_SEEN[:] = [0, 0]
                 rows = A.run(init, S.frames(sound, machines, kinds, struck, c.scene == "loops"), c.blocks, counts, c.extra)
                 res = S.report(rows, tr, ring, struck, c)
                 first, last = S.SMP_ON[c.change], S.SMP_ON[-1]
@@ -2009,7 +2091,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 got[text] = {"tracks": res["tracks"], "ended": ended,
                              "samples left out": res["sample voice-blocks left out"],
                              "notes struck again": res.get("notes struck again"),     # (audit pass 15: the F40 check reads it)
-                             "changed tracks": res.get("changed tracks")}             # (audit trial AA: the F51 check reads it)
+                             "changed tracks": res.get("changed tracks"),             # (audit trial AA: the F51 check reads it)
+                             "packets taken": S.LINK_SEEN[0],                         # (audit F56: the loader really ran)
+                             "verify answered": bool(S.VDONE) and S.VDONE[-1] != S.VDONE[min(c.change, len(S.VDONE) - 1)]}
     finally:
         undo()
         m4.unpack_call = S.real_call
@@ -2034,6 +2118,8 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
               f"samples and four TRX-CH tracks ends none and leaves {'one sample voice-block out at most (the stereo line)' if _ST else 'none out'} "
               "(v1.07 STEADY: ends 2 and 2)":
                   all(not got[c]["ended"] and got[c]["samples left out"] <= (1 if _ST else 0) for c in cases[4:6]),
+              "F56: those two cases really run the loader: packets taken and VERIFY answered (before v1.13 they never did)":
+                  all(got[c]["packets taken"] > 0 and got[c]["verify answered"] for c in cases[4:6]),
               "F40: eight ringing sample tracks struck again beside a TRX-BD: every new note begins within 8 blocks "
               "(v1.09: tracks 11 and 12 lost at both strikes)":
                   bool(got[cases[6]].get("notes struck again"))
@@ -2421,16 +2507,29 @@ def step_cost(init, sound, machines, only=None) -> dict:
                     f.param(0, slot, w)
                 return f.to_bytes()
             measure(name, fb)
-        for name in (("ONESHOT", "WERP", "STRETCH", "REPITCH", "GRID", "SLICE") if only != "mnm" else ()):
+        smp_names = ("ONESHOT", "WERP", "STRETCH", "REPITCH", "GRID", "SLICE") if only != "mnm" else ()
+        if smp_names:
+            # 2026-12-19 (audit pass 19): the sample machines' baseline is track 0 on MIDI, nothing of ours on it.
+            # "(nothing)" is a resting PERC voice (base_frame's t0 5: about 10,000 cycles and 420 DDR accesses a block),
+            # which credited every sample machine with that voice's cost and moved whenever the resting voice did
+            # (MD_STATE_L1). The limits in step_smpcost are restated against "(midi)" with REPITCH's old room
+            measure("(midi)", lambda b: base_frame(sound, machines, t0=4, trigger=False).to_bytes())
+        for name in smp_names:
             measure(name, (lambda ty: lambda b: base_frame(sound, machines, t0=ty, trigger=b == 1,
                                                           overrides=smp_words({SM.SAMP_REC: 4})).to_bytes())(SM.TYPE_OF[name]))
     finally:
         undo()
-    base = rows["(nothing)"]
-    table = {k: {"instructions": v["instructions"] - base["instructions"], "L1": v["L1"] - base["L1"],
-                 "L2": v["L2"] - base["L2"], "DDR": v["DDR"] - base["DDR"],
-                 "estimate": (v["instructions"] - base["instructions"]) + 4 * (v["L2"] - base["L2"])
-                 + 10 * (v["DDR"] - base["DDR"]), "ok": v["ok"]} for k, v in rows.items() if k != "(nothing)"}
+    base0 = rows["(nothing)"]
+    smpset = {"ONESHOT", "WERP", "STRETCH", "REPITCH", "GRID", "SLICE"}
+
+    def row(k, v):
+        base = rows.get("(midi)", base0) if k in smpset else base0
+        return {"instructions": v["instructions"] - base["instructions"], "L1": v["L1"] - base["L1"],
+                "L2": v["L2"] - base["L2"], "DDR": v["DDR"] - base["DDR"],
+                "estimate": (v["instructions"] - base["instructions"]) + 4 * (v["L2"] - base["L2"])
+                + 10 * (v["DDR"] - base["DDR"]), "ok": v["ok"]}
+    table = {k: row(k, v) for k, v in rows.items() if not k.startswith("(")}
+    base = base0
     ok = all(v["ok"] for v in rows.values())
     sil = whole.get("silent", {})
     mem = 4 * sil.get("L2", 0) + 10 * sil.get("DDR", 0)
@@ -2535,21 +2634,26 @@ def step_costsweep(init, sound, machines) -> dict:
 # v0.86 LEAN: the sample voices' cost per voice and block, held (the polyphase tables in L2: DDR
 # 1,253 -> 131 accesses, the estimate 16.6k -> 9.9k). The bounds leave room for small changes and
 # fail a return of the tables (or anything like them) to DDR
-SMPCOST_DDR_MAX = 300
+SMPCOST_DDR_MAX = 300                       # (until 2026-12-19, against "(nothing)": kept for the record)
 SMPCOST_EST_MAX = 12_000
+# 2026-12-19 (audit pass 19, against "(midi)"): (estimated cycles, DDR) a block for each sample machine
+SMPCOST_LIMITS = {"ONESHOT": (11_201, 322), "WERP": (11_201, 322), "STRETCH": (11_625, 496), "REPITCH": (21_988, 720),
+                  "GRID": (11_201, 322), "SLICE": (11_201, 322)}
 
 
 def step_smpcost(init, sound, machines) -> dict:
-    """v0.86: the sample machines' cost, one voice (step_cost's measure, those machines alone),
-    each under SMPCOST_DDR_MAX DDR accesses and SMPCOST_EST_MAX estimated cycles a block"""
+    """v0.86: the sample machines' cost, one voice (step_cost's measure, those machines alone), each under its
+    SMPCOST_LIMITS (estimated cycles, DDR accesses) a block. 2026-12-19 (audit pass 19): measured against track 0 on
+    MIDI, the limits restated from v1.12's figures with the room REPITCH had against the old baseline (652 cycles,
+    107 DDR): tighter than before for every machine but REPITCH, as tight for REPITCH"""
     r = step_cost(init, sound, machines, only="smp")
     t = r["numbers"]["per_voice_block"]
-    names = ("ONESHOT", "WERP", "REPITCH", "GRID", "SLICE")
+    names = tuple(SMPCOST_LIMITS)
     checks = dict(r["checks"])
-    checks[f"each sample machine under {SMPCOST_DDR_MAX} DDR accesses a block (v0.85: 1,253)"] = all(
-        n in t and t[n]["DDR"] <= SMPCOST_DDR_MAX for n in names)
-    checks[f"each sample machine under {SMPCOST_EST_MAX} estimated cycles a block (v0.85: ~16,600)"] = all(
-        n in t and t[n]["estimate"] <= SMPCOST_EST_MAX for n in names)
+    checks["each sample machine under its DDR limit a block (" + ", ".join(f"{n} {v[1]}" for n, v in SMPCOST_LIMITS.items()) + ")"] = all(
+        n in t and t[n]["DDR"] <= SMPCOST_LIMITS[n][1] for n in names)
+    checks["each sample machine under its estimated cycles a block (" + ", ".join(f"{n} {v[0]:,}" for n, v in SMPCOST_LIMITS.items()) + ")"] = all(
+        n in t and t[n]["estimate"] <= SMPCOST_LIMITS[n][0] for n in names)
     return {"ok": all(checks.values()), "checks": checks,
             "numbers": {n: t.get(n) for n in names}}
 
@@ -2567,6 +2671,7 @@ def step_garbage(init, sound, machines) -> dict:
     from dnfw.mnm import machines as MMx
     fills = {"nan": lambda k: 0xFFFFFFFF, "random": (lambda g: lambda k: g.getrandbits(32))(_r.Random(33))}
     spans = [(dsp.MD_STATE_L2, 16 * 1024), (dsp.MNM_SCRATCH_L2, dsp.MNM_SCRATCH_BYTES),
+             (PP.ORD_DM, PP.ORD_END - PP.ORD_FIRST),              # 2026-12-19: the voice order's words in L1
              (dsp.MNM_RENDER_DM, dsp.MNM_RENDER_BYTES),          # v0.43: the render scratch in L1
              (dsp.PI_SCRATCH_DM, dsp.PI_SCRATCH_BYTES)]          # v0.75: the P-I machines' block scratch
     res, bad = {}, []
@@ -5515,7 +5620,11 @@ def step_mnm(init, sound, machines, blocks) -> dict:
     # (its buffer zeroed there, as an AMP envelope that has closed would leave it, which is
     # what PERC's entry reads next block); the voice's own render, taken at the sample
     # machines' entry, is what the check reads after the wake
-    REST_AT = PP.MNM_QUIET_BLOCKS + 4
+    # audit F62 (trial AI): a note rests early only once it has been heard, so the chain is hushed from block
+    # HUSH_FROM, after the note has sounded through it (before, from block 0: a note never heard, which now rests
+    # only after PP.MNM_PRE_BLOCKS)
+    HUSH_FROM = 4
+    REST_AT = PP.MNM_QUIET_BLOCKS + HUSH_FROM + 4
     seen_cost = {}
 
     def rest_frame(b):
@@ -5523,10 +5632,10 @@ def step_mnm(init, sound, machines, blocks) -> dict:
                           trigger=b in (1, REST_AT)).to_bytes()
 
     def rest_hook(r):
-        seen_cost[len(seen_cost)] = m2.word(r.state, PERC_L.md.mnm.scratch + PP.MNM_COSTS_OFF) or 0
+        seen_cost[len(seen_cost)] = m2.word(r.state, PP.ordw(PERC_L, PP.MNM_COSTS_OFF)) or 0
 
     def hush(r):                                # after the amp: the chain's block silent
-        if len(seen_cost) <= REST_AT - 1:
+        if HUSH_FROM + 1 <= len(seen_cost) <= REST_AT - 1:
             buf = m2.word(r.state, PP.BUFFERS) or 0
             for k in range(BLOCK):
                 m2.poke(r.state, buf + 4 * k, 0)
@@ -5535,6 +5644,16 @@ def step_mnm(init, sound, machines, blocks) -> dict:
         if rr["ok"] and all(0 in rr["perc"][b] for b in (REST_AT, REST_AT + 1, REST_AT + 2)) else 0.0
     rest_ok = rr["ok"] and seen_cost.get(REST_AT - 2) == 0 and seen_cost.get(2, 0) > 0 and rest_peak_after > 0.01
     rr.pop("state", None)
+    # audit F62 (trial AI): VO-6 with CONS 60 (consonant row 9) begins its vowel 68 blocks after its strike, as the
+    # Monomachine does; the voice's own rest (dnfw.md.voice, 32 blocks) ended it before it began
+    vo6 = MM.NAMES.index("VO-6")
+    vk = list(MM.DEFAULTS["VO-6"])
+    vk[4] = 60
+    VO6_LATE = 84
+    vr = run_blocks(init, frames(vo6, knobs=vk), VO6_LATE)
+    vo6_late = [V.peak(vr["perc"][b][0]["out"]) if vr["ok"] and 0 in vr["perc"][b] else 0.0 for b in range(VO6_LATE)] \
+        if vr["ok"] else []
+    vr.pop("state", None)
     ok_runs = all(r["ok"] for r in runs.values())
     exact = {k: perc_exact(r) for k, r in runs.items() if r["ok"]}
     peaks = {name: V.peak(perc_series(runs[name], 0)) if runs[name]["ok"] else None for name in MM.NAMES}
@@ -5579,6 +5698,9 @@ def step_mnm(init, sound, machines, blocks) -> dict:
         and all(v == 0.0 for v in last[:4 - fits]))
     n["dynamic_newest_peaks"], n["dynamic_last_peaks"] = newest, last
     checks["v0.29: a voice whose sound has died away rests (no cost) and its next note wakes it"] = rest_ok
+    checks["audit F62: VO-6 with CONS 60 is silent until its vowel, then sounds by block 80 (it is not ended first)"] = (
+        len(vo6_late) == VO6_LATE and max(vo6_late[:60]) == 0.0 and max(vo6_late[60:81]) > 0.005)
+    n["vo6_cons60_first_loud"] = next((b for b, x in enumerate(vo6_late) if x > 0.0), None)
     n["rest_costs"] = {k: seen_cost.get(k) for k in (2, REST_AT - 2, REST_AT + 1)}
     n["rest_peak_after"] = rest_peak_after
     n["budget_peaks"] = budget

@@ -102,6 +102,7 @@ def main(argv=None) -> int:
                                    ST.COMB_SITE, work))          # v0.84-t7: the comb filters' wrapper
             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
+            park = assemble("park", dsp.PARK_SW, work)
             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
             ejump = one_jump(EMARK_LINE, dsp.CALL_SITE_SW, work)
             lptr = one_jump(LOOKUP_LINE, dsp.LOOKUP_SITE_SW, work)
@@ -121,6 +122,7 @@ def main(argv=None) -> int:
             sjumps = old["stereo_jumps"]
             pjump = old["pvmix_jump"]
             plate = committed("plate")
+            park = committed("park")
             pljump = old["plate_jump"]
             ejump = old["emark_jump"]
             lptr = old["lookup_ptr"]
@@ -145,7 +147,8 @@ def main(argv=None) -> int:
             "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
             "plate_jump": pljump,
             "stereo": {k: v for k, v in stereo.items() if k != "instruction_offsets"},
-            "stereo_jumps": sjumps}
+            "stereo_jumps": sjumps,
+            "park": {k: v for k, v in park.items() if k != "instruction_offsets"}}
     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
     return 0

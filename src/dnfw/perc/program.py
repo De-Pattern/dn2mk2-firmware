@@ -89,8 +89,27 @@ TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's t
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
+# audit F62 (trial AI): a note that has not yet sounded rests only after MNM_PRE_BLOCKS blocks (85 ms) under the
+# level (VO-6's later consonants begin 41 to 68 blocks after the strike): the strike sets the count to
+# MNM_QUIET_BLOCKS - MNM_PRE_BLOCKS, and a loud block puts it at 0
+MNM_PRE_BLOCKS = 128
 MNM_SCRATCH = 0x200A4000                   # dsp.MNM_SCRATCH_L2 (v0.32: L2; test_waverider_dsp holds them equal)
-ORDER = MNM_SCRATCH + ORDER_OFF
+# 2026-12-19 (audit pass 19): the voice order's words (KEYS, COSTS, ORDER, RANK_U, RANK_N, PERC_I, SMP_I: 0xd0 bytes)
+# in L1, in the zero-loaded room after the shared tail's code (dsp.ORD_DM), not the Monomachine scratch in L2: about
+# 450 L2 accesses a block on every kit (mnm_ages' sort reads all 16 keys for each slot). ORD_L1 = False: back in L2
+ORD_L1 = True
+ORD_DM = 0x2E0600                          # dsp.ORD_DM: 0x2e0600..0x2e06d0
+ORD_FIRST, ORD_END = MNM_KEYS_OFF, SMP_I + 4
+
+
+def ordw(L, off: int) -> int:
+    """the address of the voice order's word at Monomachine-scratch offset OFF (MNM_KEYS_OFF..SMP_I)"""
+    assert ORD_FIRST <= off < ORD_END
+    return ORD_DM + off - ORD_FIRST if ORD_L1 else L.md.mnm.scratch + off
+
+
+ORDER = (ORD_DM + ORDER_OFF - ORD_FIRST) if ORD_L1 else MNM_SCRATCH + ORDER_OFF
+SMP_I_ADDR = (ORD_DM + SMP_I - ORD_FIRST) if ORD_L1 else MNM_SCRATCH + SMP_I
 MNM_AGE_TOP = (1 << 26) - 1
 MNM_NONE = 0x7FFFFFF0
 SEED = 0x2545F491
@@ -206,7 +225,7 @@ def drop_changed_owed(p: Prog, L: M.Layout) -> None:
     owed = L.md.mnm.scratch + OWED_OFF
 
     def one():
-        p.ld(9, L.md.mnm.scratch + PERC_I)
+        p.ld(9, ordw(L, PERC_I))
         p.dec(9)                               # t: 15 down to 0
         p.iconst(10, 1 << 16)
         _shift_by(p, 10, 9)
@@ -229,7 +248,7 @@ def drop_changed_owed(p: Prog, L: M.Layout) -> None:
                 p.st(owed, 11)
             p.if_(8, "NE", 11, drop, kind="i")
         p.ifz(11, "NE", check)
-    p.loop(L.md.mnm.scratch + PERC_I, 16, one)
+    p.loop(ordw(L, PERC_I), 16, one)
 
 
 def mnm_ages(p: Prog, L: M.Layout) -> None:
@@ -237,8 +256,8 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
     slots in key order (ORDER_OFF). Clobbers R0-R14, I1."""
     from ..mnm import machines as MNM
     from ..sampler import machines as SMx
-    keys = L.md.mnm.scratch + MNM_KEYS_OFF
-    costs = L.md.mnm.scratch + MNM_COSTS_OFF
+    keys = ordw(L, MNM_KEYS_OFF)
+    costs = ordw(L, MNM_COSTS_OFF)
     p.ld(3, L.md.mnm.scratch + TRIG_EFF_OFF)   # v1.02 (audit F21): the frame's triggers and the notes owed
     p.lsh(3, 3, -16)                           # the slots' note triggers
     for u in range(16):
@@ -260,8 +279,9 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
             p.iop(12, 3, "AND", 12)
 
             def struck():
-                p.iconst(0, 0)
+                p.iconst(0, MNM_QUIET_BLOCKS - MNM_PRE_BLOCKS)   # audit F62 (trial AI): not yet sounded
                 p.st(rests + 4 * u, 0)
+                p.iconst(0, 0)
                 p.st(L.md.mnm.scratch + STRIKES_OFF + 4 * u, 0)    # v0.36: a new note, no strikes
 
             def listen():                      # the block the chain left in its buffer
@@ -307,7 +327,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
             p.st(keys + 4 * u, 5)
         p.ifz(14, "NE", mnm, none)
     # the slots in key order: slot u goes to place (how many keys are smaller)
-    order = L.md.mnm.scratch + ORDER_OFF
+    order = ordw(L, ORDER_OFF)
     # v0.95 (kittito's v0.649 B3): u in R9 and the count in R10 (not L2 words, two accesses each a slot), each
     # compare a conditional increment (no branch); the same ORDER, and RANK_U and RANK_N as the loop left them
     p.iconst(9, 0)
@@ -329,9 +349,9 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
         p.sti(0, 1, 9)                         # ORDER[place] = u
         p.inc(9)
     p.loop_r(10, 16, place)
-    p.st(L.md.mnm.scratch + RANK_U, 9)
+    p.st(ordw(L, RANK_U), 9)
     p.iconst(0, 0)
-    p.st(L.md.mnm.scratch + RANK_N, 0)
+    p.st(ordw(L, RANK_N), 0)
 
 
 def order_slot(p: Prog, idx: int) -> None:
@@ -465,7 +485,7 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
 
         def budget():
             # v0.29: the newer voices' costs first (mnm_ages), then this one's
-            keys = L.md.mnm.scratch + MNM_KEYS_OFF
+            keys = ordw(L, MNM_KEYS_OFF)
             p.ld(8, C["t"])
             p.lsh(12, 8, 2)
             p.iconst(11, keys)
@@ -476,10 +496,18 @@ def voice(p: Prog, L: M.Layout, t: int | None = None) -> None:
             p.iconst(8, 0)
             for u in range(16):
                 p.ld(7, keys + 4 * u)
-                p.if_(7, "LT", 6, lambda u=u: (p.ld(5, L.md.mnm.scratch + MNM_COSTS_OFF + 4 * u),
+                p.if_(7, "LT", 6, lambda u=u: (p.ld(5, ordw(L, MNM_COSTS_OFF) + 4 * u),
                                                p.iop(8, 8, "+", 5)), kind="i")
             p.iop(8, 8, "+", 1)
-            p.ldi(5, (RESTS_OFF - MNM_KEYS_OFF) // 4, 1)    # v0.29: resting (its sound died away)
+            if ORD_L1:                             # 2026-12-19: the keys are in L1, the rests still in L2
+                p.ld(13, C["t"])
+                p.lsh(13, 13, 2)
+                p.iconst(12, L.md.mnm.scratch + RESTS_OFF)
+                p.iop(13, 12, "+", 13)
+                p.seti(1, 13)
+                p.ldi(5, 0, 1)                     # v0.29: resting (its sound died away)
+            else:
+                p.ldi(5, (RESTS_OFF - MNM_KEYS_OFF) // 4, 1)    # v0.29: resting (its sound died away)
             p.iconst(12, MNM_QUIET_BLOCKS)
             p.if_(5, "GE", 12, lambda: p.iconst(8, MNM_BUDGET + 1), kind="i")
             p.iconst(12, MNM_BUDGET)
@@ -1101,11 +1129,11 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
                  SV["on"], L.md.mnm.scratch + TRIG_EFF_OFF, lambda p, d, k: half(p, d, 148, k),   # (audit trial V, F40: an owed sample note too)
                  **stereo_args())   # v0.49: the samples' time first
     p.iconst(0, 0)
-    p.st(L.md.mnm.scratch + PERC_I, 0)
+    p.st(ordw(L, PERC_I), 0)
     top = p.label("slot")
     nxt = p.label("next")
     p.place(top)
-    order_slot(p, L.md.mnm.scratch + PERC_I)   # v0.29: the newest first
+    order_slot(p, ordw(L, PERC_I))   # v0.29: the newest first
     p.st(L.C["t"], 9)
     p.lsh(12, 9, 9)
     p.lsh(13, 9, 5)
@@ -1201,10 +1229,10 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.seti(5, 12)
     p.sti(0, 5, 0)
     p.place(nxt)
-    p.ld(0, L.md.mnm.scratch + PERC_I)
+    p.ld(0, ordw(L, PERC_I))
     p.iconst(12, 1)
     p.iop(0, 12, "+", 0)
-    p.st(L.md.mnm.scratch + PERC_I, 0)
+    p.st(ordw(L, PERC_I), 0)
     p.iconst(12, 16)
     p.e("COMP(R0, R12);")
     p.jump("LT", top)

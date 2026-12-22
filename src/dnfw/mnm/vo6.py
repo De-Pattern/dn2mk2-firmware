@@ -720,6 +720,12 @@ def _qconsts(p: Prog) -> None:
 # truncation to a 24-bit word (_floor, 13 % of VO-6): finer than the Monomachine, never coarser.
 # FLOOR_EXACT = True is the Monomachine's truncation, word for word (v0.26..v0.71).
 FLOOR_EXACT = False
+# 2026-12-19: RAMP_EXACT = True is the formant ramps in the 56300's arithmetic, floored to its grid (v0.26..v1.11)
+RAMP_EXACT = False
+# 2026-12-19: BQX_EXACT = True is the consonant biquad in the 56300's arithmetic, exactly (v0.26..v1.11)
+BQX_EXACT = False
+# 2026-12-19: XF_EXACT = True is the voiced/unvoiced crossfade in the 56300's arithmetic, exactly (v0.26..v1.11)
+XF_EXACT = False
 
 
 def _floor(p: Prog, x: int, t: int, u: int) -> None:
@@ -823,6 +829,48 @@ def _bqx_body(p: Prog, L: C.Layout) -> None:
     p.sti(3, 0, 1)
 
 
+def _bqf_body(p: Prog, L: C.Layout) -> None:
+    """2026-12-19 (the budget, VO-6 first): the consonant biquad in float, BQX_EXACT False: y = sat(2 (c0 x + c1 x1 +
+    c2 x2 - c3 y1 - c4 y2)) with each c from its 12-bit halves at CO (c = h 4096 + l, a Q23 word), without the floor
+    to the 24-bit grid. I5 the input, I2 the output, I0 the state (x1, x2, y1, y2), as _bqx_body."""
+    for k in range(5):
+        p.ld(11, _a(L, "CO") + 8 * k)
+        p.fconst(12, 4096.0)
+        p.fop(11, 11, "*", 12)
+        p.ld(13, _a(L, "CO") + 8 * k + 4)
+        p.fop(11, 11, "+", 13)
+        p.fconst(12, 2.0 ** -22)                 # / 2^23, x 2
+        p.fop(6 + k, 11, "*", 12)
+    p.ldi(2, 0, 0)
+    p.ldi(3, 1, 0)
+    p.ldi(4, 2, 0)
+    p.ldi(5, 3, 0)
+    K.sat_bounds(p, 14, 15)
+
+    def one():
+        p.ldpost(1, 5)
+        p.fop(11, 6, "*", 1)
+        p.fop(13, 7, "*", 2)
+        p.fop(11, 11, "+", 13)
+        p.fop(13, 8, "*", 3)
+        p.fop(11, 11, "+", 13)
+        p.fop(13, 9, "*", 4)
+        p.fop(11, 11, "-", 13)
+        p.fop(13, 10, "*", 5)
+        p.fop(11, 11, "-", 13)
+        K.sat_r(p, 11, 14, 15)
+        p.stpost(2, 11)
+        p.fpass(3, 2)
+        p.fpass(2, 1)
+        p.fpass(5, 4)
+        p.fpass(4, 11)
+    p.loop_r(0, 16, one)
+    p.sti(0, 0, 2)
+    p.sti(1, 0, 3)
+    p.sti(2, 0, 4)
+    p.sti(3, 0, 5)
+
+
 def _biquad(p, L, coefs, src, dst, state):
     """the output biquad (state 'ob', COEFS constants, float) or the consonant's (state 'cb',
     exact: CO already holds its coefficients' halves, COEFS None)"""
@@ -838,15 +886,48 @@ def _biquad(p, L, coefs, src, dst, state):
     p.ld(1, L.md.C["mdb"])
     addk(p, 1, 1, 4 * (K.S0 + S[state]))
     p.seti(0, 1)
-    if exact:
+    if exact and BQX_EXACT:
         p.call("vo6_bqx", lambda: _bqx_body(p, L))
+    elif exact:
+        p.call("vo6_bqf", lambda: _bqf_body(p, L))
     else:
         p.call("vo6_bq", lambda: _bq_body(p, L))
+
+
+def _crossfade_f(p, L):
+    """2026-12-19 (the budget, VO-6 first): the crossfade in float, XF_EXACT False: EXC = sat(y31 UNV + lim(y31 + xk)
+    EXC), the two weights as fractions of their words, without the floor to the 24-bit grid"""
+    ls(p, 9, "y31")
+    i2f(p, 1, 9)
+    p.ld(10, _a(L, "xk"))
+    p.iop(9, 9, "+", 10)
+    limi(p, 9)
+    i2f(p, 3, 9)
+    p.iconst(12, _a(L, "UNV"))
+    p.seti(5, 12)
+    p.iconst(12, _a(L, "EXC"))
+    p.seti(2, 12)
+    K.sat_bounds(p, 13, 14)
+
+    def one():
+        p.ldpost(5, 5)
+        p.fop(5, 5, "*", 1)
+        p.ldi(7, 0, 2)
+        p.fop(7, 7, "*", 3)
+        p.fop(7, 7, "+", 5)
+        K.sat_r(p, 7, 13, 14)
+        p.stpost(2, 7)
+    p.loop_r(0, 16, one)
+    p.iconst(12, 0)
+    p.st(_a(L, "n3"), 12)
 
 
 def _crossfade(p, L):
     """EXC = lim(floor((y31 UNV + lim(y31 + xk) EXC) / 2^23)) exactly (xk: L -0x800000 = -1.0,
     M N Z -0x7FFFF8)"""
+    if not XF_EXACT:
+        _crossfade_f(p, L)
+        return
     ls(p, 9, "y31")
     _split(p, 9, 1, 2)
     p.ld(10, _a(L, "xk"))
@@ -1156,6 +1237,7 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
     p.ldi(3, 1, 0)
     p.iconst(12, _a(L, "RAMP"))
     p.seti(1, 12)
+    K.sat_bounds(p, 13, 14)                     # 2026-12-19: the limiter's bounds in F13, F14 through the loop
 
     def one():
         p.ldpost(1, 5)
@@ -1171,15 +1253,15 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
             p.ldi(7, 0, 2)
             p.fop(7, 7, "+", 6)
             _floor(p, 7, 0, 15)
-            C.sat(p, 7)
+            K.sat_r(p, 7, 13, 14)
             p.stpost(2, 7)
         p.fpass(3, 2)
         p.fpass(2, 6)
         _floor(p, 2, 0, 15)
-        C.sat(p, 2)
+        K.sat_r(p, 2, 13, 14)
         if not parallel:
             p.stpost(2, 2)
-    p.loop(_a(L, "n4"), 16, one)
+    p.loop_r(8, 16, one)                       # 2026-12-19: the count in R8, not a scratch word
     p.sti(0, 0, 2)
     p.sti(1, 0, 3)
 
@@ -1373,19 +1455,38 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
         limi(p, 6)
         p.iop(7, 7, "-", 2)
         limi(p, 7)
-        p.lsh(1, 1, 4)
-        p.lsh(2, 2, 4)
         p.iconst(12, _a(L, "RAMP"))
         p.seti(2, 12)
+        if RAMP_EXACT:
+            p.lsh(1, 1, 4)
+            p.lsh(2, 2, 4)
 
-        def ramp():
-            for acc_r, d in ((1, 6), (2, 7)):
-                p.ash(3, acc_r, -4)
-                limi(p, 3)
-                i2f(p, 3, 3)
-                p.stpost(2, 3)
-                p.iop(acc_r, acc_r, "+", d) if 8 <= acc_r <= 15 else (p.ipass(12, d), p.iop(acc_r, 12, "+", acc_r))
-        p.loop(_a(L, "n3"), 16, ramp)
+            def ramp():
+                for acc_r, d in ((1, 6), (2, 7)):
+                    p.ash(3, acc_r, -4)
+                    limi(p, 3)
+                    i2f(p, 3, 3)
+                    p.stpost(2, 3)
+                    p.iop(acc_r, acc_r, "+", d) if 8 <= acc_r <= 15 else (p.ipass(12, d), p.iop(acc_r, 12, "+", acc_r))
+        else:
+            # 2026-12-19 (the budget, VO-6 first): the ramps in float, old + n d / 16 with d = lim(new - old) as before,
+            # without the floor to the 24-bit grid. No limiter needed: d is clamped only when old and new differ in sign,
+            # and then every step moves toward the other side, inside the range
+            for r in (1, 2, 6, 7):
+                i2f(p, r, r)
+            p.fconst(12, 1.0 / 16)
+            p.fop(6, 6, "*", 12)
+            p.fop(7, 7, "*", 12)
+
+            def ramp():
+                p.stpost(2, 1)
+                p.stpost(2, 2)
+                p.fop(1, 1, "+", 6)
+                p.fop(2, 2, "+", 7)
+        if RAMP_EXACT:
+            p.loop(_a(L, "n3"), 16, ramp)
+        else:
+            p.loop_r(9, 16, ramp)                  # 2026-12-19: the count in R9
         # the filter: its state at ser + 2 k (par follows ser)
         p.ld(1, L.md.C["mdb"])
         p.ld(8, _a(L, "kk"))

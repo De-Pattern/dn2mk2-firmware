@@ -22,8 +22,9 @@
   {
    "lo": "0x804acf90",
    "hi": "0x804ad790",
-   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; the stereo wrappers read and write a stereo voice's blocks there for its R pass",
+   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; the stereo wrappers read and write a stereo voice's blocks there for its R pass | the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; park.asm (audit F48) reads a quiet stock voice's block there before it parks the voice",
    "owners": [
+    "park",
     "perc",
     "smp",
     "stereo",
@@ -80,10 +81,11 @@
   {
    "lo": "0x2df700",
    "hi": "0x2df800",
-   "name": "the sample machines' scratch words (dsp.SMP_SCRATCH_DM, program.SC_WORDS): the sample machines keep them, the preview mix (pvmix, part of the sample machines' own code span) reads and writes its pv* words there",
+   "name": "the sample machines' scratch words (dsp.SMP_SCRATCH_DM, program.SC_WORDS): the sample machines keep them, the preview mix (pvmix, part of the sample machines' own code span) reads and writes its pv* words there | the sample machines' scratch: on the stereo line PERC's stereo_expect uses its t and tmp words (note_is_stereo) before the sample machines run; they set both before every use",
    "owners": [
-    "smp",
-    "pvmix"
+    "perc",
+    "pvmix",
+    "smp"
    ]
   },
   {
@@ -131,16 +133,6 @@
    "owners": [
     "stereo",
     "stock"
-   ]
-  },
-  {
-   "lo": "0x2df700",
-   "hi": "0x2df800",
-   "name": "the sample machines' scratch: on the stereo line PERC's stereo_expect uses its t and tmp words (note_is_stereo) before the sample machines run; they set both before every use",
-   "owners": [
-    "perc",
-    "pvmix",
-    "smp"
    ]
   },
   {
@@ -207,6 +199,33 @@
    "owners": [
     "stereo",
     "stock"
+   ]
+  },
+  {
+   "lo": "0x2c050c",
+   "hi": "0x2c052c",
+   "name": "the frame source's machine words, page 0 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2c060c",
+   "hi": "0x2c062c",
+   "name": "the frame source's machine words, page 1 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2e0600",
+   "hi": "0x2e06d0",
+   "name": "the voice order's words in L1 (perc.program.ORD_DM, 2026-12-19, audit pass 19): KEYS, COSTS, ORDER, RANK_U, RANK_N, PERC_I, SMP_I; PERC's entry writes the keys and the order, PERC's and the sample machines' loops walk it with their own index words",
+   "owners": [
+    "perc",
+    "smp"
    ]
   }
  ]

@@ -198,9 +198,17 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     l2 = {a: p for _, a, p in dsp.l2_spans()}
     assert L.md.state == dsp.MD_STATE_L2 and L.md.mnm.scratch == dsp.MNM_SCRATCH_L2
     assert L.md.delay == dsp.MD_DELAY_DDR                 # not state + 1 MB: L2 has no room for it
-    assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
-    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2
-    assert 0x20088400 <= dsp.MD_STATE_L2 and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
+    if dsp.MD_STATE_L1:                        # fresh-eyes: the slots in L1, zeros in the shared tail's padded span
+        l1 = {n: (a, p) for n, a, p in dsp.spans()}
+        ta, tp = l1["ping.asm (wr_ping: the shared tail)"]
+        lo = dsp.dm_to_load(dsp.MD_STATE_L2) - ta
+        assert 0 < lo and lo + 16 * MDK.MD_STRIDE <= len(tp) and not any(tp[lo:lo + 16 * MDK.MD_STRIDE])
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_RENDER_DM and dsp.MD_STATE_L2 not in l2
+        assert any(tp[:lo]) and not any(tp[lo - 64:lo])       # the tail's code ends well below them
+    else:
+        assert not any(l2[dsp.MD_STATE_L2]) and len(l2[dsp.MD_STATE_L2]) == 16 * MDK.MD_STRIDE
+        assert dsp.MD_STATE_L2 + 16 * MDK.MD_STRIDE <= dsp.MNM_SCRATCH_L2 and 0x20088400 <= dsp.MD_STATE_L2
+    assert not any(l2[dsp.MNM_SCRATCH_L2]) and dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES <= 0x200B0000
     # v0.43: the Monomachine render scratch in L1, after GRAN's state, inside the region (zeros
     # at boot: the region's tail is padding), its bookkeeping still in L2
     from dnfw.mnm import core as MNC
@@ -341,15 +349,42 @@ def test_the_block_counter_goes_on_to_perc():
 
 
 def test_the_entry_mark_does_the_displaced_load_and_returns_to_the_call():
+    # audit F48, trial AB: entry_mark jumps on to park.asm, which does the displaced load and jumps back to the cjump
     spec = json.loads((SHARC / "entry_mark.json").read_text(encoding="utf-8"))
     assert int(spec["load_sw"], 16) == dsp.EMARK_SW == 0x16F680
     be = bytes.fromhex(spec["object_parcels_be"])
     offs = spec["instruction_offsets"]
-    assert be[offs[-1]:].hex() == "063e001c9fbc"                    # JUMP 0x1c9fbc, the cjump
-    assert sharc_object.load_bytes(be[offs[-2]:offs[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
     src = [ln.split("//", 1)[0].strip() for ln in (SHARC / "entry_mark.asm").read_text().splitlines()]
+    assert f"JUMP {dsp.PARK_SW:#x};" in src and len(be) - offs[-1] == 6
     assert {c for c in src if c.startswith("DM(")} == {"DM(0x2de138) = R9;", "DM(0x2de13c) = R9;"}
     assert dsp.IDLE_STATE_DM + dsp.IDLE_STATE_BYTES >= 0x2DE140
+    park = json.loads((SHARC / "park.json").read_text(encoding="utf-8"))
+    assert int(park["load_sw"], 16) == dsp.PARK_SW
+    pbe = bytes.fromhex(park["object_parcels_be"])
+    po = park["instruction_offsets"]
+    assert pbe[po[-1]:].hex() == "063e001c9fbc"                     # JUMP 0x1c9fbc, the cjump
+    assert sharc_object.load_bytes(pbe[po[-2]:po[-1]]) == dsp.CALL_SITE_STOCK  # r4 = 0x268438, as stock
+
+
+def test_park_saves_what_it_writes_and_writes_only_its_state_and_the_frame_words():
+    # audit F48, trial AB: R4 (the displaced load) aside, every register park.asm writes is saved first and restored;
+    # its stores go to its own L2 state or, through I0 (R12, the frame source), to the frame's machine words 37..44
+    import re
+    lines = _code_lines("park")
+    saved = {m.group(1) for ln in lines for m in [re.match(r"DM\(0x[0-9a-f]+\) = (R\d+);", ln)] if m}
+    written = {m.group(1) for ln in lines for m in [re.match(r"([RFI]\d+) =", ln)] if m}
+    written = {("R" + w[1:]) if w[0] == "F" else w for w in written} - {"R4"}
+    assert written - {"I0", "I4"} <= saved and {"I0", "I4"} <= written
+    assert "R8 =" not in " ".join(lines) and "R12 =" not in " ".join(lines)
+    lo, hi = dsp.PARK_STATE_L2, dsp.PARK_STATE_L2 + 0x100
+    for ln in lines:
+        m = re.match(r"DM\((0x[0-9a-f]+)\) =", ln)
+        if m:
+            assert lo <= int(m.group(1), 16) < hi, ln
+        m = re.match(r"DM\((\d+), I0\) =", ln)
+        if m:
+            assert 37 <= int(m.group(1)) <= 44, ln
+    assert dsp.PARK_L2_LOAD >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN and dsp.PARK_STATE_L2 + 0x100 <= dsp.PERC_L2_LOAD
 
 
 def _code_lines(name):
@@ -423,6 +458,23 @@ def test_the_voice_order_lives_in_the_monomachine_scratch_tail():
     used = max(L.md.mnm.DG.values()) + 4
     assert used <= PP.MNM_SCRATCH + PP.MNM_KEYS_OFF
     assert PP.MNM_SCRATCH + PP.SMP_I + 4 <= dsp.MNM_SCRATCH_L2 + dsp.MNM_SCRATCH_BYTES
+
+
+def test_the_voice_order_words_in_l1_sit_after_the_shared_tail_and_load_as_zeros():
+    """2026-12-19 (audit pass 19): KEYS .. SMP_I at dsp.ORD_DM, past the shared tail's code (ping.asm) and inside its
+    zero-padded span, before the next thing of ours; every address the program uses for them is in that range"""
+    from dnfw.perc import program as PP
+    from dnfw.perc import live as PL
+    assert PP.ORD_L1 and PP.ORD_DM == dsp.ORD_DM
+    spans = {what: (at, at + len(b)) for what, at, b in dsp.spans()}
+    tail = [v for k, v in spans.items() if k.startswith("ping.asm")][0]
+    lo, hi = dsp.dm_to_load(PP.ORD_DM), dsp.dm_to_load(PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST)
+    assert tail[0] <= lo and hi <= tail[1]
+    assert PP.ORD_DM + PP.ORD_END - PP.ORD_FIRST <= 0x2E0800          # the room before fresh-eyes' ST_L1 (stereo line)
+    L = PL.layout()
+    for off in (PP.MNM_KEYS_OFF, PP.MNM_COSTS_OFF, PP.ORDER_OFF, PP.RANK_U, PP.RANK_N, PP.PERC_I, PP.SMP_I):
+        assert PP.ORD_DM <= PP.ordw(L, off) < PP.ORD_DM + 0xD0
+    assert PP.ORDER == PP.ordw(L, PP.ORDER_OFF) and PP.SMP_I_ADDR == PP.ordw(L, PP.SMP_I)
 
 
 def test_every_table_perc_reads_is_loaded_by_a_span():

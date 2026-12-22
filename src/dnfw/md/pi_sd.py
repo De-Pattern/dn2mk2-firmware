@@ -31,7 +31,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import pitch_word, square_shift
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 Q = K.Q23
 TOP = K.TOP
@@ -141,7 +141,7 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
         else:
             p.ldi(6, src, 5)
         p.fpass(7, 4)
-        K.sat(p, 7)
+        K.sat_r(p, 7, 2, 3)
         p.sti(dst, 5, 7)
         p.fop(13, 8, "*", 6)
         p.fop(4, 4, "+", 13)
@@ -149,6 +149,7 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
         p.fop(4, 4, "-", 13)
         if extra:
             extra()
+    K.sat_bounds(p, 2, 3)
     _each(p, L, body)
     K.sat(p, 4)
     ss(p, st, 4)
@@ -191,7 +192,25 @@ def _asl(p: Prog, h: int, lo: int) -> None:
     p.iop(lo, lo, "AND", 12)
 
 
+# 2026-12-19 (fresh-eyes, the budget), XMUL: the 48-bit product on the SHARC's fixed-point multiplier: R6 =
+# floor(R4 R5 / 2^23) ((a << 4) (b << 4), SSF), R7 = 2 R4 R5 mod 2^24 (SSI, doubled, masked): 7 instructions
+# where the sign-and-magnitude split float products took about 45; the same two words bit for bit
+# (scripts/fresh_hash.py). XMUL = False: the old code.
+XMUL = True
+
+
 def _prod_body(p: Prog) -> None:
+    if XMUL:
+        if p.run:
+            assert abs(s32(p.r[4])) <= 1 << 23 and abs(s32(p.r[5])) <= 1 << 23, "pisd prod: not a 24-bit word"
+        p.lsh(0, 4, 4)
+        p.lsh(1, 5, 4)
+        p.mul_ssf(6, 0, 1)
+        p.mul_ssi(7, 4, 5)
+        p.lsh(7, 7, 1)
+        p.iconst(12, 0xFFFFFF)
+        p.iop(7, 7, "AND", 12)
+        return
     p.iconst(12, 0)
     p.float_(8, 4, 12)
     p.float_(13, 5, 12)
@@ -739,6 +758,8 @@ class _PI:
         p.iop(1, 12, "+", 1)
         p.seti(2, 1)
 
+        K.sat_bounds(p, 13, 14)                # the limiter's bounds, for the 776 sats of the eight modes
+
         def mode():
             p.ldpost(8, 1)
             p.ldpost(9, 1)
@@ -750,7 +771,7 @@ class _PI:
             def res():
                 p.ldi(6, X60, 5)
                 p.fpass(7, 4)
-                K.sat(p, 7)
+                K.sat_r(p, 7, 13, 14)
                 p.fop(11, 5, "*", 8)
                 p.fop(4, 4, "+", 11)
                 p.fop(11, 7, "*", 9)
@@ -760,10 +781,10 @@ class _PI:
                 p.fpass(5, 7)
                 p.ldi(6, X40, 5)
                 p.fop(6, 6, "+", 4)
-                K.sat(p, 6)
+                K.sat_r(p, 6, 13, 14)
                 p.sti(X40, 5, 6)
             _each(p, L, res)
-            K.sat(p, 4)
+            K.sat_r(p, 4, 13, 14)
             p.sti(0, 2, 4)
             p.sti(1, 2, 5)
             p.ldpost(12, 2)

@@ -22,6 +22,7 @@
  * from dnfw.waverider.pages.
  */
 #include "wr_gen.h"
+#include "../sampler/slice_select.h"
 
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -493,10 +494,11 @@ static void smp_picture(void *c, void *view, int kind)
     int w = WR_WIDTH - 8, x0 = WAVE_X + 4, a, b, loop = -1;
     if (kind == SMP_GRID_KIND) {
         int g = smp_get(view, SMP_GRID_ID) / 24, n = smp_grids[g > 4 ? 4 : g];
-        int s = (smp_get(view, SMP_SLICE_ID) >> 1) & (n - 1);
+        int s = smp_slice_number(smp_get(view, SMP_SLICE_ID));   /* v1.14: the cell the DSP plays (min(s, n) - 1; NOTE: 0) */
+        s = s <= 0 ? 0 : (s > n ? n : s) - 1;
         int len = (smp_get(view, SMP_SLEN_ID) >> 1) + 1;
         a = s * w / n;
-        b = (s + len) * w / n;
+        b = (s + len > n ? n : s + len) * w / n;
         for (int j = 0; j <= n && n <= 32; j++)
             px(c, x0 + j * w / n, POS_Y + 2);
     } else if (kind == SMP_WERP_KIND) {         /* the whole sample, its segments ticked */

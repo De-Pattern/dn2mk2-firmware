@@ -44,13 +44,18 @@ def unpack(s: str) -> list[float]:
     return [x * K.Q23 for x in struct.unpack(f"<{len(raw) // 4}i", raw)]
 
 
-_TABLE_MEM: dict[int, dict[int, int]] = {}
+_TABLE_MEM: dict[tuple, dict[int, int]] = {}
 
 
 def table_mem(L: K.Layout) -> dict[int, int]:
     """The tables as the DSP holds them: the ROM's from the firmware, and the sine as the
     DSP's own fill computes it (run once here, through the DSL)."""
-    if L.tables not in _TABLE_MEM:
+    # 2026-12-19: keyed by where the shipped part and the ready word are too, not the tables' address alone: the
+    # bench's layout ships nothing (hostP and zpack in place) and PERC's ships them elsewhere, at the same tables
+    # address, so whichever ran first in a process handed the other its tables (test_md then test_perc_live: the
+    # default hits about -3 dB, the order effect fresh-eyes found)
+    key = (L.tables, L.T[K.SHIPPED], L.T.get("hostP"), L.T.get("zpack"), L.ready)
+    if key not in _TABLE_MEM:
         m: dict[int, int] = {}
         data = K.tables_bytes()
         base = L.T[K.SHIPPED]
@@ -64,8 +69,8 @@ def table_mem(L: K.Layout) -> dict[int, int]:
         for _ in range(K.Z_N // K.Z_PER_BLOCK):
             K.table_fill(p, L)
         m.update({a: v for a, v in mem.w.items() if L.tables <= a < L.T[K.SHIPPED]})
-        _TABLE_MEM[L.tables] = m
-    return _TABLE_MEM[L.tables]
+        _TABLE_MEM[key] = m
+    return _TABLE_MEM[key]
 
 
 class Bench:

@@ -14,7 +14,7 @@ import pytest
 
 from dnfw.perc import machines as PM
 from dnfw.perc.dsl import flt
-from dnfw.perc.dsl import Mem
+from dnfw.perc.dsl import Mem, s32
 from dnfw.sampler import live as SL
 from dnfw.sampler import machines as SM
 from dnfw.sampler import program as P
@@ -1345,3 +1345,48 @@ def test_int_stereo_r_guard_clamps_and_wipes_the_r_block(monkeypatch):
     assert all(i2f(w) == i2f(w) for blk in nan for w in blk)        # no NaN left
     ctrl = run({5: 0x7FC00000}, guard=False)                       # the control: the NaN stays
     assert any(w == 0x7FC00000 for blk in ctrl for w in blk)
+
+
+@pytest.mark.parametrize("name", ["ONESHOT", "REPITCH", "GRID", "STRETCH"])
+def test_v114_decimator_coefficients_in_l1_play_the_same_samples(monkeypatch, name):
+    """v1.14 (budget; kittito's A1-lite): the decimator's c0..c3 copied to L1 once a voice block give the same
+    output bit for bit as reading them from the tables in L2"""
+    assert SL.layout().DCOEF is not None
+    mtype, recs = SM.TYPE_OF[name], {SM.SAMP_REC: 3}
+    a = _play(mtype, recs, 20)
+    real = SL.layout
+
+    def no_l1():
+        L = real()
+        L.DCOEF = None
+        return L
+    monkeypatch.setattr(SL, "layout", no_l1)
+    b = _play(mtype, recs, 20)
+    assert any(abs(x) > 1e-6 for x in a)
+    assert struct.pack(f"<{len(a)}f", *a) == struct.pack(f"<{len(b)}f", *b)
+
+
+def _grid_bounds(slce, grid=127, slen=0, samp=4):
+    h = SL.Harness(0)
+    h.defaults()
+    for r, v in {SM.SAMP_REC: samp, SM.GRID_REC: grid, SM.SLICE_REC: slce, SM.SLEN_REC: slen}.items():
+        h.set(r, v)
+    h.block(SM.TYPE_OF["GRID"], 60.0, False)
+    h.block(SM.TYPE_OF["GRID"], 60.0, True)
+    base = h.L.state + P.STATE_STRIDE * h.t
+    word = lambda n: s32(h.mem.get(base + 4 * P.V[n]))
+    return word("lo"), word("hi"), word("frames")
+
+
+def test_v114_grid_slce_127_plays_the_64th_cell_and_cells_meet_exactly():
+    """v1.14 (kittito's 0.648, shared): SLCE 127 is cell 64 (126 is 63); a cell's bounds are floor(k frames / n),
+    so each cell ends where the next starts and the last ends at the sample's end"""
+    lo63, hi63, fr = _grid_bounds(126)
+    lo64, hi64, _ = _grid_bounds(127)
+    assert (lo63, hi63) == (62 * fr // 64, 63 * fr // 64)
+    assert (lo64, hi64) == (63 * fr // 64, fr)
+    lo1, hi1, _ = _grid_bounds(2)
+    lo2, _, _ = _grid_bounds(4)
+    assert lo1 == 0 and hi1 == lo2 == fr // 64
+    lo, hi, _ = _grid_bounds(127, slen=126)          # LEN 64 from the last cell: held at the end
+    assert (lo, hi) == (63 * fr // 64, fr)

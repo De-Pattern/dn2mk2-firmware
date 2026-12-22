@@ -252,6 +252,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("tunerec", "microtuning: each project's tuning record (ColdFire)"),
        ("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)"),
        ("performrec", "PERFORM: the offsets and each project's macros record (ColdFire)"),
+       ("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)"),
        ("guardrail", "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire)"),
        ("slicefine", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)"),
        ("thres", "THRES on both processors (coupled)"),
@@ -2306,22 +2307,44 @@ def main() -> int:
             _order = list(_cfw.LIST_NEW)
             vo = lay["vc_one_voice"]
             vc = "wait:3," + ",".join(f"call:{vo:#x}:{t}" for t in _order)
-            vjs = {k: work / f"voices1{k}.json" for k in "abc"}
+            # Runs D to G (v1.16, Q-D-35: back on a stock machine the track stayed on one voice): track 1
+            # on PERC (5) at VOICES 1, MACHINE SEL up to the stock machine before it (3). D: the VOICES kept
+            # when PERC took the track (vc_back[0] poked to 3, from the snapshot's playing pattern, this
+            # project) comes back. E: nothing kept (0xFF), the track stays on 1. F and G (audit F63): kept on
+            # another pattern (stays on 1, and 3 stays kept for that one), or before another project came
+            # (stays on 1, and is forgotten)
+            vbk, vbp, vbj = lay["vc_back"], lay["vc_back_pat"], lay["vc_back_prj"]
+            vr = 0x4121898C                     # pattern 1's; each run reads that it is the one playing
+
+            def v_back(pokes):
+                return (f"wait:3,mem:0x42c5a9a0:4,poke:{ty:#x}:05,{pokes}wait:4,tap:2,wait:6,call:{rv:#x}:0,"
+                        f"call:{sv:#x}:long@{cs:#x}:0:1,call:{rv:#x}:0,func-src,wait:20,up,wait:4,yes,wait:20,"
+                        f"types,call:{rv:#x}:0,mem:{vbk:#x}:1")
+            vd = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr:08x},")
+            ve = v_back("")
+            vf = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr + 122478:08x},")
+            vg = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr:08x},poke:{vbj:#x}:00000007,")
+            vjs = {k: work / f"voices1{k}.json" for k in "abcdefg"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                           "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
-                      for k, st in (("a", va), ("b", vb), ("c", vc))}
+                      for k, st in (("a", va), ("b", vb), ("c", vc), ("d", vd), ("e", ve), ("f", vf), ("g", vg))}
 
             def v_body(tdir):
-                got = {}
-                for k in "abc":
+                got, mem = {}, {}
+                for k in "abcdefg":
                     rc, out = run(f"one voice {k}", v_cmds[k], logs, env=EMU_ENV, trace=tdir)
                     if rc != 0 or not vjs[k].exists():
                         return False, out[-800:]
                     r = json.loads(vjs[k].read_text())
                     fn = vo if k == "c" else rv
                     c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == fn]
-                    got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
+                    ty_ = next((v for n_, v in r["memory"].items() if n_.startswith("types@")), None)   # by its order
+                    got[k] = (c + [None] * 4, (ty_ or [None])[0])
+                    mem[k] = r["memory"]
                 (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
+                kept = {k: str(mem[k].get(hex(vbk))) for k in "defg"}
+                pat_ok = all(int(str(mem[k].get("0x42c5a9a0")), 16) == vr for k in "defg")
+                back = {k: got[k][1] == 3 and got[k][0][1] == 1 for k in "defg"}     # on 1, then on the stock machine
                 from dnfw.mnm import machines as _mm                  # noqa: PLC0415
                 want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
                 rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
@@ -2330,13 +2353,19 @@ def main() -> int:
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want}
+                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want,
+                         "D to G: pattern 1 playing; a PERC track on VOICES 1, then a stock machine": pat_ok and all(back.values()),
+                         "D: MACHINE SEL back to a stock machine gives back the 3 it had, once": got["d"][0][2] == 3 and kept["d"] == "ff",
+                         "E: with nothing kept, it stays on VOICES 1": got["e"][0][2] == 1,
+                         "F: kept on another pattern: VOICES 1, and still kept for that one": got["f"][0][2] == 1 and kept["f"] == "03",
+                         "G: kept before another project: VOICES 1, and forgotten": got["g"][0][2] == 1 and kept["g"] == "ff"}
                 good = all(facts.values())
                 return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
                               "track on VOICES 3 keeps 3 when switched to another; the rule gives one voice to PERC, "
-                              "SLICE and the Monomachine machines and to nothing else" if good else f"{facts} {got}")
+                              "SLICE and the Monomachine machines and to nothing else; back on a stock machine the track "
+                              "gets the VOICES it had before, on its own pattern and project only" if good else f"{facts} {got} {kept}")
             later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
-                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
+                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds[k] for k in "abcdefg"] + [sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).
@@ -3493,6 +3522,102 @@ def main() -> int:
             later("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
                   "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)",
                   [pf_cmd, sorted(EMU_ENV.items())], pf_body)
+
+        # v1.14 (Q-D-20/21: two EXCEPTIONs in MODULATION SETUP, the screen once full of random letters; the
+        # owner, 2026-12-20: PERFORM back): a kit of every stock machine (FM TONE, FM DRUM, WAVETONE, SWARMER,
+        # MIDI) and ours on the 16 tracks, booted with this build, track 1 active. MODULATION SETUP for macro
+        # A: F takes target 1 to each track in turn (the target's machine differs from the active track's on
+        # most), G walks its destinations on each. No fault, no EXCEPTION, nothing refused while the OS's names
+        # are its own. Then every record's name pointer in the parameter table is pointed at a string that
+        # starts with a control byte (what a bad pointer shows as "random letters"): SETUP must refuse it
+        # (pf_refused rises, its column reads "--") and keep walking with no fault. The refused count staying
+        # at 0 before and rising after is the check's own control: without the name check nothing is refused
+        if "pf_poll" in lay and "pf_refused" in lay and "pf_off" not in lay:
+            pw_types = [0, 1, 2, 3, 4, 5, 14, 15, 8, 0, 1, 2, 3, 4, 16, 17]
+            pw_snap, pw_bjs, pw_js = work / "performwalk.snap", work / "performwalk-boot.json", work / "performwalk.json"
+            pw_boot = [a.venv, "-u", "scripts/emu_machine_boot.py", "--build", bdir, "--stock",
+                       work / "stock_section_3_MAIN_OS.bin",
+                       "--snapshot", ROOT.parent / f"digikit/out/snapshots/dn2-{OS_V}/boot400M.snap",
+                       "--types", ",".join(map(str, pw_types)), "--out", pw_snap, "--json", pw_bjs]
+            # a stock byte pair 0x01 0x00 in the OS's own image: a 1-character string that is not printable
+            bad = next(MAIN_BASE + o for o in range(0x100000, len(stock3) - 2, 2) if stock3[o] == 1 and stock3[o + 1] == 0)
+            R = lay["pf_refused"]
+            ps = ["wait:6", "press:6", "wait:10", "tap:5", "wait:20", "release:6", "wait:10", "tap:41", "wait:20"]
+            for t in range(16):
+                ps += ["spin:5:2", "wait:6"] + ["spin:6:3", "wait:4"] * 4 + [f"png:t{t + 1}"]
+            ps += [f"mem:{R:#x}:4"]
+            ps += ["spin:5:-2", "wait:6"] * 14                       # back to track 2: FM DRUM, not the active track
+            ps += [f"poke:{0x401F7F94 + 60 * rid + 0x30:#x}:{bad:08x}" for rid in range(1, 321)]
+            ps += ["spin:6:3", "wait:6", "spin:6:-3", "wait:6", f"mem:{R:#x}:4", "png:refused"]
+            ps += ["spin:6:3", "wait:4"] * 6 + ["spin:5:2", "wait:6", "spin:6:3", "wait:6", f"mem:{R:#x}:4", "png:after"]
+            pw_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", pw_snap, "--steps", ",".join(ps), "--png-dir", work / "performwalk", "--json", pw_js]
+            # audit F59 (the cause of Q-D-20/21): a track is MIDI by its bit in the kit's mask (kit + 0x5cda, read by
+            # 0x40031274), not by its machine byte, so the kit above has no MIDI set. Here tracks 1 (the active one)
+            # and 2 are really MIDI, and G walks both over their CC values (records 168..183, slots 48..33: one step
+            # LEFT of a fresh target is VAL16). The set's name function (0x40036a06) returns a std::string through
+            # %a0; called as a C function it wrote over its own first instruction and the next draw ran it: its bytes
+            # must be stock's after each walk. pf_dbg[2] is the record G stopped on, so the walk is not vacuous (on T2
+            # within the CC values: a turn that comes as uneven events leaves a detent over, and a step can be one short)
+            NAME_FN, pw_mask, pw_js2 = 0x40036A06, 0x4210C08C + 0x5CDA, work / "performwalk-midi.json"
+            dbg = lay["pf_dbg"]
+            pm = [f"mem:{NAME_FN:#x}:32", f"poke:{pw_mask:#x}:0003", "press:6", "wait:10", "tap:5", "wait:20", "release:6",
+                  "wait:10", "tap:41", "wait:20"]
+            for tr in (1, 2):                       # T1: VAL16 down to VAL1; T2 keeps that slot: ten up, five down
+                pm += ["spin:5:2", "wait:10"] + (["spin:6:-2", "wait:10"] if tr == 1 else ["spin:6:2", "wait:10"] * 10)
+                pm += [f"mem:{dbg:#x}:16", f"png:m{tr}a"]
+                pm += ["spin:6:-2", "wait:10"] * (15 if tr == 1 else 5)
+                pm += ["wait:20", f"mem:{dbg:#x}:16", f"mem:{NAME_FN:#x}:32", f"png:m{tr}b"]
+            pm += ["tap:12", "wait:10", "tap:12", "wait:10", "alive:end"]
+            pm_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
+                      "--snapshot", pw_snap, "--steps", ",".join(pm), "--png-dir", work / "performwalk-midi", "--json", pw_js2]
+            PW_ENV = {**EMU_ENV, "DT2_SYX": str(pathlib.Path(a.stock).resolve()), "DNFW_LOWTRAP": "1", "DNFW_HEAPTRAP": "1"}
+
+            def pw_body(tdir):
+                rc, out = run("PERFORM walk: power-on", pw_boot, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_bjs.exists() or not json.loads(pw_bjs.read_text()).get("ok"):
+                    return False, out[-800:]
+                rc, out = run("PERFORM walk", pw_cmd, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_js.exists():
+                    return False, out[-900:]
+                r = json.loads(pw_js.read_text())
+                mem = r["memory"]
+                a_ = hex(R)
+                ks = sorted((k for k in mem if k == a_ or k.startswith(a_ + "@")),
+                            key=lambda k: int(k.split("@")[1]) if "@" in k else -1)
+                refused = [struct.unpack(">I", bytes.fromhex(mem[k]))[0] for k in ks]
+                shots = {n: pathlib.Path(r["screens"][n]).read_bytes() if n in r["screens"] else b""
+                         for n in [f"t{t + 1}" for t in range(16)] + ["refused", "after"]}
+                facts = {
+                    "no fault and no EXCEPTION": not r.get("faults") and not r.get("fault_reports")
+                                                and "EXCEPTION" not in out.upper(),
+                    "every track's SETUP drawn": all(shots.values()),
+                    "the OS's own names: nothing refused": refused[:1] == [0],
+                    "a name that is not printable: refused, and SETUP walks on":
+                        len(refused) == 3 and refused[1] > 0 and refused[2] >= refused[1],
+                }
+                rc, out = run("PERFORM walk, MIDI tracks", pm_cmd, logs, env=PW_ENV, trace=tdir)
+                if rc != 0 or not pw_js2.exists():
+                    return False, out[-900:]
+                r = json.loads(pw_js2.read_text())
+                m2 = list(r["memory"].items())
+                code = [v for k, v in m2 if k.startswith(hex(NAME_FN))]
+                rids = [int(v[16:24], 16) for k, v in m2 if k.startswith(hex(dbg))]
+                stock_fn = bytes(stock3[NAME_FN - MAIN_BASE:NAME_FN - MAIN_BASE + 32]).hex()
+                facts |= {
+                    "MIDI tracks: no fault and no EXCEPTION": not r.get("faults") and not r.get("fault_reports"),
+                    "MIDI tracks: G walked VAL16 to VAL1 on the active track, and their CC values on another":
+                        rids[:2] == [183, 168] and len(rids) == 4 and all(168 < x <= 183 for x in rids[2:]),
+                    "MIDI tracks: stock's name function is still stock's": code == [stock_fn] * 3,
+                }
+                good = all(facts.values())
+                return good, (f"SETUP on all 16 tracks of a kit of every stock machine and ours (track 1 active): no fault; "
+                              f"two real MIDI tracks' CC values walked, stock's name function untouched; "
+                              f"every name pointer made unprintable: refused ({refused[1]} then {refused[2]}), no fault"
+                              if good else json.dumps({k: v for k, v in facts.items() if not v}) + f" refused={refused} rids={rids}")
+            later("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
+                  "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)",
+                  [pw_boot, pw_cmd, pm_cmd, sorted(PW_ENV.items())], pw_body)
 
         # v0.69: PERFORM's offsets and each project's macros record (scripts/emu_perform.py: the offset
         # on the mirror, no piling up, two macros adding, bipolar, PERF MUTE, clamped, the sound untouched;

@@ -163,11 +163,11 @@ def _interp(p: Prog, L: C.Layout) -> None:
     p.ld(11, W["il"])
     p.ld(13, W["g"])
     p.ld(14, W["out"])
+    p.iconst(1, 0)                              # v1.14 (budget): FLOAT's 0 scale held in R1
 
     def one():
         p.trunc(2, 0)                           # the buffer index
-        p.iconst(12, 0)
-        p.float_(3, 2, 12)
+        p.float_(3, 2, 1)
         p.fop(3, 0, "-", 3)
         p.fconst(12, 0.5)
         p.fop(3, 3, "+", 12)
@@ -176,25 +176,37 @@ def _interp(p: Prog, L: C.Layout) -> None:
         p.fconst(12, 32.0)
         p.fop(3, 3, "*", 12)
         p.trunc(4, 3)                           # the phase, 0..31
-        p.iconst(12, 0)
-        p.float_(5, 4, 12)
+        p.float_(5, 4, 1)
         p.fop(6, 3, "-", 5)                     # the residual
         p.lsh(2, 2, 2)
         p.iconst(12, L.BUF)
         p.iop(2, 12, "+", 2)
         p.seti(1, 2)
-        p.lsh(5, 4, 5)
-        p.lsh(7, 4, 3)
-        p.ipass(12, 5)
-        p.iop(5, 12, "+", 7)                    # 40 words a phase
-        p.iconst(12, L.DT["interp"])
-        p.iop(5, 12, "+", 5)
-        p.seti(2, 5)
+        if L.INTERP_L1 is None:
+            p.lsh(5, 4, 5)
+            p.lsh(7, 4, 3)
+            p.ipass(12, 5)
+            p.iop(5, 12, "+", 7)                # 40 bytes a phase
+            p.iconst(12, L.DT["interp"])
+            p.iop(5, 12, "+", 5)
+            p.seti(2, 5)
+        else:                                   # v1.14: the a's and the b's in L1, 20 bytes a phase each
+            p.lsh(5, 4, 4)
+            p.lsh(7, 4, 2)
+            p.ipass(12, 5)
+            p.iop(5, 12, "+", 7)
+            p.iconst(12, L.INTERP_L1)
+            p.iop(5, 12, "+", 5)
+            p.seti(2, 5)
         p.fconst(7, 0.0)
         for _ in range(5):                      # the taps
             p.ldpost(8, 1)
-            p.ldpost(9, 2)
-            p.ldpost(10, 2)
+            if L.INTERP_L1 is None:
+                p.ldpost(9, 2)
+                p.ldpost(10, 2)
+            else:                               # b first, at the a's word + INTERP_B_OFF (no other register)
+                p.ldi(10, C.INTERP_B_OFF // 4, 2)
+                p.ldpost(9, 2)
             p.fop(10, 10, "*", 6)
             p.fop(9, 9, "+", 10)
             p.fop(9, 9, "*", 8)
@@ -546,6 +558,18 @@ def build(p: Prog, L: C.Layout) -> None:
                     p.ldpost(3, 1)
                     p.stpost(2, 3)
                 p.loop(W["osc"], L.DT_WORDS, word)
+                if L.INTERP_L1 is not None:     # v1.14: the interpolator's (a, b) pairs split to L1
+                    p.iconst(1, L.DT_FROM + 4 * _interp_first())
+                    p.seti(1, 1)
+                    p.iconst(1, L.INTERP_L1)
+                    p.seti(2, 1)
+
+                    def pair():
+                        p.ldpost(3, 1)
+                        p.ldpost(4, 1)
+                        p.sti(C.INTERP_B_OFF // 4, 2, 4)
+                        p.stpost(2, 3)
+                    p.loop(W["osc"], C.INTERP_PAIRS, pair)
                 p.iconst(1, 1)
                 p.st(L.DG["c"], 1)
             p.ld(1, L.DG["c"])
@@ -615,5 +639,21 @@ def bench_words(L: C.Layout) -> dict[int, int]:
         k0 = (L.DT_FROM - L.tables) // 4
         for j in range(L.DT_WORDS):
             out[L.DT_AT + 4 * j] = bits(words[k0 + j] * C.Q23)
+        if L.INTERP_L1 is not None:
+            i0 = k0 + _interp_first()
+            for j in range(C.INTERP_PAIRS):
+                out[L.INTERP_L1 + 4 * j] = bits(words[i0 + 2 * j] * C.Q23)
+                out[L.INTERP_L1 + C.INTERP_B_OFF + 4 * j] = bits(words[i0 + 2 * j + 1] * C.Q23)
         out[L.DG["c"]] = 1
     return out
+
+
+def _interp_first() -> int:
+    """the interpolator's first word among the DPRO tables (its offset in DP_TABLES, words)"""
+    k = 0
+    for name, n in C.DP_TABLES:
+        if name == "interp":
+            assert n == 2 * C.INTERP_PAIRS
+            return k
+        k += n
+    raise AssertionError
