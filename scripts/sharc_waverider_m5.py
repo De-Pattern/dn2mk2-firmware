@@ -802,10 +802,16 @@ def main(argv=None):
             show(results["8_mnm"])
 
         frames = load_frames(a)
+        if "frame" in steps and not frames:
+            # 2026-12-22: a step asked for that cannot run fails. Until now it was passed over in silence, and the
+            # gate's part "mnm,frame", which gives no frame, passed on mnm alone (since the parts of v0.28)
+            results["5_frame"] = {"ok": False, "checks": {"a frame was given (--frame, --frame-be, --frames)": False}}
+            print("\nstep 5: the caller's frame(s)")
+            show(results["5_frame"])
         if frames and "frame" in steps:
             print("\nstep 5: the caller's frame(s)")
             sep = f"_{a.tag}_" if a.tag else "_"
-            s5 = step_frame(init, frames, a.blocks)
+            s5 = step_frame(warm(), frames, a.blocks)      # 2026-12-22: tables whole, or no voice of ours runs
             results["5_frame"] = {k: v for k, v in s5.items() if k != "run"}
             show(s5)
             run = s5["run"]
@@ -5035,12 +5041,21 @@ def step_frame(init, frames, blocks) -> dict:
     checks = {"the run returns every block": run["ok"],
               "at least one track is type 5": bool(types),
               "every type-5 track is bit-exact to dnfw.perc.program": exact[0] > 0 and exact[1:] == (0, 0)}
+    # 2026-12-22: a voice that never ran is "exact" too, so say which ran and how loud each was as PERC left it
+    ran = {t: sum(1 for blk in run["perc"] if blk.get(t, {}).get("model_steps", 0) > 0) for t in types}
+    peaks = {t: round(max((V.peak(blk[t]["out"]) for blk in run["perc"] if t in blk), default=0.0), 5) for t in types}
+    struck = [t for t in types if any(struct.unpack_from("<H", fr, FR.TRIG_NOTE)[0] >> t & 1 for fr in frames)]
+    if struck:
+        checks["every struck type-5 track ran and is audible as PERC left it (peak > 0.001)"] = (
+            all(ran[t] > 0 and peaks[t] > 0.001 for t in struck))
     if any(fr[FR.TRIG_NOTE] & 1 for fr in frames):
         # a frame that triggers track 0: it must be heard at the amp's output
         checks["triggered: track 0 audible at the amp's output (peak > 0.02)"] = (
             run["ok"] and V.peak(run["amp_out"]) > 0.02)
     return {"ok": all(checks.values()), "checks": checks, "run": run,
-            "numbers": {"type5_tracks": types, "exact": exact,
+            "numbers": {"type5_tracks": types, "exact": exact, "blocks_ran": ran, "peaks": peaks,
+                        "chain_peaks": {t: round(max(V.peak(b[t]) for b in run["buffers"]), 5) for t in types} if run["ok"] else None,
+                        "amp_blocks_seen": sum(1 for k in range(0, len(run["amp_in"]), BLOCK) if any(run["amp_in"][k:k + BLOCK])),
                         "inputs_last_block": run["t5_inputs"][-1] if run["ok"] and run["t5_inputs"] else None,
                         "amp_out_peak": V.peak(run["amp_out"]) if run["ok"] else None,
                         "halt": run.get("halt")}}
