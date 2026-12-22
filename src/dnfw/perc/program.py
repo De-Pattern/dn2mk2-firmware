@@ -89,6 +89,10 @@ TRIG_EFF_OFF, OWED_OFF = 0x32D0, 0x32D4      # v1.02 (audit F21): this block's t
 LASTS_OFF = 0x3180                          # perc.guard's LASTS, AT (+0x40), RUN (+0x80): 0x3180..0x3240
 MNM_QUIET_LEVEL = 2.0 ** -16                # -96 dB: an AMP envelope's tail and a filter's are under it
 MNM_QUIET_BLOCKS = 64                      # 43 ms
+# audit F62 (trial AI): a note that has not yet sounded rests only after MNM_PRE_BLOCKS blocks (85 ms) under the
+# level (VO-6's later consonants begin 41 to 68 blocks after the strike): the strike sets the count to
+# MNM_QUIET_BLOCKS - MNM_PRE_BLOCKS, and a loud block puts it at 0
+MNM_PRE_BLOCKS = 128
 MNM_SCRATCH = 0x200A4000                   # dsp.MNM_SCRATCH_L2 (v0.32: L2; test_waverider_dsp holds them equal)
 # 2026-12-19 (audit pass 19): the voice order's words (KEYS, COSTS, ORDER, RANK_U, RANK_N, PERC_I, SMP_I: 0xd0 bytes)
 # in L1, in the zero-loaded room after the shared tail's code (dsp.ORD_DM), not the Monomachine scratch in L2: about
@@ -275,8 +279,9 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
             p.iop(12, 3, "AND", 12)
 
             def struck():
-                p.iconst(0, 0)
+                p.iconst(0, MNM_QUIET_BLOCKS - MNM_PRE_BLOCKS)   # audit F62 (trial AI): not yet sounded
                 p.st(rests + 4 * u, 0)
+                p.iconst(0, 0)
                 p.st(L.md.mnm.scratch + STRIKES_OFF + 4 * u, 0)    # v0.36: a new note, no strikes
 
             def listen():                      # the block the chain left in its buffer
