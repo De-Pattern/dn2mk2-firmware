@@ -3732,10 +3732,11 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 | `chords` | PASS | 412 s |
 | `lockout`, `lateguard`, `reserve` | PASS | 129, 84, 29 s |
 | `mnm` | PASS 10 of 10 (pass 24, on `86d0076e` + AI: the same DSP objects and the same step) | |
+| `stock` (types 0-4 bit-identical to stock), `mtune`, `slotedge`, `pageslip`, `garbage`, `wipe`, `smpcost` | PASS | 140, 227, 651, 17, 199, 41, 95 s |
 
 - `frame` alone runs nothing without a caller's frame (`--frame`/`--frames`) and so reports FAIL by having no step; in the gate it shares a part with `mnm`, which decides it. Not a finding.
 - So AI's longer wait for a never-heard note moves nothing these parts measure: in their scenes every note is heard, or is left out and stolen, which writes `REST_BLOCKS` directly.
-- Running next, same tree: `stock`, `mtune`, `slotedge`, `pageslip`, `garbage`, `wipe`, `smpcost`.
+- Not run here: the sample and link parts (`smp`, `link,rec,mainrec,pvmix,tdm`, `flexlevel`, `mainmark`, `plate`, `recwhole`). AI changes no code they run; the gate runs them.
 
 ### Unit tests on v1.16 (`test_md.py`, `test_mnm.py`, `test_perc_live.py`, 492 tests): one failure, the bench's, not v1.16's
 
