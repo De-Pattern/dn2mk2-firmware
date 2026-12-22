@@ -3834,6 +3834,11 @@ The worklog (12-22, 11:50) found that with 16 tracks struck the amp stage's inpu
 
 **Applies to the sibling firmware:** if it carries the same `inkey` chunks or other chunks placed outside `_chunks()`; its own `test_mods_ramcheck.py` run would show it in a minute.
 
+### Checked: the stereo line on v1.16 (`ba1d6d4a`), its static layouts
+
+- **DSP:** `dnfw.waverider.dsp.placements()` on `ba1d6d4a`: 39 placements, no two overlap (37 on `477e8f25`, none). In L2 the stereo R pass and its state take `0x20098400..0x2009fd80`, 0x4280 bytes below the Monomachine scratch at `0x200a4000`; park is at `0x200b8000..0x200b9100`, PERC at `0x200c0000..0x200e4000` (141,222 bytes of code in its 147,456). So the worklog's "no overlap" holds for the load map. What it cannot show is the run-time footprint, which is what the worklog's own open item (the memmap union, reviewed from a full recorded run) is for; not done here.
+- **ColdFire:** waverider's CODE chunks on the stereo line: the C chunk grows to `0x46ac0000..0x46aeedb4` and the Machinedrum UI chunk moves to `0x46afe000..0x46affaac`; neither meets another range. The `inkey` gap of F66 is the same there.
+
 ### Where the findings stand
 
 - **New, waiting for a decision:** F65 (the unit step's skips), F66 (`test_mods_ramcheck`, `inkey`'s chunks). With F55 (held until AD) and F61 (after AH) that is four; the limit is eight.
