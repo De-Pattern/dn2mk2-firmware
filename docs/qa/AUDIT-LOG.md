@@ -689,7 +689,7 @@ scripts into it untracked.
   - To rebuild `ah-wt`: `86d0076e` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` (AD's needs no 3-way), `make_00_resources.py`, then `sharc_waverider_voice.py --fresh` (about 3 minutes here, not 18). `ahai-wt` adds `f62-trial-AI.patch`, then `gen_perc_asm.py` and `gen_waverider_sharc.py --assemble`; AI's objects are the same with or without AH.
 - **Next pass otherwise:** the decisions on F62 and F63; v1.15's gate result; QA's answer on Q-D-36 (consonants?); whether `fix/voices-back` takes F63 before it gates.
 
-### Pass 25, 2026-12-21 22:47 to about 00:50 (scheduled task)
+### Pass 25, 2026-12-21 22:47 to about 00:45 (scheduled task)
 - **Setup.** A fresh container: the bench's `setup.sh` with the stock files from the project's files; it stopped on the Unicorn rebuild's hash (`5dfb6264…`, not the bench's) and passed with `BENCH_UNICORN_REBUILD_MAY_DIFFER=1` (the archived library is what runs), `bench_selfcheck` 162 OK. Worktrees under `/home/claude/dn2` (gone with the container): `v116-wt` (`e4a222ba`), `v116aj` (`e4a222ba` + trial AJ), `aichk` (`86d0076e` + AI, objects regenerated), `ah116` (`e4a222ba` + AC-main + AD + AH + pass 22's probes, its own init snapshot).
 - **New since pass 24:** `fix/voices-back` `aa33f88d` (v1.16: F62's trial AI, F63, `voices1` F and G), `e4a222ba`; the bench's TAKEN 12-21 (Q-D-36 is F62, taken; F63 taken) and worklog (v1.15 gating in batches; v1.16 built `e3478a14`, to gate after v1.15's publish). No reply doc to pass 24.
 - **Checked:** v1.16's DSP is trial AI byte for byte (sources and regenerated objects); every reader of the rest counts compares signed; F63's fix holds (pattern pointer, project count).
