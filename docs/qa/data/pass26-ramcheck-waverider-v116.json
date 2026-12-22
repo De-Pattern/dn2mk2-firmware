@@ -1,0 +1,785 @@
+{
+"declared": {
+"transients": [],
+"moddest": [],
+"bootscreen": [
+[
+"0x46708000",
+"0x4670869c"
+]
+],
+"lfowaves": [
+[
+"0x46780000",
+"0x46780a7c"
+],
+[
+"0x46740000",
+"0x46742000"
+],
+[
+"0x46750000",
+"0x46750310"
+]
+],
+"midiarp": [],
+"fxmod": [],
+"arpplocks": [
+[
+"0x467c0000",
+"0x467c48c0"
+],
+[
+"0x467c4900",
+"0x467c4904"
+]
+],
+"arpmodes": [
+[
+"0x467a0000",
+"0x467a0910"
+]
+],
+"lfo4": [
+[
+"0x46700000",
+"0x46700a00"
+],
+[
+"0x46701000",
+"0x46701a00"
+],
+[
+"0x46702000",
+"0x46702a00"
+],
+[
+"0x46800000",
+"0x46802a68"
+],
+[
+"0x46900000",
+"0x46904d60"
+]
+],
+"songguard": [],
+"waverider": [
+[
+"0x4670c000",
+"0x4670cb9e"
+],
+[
+"0x46ac0000",
+"0x46aed51c"
+],
+[
+"0x4670f800",
+"0x4670fb78"
+],
+[
+"0x46af0000",
+"0x46af1aab"
+],
+[
+"0x47000000",
+"0x470129b0"
+],
+[
+"0x46708000",
+"0x4670869c"
+],
+[
+"0x46b00000",
+"0x47000000"
+],
+[
+"0x47100000",
+"0x47310000"
+]
+],
+"usbprobe": [
+[
+"0x46f00000",
+"0x46f00900"
+]
+]
+},
+"not_ram": [],
+"n_not_ram": 0,
+"rows": [
+{
+"site": "0x40018b4c",
+"value": "0x467a8294",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4001949e",
+"value": "0x467a837c",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400195ac",
+"value": "0x467a8416",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400195de",
+"value": "0x467a83aa",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x40019686",
+"value": "0x467a8416",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400196b4",
+"value": "0x467a83e0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400197ea",
+"value": "0x467a8212",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x40019994",
+"value": "0x467a8322",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400269a6",
+"value": "0x467b8000",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4002a392",
+"value": "0x467a8000",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x40050456",
+"value": "0x467b8588",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4005049e",
+"value": "0x467b8596",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4005beb8",
+"value": "0x467b8546",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4005ca68",
+"value": "0x467b842e",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4005ed2e",
+"value": "0x467b83e4",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4005fb78",
+"value": "0x467b833c",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x40098632",
+"value": "0x467a8554",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400dd5a2",
+"value": "0x467a81b6",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400dd8ca",
+"value": "0x467a81c8",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400e740a",
+"value": "0x467b85ce",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x400e75a6",
+"value": "0x467b85b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4012b1b2",
+"value": "0x467b81a6",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4012b37e",
+"value": "0x467b81b6",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4670ca26",
+"value": "0x466c6578",
+"ascii": "Flex",
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x467b840c",
+"value": "0x467b8680",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x467b8438",
+"value": "0x467b8683",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x467b8522",
+"value": "0x467b8683",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x467b856a",
+"value": "0x467b867c",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac12ba",
+"value": "0x4680b0b9",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac3296",
+"value": "0x4680c083",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac3388",
+"value": "0x4680c083",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac3546",
+"value": "0x4680c083",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac356e",
+"value": "0x4680c083",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac4638",
+"value": "0x4681d281",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac5be8",
+"value": "0x4680c083",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac5d36",
+"value": "0x4682c481",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac6014",
+"value": "0x4680c1b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac604c",
+"value": "0x4680c1b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac61e2",
+"value": "0x4680c1b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac628c",
+"value": "0x4680c1b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac6300",
+"value": "0x4680c1b0",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac6da0",
+"value": "0x4683c483",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ac8d0c",
+"value": "0x4680c082",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46acae60",
+"value": "0x4681c282",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46acf940",
+"value": "0x4682d482",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad0a7a",
+"value": "0x4680d080",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad2054",
+"value": "0x4680c081",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad217c",
+"value": "0x4680c081",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad222c",
+"value": "0x4684c880",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad2b44",
+"value": "0x4680c081",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad4d28",
+"value": "0x467e2f2f",
+"ascii": "F~//",
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad5310",
+"value": "0x467e4e94",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad8216",
+"value": "0x4685ce85",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ad9e0e",
+"value": "0x4680d080",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46addad0",
+"value": "0x4680c081",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46addca4",
+"value": "0x4683c6b9",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46adf1a4",
+"value": "0x4681c286",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46adf29a",
+"value": "0x4681c282",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46adf388",
+"value": "0x4681c081",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46adf954",
+"value": "0x4680c084",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46adfb78",
+"value": "0x468099cc",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae0d52",
+"value": "0x46804a00",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae0ecc",
+"value": "0x4680c085",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae0f08",
+"value": "0x4680c085",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae20a4",
+"value": "0x4680c1b9",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae2180",
+"value": "0x46802f03",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae258c",
+"value": "0x4680c680",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae36ca",
+"value": "0x46904e75",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae3732",
+"value": "0x46904fef",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae374e",
+"value": "0x46904fef",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7038",
+"value": "0x466d46ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7040",
+"value": "0x467046ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7050",
+"value": "0x467646ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7054",
+"value": "0x467c46ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": [
+"arpplocks"
+]
+},
+{
+"site": "0x46ae7058",
+"value": "0x468146ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae705c",
+"value": "0x468646ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7060",
+"value": "0x468b46ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7064",
+"value": "0x469146ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7068",
+"value": "0x469746ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae706c",
+"value": "0x469d46ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7074",
+"value": "0x46a346ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x46ae7078",
+"value": "0x46a846ae",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x47004b6c",
+"value": "0x4680f6fa",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x47004cc6",
+"value": "0x46752293",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x47004e16",
+"value": "0x469d3548",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x47004ec6",
+"value": "0x46979251",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x47006ebe",
+"value": "0x467c86bf",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700953a",
+"value": "0x4691dddc",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700be0e",
+"value": "0x468c1343",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700beaa",
+"value": "0x4697f9ee",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700c51c",
+"value": "0x4698d12e",
+"ascii": null,
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700d29a",
+"value": "0x469fd761",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700d9b6",
+"value": "0x467d4c4f",
+"ascii": "F}LO",
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700e93e",
+"value": "0x46abfebb",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700ea44",
+"value": "0x46743c2e",
+"ascii": "Ft<.",
+"odd": 0,
+"in_other_mods_ram": []
+},
+{
+"site": "0x4700f1ea",
+"value": "0x4691fa41",
+"ascii": null,
+"odd": 1,
+"in_other_mods_ram": []
+}
+]
+}

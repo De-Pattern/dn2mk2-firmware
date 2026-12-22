@@ -1,0 +1,26 @@
+      1 3 failed, 430 passed, 49 skipped, 6 errors in 72.59s (0:01:12)
+      1 ERROR test/test_heaptrap.py::test_heaptrap_clean_pair_passes - ModuleNotFound...
+      1 ERROR test/test_heaptrap.py::test_heaptrap_fails_each_rule[double] - ModuleNo...
+      1 ERROR test/test_heaptrap.py::test_heaptrap_fails_each_rule[state] - ModuleNot...
+      1 ERROR test/test_heaptrap.py::test_heaptrap_fails_each_rule[unaligned] - Modul...
+      2 ERROR test/test_ping_model.py - AttributeError: module 'model' has no attribu...
+      1 FAILED test/test_mods_ramcheck.py::test_every_mod_declares_the_ram_it_names
+      1 FAILED test/test_telemetry.py::test_decoder_only_names_signals_on_the_telemetry_channel
+      1 FAILED test/test_telemetry.py::test_decoder_reads_the_same_map - AttributeErr...
+      1 SKIPPED test/test_arpmodes_mod.py: out/arpmodes is not built; run scripts/build_arpmodes.py
+      1 SKIPPED test/test_compare.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      1 SKIPPED test/test_dn2live.py: midi_live loads winmm at import
+      1 SKIPPED test/test_fxmod_mod.py: out/fxbrowser3/section_3_MAIN_OS.bin not present; run scripts/build_fxbrowser3.py to regen
+      2 SKIPPED test/test_gate_f.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      1 SKIPPED test/test_gate_f.py: could not import 'capstone': No module named 'capstone'
+      4 SKIPPED test/test_interrupt_fastpaths.py: could not import 'unicorn': No module named 'unicorn'
+      1 SKIPPED test/test_lfo4_mod.py: out/lfo4-fast is not built
+      8 SKIPPED test/test_params.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      1 SKIPPED test/test_patch.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      1 SKIPPED test/test_patch.py: corpus image Digitone_and_Digitone_Keys_OS1.42A_dist.zip not present under /home/claude/dn
+      4 SKIPPED test/test_rebuild.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      1 SKIPPED test/test_rebuild.py: corpus image Digitone_and_Digitone_Keys_OS1.42A_dist.zip not present under /home/claude/dn
+      2 SKIPPED test/test_recovery_shape.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      5 SKIPPED test/test_roundtrip.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
+      4 SKIPPED test/test_roundtrip.py: corpus image Digitone_and_Digitone_Keys_OS1.42A_dist.zip not present under /home/claude/dn
+      6 SKIPPED test/test_symbolmap.py: corpus image Digitone_II_OS1.10E_dist.zip not present under /home/claude/dn2/v116-wt/00_Re
