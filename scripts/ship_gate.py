@@ -2292,7 +2292,8 @@ def main() -> int:
                     r = json.loads(vjs[k].read_text())
                     fn = vo if k == "c" else rv
                     c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == fn]
-                    got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
+                    ty_ = next((v for n_, v in r["memory"].items() if n_.startswith("types@")), None)   # by its order
+                    got[k] = (c + [None] * 4, (ty_ or [None])[0])
                     mem[k] = r["memory"]
                 (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
                 kept = {k: str(mem[k].get(hex(vbk))) for k in "defg"}
