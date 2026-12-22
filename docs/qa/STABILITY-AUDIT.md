@@ -3679,3 +3679,35 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 - **Taken:** F59 and F60, in v1.15 as AF and AG (checked above). AE: not taken, replaced by AH.
 - **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch), F57, F53 (AC, with the stereo line's build), F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+
+## Pass 25, 2026-12-21, 22:47 (v1.16 checked: its DSP is trial AI exactly and F63's fix holds; v1.16 fails the SHARC runner's `voice` step, whose Machinedrum rest case strikes a note that is never heard, which AI now rests after 128 blocks, not 64: F64, my miss in pass 24, with trial AJ)
+
+**New since pass 24:** `fix/voices-back` `aa33f88d` (v1.16: F62's trial AI, F63, `voices1` runs F and G) and `e4a222ba` (`voices1` reads the machine type by its key's order). The bench: Q-D-36's cause recorded as F62, taken into v1.16, F63 taken; v1.15 still gating in `--only` batches (a container restart at about 22:40 ET), v1.16 built (`e3478a14`), its gate to run after v1.15 is published. No reply doc to pass 24 yet; the commit and the bench rows answer F62 and F63. Undecided at the start: F55 (held until AD), F61 (after AH). Under the limit of eight.
+
+### Checked: v1.16's DSP change is trial AI, byte for byte
+
+- `src/dnfw/md/voice.py`, `src/dnfw/perc/program.py` and `scripts/sharc_waverider_m5.py` at `aa33f88d` are `86d0076e` with `f62-trial-AI.patch` applied (`cmp`, each file).
+- The objects: `86d0076e` + AI, regenerated here (`gen_perc_asm.py`, 31,045 instructions; `gen_waverider_sharc.py --assemble`, perc 140,046 bytes), give `perc.asm`, `perc.json` and `sharc_code.json` byte for byte as committed in `aa33f88d`.
+- `VERSION` is 1.16 and `gen_waverider_code.py --check` passes on `e4a222ba` (the chunk is what `csrc/` compiles to).
+- **Every reader of the two counts compares them signed**, so AI's negative start reads as "not resting" everywhere, which is what it means: `dsl.if_(..., kind="i")` is `COMP(Ra, Rb)` with the signed conditions. The readers: `mnm_ages`' own cost write (`GE 64`: free), `budget()` (`GE 64`: `MNM_BUDGET + 1`), `md_rest`, `rest_fast`'s `perc_unstruck`, `voice.advance`'s `playing()` (`GE 32`). `guard.around`'s steal writes `REST_BLOCKS` itself (unchanged). Nothing on the ColdFire side or in GUARDW's windows reads them; `test_perc_live.py` pokes `MNM_QUIET_BLOCKS` directly.
+- **What AI costs** (by reading; the guard's scenes are running, below): a note that is never heard at all, at the voice or after the chain (VOL or LEV at 0, a closed filter, a note the guard leaves out from its strike), is now rendered and charged for 128 blocks (85 ms) after its strike instead of 32 (the voice's own rest) or 64 (the chain's). A note heard once is exactly as before.
+
+### Checked: F63's fix (`aa33f88d`, `csrc/sampler/rec.c`)
+
+- **The pattern:** `vc_back_pat` keeps the playing pattern's pointer (`0x42C5A9A0`). Each pattern has a buffer of its own (`0x4121898c + 122478 n`, `docs/jump.md` §2), so within a project the pointer names the pattern. **The project:** `vc_back_prj` keeps `smp_pj_loads + smp_pj_news`, counted at a LOAD that succeeded (`smp_pj_loaded_hook`, reached only when the load and the temp slot's write both succeeded) and at every NEW or CLEAR (`smp_pj_new_hook`). So the fix does what F63 asked: on another pattern the value stays kept for its own; after another project it is forgotten.
+- **Nit, not a finding:** a LOAD that fails is not counted (`smp_pj_begins` counts every attempt). Whether a failed LOAD leaves patterns half-replaced in RAM is not known. If it can, a kept value could be given back on a pattern of the half-loaded project. `smp_pj_begins + smp_pj_news` would cover that at no cost.
+- One value is kept per track: going to one of the one-voice machines on another pattern replaces the first pattern's kept value, and that pattern then stays on 1. That is the design F63 proposed; it is said here so it is known.
+- `voices1` runs F and G (pointer poked to pattern 2's buffer; project count poked to 7) test the two ties. They were not rerun here (the build session reports seven runs passing).
+
+### F64. v1.16 fails the SHARC runner's `voice` step (the gate's part `decode,map,voice,guard`): its Machinedrum rest case hushes the chain from the strike, a note never heard, which AI now rests only after 128 blocks (medium for the gate; no unit effect; runner test). Measured, with trial AJ
+
+**Severity:** no effect on a unit: the DSP does what AI's model says. But **v1.16's gate cannot clear**: `ship_gate` stops at the first SHARC part that fails, and this part runs after about an hour and a half of the others. **My miss:** pass 24's AI changed `step_mnm`'s rest case (the chain hushed from block 5, after the note is heard) and not its twin in `step_perc`, and I ran the runner's `mnm` part on AI but not `voice`.
+
+- **The case** (`scripts/sharc_waverider_m5.py`, `step_perc`, v0.31): GND-SN with every control at its top, the chain's buffer zeroed right after track 0's amp from the first block, a second note at `rest_at` (68). It checks that the voice renders nothing at block 66 and wakes at 68.
+- **Measured on `e4a222ba`** (`--steps voice`, 414 s): 15 PASS, 1 FAIL, the v0.31 check. The voice still renders 0.346 at block 66 (was 0.0); its buffer and state are bit-exact to `dnfw.perc.program` on all 71 blocks (`[71, 0, 0]`). The chain never heard the note, so `mnm_ages`' count started at -64 and was at 2 there.
+- **Trial AJ** (`docs/qa/data/f64-trial-AJ.patch`, on `e4a222ba`, the runner only): the same as AI did for `step_mnm`. `HUSH_FROM = 4`, `rest_at = MNM_QUIET_BLOCKS + HUSH_FROM + 4` (72), and the chain is hushed from block 5 to `rest_at - 2`, after the note has sounded through it. **`--steps voice` on v1.16 + AJ: 16 of 16 PASS** (406 s). Block 70 renders 0.0, the control 0.345, the wake 0.350; bit-exact on all 75 blocks.
+- AJ touches no firmware file and no DSP object, so v1.16's build (`e3478a14`) is unchanged by it. The runner's part reruns under the gate's reuse rules because the runner's script changed.
+
+**Suggested:** take AJ into `fix/voices-back` before v1.16's full gate, and run the part `decode,map,voice,guard` on its own first (`--only` with the SHARC part). The rest of that part (decode, map, guard) and the other parts that run our Machinedrum and Monomachine voices are running here now on v1.16 + AJ (below).
+
+**Applies to the sibling firmware:** only if it takes AI.

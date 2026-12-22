@@ -1,0 +1,23 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index be754cef..f620c022 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -998,12 +998,16 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
+     # PP.MNM_QUIET_BLOCKS blocks (as the Monomachine's, v0.29), and its next note wakes it.
+     # GND-SN with every control at its top never decays; the chain's silence is made right
+     # after track 0's amp, as in step_mnm's rest run. The control: the same without it.
+-    rest_at = PP.MNM_QUIET_BLOCKS + 4
++    # audit F62 (trial AI) and pass 25 (trial AJ): a note rests early only once it has been heard, so the chain is
++    # hushed from block HUSH_FROM, after the note has sounded through it, as in step_mnm (before, from block 0: a
++    # note never heard, which since AI rests only after PP.MNM_PRE_BLOCKS)
++    HUSH_FROM = 4
++    rest_at = PP.MNM_QUIET_BLOCKS + HUSH_FROM + 4
+     sn = PM.NAMES.index("GND-SN")
+     hushed = {"on": True}
+ 
+     def hush(r):
+-        if hushed["on"] and len(r_seen) < rest_at - 1:
++        if hushed["on"] and HUSH_FROM + 1 <= len(r_seen) < rest_at - 1:
+             buf = m2.word(r.state, PP.BUFFERS) or 0
+             for k in range(BLOCK):
+                 m2.poke(r.state, buf + 4 * k, 0)
