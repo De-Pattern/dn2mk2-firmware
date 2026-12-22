@@ -37,6 +37,7 @@ def main() -> None:
     ap.add_argument("--typ", type=int, default=1, help="the stock machine type on every track (1: WaveTone)")
     ap.add_argument("--tracks", type=int, default=14)
     ap.add_argument("--m5", action="store_true", help="also run the mod's image on the same frames")
+    ap.add_argument("--route", action="store_true", help="pass 25: each track to its own slot (frame 0xa5a + 2t = t, as the ColdFire sends)")
     a = ap.parse_args()
     dk = m1.Digikit(a.digikit)
     fx.bind(str(a.digikit / "tools"))
@@ -47,7 +48,11 @@ def main() -> None:
     others = {t: a.typ for t in range(1, a.tracks)}
 
     def fr(b):
-        return R.base_frame(sound, machines, t0=a.typ, others=others, trigger=(b == 1), trigger_others=True).to_bytes()
+        f = R.base_frame(sound, machines, t0=a.typ, others=others, trigger=(b == 1), trigger_others=True)
+        if a.route:
+            for t in range(16):
+                f.put(0xA5A + 2 * t, t)
+        return f.to_bytes()
     images = [("stock image", R.Image(dk, stock))] + ([("mod image", R.Image(dk, dsp.section7(stock)))] if a.m5 else [])
     with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
         snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))

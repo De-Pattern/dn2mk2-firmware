@@ -3744,3 +3744,21 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 
 - `test_mnm.py::test_fm_chaotic_cases_are_only_the_self_feedback_ones` fails in a container built by the bench's `setup.sh`: it reads `mnm132/research/golden/FMSTAT.json`, and `setup.sh` installs only `goldens/mnm-out/*.json` (five files, and it checks for exactly five). The three FM goldens are in the bench (`goldens/mnm-fm/FMSTAT.json`, `FMPAR.json`, `FMDYN.json`) but never installed. With them copied in, the test passes. `bench_selfcheck` reports 162 OK without them.
 - **Bench nit (not numbered):** `setup.sh` should install `goldens/mnm-fm/*.json` too (and check for eight), and `bench_selfcheck` should list them. The laptop's bench must have them, or its unit step would fail; a fresh one does not.
+
+### The long task, item 2 (begun): FM TONE and FM DRUM under AH, on v1.16's tree
+
+Tree: `e4a222ba` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` (+ pass 22's probes), its own init snapshot. `scripts/audit_chain_tracks.py` (now with `--route`: each track to its own slot, frame `0xa5a + 2t = t`, as the ColdFire sends).
+
+- **AH holds on v1.16's tree:** WaveTone on tracks 0..2 sounds (-31.6 dB at block 2, -23.1 at block 3). FM DRUM (type 2) and FM TONE (type 0) are exactly 0 on every track and block, with or without `--route`. So the slot routing is not the reason either.
+- **FM TONE no longer reads through address 0 under AH** (pass 16's F49 chain, `0x1c3863`): its per-sample pointer buffers are real now (`0x25e4e8..`, `0x25e5e8..`, from the voice's words at `0x241324`/`0x241328`). But **every write into them is 0.0**: seven sites, `0x1c3689`, `0x1c3780`, `0x1c3789`, `0x1c38af`, `0x1c38b8`, `0x1c39d0`, `0x1c39d9`, over four blocks. The oscillator's loop (`0x1c577e`) then stores exactly 0.0 into its scratch (`0x804ac000..`) where main's runner stored NaN.
+- What those writers read from the voice block (`0x1c3821..0x1c385d`, voice 0): `0x2412b4`, `0x2412b8`, `0x2412e8`, `0x24131c`, `0x241320` are 0; `0x2412cc` is -1.0; `0x241300..0x241328` are pointers. So the likely shared reason is still F49's: a per-voice set-up that a unit runs (on a sound change, or from the ColdFire's side) and the runner never does, now giving zeros instead of NaN.
+- Data: `docs/qa/data/pass25-fmtone-osc-reads-under-AH-v116.json` (reads by address at `0x1c3820..0x1c3890`), `pass25-fmtone-pointer-buffer-writes-under-AH-v116.json`, `pass25-fmtone-scratch-writes-under-AH-v116.json`, and FM DRUM's render reads (`0x1c778b..0x1c8a90`, 703 addresses) in `pass25-fmdrum-reads-under-AH-v116.json`.
+- **Next:** name those five voice words (their offsets in the 0x348-byte voice block) and find their writer on a unit: the dynamic route (the ColdFire emulator loading an FM TONE sound, the DSP side watched for the first write to the voice block), since pass 17's store census found no static writer for `+0x7c`.
+
+### Where the findings stand
+
+- **New, waiting for a decision:** F64 (with trial AJ; needed before v1.16's gate can clear). With F55 (held until AD) and F61 (after AH) that is three; the limit is eight.
+- **Taken:** F62 (trial AI) and F63 in v1.16 (`fix/voices-back` `aa33f88d`), both checked above.
+- **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch), F57, F53 (AC, with the stereo line's build), F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Notes for the build session, not numbered:** the bench's `setup.sh` misses the MnM FM goldens; F63's give-back happens only at MACHINE SEL, so a track left by a sound from the pool stays on 1 (low); F63's project count could use `smp_pj_begins`; the two docs' "512-word records" are 512 bytes.
