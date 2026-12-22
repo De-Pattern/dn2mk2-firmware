@@ -3739,5 +3739,7 @@ CLEN, V-SW, VOIC, CVOL and TUNE do not move these counts (each at 2 to 4 values,
 
 ### Unit tests on v1.16 (`test_md.py`, `test_mnm.py`, `test_perc_live.py`, 492 tests): one failure, the bench's, not v1.16's
 
+- 474 ran: 472 passed, 1 skipped, 1 failed (below). The last 18 (`test_against_the_monomachine[FMSTAT-*]`) were cut off by my own 30-minute limit; `dnfw.mnm.bench` runs a machine's halves with neither rest, so AI cannot change them. `test_perc_live.py` passed in full on `86d0076e` + AI in pass 24.
+
 - `test_mnm.py::test_fm_chaotic_cases_are_only_the_self_feedback_ones` fails in a container built by the bench's `setup.sh`: it reads `mnm132/research/golden/FMSTAT.json`, and `setup.sh` installs only `goldens/mnm-out/*.json` (five files, and it checks for exactly five). The three FM goldens are in the bench (`goldens/mnm-fm/FMSTAT.json`, `FMPAR.json`, `FMDYN.json`) but never installed. With them copied in, the test passes. `bench_selfcheck` reports 162 OK without them.
 - **Bench nit (not numbered):** `setup.sh` should install `goldens/mnm-fm/*.json` too (and check for eight), and `bench_selfcheck` should list them. The laptop's bench must have them, or its unit step would fail; a fresh one does not.
