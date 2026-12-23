@@ -458,17 +458,17 @@ def gran_links_ok() -> bool:
             and [int(x, 16) for x in back.findall(g)] == [nxt])
 
 
-I4_M6 = re.compile(r"DM\(I4, M6\)")
+MISREAD = re.compile(r"DM\((?:I(4), M6|-?\d+, I(5))\)")
 # selmap names the multiply of `Fm = F * F, Fa = F + F` "fm=mrf+f*f", in stock's code (0x1c188b, 0x1c1891, ...) as in ours: the
 # MRF accumulator is fixed-point only, so a float one does not exist
 FLOAT_MRF = re.compile(r"\b(f\d+)=mrf\+f")
 
 
-def sel_i3(insn: bytes, work: pathlib.Path) -> tuple[int, str]:
-    """selmap's reading of INSN (6 bytes, a compute and a post-modify move through I4) with I3 in its place"""
+def sel_i3(insn: bytes, i: int, work: pathlib.Path) -> tuple[int, str]:
+    """selmap's reading of INSN (6 bytes: a compute and a move through Ii, type 3a or 4a) with I3 in its place"""
     first = int.from_bytes(insn[:2], "little")
-    assert first >> 9 & 7 == 4 and first >> 13 == 2, f"{first:#x}: not a post-modify type 3a through I4"
-    return selmap_text((first - 0x200).to_bytes(2, "little") + insn[2:] + b"\x01\x00" * 3, work).get(0, (0, "?"))
+    assert first >> 9 & 7 == i and first >> 13 in (2, 3), f"{first:#x}: not a type 3a or 4a through I{i}"
+    return selmap_text((first - (i - 3) * 0x200).to_bytes(2, "little") + insn[2:] + b"\x01\x00" * 3, work).get(0, (0, "?"))
 
 
 def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict:
@@ -490,12 +490,14 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
             if use_selmap:
                 n, text = sel.get(off, (0, "?"))
                 want = norm(lines[k])
-                if n == 4 and end - off == 6 and I4_M6.search(lines[k]) and ", " in lines[k]:
-                    # selmap reads `compute` with `DM(I4, M6)` (first parcel 0x59..) as 4 bytes, its compute gone. It does so to
-                    # stock's own (stores 0x1c1afe, 0x1c1f01, 0x1c2d4b and 34 more; loads too), so it is selmap's fault, not the form's. The same
-                    # instruction with I3 in its pointer field it reads whole: every other bit is held to the source that way
-                    n, text = sel_i3(code[off:end], work)
-                    want = want.replace("dm(i4,", "dm(i3,")
+                if n == 4 and end - off == 6 and (m := MISREAD.search(lines[k])) and ", " in lines[k]:
+                    # selmap reads some 6-byte `compute, DM(I4, M6)` and `compute, DM(k, I5)` as 4 bytes, the compute gone. It does so
+                    # to stock's own (0x1c1afe, 0x1c179d, ...: 94 of 120 tried, all 94 read whole through I3), so it is selmap's fault, not the
+                    # form's. The same instruction with I3 in its pointer field it reads whole: every other bit is held to the
+                    # source that way
+                    i = int(m[1] or m[2])
+                    n, text = sel_i3(code[off:end], i, work)
+                    want = want.replace(f"i{i},", "i3,").replace(f",i{i})", ",i3)")
                 got = norm(FLOAT_MRF.sub(r"\1=f", text))
                 if "do" in want and "until" in want:
                     same = got.startswith(want.split("do")[0] + "do")
