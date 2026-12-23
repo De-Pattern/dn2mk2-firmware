@@ -47,7 +47,7 @@ def test_the_gate_words_sit_in_free_scratch():
 
 
 # audit F55: a held note never rests through a dip in its chain (VOL at 0, a volume LFO's trough, a trigless VOL lock)
-def _count_after(mtype, held, start, blocks=1, gate=0, level=0.0, strikes=0):
+def _count_after(mtype, held, start, blocks=1, gate=0, level=0.0, strikes=0, vol=110):
     """slot 2's quiet count after PERC's entry has run BLOCKS times, its track buffer at LEVEL"""
     from dnfw.perc import live as PL
     L = PL.layout()
@@ -58,7 +58,10 @@ def _count_after(mtype, held, start, blocks=1, gate=0, level=0.0, strikes=0):
         words[buf + 4 * k] = bits(level)
     orig = PP.half
 
-    def half(p, r, base, i):                    # the frame's machine word for slot 2; the others are stock's
+    def half(p, r, base, i):                    # the frame's machine word for slot 2; the others are stock's; and its VOL
+        if base != 148:
+            assert base == PP.FR.slot_offset(0, 90) and p.r[i] == 146 * u
+            return p.iconst(r, vol << 8)
         p.iconst(r, mtype if half.n == u else 0)
         half.n += 1
     PP.half = half
@@ -74,18 +77,26 @@ def _count_after(mtype, held, start, blocks=1, gate=0, level=0.0, strikes=0):
     return c - (1 << 32) if c >> 31 else c
 
 
-def test_a_held_voice_does_not_count_and_a_released_one_does():
+def test_a_held_sample_does_not_count_and_a_released_one_does():
     from dnfw.sampler import machines as SM
-    for ty in (PP.MNM_TYPES[0] if not isinstance(PP.MNM_TYPES, dict) else next(iter(PP.MNM_TYPES)), SM.TYPES[0]):
-        assert _count_after(ty, held=1, start=10, blocks=70) == 10, ty
-        assert _count_after(ty, held=0, start=10, blocks=54) == 64, ty
+    ty = SM.TYPES[0]
+    for vol in (0, 110):
+        assert _count_after(ty, held=1, start=10, blocks=70, vol=vol) == 10
+        assert _count_after(ty, held=0, start=10, blocks=54, vol=vol) == 64
+
+
+def test_a_held_mnm_voice_waits_through_a_vol_dip_and_rests_once_its_amp_has_closed():
+    ty = next(iter(PP.MNM_TYPES))
+    assert _count_after(ty, held=1, start=10, blocks=70, vol=0) == 10
+    assert _count_after(ty, held=1, start=10, blocks=54, vol=110) == 64      # v0.29's rest, as the runner's step 8 holds it
+    assert _count_after(ty, held=0, start=10, blocks=54, vol=0) == 64
 
 
 def test_a_held_late_onset_keeps_its_wait():
-    """F62: a VO-6 note that has not sounded waits from below 0; holding it must not start it at 0"""
+    """F62: a VO-6 note that has not sounded waits from below 0; a VOL dip must not start it at 0"""
     ty = next(iter(PP.MNM_TYPES))
     start = PP.MNM_QUIET_BLOCKS - PP.MNM_PRE_BLOCKS
-    assert start < 0 and _count_after(ty, held=1, start=start, blocks=9) == start
+    assert start < 0 and _count_after(ty, held=1, start=start, blocks=9, vol=0) == start
 
 
 def test_drums_rest_as_before_and_a_stolen_voice_stays_out():

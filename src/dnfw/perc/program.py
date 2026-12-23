@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 
+from ..waverider import frame as FR
 from . import machines as M
 from .dsl import Prog
 from ..md import voice as MDV
@@ -257,6 +258,39 @@ def drop_changed_owed(p: Prog, L: M.Layout) -> None:
     p.loop(ordw(L, PERC_I), 16, one)
 
 
+VOL_LOW = 8 << 8                              # AMP VOL under 8 of 127: (8/128)^2 is -48 dB, a voice may be under -96 there
+
+
+def quiet_count(p: Prog) -> None:
+    """A block the chain left silent: R0, the slot's quiet count, one more -- or as it was, when the silence is not the
+    note's end (audit F55): the note is held and it is a sample (once ended it cannot come back), or a Monomachine voice
+    whose VOL is turned down now (a knob, a lock, an LFO's trough: it comes back with VOL). A held Monomachine voice its own
+    AMP has closed rests as since v0.29; a Machinedrum voice always. It stands still, never back to 0: VO-6's late
+    consonants wait below 0 (F62). R2 the type, R4 the Monomachine cost (0: not one), R10 146 t, R13 the slot's bit.
+    Clobbers R1, R5, R9, R12, I1."""
+    def grow():
+        p.iconst(12, 1)
+        p.iop(0, 12, "+", 0)
+
+    def mnm():
+        p.ipass(9, 0)
+        half(p, 5, FR.slot_offset(0, 90), 10)
+        p.ipass(0, 9)
+        p.iconst(12, VOL_LOW)
+        p.if_(5, "GE", 12, grow, kind="i")
+
+    def held():
+        p.ipass(12, 4)
+        p.ifz(12, "NE", mnm)
+
+    def ours():
+        p.ld(12, HELD)
+        p.iop(12, 12, "AND", 13)
+        p.ifz(12, "EQ", grow, held)
+    p.iconst(12, MACHINE_TYPE)
+    p.if_(2, "EQ", 12, grow, ours, kind="i")
+
+
 def mnm_ages(p: Prog, L: M.Layout) -> None:
     """v0.29: every slot's key and Monomachine cost for this block (MNM_KEYS_OFF), and the
     slots in key order (ORDER_OFF). Clobbers R0-R14, I1."""
@@ -311,17 +345,14 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
                     p.ld(12, L.md.mnm.scratch + STRIKES_OFF + 4 * u)   # STEAL_STRIKES rests until its note)
                     p.iconst(13, STEAL_STRIKES)
                     p.if_(12, "GE", 13, lambda: p.ld(0, rests + 4 * u), kind="i")
-                def grow():
-                    p.iconst(12, 1)
-                    p.iop(0, 12, "+", 0)
+                def quiet(u=u):
+                    p.ld(11, L.md.mnm.scratch + GATE_OFF + 4 * u)      # a sample whose own block is quiet starts over
 
-                def quiet(u=u):                # audit F55: a held note never rests. While the note is held its count
-                    def ours():                # stands still (not 0: VO-6's late consonants wait below 0, F62); a
-                        p.ld(12, L.md.mnm.scratch + GATE_OFF + 4 * u)     # sample whose own block is quiet starts over
-                        p.ifz(12, "NE", loud, lambda: (p.ld(12, HELD), p.iconst(13, 1 << u),
-                                                       p.iop(12, 12, "AND", 13), p.ifz(12, "EQ", grow)))
-                    p.iconst(12, MACHINE_TYPE)     # a Machinedrum voice ends by itself: it rests as before
-                    p.if_(2, "EQ", 12, grow, ours, kind="i")
+                    def count():
+                        p.iconst(13, 1 << u)
+                        p.iconst(10, 146 * u)
+                        p.call("quiet_count", lambda: quiet_count(p))
+                    p.ifz(11, "NE", loud, count)
                 p.if_(7, "LT", 12, quiet, loud)
                 p.st(rests + 4 * u, 0)
             p.ifz(12, "NE", struck, listen)
