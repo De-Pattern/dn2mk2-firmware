@@ -503,9 +503,21 @@ def test_every_table_perc_reads_is_loaded_by_a_span():
                 return b[lo - a:lo - a + len(data)] == data
         return False
     sdata, at = SL.tables_bytes()
-    assert loaded(L.sin, sdata[at["sin"]:at["pow2"]]), "PERC's sine (AMD) is not loaded"
+    assert loaded(L.sin, sdata[at["sin"]:at["sin"] + 4 * (SL.SIN_N + 1)]), "PERC's sine (AMD) is not loaded"
     pdata, _ = PM.tables_bytes()
     assert loaded(L.tables, pdata), "PERC's tables are not loaded"
+
+
+def test_v117_touching_spans_are_joined_and_nothing_else():
+    """_joined: the same bytes at the same addresses, one run where spans touch, a gap never filled"""
+    from dnfw.waverider import dsp
+    got = dsp._joined([("c", 0x30, b"cc"), ("a", 0x10, b"aa" * 4), ("b", 0x18, bytes(8)), ("d", 0x34, b"d")])
+    assert got == [(0x10, b"a" * 8 + bytes(8)), (0x30, b"cc"), (0x34, b"d")]
+    spans = dsp.spans() + dsp.ddr_spans() + dsp.l2_spans()
+    joined = dsp._joined(spans)
+    mem = {at + k: v for at, p in joined for k, v in enumerate(p) if v}
+    assert sum(len(p) for _, p in joined) == sum(len(p) for _, _, p in spans)
+    assert mem == {at + k: v for _, at, p in spans for k, v in enumerate(p) if v}
 
 
 def test_v037_the_recorders_main_tap_is_one_place():

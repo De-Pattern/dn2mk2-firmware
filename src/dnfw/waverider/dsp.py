@@ -441,7 +441,9 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
 def _perc_sine() -> bytes:
     from ..shft import live as SL
     data, at = SL.tables_bytes()
-    return data[at["sin"]:at["pow2"]]
+    # v1.17: one turn and its first point again, all that AMD reads (perc.machines.sin_: index to 255.999, and the
+    # next); SHFT's quarter turn after it, for a cosine, went with SHFT
+    return data[at["sin"]:at["sin"] + 4 * (SL.SIN_N + 1)]
 
 
 def _smp_tables() -> bytes:
@@ -684,7 +686,20 @@ def _check_idle_site(stock: bytes, obj: dict) -> None:
 # into the same L1 block (e.g. 36 bytes at 0x2dd328): the memory after boot is the
 # same, byte for byte, and the stream is shorter -- the DSP upload budget is the
 # stream's length (2026-10-14).
-FILL_MIN = 64
+FILL_MIN = 36                                # v1.17 (was 64): a fill inside a payload costs two 16-byte headers
+
+
+def _joined(span_list) -> list[tuple[int, bytes]]:
+    """The spans in address order, each run that touches as one (v1.17). The loader writes the same bytes
+    to the same places; one fill block then does for neighbours that are all zeros. Spans that do not touch
+    are never joined: what lies between them stays unwritten."""
+    out: list[tuple[int, bytes]] = []
+    for at, payload in sorted((at, payload) for _, at, payload in span_list):
+        if out and out[-1][0] + len(out[-1][1]) == at:
+            out[-1] = (out[-1][0], out[-1][1] + payload)
+        else:
+            out.append((at, payload))
+    return out
 
 
 def _blocks(at: int, payload: bytes) -> bytes:
@@ -784,7 +799,7 @@ def section7(stock: bytes) -> bytes:
     _check_l2(stock, l2)
 
     out = bytearray(bootstream.insert_before_final(
-        stock, b"".join(_blocks(at, payload) for _, at, payload in added + ddr + l2)))
+        stock, b"".join(_blocks(at, payload) for at, payload in _joined(added + ddr + l2))))
     bootstream.write_span(out, sw_to_load(ENTRY_SW), entry)
     bootstream.write_span(out, sw_to_load(LOOKUP_SITE_SW), obj["lookup_ptr"])
     bootstream.write_span(out, l2_sw_to_load(IDLE_SITE_SW), obj["idle_jump"])

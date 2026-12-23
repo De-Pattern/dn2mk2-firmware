@@ -1836,7 +1836,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     if rx.get("ok") and ry.get("ok"):
         stx, sty = rx["state"].state, ry["state"].state
         from dnfw.waverider import dsp as _D
-        for what, at, n in (("AMD sine", _D.SHFT_TABLES_DDR, 1288), ("PERC tables", _D.PERC_TABLES_DDR, 4108),
+        for what, at, n in (("AMD sine", _D.SHFT_TABLES_DDR, 1028), ("PERC tables", _D.PERC_TABLES_DDR, 4108),
                             ("Machinedrum/Monomachine tables", _D.MD_TABLES_DDR, 401408)):
             diff = [hex(at + 4 * k) for k in range(n // 4)
                     if m2.word(stx, at + 4 * k) != m2.word(sty, at + 4 * k)]
