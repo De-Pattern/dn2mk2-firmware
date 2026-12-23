@@ -132,51 +132,23 @@ def i2f(p: Prog, d: int, r: int) -> None:
     p.float_(d, r, 12)
 
 
-def _mulq_body(p: Prog) -> None:
-    """R1 = floor(R1 x R2 / 2^23) exactly (the 56300's MPY then a1), R2 >= 0, R1 >= 0 (or R2 = 0);
-    R3 = the product's low 23 bits (0: exact). Clobbers R4-R7, R12, R13."""
-    p.lsh(3, 1, -12)
-    p.iconst(12, 0xFFF)
-    p.iop(4, 1, "AND", 12)
-    p.lsh(5, 2, -12)
-    p.iop(6, 2, "AND", 12)
-    p.iconst(12, 0)
-    for r in (3, 4, 5, 6):
-        p.float_(r, r, 12)
-    p.fop(7, 3, "*", 5)
-    p.trunc(7, 7)                              # hh
-    p.fop(13, 3, "*", 6)
-    p.trunc(13, 13)
-    p.fop(3, 4, "*", 5)
-    p.trunc(3, 3)
-    p.iop(13, 13, "+", 3)                      # m
-    p.fop(4, 4, "*", 6)
-    p.trunc(4, 4)                              # l
-    p.lsh(3, 13, 12)
-    p.ipass(12, 3)
-    p.iop(3, 12, "+", 4)
-    p.iconst(12, 0x7FFFFF)
-    p.iop(3, 3, "AND", 12)                     # the low 23 bits
-    p.lsh(4, 4, -12)
-    p.iop(13, 13, "+", 4)
-    p.lsh(13, 13, -11)
-    p.lsh(7, 7, 1)
-    p.iop(1, 13, "+", 7)
-
-
 def _mul_body(p: Prog) -> None:
     """R1 = floor(R1 R2 / 2^23) (the 56300's MPY, a1), any signs; R3 = |R1 R2|'s low 23 bits.
-    Clobbers R2, R4-R8, R12, R13."""
-    p.iconst(8, 0)
-    p.ifz(2, "LT", lambda: (p.iconst(12, 0), p.iop(2, 12, "-", 2), p.iop(1, 12, "-", 1)))
-    p.ifz(1, "LT", lambda: (p.iconst(12, 0), p.iop(1, 12, "-", 1), p.iconst(8, 1)))
-    _mulq_body(p)
+    Clobbers R2, R4-R8, R12, R13.
 
-    def neg():
-        p.iconst(12, 0)
-        p.iop(1, 12, "-", 1)
-        p.ifz(3, "NE", lambda: (p.iconst(12, 1), p.iop(1, 1, "-", 12)))
-    p.ifz(8, "NE", neg)
+    2026-12-23 (the budget): by the core's own 32 x 32 multiplier, exactly: (SSF) keeps the 64-bit product's bits from 31 up,
+    so (R1 << 4)(R2 << 4) gives floor(R1 R2 / 2^23); (SSI) its low 32. Nine instructions; as partial products in float it took
+    about forty-five (v0.26). R1, R2 under 2^27."""
+    if p.run:
+        from ..perc.dsl import s32
+        assert abs(s32(p.r[1])) < 1 << 27 and abs(s32(p.r[2])) < 1 << 27, "vo6 mul: out of its range"
+    p.mul_ssi(3, 1, 2)
+    p.lsh(4, 1, 4)
+    p.lsh(5, 2, 4)
+    p.mul_ssf(1, 4, 5)
+    p.ifz(1, "LT", lambda: (p.iconst(12, 0), p.iop(3, 12, "-", 3)))
+    p.iconst(12, 0x7FFFFF)
+    p.iop(3, 3, "AND", 12)
 
 
 def mul(p: Prog) -> None:
@@ -476,38 +448,56 @@ def _pulses(p: Prog, L: C.Layout) -> None:
 
 
 
-def _tap_body(p: Prog, L: C.Layout) -> None:
-    """ring[R3] = lim(ring[R3] + floor((x1 T[R4] + y0 T[R4 + dt]) / 2^23)), exactly; then R3 + 1,
-    R4 + step (the words dt, step: bytes). Clobbers R1, R2, R5-R15, I0-I2."""
-    p.ld(9, _a(L, "x1"))
-    _split(p, 9, 1, 2)
-    p.ld(9, _a(L, "y0"))
-    _split(p, 9, 5, 6)
-    p.iconst(14, 0)
-    p.iconst(15, 0)
-    p.iconst(13, 0)
-    p.seti(1, 4)
-    p.ld(9, _a(L, "dt"))
-    p.iop(9, 9, "+", 4)
-    p.seti(0, 9)
-    for i, fv in ((1, 1), (0, 5)):
-        p.ldi(7, 0, i)
-        _word(p, 9, 7)
-        _split(p, 9, 7, 8)
-        _prod(p, fv, fv + 1, 7, 8, False)
-    _sum(p, 23)                                # floor((x1 T + y0 T') / 2^23)
-    _ring_addr(p, L, 7, 3)
-    p.seti(2, 7)
-    p.ldi(10, 0, 2)
-    _word(p, 10, 10)
-    p.iop(14, 14, "+", 10)
-    limi(p, 14)
-    i2f(p, 10, 14)
-    p.sti(0, 2, 10)
-    addk(p, 3, 3, 1)
-    p.ld(9, _a(L, "step"))
-    p.ipass(12, 9)
-    p.iop(4, 12, "+", 4)
+def _arm(p: Prog, L: C.Layout, dt: int) -> None:
+    """Sixteen taps: ring[R3] = lim(ring[R3] + floor((x1 T + y0 T') / 2^23)), T at R4, T' DT words on; then R3 + 1, R4 + R8
+    (bytes). Exactly, as before: each product's floor by (SSF) and its low 23 bits by (SSI) (`_mul_body`), and the two
+    remainders' carry. 2026-12-23: about 30 instructions a tap, from 145: a pulse costs 32 taps, and at note 120 a block has
+    six pulses (VO-6 took 53,895 cycles there, 26,000 at note 60). Clobbers R0-R7, R9-R15, I0-I2."""
+    p.ld(1, _a(L, "x1"))
+    p.ld(5, _a(L, "y0"))
+    p.lsh(2, 1, 4)
+    p.lsh(6, 5, 4)
+    p.ld(9, _a(L, "rb"))
+    p.iconst(10, 0x7FFFFF)
+    p.fconst(11, 2.0 ** 23)
+
+    def one():
+        p.seti(1, 4)
+        p.ldi(7, 0, 1)
+        p.fop(7, 7, "*", 11)
+        p.trunc(7, 7)                          # T, its Q23 word
+        p.ldi(13, dt, 1)
+        p.fop(13, 13, "*", 11)
+        p.trunc(13, 13)                        # T'
+        p.mul_ssi(14, 1, 7)
+        p.lsh(7, 7, 4)
+        p.mul_ssf(7, 2, 7)
+        p.mul_ssi(15, 5, 13)
+        p.lsh(13, 13, 4)
+        p.mul_ssf(13, 6, 13)
+        p.iop(14, 14, "AND", 10)
+        p.iop(15, 15, "AND", 10)
+        p.iop(14, 14, "+", 15)
+        p.lsh(14, 14, -23)                     # the carry of the two remainders
+        p.iop(13, 13, "+", 7)
+        p.iop(14, 14, "+", 13)                 # floor((x1 T + y0 T') / 2^23)
+        p.iconst(12, 63)
+        p.iop(7, 3, "AND", 12)
+        p.lsh(7, 7, 2)
+        p.iop(7, 9, "+", 7)
+        p.seti(2, 7)
+        p.ldi(15, 0, 2)
+        p.fop(15, 15, "*", 11)
+        p.trunc(15, 15)
+        p.iop(14, 14, "+", 15)
+        limi(p, 14)
+        i2f(p, 14, 14)
+        p.sti(0, 2, 14)
+        p.iconst(12, 1)
+        p.iop(3, 12, "+", 3)
+        p.ipass(12, 4)
+        p.iop(4, 12, "+", 8)
+    p.loop_r(0, 16, one)
 
 
 def _blit(p: Prog, L: C.Layout) -> None:
@@ -526,14 +516,10 @@ def _blit(p: Prog, L: C.Layout) -> None:
             p.iop(4, 12, "-", 4)
         p.lsh(4, 4, 2)
         addk(p, 4, 4, base)
-        p.iconst(9, -4 if arm == 0 else 4)
-        p.st(_a(L, "dt"), 9)
-        p.iconst(9, -128 if arm == 0 else 128)
-        p.st(_a(L, "step"), 9)
-        p.loop(_a(L, "n3"), 16, lambda: p.call("vo6_tap", lambda: _tap_body(p, L)))
+        p.iconst(8, -128 if arm == 0 else 128)
+        p.call(f"vo6_arm{arm}", lambda arm=arm: _arm(p, L, -1 if arm == 0 else 1))
 
 
-# -- the envelopes ----------------------------------------------------------------------------
 def _envelopes(p: Prog, L: C.Layout) -> None:
     """x35/y35 the onset, x31/y31 the transition, x39/y39 the vowel gate (146A79..146B2C)"""
     STT, SKIP, GO = _a(L, "stt"), _a(L, "skip"), _a(L, "go")

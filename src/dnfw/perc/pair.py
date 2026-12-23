@@ -8,8 +8,7 @@ on the emitted text, between labels and branches, and only joins or moves lines 
 - the last compute of a stretch stays the last (a branch after it reads its flags);
 - a line this file does not know word for word ends the stretch and stays where it is.
 
-What may share a cycle (SHARC+ PGR, instruction types 1, 3 and 4): any one compute with `DM(Ii, M6)`; a compute that is not a
-shift by a number with `DM(k, Ii)`, k in -32..31 but 0 (stock's code has 851 of these pairs and none at offset 0, and one
+What may share a cycle (SHARC+ PGR, instruction types 1, 3 and 4): any one compute but a shift by a number with `DM(Ii, M6)`, and with `DM(k, Ii)`, k in -32..31 but 0 (stock's code has 851 of these pairs and none at offset 0, and one
 of the gate's two disassemblers misreads `compute, DM(0, I5)`: not made); `Fa * Fb` (a in 0..3, b in 4..7) with `Fc + Fd` or `Fc - Fd` (c in 8..11, d in 12..15).
 Reads come before writes in a cycle. The runner holds the assembled code to the model bit for bit, as it did before.
 """
@@ -82,8 +81,8 @@ def _joins(slot: list[_Op], x: _Op) -> bool:
         return False
     # (PASS with an offset move is a legal type 4a, encoded right by selas; one of the gate's two independent
     # disassemblers prints only its move, so it is not made: both must read every instruction as its source)
-    if any(c.kind == "shift" or " = PASS " in c.text for c in comps) and any(m.kind == "move" for m in moves):
-        return False
+    if any(c.kind == "shift" for c in comps) or any(" = PASS " in c.text for c in comps) and any(m.kind == "move" for m in moves):
+        return False                                  # (a shift by a number with a post-modify move is legal too, and misprinted too)
     return not any(a.w & b.w for k, a in enumerate(ops) for b in ops[k + 1:])
 
 

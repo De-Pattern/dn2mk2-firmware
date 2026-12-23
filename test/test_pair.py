@@ -79,6 +79,11 @@ def test_a_shift_by_a_number_never_joins_an_offset_move():
         assert P.pair(t) == t
 
 
+def test_a_shift_by_a_number_joins_no_move():
+    t = "      R1 = LSHIFT R2 BY 3;\n      R4 = DM(I1, M6);\n"
+    assert P.pair(t) == t
+
+
 def test_offset_0_never_joins():
     t = "      R1 = R3 + R2;\n      R4 = DM(0, I5);\n"
     assert P.pair(t) == t
