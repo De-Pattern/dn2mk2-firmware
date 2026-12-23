@@ -175,7 +175,40 @@ MNM_EXC_TREES = {"src/dnfw/mnm": "c27c4179af8142a94794fcafac097b5b99edd267",
 # without the golden runs test_mnm collects only its 8 tests that need none (they skip as a
 # module); its 366 golden cases are not collected at all (measured on v0.39's tree, 2026-11-05)
 MNM_EXC_REST = 8
-TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
+# The unit step's allowed skips (the audit's F65, pass 26): (file, reason pattern, how many, why it is
+# allowed). Any other skip, one more of these, or a count that does not match the listing, fails the step.
+UNIT_SKIPS = [
+    ("test/test_perc_live.py", r"knob 16 is not on a \d+-step record", 1, "EFM-SD has no such knob: nothing to test"),
+    ("test/test_osport.py", r"stock 1\.11 and 1\.12 not beside the repo", 7, "OS 1.12 port tools, not in the build"),
+    ("test/test_apopt.py", r"corpus image Digitone_II_OS1\.10E_dist\.zip not present", 1, "an old OS's image, not ours"),
+]
+
+
+def unit_skips(out: str, last: str, mnm_excepted: bool = False) -> str | None:
+    """None when every skip in pytest's `-rs` output is one of UNIT_SKIPS, else why not"""
+    m = re.search(r"\b(\d+) skipped\b", last)
+    total = int(m.group(1)) if m else 0
+    left = [n for _f, _r, n, _w in UNIT_SKIPS]
+    listed, bad = 0, []
+    for n, where, reason in re.findall(r"^SKIPPED \[(\d+)\] ([^\s:]+)(?::\d+)?: (.*)$", out, re.M):
+        n = int(n)
+        listed += n
+        if mnm_excepted and where == "test/test_mnm.py":
+            continue                              # the owner's one exception: py_body counts those itself
+        for k, (f, r, _n, _w) in enumerate(UNIT_SKIPS):
+            if where == f and re.search(r, reason):
+                left[k] -= n
+                if left[k] < 0:
+                    bad.append(f"more than {_n}: {where}: {reason}")
+                break
+        else:
+            bad.append(f"[{n}] {where}: {reason}")
+    if listed != total:
+        return f"{total} skipped, {listed} listed by -rs: not every skip is accounted for"
+    return f"skips not allowed (UNIT_SKIPS): {'; '.join(bad)[:600]}" if bad else None
+
+
+TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
          "test/test_waverider_mod.py", "test/test_waverider_dsp.py",
          "test/test_waverider_pages.py",                    # v0.45: test_ping_coldfire/_live dropped with PING
          "test/test_shft_live.py", "test/test_mnm.py",
@@ -3947,8 +3980,11 @@ def main() -> int:
         # would wait on it). No test of TESTS shares a file with another (test_safety's
         # out/safety/waverider.syx is one test's own); module fixtures and lru_caches are built
         # in each worker. Before the SHARC runner starts, so they have both cores)
-        tests = [t for t in TESTS if (ROOT / t).exists()]
-        py_cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-m", "not slow",
+        # the audit's F65 (pass 26): a listed file that is gone was dropped in silence, and any number of
+        # tests could skip; now both fail (UNIT_SKIPS names the skips allowed, `-rs` lists the ones there were)
+        tests = list(TESTS)
+        gone = [t for t in TESTS if not (ROOT / t).exists()]
+        py_cmd = [sys.executable, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "-m", "not slow",
                   "-n", "2", "--dist", "load", *tests]
 
         def py_body(tdir):
@@ -3956,6 +3992,8 @@ def main() -> int:
             if importlib.util.find_spec("xdist") is None:
                 return False, ("pytest-xdist is not installed for this python (pip install "
                                "--break-system-packages pytest-xdist): unchecked is not passing")
+            if gone:
+                return False, f"listed in TESTS but not in the tree: {', '.join(gone)}"
             # v0.40 (owner, 2026-11-05): the Monomachine golden runs were lost with the old
             # workspace. The owner approved ONE exception, for this DSP image only: if they are
             # missing, test_mnm's cases may go unrun when the build's section 7 and the MnM code
@@ -3970,6 +4008,10 @@ def main() -> int:
             last = out.strip().splitlines()[-1] if out.strip() else ""
             # "586 passed, 1 skipped in 512.3s (0:08:32)": the counts, as serial pytest prints them
             ok = rc == 0 and re.search(r"\b\d+ passed\b", last) is not None
+            if ok:
+                why = unit_skips(out, last, mnm_excepted=exc is not None)
+                if why:
+                    return False, f"{last} -- {why}"
             if ok and exc is not None:
                 m = re.search(r"\b(\d+) skipped\b", last)
                 skipped = int(m.group(1)) if m else 0

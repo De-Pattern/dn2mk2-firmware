@@ -128,7 +128,12 @@ def _md_ui() -> tuple[int, bytes, str] | None:
 def ram() -> list[Extent]:
     from ..sampler import machines as SM
     from . import bootscreen as B
+    from . import inkey as IK
     return ([Extent(RAM, load, len(code), what) for load, code, what in _chunks()]
+            # their own CODE chunks, applied with ours: undeclared until the audit's F66 (pass 26), so the
+            # platform's pairwise comparison could not see another mod placed on them
+            + [Extent(RAM, load, len(code), "arpscale's and degreetranspose's code and state (inkey, v0.70)")
+               for load, code in IK.chunks()]
             + B.ram()
             + [Extent(RAM, SM.MIRROR, SM.MIRROR_BYTES,
                       "the sample link's mirror of the pool (csrc/sampler/link.c, v0.14)"),
