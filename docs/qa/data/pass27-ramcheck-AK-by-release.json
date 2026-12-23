@@ -1,0 +1,690 @@
+{
+ "stereo-v1.16": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 82,
+    "under AK": 27,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c2a0"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ae47e0"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": [
+     [
+      "0x40018b4c",
+      "0x467a8294",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4001949e",
+      "0x467a837c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195ac",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195de",
+      "0x467a83aa",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019686",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400196b4",
+      "0x467a83e0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400197ea",
+      "0x467a8212",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019994",
+      "0x467a8322",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400269a6",
+      "0x467b8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4002a392",
+      "0x467a8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40050456",
+      "0x467b8588",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005049e",
+      "0x467b8596",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005beb8",
+      "0x467b8546",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ca68",
+      "0x467b842e",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ed2e",
+      "0x467b83e4",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005fb78",
+      "0x467b833c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40098632",
+      "0x467a8554",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd5a2",
+      "0x467a81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd8ca",
+      "0x467a81c8",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e740a",
+      "0x467b85ce",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e75a6",
+      "0x467b85b0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b1b2",
+      "0x467b81a6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b37e",
+      "0x467b81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x467b840c",
+      "0x467b8680",
+      "chunk 0x467b8000: 027a 671c 4239 467b 8680 71ba 0270 | 467b8406:\t027a           \t.short 0x027a ; 467b8408:\t671c           \tbeqs 0x467b8426 ; 467b840a:\t4239 467b 8680 \tclrb 0x467b8680 ; 467b8410:\t71ba 0270      \tmvzb %pc@(0x467b8682),%d0"
+     ],
+     [
+      "0x467b8438",
+      "0x467b8683",
+      "chunk 0x467b8000: 48d7 00e0 4239 467b 8683 2f2a 0098 | 467b8432:\t48d7 00e0      \tmoveml %d5-%d7,%sp@ ; 467b8436:\t4239 467b 8683 \tclrb 0x467b8683 ; 467b843c:\t2f2a 0098      \tmovel %a2@(152),%sp@-"
+     ],
+     [
+      "0x467b8522",
+      "0x467b8683",
+      "chunk 0x467b8000: 6712 7001 13c0 467b 8683 203a 0154 | 467b851c:\t6712           \tbeqs 0x467b8530 ; 467b851e:\t7001           \tmoveq #1,%d0 ; 467b8520:\t13c0 467b 8683 \tmoveb %d0,0x467b8683 ; 467b8526:\t203a 0154      \tmovel %pc@(0x467b867c),%d0"
+     ],
+     [
+      "0x467b856a",
+      "0x467b867c",
+      "chunk 0x467b8000: 0118 5280 23c0 467b 867c 0280 0000 | 467b8564:\t0118           \tbtst %d0,%a0@+ ; 467b8566:\t5280           \taddql #1,%d0 ; 467b8568:\t23c0 467b 867c \tmovel %d0,0x467b867c ; 467b856e:\tAddress 0x467b8570 is out of bounds."
+     ]
+    ]
+   }
+  }
+ },
+ "v0.39": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 26,
+    "under AK": 0,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c1c4"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ad4d14"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": []
+   }
+  }
+ },
+ "v0.69": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 41,
+    "under AK": 0,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c2a0"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ae1976"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": []
+   }
+  }
+ },
+ "v0.70": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 69,
+    "under AK": 27,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c2a0"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ae19da"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": [
+     [
+      "0x40018b4c",
+      "0x467a8294",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4001949e",
+      "0x467a837c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195ac",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195de",
+      "0x467a83aa",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019686",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400196b4",
+      "0x467a83e0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400197ea",
+      "0x467a8212",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019994",
+      "0x467a8322",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400269a6",
+      "0x467b8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4002a392",
+      "0x467a8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40050456",
+      "0x467b8588",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005049e",
+      "0x467b8596",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005beb8",
+      "0x467b8546",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ca68",
+      "0x467b842e",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ed2e",
+      "0x467b83e4",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005fb78",
+      "0x467b833c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40098632",
+      "0x467a8554",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd5a2",
+      "0x467a81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd8ca",
+      "0x467a81c8",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e740a",
+      "0x467b85ce",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e75a6",
+      "0x467b85b0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b1b2",
+      "0x467b81a6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b37e",
+      "0x467b81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x467b840c",
+      "0x467b8680",
+      "chunk 0x467b8000: 027a 671c 4239 467b 8680 71ba 0270 | 467b8406:\t027a           \t.short 0x027a ; 467b8408:\t671c           \tbeqs 0x467b8426 ; 467b840a:\t4239 467b 8680 \tclrb 0x467b8680 ; 467b8410:\t71ba 0270      \tmvzb %pc@(0x467b8682),%d0"
+     ],
+     [
+      "0x467b8438",
+      "0x467b8683",
+      "chunk 0x467b8000: 48d7 00e0 4239 467b 8683 2f2a 0098 | 467b8432:\t48d7 00e0      \tmoveml %d5-%d7,%sp@ ; 467b8436:\t4239 467b 8683 \tclrb 0x467b8683 ; 467b843c:\t2f2a 0098      \tmovel %a2@(152),%sp@-"
+     ],
+     [
+      "0x467b8522",
+      "0x467b8683",
+      "chunk 0x467b8000: 6712 7001 13c0 467b 8683 203a 0154 | 467b851c:\t6712           \tbeqs 0x467b8530 ; 467b851e:\t7001           \tmoveq #1,%d0 ; 467b8520:\t13c0 467b 8683 \tmoveb %d0,0x467b8683 ; 467b8526:\t203a 0154      \tmovel %pc@(0x467b867c),%d0"
+     ],
+     [
+      "0x467b856a",
+      "0x467b867c",
+      "chunk 0x467b8000: 0118 5280 23c0 467b 867c 0280 0000 | 467b8564:\t0118           \tbtst %d0,%a0@+ ; 467b8566:\t5280           \taddql #1,%d0 ; 467b8568:\t23c0 467b 867c \tmovel %d0,0x467b867c ; 467b856e:\tAddress 0x467b8570 is out of bounds."
+     ]
+    ]
+   }
+  }
+ },
+ "v1.00": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 81,
+    "under AK": 27,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c2a0"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ae3342"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": [
+     [
+      "0x40018b4c",
+      "0x467a8294",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4001949e",
+      "0x467a837c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195ac",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195de",
+      "0x467a83aa",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019686",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400196b4",
+      "0x467a83e0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400197ea",
+      "0x467a8212",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019994",
+      "0x467a8322",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400269a6",
+      "0x467b8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4002a392",
+      "0x467a8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40050456",
+      "0x467b8588",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005049e",
+      "0x467b8596",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005beb8",
+      "0x467b8546",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ca68",
+      "0x467b842e",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ed2e",
+      "0x467b83e4",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005fb78",
+      "0x467b833c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40098632",
+      "0x467a8554",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd5a2",
+      "0x467a81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd8ca",
+      "0x467a81c8",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e740a",
+      "0x467b85ce",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e75a6",
+      "0x467b85b0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b1b2",
+      "0x467b81a6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b37e",
+      "0x467b81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x467b840c",
+      "0x467b8680",
+      "chunk 0x467b8000: 027a 671c 4239 467b 8680 71ba 0270 | 467b8406:\t027a           \t.short 0x027a ; 467b8408:\t671c           \tbeqs 0x467b8426 ; 467b840a:\t4239 467b 8680 \tclrb 0x467b8680 ; 467b8410:\t71ba 0270      \tmvzb %pc@(0x467b8682),%d0"
+     ],
+     [
+      "0x467b8438",
+      "0x467b8683",
+      "chunk 0x467b8000: 48d7 00e0 4239 467b 8683 2f2a 0098 | 467b8432:\t48d7 00e0      \tmoveml %d5-%d7,%sp@ ; 467b8436:\t4239 467b 8683 \tclrb 0x467b8683 ; 467b843c:\t2f2a 0098      \tmovel %a2@(152),%sp@-"
+     ],
+     [
+      "0x467b8522",
+      "0x467b8683",
+      "chunk 0x467b8000: 6712 7001 13c0 467b 8683 203a 0154 | 467b851c:\t6712           \tbeqs 0x467b8530 ; 467b851e:\t7001           \tmoveq #1,%d0 ; 467b8520:\t13c0 467b 8683 \tmoveb %d0,0x467b8683 ; 467b8526:\t203a 0154      \tmovel %pc@(0x467b867c),%d0"
+     ],
+     [
+      "0x467b856a",
+      "0x467b867c",
+      "chunk 0x467b8000: 0118 5280 23c0 467b 867c 0280 0000 | 467b8564:\t0118           \tbtst %d0,%a0@+ ; 467b8566:\t5280           \taddql #1,%d0 ; 467b8568:\t23c0 467b 867c \tmovel %d0,0x467b867c ; 467b856e:\tAddress 0x467b8570 is out of bounds."
+     ]
+    ]
+   }
+  }
+ },
+ "v1.16": {
+  "takes_long opcodes": 982,
+  "mods": {
+   "waverider": {
+    "as it is": 96,
+    "under AK": 27,
+    "code ranges": [
+     [
+      "0x4670c000",
+      "0x4670c2a0"
+     ],
+     [
+      "0x46ac0000",
+      "0x46ae3772"
+     ],
+     [
+      "0x4670f800",
+      "0x4670f91c"
+     ]
+    ],
+    "left": [
+     [
+      "0x40018b4c",
+      "0x467a8294",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4001949e",
+      "0x467a837c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195ac",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400195de",
+      "0x467a83aa",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019686",
+      "0x467a8416",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400196b4",
+      "0x467a83e0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400197ea",
+      "0x467a8212",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40019994",
+      "0x467a8322",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400269a6",
+      "0x467b8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4002a392",
+      "0x467a8000",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40050456",
+      "0x467b8588",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005049e",
+      "0x467b8596",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005beb8",
+      "0x467b8546",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ca68",
+      "0x467b842e",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005ed2e",
+      "0x467b83e4",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4005fb78",
+      "0x467b833c",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x40098632",
+      "0x467a8554",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd5a2",
+      "0x467a81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400dd8ca",
+      "0x467a81c8",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e740a",
+      "0x467b85ce",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x400e75a6",
+      "0x467b85b0",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b1b2",
+      "0x467b81a6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x4012b37e",
+      "0x467b81b6",
+      "MAIN OS (a changed run)"
+     ],
+     [
+      "0x467b840c",
+      "0x467b8680",
+      "chunk 0x467b8000: 027a 671c 4239 467b 8680 71ba 0270 | 467b8406:\t027a           \t.short 0x027a ; 467b8408:\t671c           \tbeqs 0x467b8426 ; 467b840a:\t4239 467b 8680 \tclrb 0x467b8680 ; 467b8410:\t71ba 0270      \tmvzb %pc@(0x467b8682),%d0"
+     ],
+     [
+      "0x467b8438",
+      "0x467b8683",
+      "chunk 0x467b8000: 48d7 00e0 4239 467b 8683 2f2a 0098 | 467b8432:\t48d7 00e0      \tmoveml %d5-%d7,%sp@ ; 467b8436:\t4239 467b 8683 \tclrb 0x467b8683 ; 467b843c:\t2f2a 0098      \tmovel %a2@(152),%sp@-"
+     ],
+     [
+      "0x467b8522",
+      "0x467b8683",
+      "chunk 0x467b8000: 6712 7001 13c0 467b 8683 203a 0154 | 467b851c:\t6712           \tbeqs 0x467b8530 ; 467b851e:\t7001           \tmoveq #1,%d0 ; 467b8520:\t13c0 467b 8683 \tmoveb %d0,0x467b8683 ; 467b8526:\t203a 0154      \tmovel %pc@(0x467b867c),%d0"
+     ],
+     [
+      "0x467b856a",
+      "0x467b867c",
+      "chunk 0x467b8000: 0118 5280 23c0 467b 867c 0280 0000 | 467b8564:\t0118           \tbtst %d0,%a0@+ ; 467b8566:\t5280           \taddql #1,%d0 ; 467b8568:\t23c0 467b 867c \tmovel %d0,0x467b867c ; 467b856e:\tAddress 0x467b8570 is out of bounds."
+     ]
+    ]
+   }
+  }
+ }
+}

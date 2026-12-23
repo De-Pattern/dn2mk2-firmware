@@ -1,0 +1,324 @@
+diff --git a/scripts/ship_gate.py b/scripts/ship_gate.py
+index e0072d8a..bd7d52cd 100644
+--- a/scripts/ship_gate.py
++++ b/scripts/ship_gate.py
+@@ -146,26 +146,10 @@ import gate_cache                                          # noqa: E402
+ MAIN_BASE = 0x40000400
+ # CODE chunks that hold only data, reached through a pointer and never jumped to.
+ # Each is listed by name, on purpose: a chunk is assumed to execute unless it is here.
+-DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
+-    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
+-    # as bytes from TABLE_LOAD, never called; dnfw.mods.waverider._tables)
+-    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
+-}
+-
+-
+-def code_ranges() -> dict[int, list[tuple[int, int]]]:
+-    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
+-    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
+-    label table) and then C (C_LOAD up to __text_end); between and after them are its
+-    descriptors, strings, rodata and data, which a scan would misread as instructions
+-    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
+-    CODE chunk is checked whole."""
+-    lay = json.loads((ROOT / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
+-    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
+-           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
+-    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
+-        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
+-    return out
++# the audit's trial AK (F66): both facts live in the mod now, where ramcheck reads them too
++from dnfw.mods import waverider as _WR                     # noqa: E402
++DATA_ONLY = _WR.DATA_ONLY
++code_ranges = _WR.code_ranges
+ # v0.40 (owner, 2026-11-05): the one build the missing Monomachine golden runs may be excepted
+ # for -- its DSP image (section 7) and the MnM code and test as they were at v0.39 (dbbe804).
+ # Any change to these ends the exception: the golden runs must exist again.
+@@ -208,7 +192,7 @@ def unit_skips(out: str, last: str, mnm_excepted: bool = False) -> str | None:
+     return f"skips not allowed (UNIT_SKIPS): {'; '.join(bad)[:600]}" if bad else None
+ 
+ 
+-TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
++TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_mods_ramcheck.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
+          "test/test_waverider_mod.py", "test/test_waverider_dsp.py",
+          "test/test_waverider_pages.py",                    # v0.45: test_ping_coldfire/_live dropped with PING
+          "test/test_shft_live.py", "test/test_mnm.py",
+diff --git a/src/dnfw/mods/ramcheck.py b/src/dnfw/mods/ramcheck.py
+index ba0470d9..4c1cb350 100644
+--- a/src/dnfw/mods/ramcheck.py
++++ b/src/dnfw/mods/ramcheck.py
+@@ -24,14 +24,42 @@ address (two instructions, ASCII). A mod lists the second kind in `NOT_RAM`,
+ each with the place it was disassembled at, so the next change to the mod is
+ checked afresh rather than waved through.
+ 
++A mod whose CODE chunks are rebuilt (compiled C) cannot keep such a list: its
++places move with every rebuild (the audit's F66, pass 27). So inside its CODE
++chunks three kinds of bytes are told apart by what they are, from facts the
++build records, not from places:
++
++- **Code** (`code`: the ranges the ship gate's ColdFire step checks as
++  instructions). A ColdFire instruction is at most three words, and a 32-bit
++  address or immediate always fills words 2-3 of a 6-byte one. So a value at
++  `at` can be an instruction's operand only when the word at `at - 2` is an
++  opcode that takes one (`takes_long`, measured from the disassembler). Any
++  other value there is opcode bytes (`not.l %d0` is 0x4680), whatever the
++  stream's alignment, so no disassembler's sync is trusted.
++- **The DSP's data** (`data`: chunks the ColdFire sends on as bytes and never
++  reads a word of, as the ship gate's `DATA_ONLY`): skipped.
++- **Other data**: a value read across the seam of two values that both fall in
++  declared RAM (a pointer table at 2 mod 4, read 2 bytes on) is not one; nor are
++  four printable characters followed by a NUL or a fifth (a name). An odd
++  pointer whose four bytes are all printable, followed by a NUL, would be read
++  as text: no address any mod declares has that form today.
++
++Outside CODE chunks (the mod's changed runs of MAIN OS) nothing changes.
++
+ One subject: that comparison. Applying the mod is the caller's business.
+ """
+ 
+ from __future__ import annotations
+ 
++import functools
++import pathlib
++import re
++import shutil
+ import struct
++import subprocess
++import tempfile
+ 
+-from . import RAM, platform
++from . import RAM, ModError, platform
+ from ..patch import area
+ 
+ LO, HI = 0x466B74D0, 0x47000000
+@@ -72,11 +100,89 @@ def named(stock: bytes, content: bytes) -> list[tuple[int, int]]:
+     return sorted(set(found))
+ 
+ 
+-def undeclared(stock: bytes, content: bytes, ram, not_ram=()) -> list[tuple[int, int]]:
++OBJDUMP_NAMES = ("m68k-linux-gnu-objdump", "m68k-elf-objdump", "m68k-none-elf-objdump")
++_MARK = 0x46801234                  # a value in the window, as each probe's words 2-3
++
++
++@functools.lru_cache(maxsize=None)
++def long_opcodes() -> frozenset[int]:
++    """Every opcode word the ColdFire disassembler decodes as a 6-byte instruction whose words 2-3
++    are one 32-bit address or immediate: all 65,536 probed, each followed by `_MARK` and five NOPs.
++
++    The same decoder (binutils, -m m68k:cfv4e) the ship gate's ColdFire step reads and our C is
++    assembled with. Where it is looser than the CPU (it takes ORI.L #imm with any mode bits as
++    `,Dn`), the set only grows: a false name may stay, a real one is never dropped. A rule written
++    by hand missed two (SWBEG.L 0x4AFD and TPF.L 0x51FB, audit pass 27), so the set is measured.
++    No disassembler: refused, since an unchecked check is not passing."""
++    tool = next(filter(None, map(shutil.which, OBJDUMP_NAMES)), None)
++    if tool is None:
++        raise ModError(f"ramcheck needs an m68k objdump ({', '.join(OBJDUMP_NAMES)}): none found")
++    probe = b"".join(struct.pack(">HI", op, _MARK) + b"\x4e\x71" * 5 for op in range(0x10000))
++    with tempfile.TemporaryDirectory() as tmp:
++        f = pathlib.Path(tmp) / "probe.bin"
++        f.write_bytes(probe)
++        out = subprocess.run([tool, "-D", "-b", "binary", "-m", "m68k:cfv4e", str(f)],
++                             capture_output=True, text=True, check=True).stdout
++    mark = re.compile(rf"(?<![0-9a-fx])(0x0*{_MARK:x}|#{_MARK})(?![0-9a-f])")
++    seen, longs = 0, set()
++    for m in re.finditer(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{4} )+)\s*(.*)$", out, re.M):
++        at = int(m.group(1), 16)
++        if at % 16:
++            continue
++        seen += 1
++        if len(m.group(2).split()) == 3 and mark.search(m.group(3)):
++            longs.add(at // 16)
++    if seen != 0x10000:
++        raise ModError(f"the opcode probe lost its alignment ({seen} of 65536 decoded at their place)")
++    return frozenset(longs)
++
++
++def takes_long(op: int) -> bool:
++    """Can OP begin a 6-byte instruction whose words 2-3 are a 32-bit address or immediate?"""
++    return op in long_opcodes()
++
++
++def _text(b: bytes) -> bool:
++    return (len(b) >= 5 and all(0x20 <= c < 0x7F for c in b[:4])
++            and (b[4] == 0 or 0x20 <= b[4] < 0x7F))
++
++
++def undeclared(stock: bytes, content: bytes, ram, not_ram=(), code=(), data=()) -> list[tuple[int, int]]:
+     """(where, value) for each named address no declared range holds.
+ 
+-    NOT_RAM: the places (`where`) a mod has shown not to hold an address."""
++    NOT_RAM: the places (`where`) a mod has shown not to hold an address.
++    CODE: [(lo, hi)] the instruction ranges of its CODE chunks (the module's docstring).
++    DATA: the load addresses of its CODE chunks that are the DSP's data, never read as words."""
+     ranges = [(x.start, x.end) for x in list(ram) + platform.ram() if x.section == RAM]
+     skip = set(not_ram)
++
++    def held(v: int) -> bool:
++        return any(lo - SLACK <= v < hi + SLACK for lo, hi in ranges)
++
++    chunks = []
++    if len(content) > platform.STOCK_LENGTH:
++        for cid, blob in platform.split(content)[1]:
++            if cid == area.CODE:
++                c = area.CodeChunk.unpack(blob)
++                chunks.append((c.load, c.image))
++
++    def why_not(at: int) -> bool:
++        """True when the bytes at AT, inside a CODE chunk, are shown not to be an address"""
++        for load, img in chunks:
++            if load <= at < load + len(img):
++                break
++        else:
++            return False                                # a changed run of MAIN OS: as before
++        if load in data:
++            return True
++        o = at - load
++        if any(lo <= at - 2 and at + 4 <= hi for lo, hi in code):
++            return not takes_long(struct.unpack_from(">H", img, o - 2)[0])
++        word = lambda k: struct.unpack_from(">I", img, k)[0] if 0 <= k <= len(img) - 4 else None
++        a, b = word(o - 2), word(o + 2)
++        if a is not None and b is not None and LO <= a < HI and LO <= b < HI and held(a) and held(b):
++            return True
++        return _text(img[o:o + 5])
++
+     return [(at, v) for at, v in named(stock, content)
+-            if at not in skip and not any(lo - SLACK <= v < hi + SLACK for lo, hi in ranges)]
++            if at not in skip and not held(v) and not why_not(at)]
+diff --git a/src/dnfw/mods/waverider.py b/src/dnfw/mods/waverider.py
+index b9060bac..8b436479 100644
+--- a/src/dnfw/mods/waverider.py
++++ b/src/dnfw/mods/waverider.py
+@@ -125,6 +125,31 @@ def _md_ui() -> tuple[int, bytes, str] | None:
+             "the Machinedrum's knob, pointers, clip and fonts (read from your MD OS, v0.20)")
+ 
+ 
++# The two facts about our CODE chunks that the ship gate's ColdFire step and `ramcheck` both read
++# (moved here from scripts/ship_gate.py by the audit's trial AK, F66, so the two cannot drift):
++# the chunks that are data, never called, and the ranges of the others that execute.
++DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
++    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
++    # as bytes from TABLE_LOAD, never called; _tables)
++    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
++}
++
++
++def code_ranges() -> dict[int, list[tuple[int, int]]]:
++    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
++    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
++    label table) and then C (C_LOAD up to __text_end); between and after them are its
++    descriptors, strings, rodata and data, which a scan would misread as instructions
++    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
++    CODE chunk is checked whole."""
++    lay = SPEC["layout"]
++    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
++           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
++    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
++        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
++    return out
++
++
+ def ram() -> list[Extent]:
+     from ..sampler import machines as SM
+     from . import bootscreen as B
+diff --git a/test/test_mods_ramcheck.py b/test/test_mods_ramcheck.py
+index 0fc1788f..7baaa92d 100644
+--- a/test/test_mods_ramcheck.py
++++ b/test/test_mods_ramcheck.py
+@@ -7,6 +7,10 @@ flash of the three together raised V04 at 0x46700000.
+ """
+ 
+ import pathlib
++import re
++import shutil
++import struct
++import subprocess
+ 
+ import pytest
+ 
+@@ -31,15 +35,21 @@ def applied(tmp_path_factory):
+         result = _apply_default(mod, fw, tmp)
+         if 3 in result.payloads:
+             out[mid] = (mod, result.payloads[3])
+-    return stock, out
++    return stock, out, tmp
++
++
++def _facts(mod) -> dict:
++    """the build's own record of a mod's CODE chunks (`ramcheck`'s docstring): what executes, what is the DSP's"""
++    spans = getattr(mod, "code_ranges", dict)()
++    return {"code": [r for v in spans.values() for r in v], "data": set(getattr(mod, "DATA_ONLY", {}))}
+ 
+ 
+ def test_every_mod_declares_the_ram_it_names(applied):
+-    stock, mods = applied
++    stock, mods = applied[:2]
+     bad = {}
+     for mid, (mod, content) in mods.items():
+         found = ramcheck.undeclared(stock, content, getattr(mod, "ram", list)(),
+-                                    getattr(mod, "NOT_RAM", ()))
++                                    getattr(mod, "NOT_RAM", ()), **_facts(mod))
+         if found:
+             bad[mid] = [f"0x{at:08x} names 0x{v:08x}" for at, v in found[:8]]
+     assert not bad, bad
+@@ -48,8 +58,61 @@ def test_every_mod_declares_the_ram_it_names(applied):
+ def test_it_would_have_caught_the_stamp_on_lfo4s_state(applied):
+     """lfo4 without its state arrays declared, as it was when the stamp went there."""
+     from dnfw.mods import lfo4
+-    stock, mods = applied
++    stock, mods = applied[:2]
+     _, content = mods["lfo4"]
+     missing = [x for x in lfo4.ram() if not x.what.startswith("LFO state")]
+     found = {v & ~0xFFF for _, v in ramcheck.undeclared(stock, content, missing)}
+     assert 0x46700000 in found
++
++
++def test_it_still_finds_inkeys_chunks_undeclared(applied):
++    """F66 (audit pass 26): with arpscale's and degreetranspose's chunks left out of waverider's ram(), as they
++    were from v0.70 to v1.16, the 23 calls into them from MAIN OS and the 4 variables in degreetranspose's chunk
++    are found, under the rules that clear the false names"""
++    from dnfw.mods import inkey, waverider
++    stock, mods = applied[:2]
++    _, content = mods["waverider"]
++    mine = {load for load, _ in inkey.chunks()}
++    missing = [x for x in waverider.ram() if x.start not in mine]
++    found = ramcheck.undeclared(stock, content, missing, (), **_facts(waverider))
++    assert len(found) == 27 and {v & ~0xFFFF for _, v in found} == {0x467A0000, 0x467B0000}
++
++
++def test_takes_long_holds_every_long_operand_in_the_code_that_executes(applied):
++    """Every 6-byte instruction objdump decodes in a recorded code range, with a 32-bit address or immediate
++    in words 2-3, has an opcode `takes_long` accepts: else the code rule could drop a real address."""
++    from dnfw.mods import platform, waverider
++    from dnfw.patch import area
++    tool = next(filter(None, map(shutil.which, ("m68k-linux-gnu-objdump", "m68k-elf-objdump"))), None)
++    assert tool, "no m68k objdump: unchecked is not passing"
++    _, content = applied[1]["waverider"]
++    images = {}
++    for cid, blob in platform.split(content)[1]:
++        if cid == area.CODE:
++            c = area.CodeChunk.unpack(blob)
++            images[c.load] = c.image
++    seen = 0
++    for load, spans in waverider.code_ranges().items():
++        for lo, hi in spans:
++            img = images[load][lo - load:hi - load]
++            f = pathlib.Path(applied[2]) / f"code_{lo:08x}.bin"
++            f.write_bytes(img)
++            out = subprocess.run([tool, "-D", "-b", "binary", "-m", "m68k:cfv4e", f"--adjust-vma={lo:#x}", str(f)],
++                                 capture_output=True, text=True, check=True).stdout
++            for m in re.finditer(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{4} )+)\s*(.*)$", out, re.M):
++                a, words, text = int(m.group(1), 16), m.group(2).split(), m.group(3)
++                if len(words) != 3:
++                    continue
++                v = int(words[1] + words[2], 16)
++                if not re.search(rf"(?<![0-9a-fx])(0x0*{v:x}|#{v}|#{v - (1 << 32)})(?![0-9a-f])", text):
++                    continue
++                seen += 1
++                assert ramcheck.takes_long(int(words[0], 16)), f"{a:#x}: {text}"
++    assert seen > 1000, seen
++
++
++def test_takes_long_by_encoding():
++    yes = [0x4EB9, 0x4EF9, 0x49F9, 0x4879, 0x2039, 0x23C0, 0x13C0, 0x33C1, 0x203C, 0x2F3C, 0x4239, 0x4AB9, 0x4AFD, 0x51FB,
++           0x52B9, 0x0680, 0x0C81, 0xB0B9, 0xD1FC, 0x2079]
++    no = [0x4680, 0x4681, 0x4E75, 0x4E71, 0x2001, 0x4005, 0x46AD, 0x60FF, 0x61FF, 0x4A80, 0x2F00, 0xFF3C, 0x51FC]
++    assert all(ramcheck.takes_long(x) for x in yes) and not any(ramcheck.takes_long(x) for x in no)

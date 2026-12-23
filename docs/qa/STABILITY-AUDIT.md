@@ -3846,3 +3846,52 @@ The worklog (12-22, 11:50) found that with 16 tracks struck the amp stage's inpu
 - **Accepted, in hand:** AH with AD's first site and F56's strengthening (the runner branch; it also lifts the 16-track "limit" above), F57, F53 (AC, with the stereo line's build), F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Notes for the build session, not numbered:** the runner accepts step names it has no block for; `docs/machine-list.md` and `docs/waverider-feasibility.md` still say "512-word records" in their historical lists; the stereo line (`ba1d6d4a`) has the same `inkey` gap as v1.16.
+
+## Pass 27, 2026-12-22, 22:47 (`gate/frame` `25df1540` checked: F65's allow-list holds on the real output and fails closed; F66's first half declares `inkey`'s chunks, the 27 gone; F66's other half, the check that tells false names from real ones by what the bytes are, written as trial AK and measured on six trees from v0.39 to v1.16 and the stereo line; no new finding)
+
+**New since pass 26:** `gate/frame` `25df1540` (the unit step's `UNIT_SKIPS` allow-list, `-rs`, a listed file that is gone fails the step; `inkey`'s two chunks in `waverider.ram()`; "F66's other half (the ramcheck test in TESTS) waits for a check that decodes the instruction at each hit: 69 false names are left, at places that move with every rebuild"); the reply to pass 26 (all accepted, none of it holds v1.16); the bench's worklog (container restart at 21:40 ET, v1.16's gate batches relaunched). Nothing on `main` or `stab/*`.
+
+### Checked: F65's fix (`scripts/ship_gate.py`, `unit_skips`)
+
+- **On the real output:** the nine `-rs` lines of v1.16's unit run (`docs/qa/data/pass26-unit-skips-v116.txt`, as pytest 9.1.1 printed them) pass `unit_skips` (`None`), and the unit command run afresh on `25df1540` + trial AK (below) passes it too.
+- **It fails closed** on everything I tried: a skip in a file it does not name, one more of a named skip, a total the listing does not account for, and a skip raised inside a helper (pytest then names the helper's file, not the test's: refused, which is right).
+- **Two small gaps, not numbered:** (1) with colour on (`PY_COLORS=1` or `FORCE_COLOR` in the shell that starts the gate) pytest wraps `SKIPPED` in ANSI codes, the pattern lists 0 of 9 and the step fails although nothing is wrong: `--color=no` in `py_cmd` ends that. (2) An `xfailed` or `xpassed` test passes the step unseen (`unit_skips(out, "946 passed, 9 skipped, 1 xfailed")` is `None`). No test in `TESTS` is marked `xfail` today (`grep`); refusing any `xfailed`/`xpassed` count in the last line, as a skip not listed is refused, keeps it so.
+- The record holds pytest's last line ("947 passed, 9 skipped in ..."), which is the collected count the reply named. Per-file counts are not checked; not needed for F65.
+
+### Checked: F66's first half (`inkey`'s chunks in `waverider.ram()`)
+
+- On `25df1540` waverider's undeclared names fall from 96 to 69: the 27 into 0x467A8000.. and 0x467B8000.. are gone, as meant; the 69 are pass 26's false names, unchanged.
+- **A note, not numbered:** the two chunks are declared in waverider's own list, and `Extent.overlaps` returns False for two extents of one owner (`check_compatible` compares mods, never a mod with itself). So they are now seen by every other mod but not by waverider's own RAM regions; only `check_runtime` sees chunk against chunk. Waverider's ten RAM extents do not overlap each other today (measured on `25df1540`), and nothing tests that they never do: one line in `test_mods_platform.py` (each mod's own RAM extents pairwise) would.
+
+### Trial AK: F66's other half, the check that tells false names from real ones (`docs/qa/data/f66-trial-AK.patch`, on `25df1540`; `scripts/audit_ramcheck_ak.py`)
+
+The build session is right that `NOT_RAM` cannot hold these: in pass 26 I suggested listing the 69 by place, and the places are in the compiled C chunk, which moves with every rebuild. So AK tells them apart by what the bytes are, from facts the build already records, and only inside CODE chunks (a mod's changed runs of MAIN OS are read as before):
+
+- **Code** (the ranges that execute, the gate's own `code_ranges()`: the SYN chunk's assembly `is_wr..labels`, the C renderer `c_load..__text_end`, the machines chunk's shims; the ranges the `coldfire` step already disassembles and requires to be valid cfv4e instructions). A ColdFire instruction is at most three words, and a 32-bit address or immediate always fills words 2-3 of a 6-byte one. So a value at `at` can be an instruction's operand only when the word at `at - 2` is an opcode that takes one. If it is not, no alignment of the stream makes it an operand, so no disassembler's sync is trusted. 42 of the 69 are cleared so (`not.l %dN` + the next opcode, operand tails + the next opcode).
+- **Which opcodes take one is measured, not written by hand.** `ramcheck.long_opcodes()` probes all 65,536 opcode words, each followed by a marker long in the window and five NOPs, through the disassembler the gate already reads (binutils 2.42, `-m m68k:cfv4e`), and keeps the 982 that decode as a 6-byte instruction with the marker as its address or immediate. It refuses to run without an m68k objdump, and if any of the 65,536 probes is not decoded at its place. My first hand-written rule (EA field (xxx).L or #imm, MOVE's destination (xxx).L, the immediate group .L) **missed two**: `swbeg.l` 0x4AFD and `tpf.l` 0x51FB. It also kept 1,750 opcodes needlessly, one of them `bra.w`'s displacement 0xFF3C before a `not.l %d5` at 0x46ad8216. The disassembler is looser than the CPU in one place (it reads `ori.l #imm` with any mode bits as `,Dn`), and that only grows the set: a false name may stay, a real one is never dropped.
+- **The DSP's data** (the gate's `DATA_ONLY`, 0x47000000: the tables the sample link sends the DSP at power-on, read as bytes, never as words): skipped. 14 of the 69.
+- **Other chunk data:** a value read across the seam of two values that both fall in declared RAM is not one (the `char *` table at 0x46ae7036, 2 mod 4, read 2 bytes on: 12 of the 69); nor are four printable characters followed by a NUL or a fifth (the descriptor name "Flex" at 0x4670ca26: 1). What the text rule could miss: an odd pointer whose four bytes are all printable, followed by a NUL. No address any mod declares has that form today (0x46 then three bytes in 0x20..0x7e).
+- `DATA_ONLY` and `code_ranges()` move from `scripts/ship_gate.py` into `dnfw.mods.waverider`, which the gate now imports, so the `coldfire` step and the check read one record and cannot drift. `test/test_mods_ramcheck.py` passes them, and goes into `TESTS`.
+
+**Measured**, AK's `ramcheck.py` beside each tree's own (`ramcheck_ak.py`), each tree's own mods, layout and `ram()` (`docs/qa/data/pass27-ramcheck-AK-by-release.json`):
+
+| tree | release | waverider's undeclared names as it is | under AK | what AK leaves |
+|---|---|---|---|---|
+| `dbbe8042` | v0.39 | 26 | **0** | none |
+| `55e1e97` | v0.69 | 41 | **0** | none |
+| `4686c45` | v0.70 | 69 | **27** | the 23 calls into `inkey`'s chunks and its 4 variables, F66's real misses |
+| `e16353c7` | v1.00 | 81 | **27** | the same 27 |
+| `477e8f25` | v1.16 | 96 | **27** | the same 27 (23 MAIN OS sites; `clr.b 0x467b8680`, `clr.b 0x467b8683`, `move.b %d0,0x467b8683`, `move.l %d0,0x467b867c`) |
+| `ba1d6d4a` | the stereo line | 82 | **27** | the same 27 |
+| `25df1540` + AK | `gate/frame` | 69 | **0** | none (`inkey` declared) |
+
+- Every false name is cleared in every tree, across six rebuilds of the C chunk; every real one stays. Every other mod in the registry: 0 as it is and 0 under AK, on every tree (`arpplocks`, `lfowaves` and `usbprobe` keep their `NOT_RAM` places, in MAIN OS).
+- `test/test_mods_ramcheck.py` under AK, 5 tests, all pass on `25df1540` + AK (30 s): every mod declares the RAM it names; lfo4's stamp is still caught; **with `inkey`'s two chunks left out of waverider's `ram()`, the 27 come back**; every 6-byte instruction with a 32-bit address or immediate that objdump decodes in the code that executes (8,765 of 45,540 instructions: 8,731 in the C chunk, 18 in the SYN chunk's assembly, 16 in the machines chunk's shims) has an opcode `takes_long` accepts; a table of known encodings, both ways.
+- **Suggested:** take AK as it is or as a base. With it, `test_mods_ramcheck.py` can go into `TESTS` (it is in the patch), where F65's allow-list holds it: it skips only without `00_Resources`, which the step would now refuse. The unit step then needs an m68k objdump, as the `coldfire` step already does.
+- **Applies to the sibling firmware:** where it shares `dnfw.mods.ramcheck` and the C chunk's layout; its own run of `audit_ramcheck_ak.py` would show it.
+
+### The long task (F57/F58 item 2): the route for a frame the ColdFire builds, mapped; not run
+
+- FM TONE's silence under AH is either AH's or the runner's synthetic frame's. A frame stock's own ColdFire builds, struck on track 0 through the runner with and without AH, decides it.
+- **What stops it here:** `emu_waverider_menu.py --stock ... frame:NAME` needs a snapshot with timer state (`emulib.Panel` refuses the boot ladder's, `boot60M`..`boot400M`). The only one with it, `ui800M-v014.snap`, holds v0.14, and its recipe cannot be rerun on any public digikit commit (the bench's RECORD.md §2.3). `emu_boot_engine.py` boots from reset (stock: `--build` the `sec111` sections) but writes no frame. The tool behind the build session's 12-22 capture ("booted v1.16 with added machines on every track, 300 interrupts to settle") is not committed; `releases-draft/v1.16/frame-check/` holds only its readers.
+- **Next:** either the build session's capture tool or one of its frames with FM TONE on a track, or a `--dump-frame N` in `emu_boot_engine.py` (after N ISRs, write `0x80005e60`'s 2,688 bytes); then `waverider_cf_frames.py FRAME DIR --machine <FM TONE>` and `sharc_waverider_m5.py --frames 'DIR/*.bin'` on `ah116` and on `477e8f25`.
