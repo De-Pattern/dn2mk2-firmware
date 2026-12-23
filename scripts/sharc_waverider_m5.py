@@ -119,12 +119,36 @@ def snapshot_path(dk, stock: bytes, work: pathlib.Path) -> pathlib.Path:
     return snap, m2mach
 
 
+def chain_init_repair(state) -> dict:
+    """2026-12-23: the snapshot's engine init left three of the voice chain's per-voice states (ST.STAGES 1, 2 and 3: the DC
+    blockers) whole for voice 1 only: stock's loops over the sixteen voices step their pointers with instructions the
+    runner stepped four times too far (rule AH/G12, applied site by site), so past sw 0x1c94fd every voice but 1, 5, 9 and
+    13 was silent in every run, and a check on such a voice compared silence. The other seven stages' states are the same
+    for every voice, as an init of sixteen equal voices leaves them; these three are made so. DNFW_CHAIN_INIT=0: as before.
+    -> {stage: voices changed}"""
+    out = {}
+    if os.environ.get("DNFW_CHAIN_INIT") == "0":
+        return out
+    for k in (1, 2, 3):
+        _site, _t, base, stride = ST.STAGES[k]
+        first = [m2.word(state, base + 4 * i) or 0 for i in range(stride // 4)]
+        n = 0
+        for v in range(1, 16):
+            if [m2.word(state, base + v * stride + 4 * i) or 0 for i in range(stride // 4)] != first:
+                n += 1
+                for i, w in enumerate(first):
+                    m2.poke(state, base + v * stride + 4 * i, w)
+        out[k] = n
+    return out
+
+
 def init_on(snap, m2mach, image: Image, warm: bool = False):
     """The Milestone 2 post-init snapshot, re-pointed at IMAGE (engine init never
     touches the spans we add or the two words we patch; step 2 checks the spans)."""
     runner = fx.sr.load_snapshot(str(snap), m2mach.memory)
     runner.data = image.memory
     runner.state = dataclasses.replace(runner.state, concrete=image.memory)
+    chain_init_repair(runner.state)
     # v0.17: the build ships an empty pool; the test sounds go in as the ColdFire's loader
     # would put samples there
     # (v0.19: BEAT with sixteen slices of its own, for SLICE)

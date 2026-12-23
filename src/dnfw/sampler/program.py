@@ -4252,49 +4252,63 @@ def _slot_of_t(p: Prog, L: Layout) -> None:
         p.ifz(0, "NE", mine)
 
 
+def _slot_words(p: Prog, i: int) -> None:
+    """I<i> = slot STSL's word of ST.LADDR ([stage][slot]) for stage 5 (so every stage is a short offset away).
+    Clobbers R9, R11, R12."""
+    p.ld(9, ST.STSL)
+    p.lsh(12, 9, 2)
+    p.iconst(11, ST.LADDR + 4 * ST.SLOTS * 5)
+    p.iop(12, 11, "+", 12)
+    p.seti(i, 12)
+
+
 def _assign(p: Prog, L: Layout) -> None:
     """a free slot for voice t (STSL; -1 at the cap): its chain states and voice, R's
-    decimator from L's, ANY + 1. Clobbers R0..R2, R9, R11, R12, I1, I2."""
+    decimator from L's, ANY + 1. Clobbers R0..R2, R7, R9, R11, R12, I1, I2."""
     for sl in range(ST.SLOTS):                     # structured (the run model takes no jumps)
-        def take(sl=sl):
-            p.ld(9, L.C["t"])
-            _site, _tgt, base, stride = ST.STAGES[0]  # in use: the first stage's state (the
-            p.iconst(12, stride)                    # wrappers find the rest from VOICE)
+        def free_here(sl=sl):
+            p.ld(0, ST.STSL)
+            p.ifz(0, "LT", lambda: (p.iconst(0, sl), p.st(ST.STSL, 0)))
+        p.ld(0, ST.laddr(sl, 0))
+        p.ifz(0, "EQ", free_here)
+
+    def take():                                    # v1.17: one copy, by STSL (one a slot before)
+        p.ld(9, L.C["t"])
+        _slot_words(p, 1)
+        p.ld(9, L.C["t"])
+        for k, (base, stride) in enumerate([(st[2], st[3]) for st in ST.STAGES] + [(ST.COMB_BASE, ST.COMB_STRIDE)]):
+            p.iconst(12, stride)                   # the voice's state for every stage: what the wrappers know it by
             p.mul_ssi(1, 9, 12)
             p.iconst(12, base)
             p.iop(1, 12, "+", 1)
-            p.st(ST.laddr(sl, 0), 1)
-            p.st(ST.VOICE + 4 * sl, 9)
-            p.iconst(0, sl)
-            p.st(ST.STSL, 0)
-            p.ld(0, ST.ANY)
-            p.iconst(12, 1)
-            p.iop(0, 12, "+", 0)
-            p.st(ST.ANY, 0)
-            p.st(ST.ANY_L1, 0)                 # audit F52: the wrappers' L1 copy
-            p.iconst(12, ST.SNAP_PRE + 4 * VOICE_WORDS)   # R's decimator starts as L's did
-            p.seti(1, 12)
+            p.sti(ST.SLOTS * (k - 5), 1, 1)
+        for base, val in ((ST.VOICE, None), (ST.NEWK, (1 << (len(ST.STAGES) + 1)) - 1)):
             p.ld(9, ST.STSL)
-            p.iconst(12, DEC_STRIDE)
-            p.mul_ssi(12, 9, 12)
-            p.iconst(11, ST.RDEC)
+            p.lsh(12, 9, 2)
+            p.iconst(11, base)
             p.iop(12, 11, "+", 12)
-            p.seti(2, 12)
-            _copy_words(p, DEC_WORDS)
-            # v0.76-t5 (the owner's QA): a slot used before keeps the last voice's R state (RST) and what
-            # L's last call left (LPOST). Both start at zero, as at a slot's first use after boot, so R
-            # follows L from its first block (stereo.py, step 3: LPOST 0 -> every non-zero word from L)
-            for base in (ST.RST, ST.LPOST):
-                p.iconst(12, base + sl * ST.SLOT_STRIDE)
-                p.seti(2, 12)
-                p.iconst(0, 0)
-                p.loop_r(7, ST.STATE_BYTES // 4, lambda: p.stpost(2, 0))
-
-        def free_here(sl=sl):
-            p.ld(0, ST.STSL)
-            p.ifz(0, "LT", take)
-        p.ld(0, ST.laddr(sl, 0))
-        p.ifz(0, "EQ", free_here)
+            p.seti(1, 12)
+            if val is None:
+                p.ld(0, L.C["t"])
+            else:                                  # no stage has run in this slot: R's state starts as L's (v0.76-t5; v1.17
+                p.iconst(0, val)                   # by these bits, not by zeroing 2.8 KB at every stereo note)
+            p.sti(0, 1, 0)
+        p.ld(0, ST.ANY)
+        p.iconst(12, 1)
+        p.iop(0, 12, "+", 0)
+        p.st(ST.ANY, 0)
+        p.st(ST.ANY_L1, 0)                         # audit F52: the wrappers' L1 copy
+        p.iconst(12, ST.SNAP_PRE + 4 * VOICE_WORDS)   # R's decimator starts as L's did
+        p.seti(1, 12)
+        p.ld(9, ST.STSL)
+        p.iconst(12, DEC_STRIDE)
+        p.mul_ssi(12, 9, 12)
+        p.iconst(11, ST.RDEC)
+        p.iop(12, 11, "+", 12)
+        p.seti(2, 12)
+        _copy_words(p, DEC_WORDS)
+    p.ld(0, ST.STSL)
+    p.ifz(0, "GE", take)
 
 
 def note_is_stereo(p: Prog, L: Layout) -> None:
@@ -4326,19 +4340,16 @@ def note_is_stereo(p: Prog, L: Layout) -> None:
 
 
 def _free(p: Prog) -> None:
-    """slot STSL (>= 0) free: its chain states 0, ANY - 1, STSL -1. Clobbers R0, R1, R9, R12."""
-    p.ld(9, ST.STSL)
-    for sl in range(ST.SLOTS):
-        def clear(sl=sl):
-            p.iconst(0, 0)
-            p.st(ST.laddr(sl, 0), 0)
-            p.ld(0, ST.ANY)
-            p.iconst(12, 1)
-            p.iop(0, 0, "-", 12)
-            p.st(ST.ANY, 0)
-            p.st(ST.ANY_L1, 0)                 # audit F52: the wrappers' L1 copy
-        p.iconst(1, sl)
-        p.if_(9, "EQ", 1, clear, kind="i")
+    """slot STSL (>= 0) free: its chain states 0, ANY - 1, STSL -1. Clobbers R0, R1, R9, R11, R12, I1."""
+    _slot_words(p, 1)
+    p.iconst(0, 0)
+    for k in range(len(ST.STAGES) + 1):
+        p.sti(ST.SLOTS * (k - 5), 1, 0)
+    p.ld(0, ST.ANY)
+    p.iconst(12, 1)
+    p.iop(0, 0, "-", 12)
+    p.st(ST.ANY, 0)
+    p.st(ST.ANY_L1, 0)                             # audit F52: the wrappers' L1 copy
     # audit F39: freed once. after_first() frees the slot of a note that turned out mono, and ended() came after it
     # for a note that does not sound (a slot whose entry is zeros): ANY went down twice, for good
     p.iconst(0, -1)
@@ -4356,7 +4367,7 @@ def stereo_rblk_clear(p: Prog) -> None:
         p.iconst(12, ST.RBLK)
         p.seti(2, 12)
         p.iconst(0, 0)
-        p.loop_r(7, ST.SLOTS * 32, lambda: p.stpost(2, 0))
+        p.loop_r(7, ST.SLOTS * 8, lambda: [p.stpost(2, 0) for _ in range(4)])
     p.ld(0, ST.ANY)
     p.ifz(0, "NE", clear)
 

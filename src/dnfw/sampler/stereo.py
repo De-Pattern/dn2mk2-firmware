@@ -7,18 +7,17 @@ with no stereo slot the wrapper jumps straight on to the stage (stock, frame and
 stereo voice it:
 
   1. keeps the frame the body's call made (the body's pushed words above it);
-  2. copies the voice's L state for this stage (its stride) to PRE, and calls the stage for L
-     with a CJUMP of its own, returning here;
-  3. brings R's copy of the state up to date: a word that something else changed since the
-     stage's last call on L (PRE differs from LPOST, what L's call left) follows L; a word only
-     the stage itself changed (its filter history, its ramps) stays R's own. LPOST becomes what
-     L's call left now. (Both copies are equal from the voice's first stereo block: LPOST starts
-     at zero, so every non-zero word comes from L.)
+  2. brings R's copy of the stage's state up to date: a word that something else changed since the
+     stage's last call on L (the voice's state now differs from LPOST, what L's call left) follows L;
+     a word only the stage itself changed (its filter history, its ramps) stays R's own. The stage's
+     first run in a slot copies the whole state (NEWK);
+  3. calls the stage for L with a CJUMP of its own, returning here, and keeps what the next wrapper
+     needs to know of L's block (PROBE);
   4. before L's call of the first stage after the body's +4 dB step (0xb80c39 or 0x1cdb56,
      whichever the body calls first; GPEND): if that step changed L's block since the first stage, R's block is multiplied by the same constant (the step is per voice and
      keeps nothing; whether it ran is read from L's block: equal before and after, it did not;
      equal to before x the constant, it did; a silent L keeps the last block's answer);
-  5. puts R's state in the voice's own place (L's kept in LPOST) and calls the stage again with
+  5. puts R's state in the voice's own place (L's kept in LPOST, the two loops one) and calls the stage again with
      R8 = R12 = R's block, the same pushed words; then R's state back to its copy, L's back;
   6. puts every register back as L's call left them and returns to the body as the stage would.
 
@@ -62,7 +61,7 @@ SITES = [(site, k) for k, (site, *_r) in enumerate(STAGES)] + EXTRA_SITES
 # from the voice's words at I0, nothing written but the block). The comb keeps two words of its
 # state from block to block (R4 + 0x24, + 0x28; measured 2026-12-01, docs/stereo-assessment.md),
 # so R's run needs those two words of its own, a buffer for R's comb (RCOMB) and the same mix on
-# R's block; the wrapper also computes L's mix into LLAST, so the next wrapper finds L's block
+# R's block; the wrapper also computes L's mix for PROBE, so the next wrapper finds L's block
 # unchanged. If stock takes another path through the mix, L's block differs from that, the next
 # wrapper counts it (ODD) and the voice falls back to mono for the block (MONO), as before.
 COMB_SITE, COMB_TARGET = 0x1C9C08, 0xB81526
@@ -71,7 +70,7 @@ COMB_WORDS = 0x24                         # the two words it keeps: + 0x24, + 0x
 COMB_K = 10                               # its index in DMEM (after the ten stages)
 # Between stages the body may scale L's block by a constant (its +4 dB step after the first
 # stage, x16 and x1/16 around 0x1cdb56's second site): each wrapper after the first compares L's
-# block on entry with what the last wrapper left (LLAST) and scales R the same.
+# block on entry with what the last wrapper left (PROBE) and scales R the same.
 CONSTS = (0x3FCADE01, 0x41800000, 0x3D800000)     # +4 dB (sw 0x1c948c), 16.0, 1/16
 GAIN = CONSTS[0]
 SLOTS = 4                        # stereo voices at most (the cap: docs/stereo-assessment.md)
@@ -84,70 +83,80 @@ BLOCK = 32                       # samples a block
 CODE_L2 = 0x20098400
 CODE_SW = 0xB80000 + (CODE_L2 - 0x20000000) // 2
 DATA_L2 = 0x2009BC00             # code room 0x3800 (13.4 KB of code with the comb wrapper)
-DATA_BYTES = 0x4180
+DATA_BYTES = 0x3000              # v1.17: the slots' state copies alone (RST, LPOST); 0x4180 with everything below
+# v1.17: everything else of the R pass in L1 (every word of it is read or written several times a block, and an L2 access
+# costs 3.6 cycles over its instruction on the gate's clock): in the zeros after the voice order's words (dsp.ORD_DM,
+# 0x2e0600..0x2e06d0) up to the Machinedrum slots (dsp.MD_STATE_L2, 0x2e1400), and the two starts of a voice in the
+# region's first 2 KB (free since v0.11). Both load as zeros (dsp.spans)
+HOT, HOT_END = 0x2E0700, 0x2E1400
+HOT2, HOT2_END = 0x2DD600, 0x2DDE00
 
-ANY = DATA_L2 + 0x00             # stereo slots in use (0: every wrapper jumps straight on)
+ANY = HOT + 0x00             # stereo slots in use (0: every wrapper jumps straight on)
 # audit F52 (fix 1): its copy in L1, for the wrappers' first test. The ten wrapped chain sites run sixteen times a block
 # and each began with this L2 load (about 1,330 cycles a block with no stereo sample). Written with ANY wherever ANY is
 # (sampler.program); the L1 word is the gap after the stepped preview's words (SM.PV_DM + 24), before W2_RND_DM, loaded
 # as zero (dnfw.waverider.dsp). PERC's once-a-block reads keep the L2 word.
 ANY_L1 = 0x2E00A8
-SLOT = DATA_L2 + 0x04            # the slot being run
-SAVE_I7 = DATA_L2 + 0x08         # I7 before an extra call's argument copies
-ODD = DATA_L2 + 0x0C             # wrappers where L's block changed in a way not recognised (diagnostic)
-CURK = DATA_L2 + 0x10            # the wrapper running: its stage,
-CURN = DATA_L2 + 0x14            # its stride in words,
-CUROFF = DATA_L2 + 0x18          # its offset in a slot's state copy,
-CURFL = DATA_L2 + 0x1C           # bit 0 the first stage, bit 1 the amp,
-CURTL = DATA_L2 + 0x20           # its L call's trampoline - 1,
-CURTR = DATA_L2 + 0x24           # its R call's
+SLOT = HOT + 0x04            # the slot being run
+SAVE_I7 = HOT + 0x08         # I7 before an extra call's argument copies
+ODD = HOT + 0x0C             # wrappers where L's block changed in a way not recognised (diagnostic)
+CURK = HOT + 0x10            # the wrapper running: its stage,
+CURN = HOT + 0x14            # its stride in words,
+CUROFF = HOT + 0x18          # its offset in a slot's state copy,
+CURFL = HOT + 0x1C           # bit 0 the first stage, bit 1 the amp,
+CURTL = HOT + 0x20           # its L call's trampoline - 1,
+CURTR = HOT + 0x24           # its R call's
 ARGS = 6                         # words above the frame copied for each extra call (every stage reads
                                  # at most four: its pushed words and the slot the body reserves)
 # stage 2b, the render (dnfw.sampler.program.stereo_voice): a stereo voice's sample is read
 # twice a block, L then R (the reader's weights: 0 0 the mix, 1 -1 L, -1 1 R, see fetch)
-STW_L = DATA_L2 + 0x30           # the reader's weights (float): out = fa + fb + WL fa + WR fb
-STW_R = DATA_L2 + 0x34
-STBUF = DATA_L2 + 0x38           # the voice's block, when not stock's (R's run: RBLK[slot])
-STSL = DATA_L2 + 0x3C            # the slot of the voice being rendered (-1: none)
-STMIX = DATA_L2 + 0x40           # 1: its L run read the mix (a new stereo note), run again
+STW_L = HOT + 0x30           # the reader's weights (float): out = fa + fb + WL fa + WR fb
+STW_R = HOT + 0x34
+STBUF = HOT + 0x38           # the voice's block, when not stock's (R's run: RBLK[slot])
+STSL = HOT + 0x3C            # the slot of the voice being rendered (-1: none)
+STMIX = HOT + 0x40           # 1: its L run read the mix (a new stereo note), run again
 STCTR = 0x2E00AC                 # audit trial Y: 1, the fast reader reads one channel of a stereo sample (a loop counter before).
-#                                  audit F52 (fix 2): in L1, after ANY_L1 (was DATA_L2 + 0x44): the reader read it from L2 at
+#                                  audit F52 (fix 2): in L1, after ANY_L1 (was in L2): the reader read it from L2 at
 #                                  every source position of every voice, mono ones too (about 320 cycles a voice a block)
-STPASS = DATA_L2 + 0x48          # stereo_voice's pass: 0 first, 1 L again, 2 R; 3 done (4, 5: next is R, L again)
-VOICE = DATA_L2 + 0x50           # [slot]: the voice
-DUP = DATA_L2 + 0x60             # [slot]: test mode, R's block is L's as rendered
-MONO = DATA_L2 + 0x70            # [slot]: this block, R is L from here on (an unrecognised change)
-LADDR = DATA_L2 + 0x100          # [slot][0]: the voice's first stage's state (0: free); the wrappers
-                                 # find the others from VOICE (base + voice x stride)
+STPASS = HOT + 0x48          # stereo_voice's pass: 0 first, 1 L again, 2 R; 3 done (4, 5: next is R, L again)
+VOICE = HOT + 0x50           # [slot]: the voice
+DUP = HOT + 0x60             # [slot]: test mode, R's block is L's as rendered
+MONO = HOT + 0x70            # [slot]: this block, R is L from here on (an unrecognised change)
+LADDR = HOT + 0xC40              # [stage][slot]: the voice's state for that stage (0: the slot is free): what a wrapper finds
+                                 # its slot by (v1.17; the first stage's alone before, the rest worked out from VOICE)
 # audit trial X (F41): what each sample voice is expected to cost this block when it is stereo, cycles on the DSP's
 # clock (0: the guard's own rule for a mono one); bit 0: the note struck this block is stereo. Written once a block for
 # every sample slot by perc.guard.perc_limit (perc.program.stereo_expect), read by the samples' guard.around
-EXPECT = DATA_L2 + 0x1A0         # 16 words
-EX_KEEP = DATA_L2 + 0x1E0        # perc_limit's own figure, kept while stereo_expect reads the frame
-STFSH = DATA_L2 + 0x1E4          # audit trial Y: what brings this pass's channel to a word's top half: 16 L, 0 R
+EXPECT = HOT + 0x1A0         # 16 words
+EX_KEEP = HOT + 0x1E0        # perc_limit's own figure, kept while stereo_expect reads the frame
+STFSH = HOT + 0x1E4          # audit trial Y: what brings this pass's channel to a word's top half: 16 L, 0 R
 # audit trial R (F42): the right side of every voice with a slot runs through stock's chain again (filters, amp, pan, sum),
 # after our voices: cycles a block for each slot in use
 CHAIN_SLOT_SHIFTS = (15, 11)     # 32,768 + 2,048 = 34,816 a slot
-STNEXT = DATA_L2 + 0x1E8         # slots in use or promised to a note struck this block (perc_limit)
-STREF = DATA_L2 + 0x1EC          # slots refused for want of time (guard.tail_limit; 0 until a frame has been measured)
+STNEXT = HOT + 0x1E8         # slots in use or promised to a note struck this block (perc_limit)
+STREF = HOT + 0x1EC          # slots refused for want of time (guard.tail_limit; 0 until a frame has been measured)
 DRUM_ROOM = 80_000               # audit pass 15: held for the voices that are not samples before a slot is promised
 SLOT_NEEDS = 80_000              # what one more slot takes of the block: its chain pass and the time held for its renders
 # measured in the runner with trial U (docs/qa/STABILITY-AUDIT.md, pass 14), + about 5 %
 EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 46_000, 78_000, 58_000, 40_000
 EX_SLACK = 8_000                 # how far past LIMIT a ringing stereo voice may end
 EX_MIX_FIRST, EX_MIX_AGAIN = 24_000, 42_000    # past the four slots: the mix
-SAVE_IN = DATA_L2 + 0x200        # 21 words: R0..R15, I0, I1, I3, I4, ASTAT as the body called
-SAVE_OUT = DATA_L2 + 0x280       # the same, as L's call returned
-SAVE_SUM = DATA_L2 + 0x300       # the sum hooks' register save
-DMEM = DATA_L2 + 0x380           # [slot][stage]: the last scale recognised (0 none, j: CONSTS[j - 1])
-PRE = DATA_L2 + 0x480            # L's state for this stage before its call (0x200 bytes at most)
-RBLK = DATA_L2 + 0x680           # [slot]: R's block, 32 float32
-LAMP = DATA_L2 + 0x880           # [slot]: L's block as the amp left it (the post-amp ramps, below)
-LLAST = DATA_L2 + 0xA80          # [slot]: L's block as the last wrapper left it
-R1RAMP = DATA_L2 + 0xC80         # [slot]: the first post-amp ramp (from the hook between the two)
-RDEC = DATA_L2 + 0xE80           # [slot]: R's decimator history (12 words)
-SNAP_PRE = DATA_L2 + 0xF80       # the voice's own words before its L run (48 words)
-SNAP_POST = DATA_L2 + 0x1080     # ... and after it
+SAVE_IN = HOT + 0x200        # 21 words: R0..R15, I0, I1, I3, I4, ASTAT as the body called
+SAVE_OUT = HOT + 0x280       # the same, as L's call returned
+SAVE_SUM = HOT + 0x300       # the sum hooks' register save
+DMEM = HOT + 0x380           # [slot][stage]: the last scale recognised (0 none, j: CONSTS[j - 1])
+RCOMB = HOT + 0x480              # R's comb buffer, 32 float32
+PROBE = HOT + 0x500              # [slot]: L's block as the last wrapper left it, in four words: the first sample that is
+PROBE_AT = (13, 31)              # not silence (its index, -1 for none), its value, and the values at these two places
+SILENT = 0x21800000              # 2^-60: under it a sample counts as silence
+RBLK = HOT + 0x540               # [slot]: R's block, 32 float32
+LAMP = HOT + 0x740               # [slot]: L's block as the amp left it (the post-amp ramps, below)
+R1RAMP = HOT + 0x940             # [slot]: the first post-amp ramp (from 1.0)
+CPRE = HOT + 0xB40               # the comb wrapper's: L's two words before its call
+NEWK = HOT + 0xB48               # [slot]: bit k: stage k has not run since the slot was given: R's state starts as L's
+RDEC = HOT + 0xB80               # [slot]: R's decimator history (12 words)
+SNAP_PRE = HOT2 + 0x00           # the voice's own words before its L run (48 words)
+SNAP_POST = HOT2 + 0xC0          # ... and after it
 ONE = 0x3F800000                 # 1.0
 
 MID_SITE, MID_STOCK = 0x1C9A3A, "R1 = 0x4f800000;"            # between the two ramp loops
@@ -155,10 +164,10 @@ OFF = []                         # each stage's offset in a slot's state copy
 _o = 0
 for _sz in SIZES:
     OFF.append(_o)
-    _o += _sz
-STATE_BYTES = _o                 # 0x598 a voice
+    _o += (_sz + 15) & ~15        # (v1.17: moved four words at a time)
+STATE_BYTES = _o                 # 0x5c0 a voice
 SLOT_STRIDE = 0x600              # (slot << 10) + (slot << 9): _state_copy
-RST = DATA_L2 + 0x1180           # [slot]: R's state copies, SLOT_STRIDE apart
+RST = DATA_L2           # [slot]: R's state copies, SLOT_STRIDE apart
 LPOST = RST + SLOTS * SLOT_STRIDE   # [slot]: what L's last call left
 
 # stage 4: the voices into the tracks (sw 0x1c2512..0x1c2557, docs/stereo-assessment.md). Each
@@ -187,8 +196,8 @@ PAN_SITE, PAN_STOCK = 0x1C9AD2, "BIT CLR MODE1 0x200000;"
 # voices 9..16, NiKo's report since t1
 PAN_GR0, PAN_STEP_R, PAN_STRIDE = 0x254F74, 0x254F7C, 0x1C
 STEREO_PTR, STEREO_BUF = 0x258EE8, 0x257EE8
-PANRED = DATA_L2 + 0x4C          # 1: the pan hook sent an R side to PANTMP this block
-PANTMP = DATA_L2 + 0x80          # 32 words: stock's own R side of a stereo voice (L x the R gain), dropped
+PANRED = HOT + 0x4C          # 1: the pan hook sent an R side to PANTMP this block
+PANTMP = HOT + 0x80          # 32 words: stock's own R side of a stereo voice (L x the R gain), dropped
 SUM_POST_SITE, SUM_POST_STOCK = 0x1C2557, "I2 = 0x25b768;"     # the instruction after it
 TRACK_BUF = 0x259F68             # 16 tracks x 64 words
 VOICE_TRACK = 0x257898           # each voice's track word: voice v at + 2 v (a long word a voice; v0.76-t4)
@@ -208,17 +217,14 @@ VOICE_BLOCK = 0x254A60
 SUM_GAIN, SUM_STEP = 0x413A068E, 0x3EC006C4
 
 assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + DATA_BYTES
-assert max(SIZES) <= RBLK - PRE and LADDR + 4 * SLOTS * len(STAGES) <= SAVE_IN
-assert DMEM + 4 * SLOTS * 16 <= PRE and len(STAGES) <= 16 and SNAP_POST + 4 * 48 <= RST
-assert LADDR + 4 * SLOTS * len(STAGES) <= EXPECT and STREF + 4 <= SAVE_IN
+assert EXPECT + 4 * 16 <= SAVE_IN and STREF + 4 <= SAVE_IN and DMEM + 4 * SLOTS * 16 <= RCOMB and len(STAGES) <= 16
+assert NEWK + 4 * SLOTS <= RDEC and RDEC + 48 * SLOTS <= LADDR and LADDR + 4 * SLOTS * (len(STAGES) + 1) <= HOT_END
+assert R1RAMP + 128 * SLOTS <= CPRE and SNAP_POST + 4 * 48 <= HOT2_END
 assert DATA_L2 + DATA_BYTES <= 0x200A0000 and CODE_L2 >= 0x2008823C + 0x10000
-# the comb wrapper's words: L's two before its call (CPRE, in the gap after SNAP_POST); per slot R's own
-# two (CRST) and L's as its last call left them (CLP), in the tail of each slot's R state copy; R's comb
-# buffer (RCOMB) in PRE, which only the generic wrapper uses, within a stage
-CPRE = SNAP_POST + 4 * 48
-CRST_OFF, CLP_OFF = 0x5A0, 0x5A8
-RCOMB = PRE
-assert CPRE + 8 <= RST and STATE_BYTES <= CRST_OFF and CLP_OFF + 8 <= SLOT_STRIDE and COMB_K == len(STAGES)
+# the comb wrapper's words: L's two before its call (CPRE); per slot R's own
+# two (CRST) and L's as its last call left them (CLP), in the tail of each slot's R state copy
+CRST_OFF, CLP_OFF = 0x5C0, 0x5C8
+assert STATE_BYTES <= CRST_OFF and CLP_OFF + 8 <= SLOT_STRIDE and COMB_K == len(STAGES)
 
 # -- STEREO DIAGNOSTIC (branch stereo-diag; the owner's unit only, never released) -------------
 # NiKo on t4: a stereo sample on voices 9-16 plays L only, on the main out and the track outputs;
@@ -235,7 +241,7 @@ SAVED = [f"R{r}" for r in range(16)] + ["I0", "I1", "I3", "I4", "ASTAT"]
 
 
 def laddr(slot: int, k: int) -> int:
-    return LADDR + 4 * (len(STAGES) * slot + k)
+    return LADDR + 4 * (SLOTS * k + slot)
 
 
 def voice_laddr(v: int) -> list[int]:
@@ -283,12 +289,14 @@ class _Asm:
         self.lines.append("      DM(I7, M7) = 0x0;".ljust(40) + f"// return address - 1: {back}. - 1")
 
 
-def _loop(a: _Asm, name: str, n: int, ops) -> None:
-    """N times OPS (each iteration's instructions, post-modifying with M6 = 1, the ABI's).
+def _loop(a: _Asm, name: str, n: int, ops, unroll: int = 1) -> None:
+    """N times OPS (each iteration's instructions, post-modifying with M6 = 1, the ABI's), UNROLL of them a turn.
     Counts in R15."""
-    a.e(f"R15 = {n};")
+    assert n % unroll == 0
+    a.e(f"R15 = {n // unroll};")
     a.label(name)
-    ops()
+    for _ in range(unroll):
+        ops()
     a.e("R15 = R15 - 1;")
     a.jump("NE", name)
 
@@ -298,7 +306,7 @@ def _copy(a: _Asm, name: str, n: int) -> None:
     def ops():
         a.e("R0 = DM(I1, M6);")
         a.e("DM(I3, M6) = R0;")
-    _loop(a, name, n, ops)
+    _loop(a, name, n, ops, 4 if n % 4 == 0 else 1)
 
 
 def _set(a: _Asm, i: int, addr: int) -> None:
@@ -307,16 +315,17 @@ def _set(a: _Asm, i: int, addr: int) -> None:
 
 
 def _loop_n(a: _Asm, name: str, ops) -> None:
-    """CURN times OPS (the running wrapper's stride in words). Counts in R15."""
+    """CURN times four OPS (the running wrapper's state, in fours of words). Counts in R15."""
     a.e(f"R15 = DM({CURN:#x});")
     a.label(name)
-    ops()
+    for _ in range(4):
+        ops()
     a.e("R15 = R15 - 1;")
     a.jump("NE", name)
 
 
 def _copy_n(a: _Asm, name: str) -> None:
-    """CURN words from I1 on to I3 on. Clobbers R0, R15, I1, I3."""
+    """The running wrapper's state's words from I1 on to I3 on. Clobbers R0, R15, I1, I3."""
     def ops():
         a.e("R0 = DM(I1, M6);")
         a.e("DM(I3, M6) = R0;")
@@ -365,44 +374,39 @@ def _mono(a: _Asm, skip: str) -> None:
     a.jump("NE", skip)
 
 
+def _probe(a: _Asm, tag: str) -> None:
+    """L's block at I1, as this wrapper leaves it, into PROBE[slot]. Clobbers R0..R3, R12, R13, R15, I4, I1, I3."""
+    _slot_base(a, PROBE, 3, 4)
+    a.e("I4 = I1;")
+    a.e(f"R0 = DM({PROBE_AT[0]}, I1);")
+    a.e("DM(2, I3) = R0;")
+    a.e(f"R0 = DM({PROBE_AT[1]}, I1);")
+    a.e("DM(3, I3) = R0;")
+    a.e("R3 = 0x7fffffff;")
+    a.e(f"R2 = {SILENT:#x};")
+    a.e(f"R15 = {BLOCK};")
+    a.label("wr_st_pr" + tag)
+    a.e("R0 = DM(I4, M6);")
+    a.e("R1 = R0 AND R3;")
+    a.e("COMP(R1, R2);")
+    a.jump("GE", "wr_st_pf" + tag)
+    a.e("R15 = R15 - 1;")
+    a.jump("NE", "wr_st_pr" + tag)
+    a.e(f"R15 = {BLOCK + 1};", "all silence: index -1")
+    a.label("wr_st_pf" + tag)
+    a.e("DM(1, I3) = R0;")
+    a.e(f"R12 = {BLOCK};")
+    a.e("R12 = R12 - R15;")
+    a.e("DM(0, I3) = R12;")
+
+
 def _detect(a: _Asm, breg: int = 12, tag: str = "") -> None:
-    """L's block on entry (the register BREG as called) against LLAST: unchanged, or LLAST x one of
-    CONSTS bit for bit (the body's own order: sample x constant), R's block is scaled the same; both
-    (an all-zero L): the last answer for this slot and stage (DMEM); neither: ODD counted, MONO set.
-    TAG keeps a second copy's labels apart. Clobbers R0..R5, R12, R13, R15, I0, I1, I3."""
-    def l_and_last():
-        a.e(f"R0 = DM({SAVE_IN + 4 * breg:#x});", f"L's block (R{breg} as called)")
-        a.e("I1 = R0;")
-        _slot_base(a, LLAST, 3, 7)
-    l_and_last()
-    a.e("R3 = 1;", "unchanged, until a word differs")
-
-    def same():
-        a.e("R0 = DM(I1, M6);")
-        a.e("R1 = DM(I3, M6);")
-        a.e("COMP(R0, R1);")
-        a.jump("NE", "wr_st_dsn" + tag)
-    _loop(a, "wr_st_dsame" + tag, BLOCK, same)
-    a.jump("", "wr_st_dc" + tag)
-    a.label("wr_st_dsn" + tag)
-    a.e("R3 = 0;")
-    a.label("wr_st_dc" + tag)
-    a.e("R5 = 0;", "the scale found (0: none)")
-    for j, c in enumerate(CONSTS, 1):
-        l_and_last()
-        a.e(f"R2 = {c:#x};")
-
-        def scaled(j=j):
-            a.e("R0 = DM(I1, M6);")
-            a.e("R1 = DM(I3, M6);")
-            a.e("F1 = F1 * F2;")
-            a.e("COMP(R0, R1);")
-            a.jump("NE", f"wr_st_dx{j}{tag}")
-        _loop(a, f"wr_st_dk{j}{tag}", BLOCK, scaled)
-        a.e(f"R5 = {j};")
-        a.jump("", "wr_st_dd" + tag)
-        a.label(f"wr_st_dx{j}{tag}")
-    a.label("wr_st_dd" + tag)
+    """L's block on entry (the register BREG as called) against what the last wrapper left (PROBE: three of its samples,
+    the first of them not silence): unchanged, or x one of CONSTS bit for bit (the body's own order: sample x constant),
+    R's block is scaled the same; a silent L: the last answer for this slot and stage (DMEM); neither: ODD counted, MONO
+    set. (v1.17: the body's steps are one constant for the whole block, so three samples tell; all 32 were compared, up
+    to four times over, before: 9,400 cycles a stereo voice a block with the copy it took.)
+    TAG keeps a second copy's labels apart. Clobbers R0..R13, R15, I0, I1, I3."""
     a.e(f"R12 = DM({SLOT:#x});", "DMEM[slot][stage]")
     a.e("R12 = LSHIFT R12 BY 6;")
     a.e(f"R13 = DM({CURK:#x});")
@@ -411,15 +415,36 @@ def _detect(a: _Asm, breg: int = 12, tag: str = "") -> None:
     a.e(f"R13 = {DMEM:#x};")
     a.e("R13 = R13 + R12;")
     a.e("I0 = R13;")
-    a.e("R3 = PASS R3;")
-    a.jump("EQ", "wr_st_dnot" + tag)
-    a.e("R5 = PASS R5;")
-    a.jump("EQ", "wr_st_dstore" + tag)
-    a.e("R5 = DM(0, I0);", "both: the last answer")
-    a.jump("", "wr_st_dapply" + tag)
-    a.label("wr_st_dnot" + tag)
-    a.e("R5 = PASS R5;")
-    a.jump("NE", "wr_st_dstore" + tag)
+    _slot_base(a, PROBE, 3, 4)
+    a.e("R5 = DM(0, I0);", "the last answer, for a silent L")
+    a.e("R12 = DM(0, I3);", "the first sample not silence")
+    a.e("R12 = PASS R12;")
+    a.jump("LT", "wr_st_dapply" + tag)
+    a.e(f"R13 = DM({SAVE_IN + 4 * breg:#x});", f"L's block (R{breg} as called)")
+    a.e("I1 = R13;")
+    a.e("R12 = LSHIFT R12 BY 2;")
+    a.e("R13 = R13 + R12;")
+    a.e(f"R7 = DM({PROBE_AT[0]}, I1);")
+    a.e(f"R8 = DM({PROBE_AT[1]}, I1);")
+    a.e("I1 = R13;")
+    a.e("R6 = DM(0, I1);")
+    for k in (1, 2, 3):
+        a.e(f"R{8 + k} = DM({k}, I3);")
+    a.e("R5 = 0;", "unchanged?")
+    for k in range(3):
+        a.e(f"COMP(R{6 + k}, R{9 + k});")
+        a.jump("NE", "wr_st_dn0" + tag)
+    a.jump("", "wr_st_dstore" + tag)
+    for j, c in enumerate(CONSTS, 1):
+        a.label(f"wr_st_dn{j - 1}{tag}")
+        a.e(f"R5 = {j};", "x this constant?")
+        a.e(f"R2 = {c:#x};")
+        for k in range(3):
+            a.e(f"F1 = F{9 + k} * F2;")
+            a.e(f"COMP(R{6 + k}, R1);")
+            a.jump("NE", f"wr_st_dn{j}{tag}")
+        a.jump("", "wr_st_dstore" + tag)
+    a.label(f"wr_st_dn{len(CONSTS)}{tag}")
     a.e(f"R0 = DM({ODD:#x});", "neither: counted, and R is L from here on")
     a.e("R1 = -1;")
     a.e("R0 = R0 - R1;", "+ 1 (G5: no add with a low first register)")
@@ -446,8 +471,24 @@ def _detect(a: _Asm, breg: int = 12, tag: str = "") -> None:
         a.e("F0 = DM(0, I3);")
         a.e("F0 = F0 * F2;")
         a.e("DM(I3, M6) = F0;")
-    _loop(a, "wr_st_dmul" + tag, BLOCK, mul)
+    _loop(a, "wr_st_dmul" + tag, BLOCK, mul, 4)
     a.label("wr_st_dend" + tag)
+
+
+def _new(a: _Asm, skip: str) -> None:
+    """on to SKIP unless the running stage has not run since the slot was given (NEWK); if so, it has now.
+    Clobbers R0..R3, R12, R13, I1."""
+    _slot_base(a, NEWK, 1, 2)
+    a.e("R0 = DM(0, I1);")
+    a.e("R0 = PASS R0;")
+    a.jump("EQ", skip)
+    a.e("R1 = 1;")
+    a.e(f"R2 = DM({CURK:#x});")
+    a.e("R1 = LSHIFT R1 BY R2;")
+    a.e("R3 = R0 AND R1;")
+    a.jump("EQ", skip)
+    a.e("R0 = R0 - R1;")
+    a.e("DM(0, I1) = R0;")
 
 
 def _l_to_r(a: _Asm) -> None:
@@ -470,18 +511,10 @@ def program() -> str:
         a.e(f"R0 = DM({ANY_L1:#x});", "stereo slots in use")
         a.e("R0 = PASS R0;")
         a.jump_abs("EQ", target, "none: the stage, as stock")
-        for s in range(SLOTS):                         # R4 - base = voice x stride? (R0 R1 only:
-            a.e(f"R0 = DM({laddr(s, 0):#x});", f"slot {s} in use?")      # the body's R12 is the block)
-            a.e("R0 = PASS R0;")
-            a.jump("EQ", f"wr_st_n{k}_{s}")
-            a.e(f"R0 = DM({VOICE + 4 * s:#x});", f"slot {s}'s voice")
-            a.e(f"R1 = {stride:#x};")
-            a.e("R0 = R0 * R1 (SSI);")
-            a.e(f"R1 = {_base:#x};")
-            a.e("R1 = R4 - R1;")
-            a.e("COMP(R1, R0);")
+        for s in range(SLOTS):
+            a.e(f"R0 = DM({laddr(s, k):#x});", f"slot {s}'s voice's state for this stage")
+            a.e("COMP(R0, R4);")
             a.jump("EQ", f"wr_st_s{k}_{s}")
-            a.label(f"wr_st_n{k}_{s}")
         a.jump_abs("", target, "a mono voice: the stage, as stock")
         for s in range(SLOTS):
             a.label(f"wr_st_s{k}_{s}")
@@ -492,7 +525,7 @@ def program() -> str:
         a.e(f"DM({SLOT:#x}) = R1;")
         a.save(SAVE_IN)
         flags = (1 if k == 0 else 0) | (2 if k == len(STAGES) - 1 else 0)
-        for at, v in ((CURK, k), (CURN, SIZES[k] // 4), (CUROFF, OFF[k]), (CURFL, flags)):
+        for at, v in ((CURK, k), (CURN, (SIZES[k] + 15) // 16), (CUROFF, OFF[k]), (CURFL, flags)):
             a.e(f"R0 = {v:#x};")
             a.e(f"DM({at:#x}) = R0;")
         for at, lab in ((CURTL, f"wr_st_cl{k}"), (CURTR, f"wr_st_cr{k}")):
@@ -510,9 +543,6 @@ def program() -> str:
 
     # -- the generic wrapper (the running stage's words: CURK CURN CUROFF CURFL CURTL CURTR) --
     a.label("wr_st_gen")
-    a.e("I1 = R4;", "PRE = L's state")
-    _set(a, 3, PRE)
-    _copy_n(a, "wr_st_pre")
     _flag(a, 0, "wr_st_notfirst")
     _slot_base(a, MONO, 1, 2)                      # the first stage: no MONO yet this block
     a.e("R0 = 0;")
@@ -520,23 +550,54 @@ def program() -> str:
     _slot_base(a, DUP, 1, 2)                       # test mode: R's block is L's as rendered
     a.e("R0 = DM(0, I1);")
     a.e("R0 = PASS R0;")
-    a.jump("EQ", "wr_st_lcall")
+    a.jump("EQ", "wr_st_state")
     _l_to_r(a)
-    a.jump("", "wr_st_lcall")
+    a.jump("", "wr_st_state")
     a.label("wr_st_notfirst")
     _mono(a, "wr_st_lcall")
     _detect(a)
+    _mono(a, "wr_st_lcall")                        # (an unrecognised change: R is L from here on)
+    a.label("wr_st_state")
+    # sync R's state before L's call: a word changed by anything but the stage since L's last call follows L
+    _state_copy(a, LPOST, 3)                       # I3 = LPOST
+    _state_copy(a, RST, 4)                         # I4 = R's state
+    _new(a, "wr_st_old")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});", "the stage's first run in this slot: R's state is L's")
+    a.e("I1 = R0;")
+    a.e("I3 = I4;")
+    _copy_n(a, "wr_st_first")
+    a.jump("", "wr_st_lcall")
+    a.label("wr_st_old")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});", "L's state (R4 as called)")
+    a.e("I1 = R0;")
+    a.e(f"R3 = {LPOST - RST + 4:#x};")
+    a.e(f"R15 = DM({CURN:#x});")
+    a.label("wr_st_sync")
+    for u in range(4):
+        a.e("R0 = DM(I1, M6);", "L's now")
+        a.e("R1 = DM(I3, M6);", "as its last call left it")
+        a.e("COMP(R0, R1);")
+        a.jump("NE", f"wr_st_ch{u}")
+        a.label(f"wr_st_sy{u}")
+    a.e("R15 = R15 - 1;")
+    a.jump("NE", "wr_st_sync")
+    a.jump("", "wr_st_lcall")
+    for u in range(4):
+        a.label(f"wr_st_ch{u}")
+        a.e("R12 = I3;", "changed by another: follow L (R's word is LPOST - RST below)")
+        a.e("R12 = R12 - R3;")
+        a.e("I4 = R12;")
+        a.e("DM(0, I4) = R0;")
+        a.jump("", f"wr_st_sy{u}")
     a.label("wr_st_lcall")
     a.restore(SAVE_IN)
     _push_and_go(a, CURTL)
     a.label("wr_st_gl")
     a.e(f"I7 = DM({SAVE_I7:#x});", "the copies off")
     a.save(SAVE_OUT)
-    # LLAST = L's block as its call left it
-    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "what the next wrapper compares L's block with")
     a.e("I1 = R0;")
-    _slot_base(a, LLAST, 3, 7)
-    _copy(a, "wr_st_llast", BLOCK)
+    _probe(a, "g")
     # R is L from here on this block (MONO): R's block = L's, no R call
     _slot_base(a, MONO, 1, 2)
     a.e("R0 = DM(0, I1);")
@@ -545,33 +606,19 @@ def program() -> str:
     _l_to_r(a)
     a.jump("", "wr_st_after")
     a.label("wr_st_stereo")
-    # sync R's state: a word changed by anything but the stage follows L
-    _state_copy(a, RST, 1)                         # I1 = R's state
-    _state_copy(a, LPOST, 3)                       # I3 = LPOST
-    _set(a, 4, PRE)
-
-    def sync():
-        a.e("R0 = DM(I4, M6);", "PRE")
-        a.e("R1 = DM(I3, M6);", "LPOST")
-        a.e("COMP(R0, R1);")
-        a.jump("EQ", "wr_st_keep")
-        a.e("DM(I1, M6) = R0;", "changed by another: follow L")
-        a.jump("", "wr_st_next")
-        a.label("wr_st_keep")
-        a.e("R2 = DM(I1, M6);", "R's own: kept (the read moves I1 on)")
-        a.label("wr_st_next")
-    _loop_n(a, "wr_st_sync", sync)
-    # LPOST = L's state as its call left it
+    # L's state as its call left it into LPOST, and R's into the voice's own place for R's call (a stage may also reach
+    # its state through a pointer other than R4), a word of each at a time
+    _state_copy(a, RST, 1)
     _state_copy(a, LPOST, 3)
     a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});", "L's state (R4 as called)")
-    a.e("I1 = R0;")
-    _copy_n(a, "wr_st_post")
-    # R's state into the voice's own place for R's call (a stage may also reach its state
-    # through a pointer other than R4)
-    _state_copy(a, RST, 1)
-    a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});")
-    a.e("I3 = R0;")
-    _copy_n(a, "wr_st_rin")
+    a.e("I4 = R0;")
+
+    def swap_in():
+        a.e("R0 = DM(0, I4);")
+        a.e("DM(I3, M6) = R0;")
+        a.e("R1 = DM(I1, M6);")
+        a.e("DM(I4, M6) = R1;")
+    _loop_n(a, "wr_st_in", swap_in)
     # R's call: the body's registers (R4 the voice's own state, now R's), R's block
     a.restore(SAVE_IN)
     _rblk_to_i3(a)
@@ -582,27 +629,29 @@ def program() -> str:
     a.label("wr_st_gr")
     a.e(f"I7 = DM({SAVE_I7:#x});", "the copies off")
     # R's state back to its copy, and L's state as L's call left it (LPOST)
+    _state_copy(a, RST, 1)
+    _state_copy(a, LPOST, 3)
     a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});")
-    a.e("I1 = R0;")
-    _state_copy(a, RST, 3)
-    _copy_n(a, "wr_st_rout")
-    _state_copy(a, LPOST, 1)
-    a.e(f"R0 = DM({SAVE_IN + 4 * 4:#x});")
-    a.e("I3 = R0;")
-    _copy_n(a, "wr_st_lback")
+    a.e("I4 = R0;")
+
+    def swap_out():
+        a.e("R0 = DM(0, I4);")
+        a.e("DM(I1, M6) = R0;")
+        a.e("R1 = DM(I3, M6);")
+        a.e("DM(I4, M6) = R1;")
+    _loop_n(a, "wr_st_back", swap_out)
     a.label("wr_st_after")
     _flag(a, 1, "wr_st_out")                       # the amp: LAMP = L's block, L's block = 1.0
     a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "L's block (R12 as called)")
     a.e("I1 = R0;")
     _slot_base(a, LAMP, 3, 7)
-    _copy(a, "wr_st_lamp", BLOCK)
-    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});")
-    a.e("I1 = R0;")
-    a.e(f"R0 = {ONE:#x};")
+    a.e(f"R1 = {ONE:#x};")
 
-    def ones():
-        a.e("DM(I1, M6) = R0;")
-    _loop(a, "wr_st_ones", BLOCK, ones)
+    def lamp():
+        a.e("R0 = DM(0, I1);")
+        a.e("DM(I3, M6) = R0;")
+        a.e("DM(I1, M6) = R1;")
+    _loop(a, "wr_st_lamp", BLOCK, lamp, 4)
     a.label("wr_st_out")
     a.restore(SAVE_OUT)
     a.e("I12 = DM(-1, I6);", "back to the body: the stage's own return")
@@ -656,30 +705,22 @@ def _comb_mix(a: _Asm, tag: str) -> None:
         a.e("DM(I4, M6) = R5;")
         a.e("F2 = F12 + F2;")
         a.e("F1 = F0 + F1;")
-    _loop(a, f"wr_st_cmix{tag}", BLOCK, one)
+    _loop(a, f"wr_st_cmix{tag}", BLOCK, one, 2)
 
 
 def _comb(a: _Asm) -> None:
     """the comb filters' wrapper (wr_st_comb, at COMB_SITE): L's call as stock's; for a stereo
     voice, R's call on R's two comb words, R's block and RCOMB, then the body's mix on R's block,
-    and L's mix (as the body is about to do it) into LLAST for the next wrapper's check"""
+    and L's mix (as the body is about to do it) into PROBE for the next wrapper's check"""
     T = f"{COMB_TARGET:#x}"
     a.label("wr_st_comb")
     a.e(f"R0 = DM({ANY_L1:#x});", "stereo slots in use")
     a.e("R0 = PASS R0;")
     a.jump_abs("EQ", COMB_TARGET, "none: the comb, as stock")
     for s in range(SLOTS):
-        a.e(f"R0 = DM({laddr(s, 0):#x});", f"slot {s} in use?")
-        a.e("R0 = PASS R0;")
-        a.jump("EQ", f"wr_st_cn{s}")
-        a.e(f"R0 = DM({VOICE + 4 * s:#x});", f"slot {s}'s voice")
-        a.e(f"R1 = {COMB_STRIDE:#x};")
-        a.e("R0 = R0 * R1 (SSI);")
-        a.e(f"R1 = {COMB_BASE:#x};")
-        a.e("R1 = R4 - R1;")
-        a.e("COMP(R1, R0);")
+        a.e(f"R0 = DM({laddr(s, COMB_K):#x});", f"slot {s}'s voice's comb state")
+        a.e("COMP(R0, R4);")
         a.jump("EQ", f"wr_st_cs{s}")
-        a.label(f"wr_st_cn{s}")
     a.jump_abs("", COMB_TARGET, "a mono voice: the comb, as stock")
     for s in range(SLOTS):
         a.label(f"wr_st_cs{s}")
@@ -706,6 +747,12 @@ def _comb(a: _Asm) -> None:
     a.save(SAVE_OUT)
     _mono(a, "wr_st_cout")                         # an unrecognised change before the comb: R is L
     # R's two words follow L's where something else than the comb changed them (a new note)
+    _new(a, "wr_st_cold")
+    _comb_slot(a, CRST_OFF, 3)
+    _set(a, 1, CPRE)
+    _copy(a, "wr_st_cfirst", 2)
+    a.jump("", "wr_st_cgo")
+    a.label("wr_st_cold")
     _comb_slot(a, CLP_OFF, 3)
     _comb_slot(a, CRST_OFF, 4)
     _set(a, 1, CPRE)
@@ -721,6 +768,7 @@ def _comb(a: _Asm) -> None:
         a.e("R2 = DM(I4, M6);", "R's own: kept (the read moves I4 on)")
         a.label("wr_st_cnext")
     _loop(a, "wr_st_csync", 2, sync)
+    a.label("wr_st_cgo")
     _comb_words(a, 1)                              # CLP = L's two words as its call left them
     _comb_slot(a, CLP_OFF, 3)
     _copy(a, "wr_st_clp", 2)
@@ -745,12 +793,14 @@ def _comb(a: _Asm) -> None:
     _rblk_to_i3(a)
     a.e("I4 = I3;")
     _comb_mix(a, "r")
-    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "L's mix, as the body is about to do it, into LLAST")
+    a.e(f"R0 = DM({SAVE_IN + 4 * 12:#x});", "L's mix, as the body is about to do it, for the next wrapper's check")
     a.e("I1 = R0;")
     a.e(f"R0 = DM({SAVE_IN + 4 * 8:#x});")
     a.e("I3 = R0;")
-    _slot_base(a, LLAST, 4, 7)
+    _set(a, 4, RCOMB)                              # (R's comb is done with)
     _comb_mix(a, "l")
+    _set(a, 1, RCOMB)
+    _probe(a, "c")
     a.label("wr_st_cout")
     a.restore(SAVE_OUT)
     a.e("I12 = DM(-1, I6);", "back to the body: the comb's own return")
@@ -785,9 +835,32 @@ def _rblk_to_i3(a: _Asm) -> None:
     _slot_base(a, RBLK, 3, 7)
 
 
-def _voice_block_i4(a: _Asm, sl: int) -> None:
-    """I4 = slot SL's voice's block (stock's table). Clobbers R0, R12..R14."""
-    a.e(f"R14 = DM({VOICE + 4 * sl:#x});", "the voice")
+def _slots_top(a: _Asm, tag: str) -> None:
+    """v1.17: the top of a hook's loop over the slots in use (one copy of its body, not one a slot): SLOT the slot, R14 its
+    voice; a free slot goes to its end. Clobbers R0, R12, R13, I1."""
+    a.e("R12 = 0;")
+    a.label(f"wr_st_{tag}_top")
+    a.e(f"DM({SLOT:#x}) = R12;")
+    _slot_base(a, LADDR, 1, 2)
+    a.e("R0 = DM(0, I1);", "slot in use?")
+    a.e("R0 = PASS R0;")
+    a.jump("EQ", f"wr_st_{tag}_next")
+    _slot_base(a, VOICE, 1, 2)
+    a.e("R14 = DM(0, I1);", "the voice")
+
+
+def _slots_end(a: _Asm, tag: str) -> None:
+    a.label(f"wr_st_{tag}_next")
+    a.e(f"R12 = DM({SLOT:#x});")
+    a.e("R13 = 1;")
+    a.e("R12 = R12 + R13;")
+    a.e(f"R13 = {SLOTS};")
+    a.e("COMP(R12, R13);")
+    a.jump("NE", f"wr_st_{tag}_top")
+
+
+def _voice_block_i4(a: _Asm) -> None:
+    """I4 = voice R14's block (stock's table). Clobbers R0, R12, R13."""
     a.e("R12 = LSHIFT R14 BY 2;")
     a.e(f"R13 = {VOICE_BLOCK:#x};")
     a.e("R13 = R13 + R12;")
@@ -804,21 +877,17 @@ def _mid_hook(a: _Asm) -> None:
     a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_smid_out")
-    for sl in range(SLOTS):
-        a.e(f"R0 = DM({laddr(sl, 0):#x});")
-        a.e("R0 = PASS R0;")
-        a.jump("EQ", f"wr_st_md_next{sl}")
-        _voice_block_i4(a, sl)
-        a.e(f"R0 = {R1RAMP + 4 * BLOCK * sl:#x};")
-        a.e("I3 = R0;")
-        a.e(f"R1 = {ONE:#x};")
+    _slots_top(a, "md")
+    _voice_block_i4(a)
+    _slot_base(a, R1RAMP, 3, 7)
+    a.e(f"R1 = {ONE:#x};")
 
-        def one():
-            a.e("R0 = DM(0, I4);")
-            a.e("DM(I3, M6) = R0;")
-            a.e("DM(I4, M6) = R1;")
-        _loop(a, f"wr_st_md_s{sl}", BLOCK, one)
-        a.label(f"wr_st_md_next{sl}")
+    def one():
+        a.e("R0 = DM(0, I4);")
+        a.e("DM(I3, M6) = R0;")
+        a.e("DM(I4, M6) = R1;")
+    _loop(a, "wr_st_md_s", BLOCK, one, 4)
+    _slots_end(a, "md")
     a.label("wr_st_smid_out")
     a.restore(SAVE_SUM)
     a.e(MID_STOCK, "the displaced instruction")
@@ -849,75 +918,64 @@ def _pan_hook(a: _Asm) -> None:
     a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_span_out")
-    for sl in range(SLOTS):
-        a.e(f"R0 = DM({laddr(sl, 0):#x});")
-        a.e("R0 = PASS R0;")
-        a.jump("EQ", f"wr_st_pn_next{sl}")
-        a.e(f"R14 = DM({VOICE + 4 * sl:#x});", "the voice")
-        a.e("R12 = LSHIFT R14 BY 2;")
-        a.e(f"R13 = {VOICE_BLOCK:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I4 = R13;")
-        a.e("R0 = DM(0, I4);")
-        a.e("I4 = R0;", "the voice's block: the second ramp")
-        a.e(f"R0 = {LAMP + 4 * BLOCK * sl:#x};")
-        a.e("I1 = R0;", "L as the amp left it")
-        a.e(f"R0 = {RBLK + 4 * BLOCK * sl:#x};")
-        a.e("I3 = R0;", "R")
-        a.e(f"R0 = {R1RAMP + 4 * BLOCK * sl:#x};")
-        a.e("I0 = R0;", "the first ramp")
+    _slots_top(a, "pn")
+    a.e("R12 = LSHIFT R14 BY 2;")
+    a.e(f"R13 = {VOICE_BLOCK:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I4 = R13;")
+    a.e("R0 = DM(0, I4);")
+    a.e("I4 = R0;", "the voice's block: the second ramp")
+    _slot_base(a, LAMP, 1, 7)
+    _slot_base(a, RBLK, 3, 7)
+    _slot_base(a, R1RAMP, 0, 7)
 
-        def one():
-            a.e("F1 = DM(I0, M6);", "r1")
-            a.e("F2 = DM(0, I4);", "r2 (the block, from 1.0)")
-            a.e("F0 = DM(I1, M6);")
-            a.e("F0 = F1 * F0;", "stock's order: ramp x sample, r1 then r2")
-            a.e("F0 = F2 * F0;")
-            a.e("DM(I4, M6) = F0;")
-            a.e("F0 = DM(0, I3);")
-            a.e("F0 = F1 * F0;")
-            a.e("F0 = F2 * F0;")
-            a.e("DM(I3, M6) = F0;")
-        _loop(a, f"wr_st_pn_s{sl}", BLOCK, one)
-        # the R gain and its step: the voice's words (PAN_STRIDE apart: 32 v - 4 v)
-        assert PAN_STRIDE == 0x1C
-        a.e("R12 = LSHIFT R14 BY 5;")
-        a.e("R13 = LSHIFT R14 BY 2;")
-        a.e("R12 = R12 - R13;")
-        a.e(f"R13 = {PAN_GR0:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I3 = R13;")
-        a.e("R5 = DM(0, I3);", "F5: the R gain")
-        a.e(f"R13 = {PAN_STEP_R:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I3 = R13;")
-        a.e("R6 = DM(0, I3);", "F6: its step a sample")
-        a.e(f"R0 = {RBLK + 4 * BLOCK * sl:#x};")
-        a.e("I1 = R0;", "R, as it goes on")
-        a.e("R12 = LSHIFT R14 BY 8;")
-        a.e(f"R13 = {STEREO_BUF + 4 * BLOCK:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I4 = R13;", "the voice's stereo buffer, R side")
+    def one():
+        a.e("F1 = DM(I0, M6);", "r1")
+        a.e("F2 = DM(0, I4);", "r2 (the block, from 1.0)")
         a.e("F0 = DM(I1, M6);")
-        a.e("F0 = F5 * F0;", "the first sample: the gain as it stands")
+        a.e("F0 = F1 * F0;", "stock's order: ramp x sample, r1 then r2")
+        a.e("F0 = F2 * F0;")
         a.e("DM(I4, M6) = F0;")
+        a.e("F0 = DM(0, I3);")
+        a.e("F0 = F1 * F0;")
+        a.e("F0 = F2 * F0;")
+        a.e("DM(I3, M6) = F0;")
+    _loop(a, "wr_st_pn_s", BLOCK, one, 2)
+    # the R gain and its step: the voice's words (PAN_STRIDE apart: 32 v - 4 v)
+    assert PAN_STRIDE == 0x1C
+    a.e("R12 = LSHIFT R14 BY 5;")
+    a.e("R13 = LSHIFT R14 BY 2;")
+    a.e("R12 = R12 - R13;")
+    a.e(f"R13 = {PAN_GR0:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I3 = R13;")
+    a.e("R5 = DM(0, I3);", "F5: the R gain")
+    a.e(f"R13 = {PAN_STEP_R:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I3 = R13;")
+    a.e("R6 = DM(0, I3);", "F6: its step a sample")
+    _slot_base(a, RBLK, 1, 7)
+    a.e("R12 = LSHIFT R14 BY 8;")
+    a.e(f"R13 = {STEREO_BUF + 4 * BLOCK:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I4 = R13;", "the voice's stereo buffer, R side")
 
-        def rest():
-            a.e("F5 = F5 + F6;")
-            a.e("F0 = DM(I1, M6);")
-            a.e("F0 = F5 * F0;")
-            a.e("DM(I4, M6) = F0;")
-        _loop(a, f"wr_st_pn_g{sl}", BLOCK - 1, rest)
-        # stock's own write of that side, for this block, to PANTMP
-        a.e("R12 = LSHIFT R14 BY 3;")
-        a.e(f"R13 = {STEREO_PTR + 4:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I3 = R13;")
-        a.e(f"R0 = {PANTMP:#x};")
-        a.e("DM(0, I3) = R0;")
-        a.e("R0 = 1;")
-        a.e(f"DM({PANRED:#x}) = R0;")
-        a.label(f"wr_st_pn_next{sl}")
+    def gained():                                  # (the first sample: the gain as it stands; each step after it)
+        a.e("F0 = DM(I1, M6);")
+        a.e("F0 = F5 * F0;")
+        a.e("DM(I4, M6) = F0;")
+        a.e("F5 = F5 + F6;")
+    _loop(a, "wr_st_pn_g", BLOCK, gained, 4)
+    # stock's own write of that side, for this block, to PANTMP
+    a.e("R12 = LSHIFT R14 BY 3;")
+    a.e(f"R13 = {STEREO_PTR + 4:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I3 = R13;")
+    a.e(f"R0 = {PANTMP:#x};")
+    a.e("DM(0, I3) = R0;")
+    a.e("R0 = 1;")
+    a.e(f"DM({PANRED:#x}) = R0;")
+    _slots_end(a, "pn")
     a.label("wr_st_span_out")
     a.restore(SAVE_SUM)
     a.jump_abs("", PAN_SITE + 3, "on (stock's NOP, then the pan stage)")
@@ -1066,79 +1124,74 @@ def _sum_hooks(a: _Asm) -> None:
     a.e(f"R0 = DM({ANY_L1:#x});")
     a.e("R0 = PASS R0;")
     a.jump("EQ", "wr_st_spost_out")
-    for sl in range(SLOTS):
-        a.e(f"R0 = DM({laddr(sl, 0):#x});")
-        a.e("R0 = PASS R0;")
-        a.jump("EQ", f"wr_st_sp_next{sl}")
-        a.e(f"R14 = DM({VOICE + 4 * sl:#x});", "the voice")
-        a.e("R12 = LSHIFT R14 BY 2;")
-        a.e(f"R13 = {VOICE_BLOCK:#x};")
-        a.e("R13 = R13 + R12;")
-        a.e("I4 = R13;")
-        a.e("R0 = DM(0, I4);")
-        a.e("I4 = R0;", "L: the voice's block")
-        a.e(f"R0 = {RBLK + 4 * BLOCK * sl:#x};")
-        a.e("I1 = R0;", "R: the slot's block")
-        # v0.76-t4: voice v's track is the 16-bit entry v at VOICE_TRACK (stock reads it at + 2 v):
-        # the aligned word holding it, its high half for an odd voice
-        a.e("R11 = LSHIFT R14 BY -1;")
-        a.e("R11 = LSHIFT R11 BY 2;")
-        a.e(f"R13 = {VOICE_TRACK:#x};")
-        a.e("R13 = R13 + R11;")
-        a.e("I3 = R13;")
-        a.e("R0 = DM(0, I3);", "the word holding the track entry")
-        a.e("R11 = 1;")
-        a.e("R11 = R14 AND R11;")
-        a.jump("EQ", f"wr_st_sp_even{sl}")
-        a.e("R0 = LSHIFT R0 BY -16;", "an odd voice: the high half")
-        a.label(f"wr_st_sp_even{sl}")
-        a.e("R0 = LSHIFT R0 BY 1;", "x 2, its low 16 bits signed (stock: fext se)")
-        a.e("R1 = 0xFFFF;")
-        a.e("R0 = R0 AND R1;")
-        a.e("R1 = 0x8000;")
-        a.e("R1 = R0 AND R1;")
-        a.jump("EQ", f"wr_st_sp_pos{sl}")
-        a.e("R1 = 0x10000;")
-        a.e("R0 = R0 - R1;")
-        a.label(f"wr_st_sp_pos{sl}")
-        a.e("R0 = LSHIFT R0 BY 7;")
-        a.e(f"R13 = {TRACK_BUF + 128:#x};")
-        a.e("R13 = R13 + R0;")
-        a.e("I3 = R13;", "its track's R half")
-        # v0.76-t4: voice v's fade is byte v at VOICE_FADE (stock reads it at + v): the aligned word
-        # holding it, shifted down by 8 (v & 3), its low byte
-        a.e("R11 = LSHIFT R14 BY -2;")
-        a.e("R11 = LSHIFT R11 BY 2;")
-        a.e(f"R13 = {VOICE_FADE:#x};")
-        a.e("R13 = R13 + R11;")
-        a.e("I0 = R13;")
-        a.e("R0 = DM(0, I0);", "the word holding the fade byte")
-        a.e("R11 = 3;")
-        a.e("R11 = R14 AND R11;")
-        a.e("R11 = LSHIFT R11 BY 3;")
-        a.e("R11 = -R11;")
-        a.e("R0 = LSHIFT R0 BY R11;")
-        a.e("R11 = 0xFF;")
-        a.e("R0 = R0 AND R11;", "the fade byte")
-        a.e("R1 = 0;")
-        a.e("R0 = PASS R0;")
-        a.jump("EQ", f"wr_st_sp_flat{sl}")
-        a.e(f"R1 = {SUM_STEP:#x};")
-        a.label(f"wr_st_sp_flat{sl}")
-        a.e(f"R2 = {SUM_GAIN:#x};", "F2: the gain, sample by sample")
+    _slots_top(a, "sp")
+    a.e("R12 = LSHIFT R14 BY 2;")
+    a.e(f"R13 = {VOICE_BLOCK:#x};")
+    a.e("R13 = R13 + R12;")
+    a.e("I4 = R13;")
+    a.e("R0 = DM(0, I4);")
+    a.e("I4 = R0;", "L: the voice's block")
+    _slot_base(a, RBLK, 1, 7)
+    # v0.76-t4: voice v's track is the 16-bit entry v at VOICE_TRACK (stock reads it at + 2 v):
+    # the aligned word holding it, its high half for an odd voice
+    a.e("R11 = LSHIFT R14 BY -1;")
+    a.e("R11 = LSHIFT R11 BY 2;")
+    a.e(f"R13 = {VOICE_TRACK:#x};")
+    a.e("R13 = R13 + R11;")
+    a.e("I3 = R13;")
+    a.e("R0 = DM(0, I3);", "the word holding the track entry")
+    a.e("R11 = 1;")
+    a.e("R11 = R14 AND R11;")
+    a.jump("EQ", "wr_st_sp_even")
+    a.e("R0 = LSHIFT R0 BY -16;", "an odd voice: the high half")
+    a.label("wr_st_sp_even")
+    a.e("R0 = LSHIFT R0 BY 1;", "x 2, its low 16 bits signed (stock: fext se)")
+    a.e("R1 = 0xFFFF;")
+    a.e("R0 = R0 AND R1;")
+    a.e("R1 = 0x8000;")
+    a.e("R1 = R0 AND R1;")
+    a.jump("EQ", "wr_st_sp_pos")
+    a.e("R1 = 0x10000;")
+    a.e("R0 = R0 - R1;")
+    a.label("wr_st_sp_pos")
+    a.e("R0 = LSHIFT R0 BY 7;")
+    a.e(f"R13 = {TRACK_BUF + 128:#x};")
+    a.e("R13 = R13 + R0;")
+    a.e("I3 = R13;", "its track's R half")
+    # v0.76-t4: voice v's fade is byte v at VOICE_FADE (stock reads it at + v): the aligned word
+    # holding it, shifted down by 8 (v & 3), its low byte
+    a.e("R11 = LSHIFT R14 BY -2;")
+    a.e("R11 = LSHIFT R11 BY 2;")
+    a.e(f"R13 = {VOICE_FADE:#x};")
+    a.e("R13 = R13 + R11;")
+    a.e("I0 = R13;")
+    a.e("R0 = DM(0, I0);", "the word holding the fade byte")
+    a.e("R11 = 3;")
+    a.e("R11 = R14 AND R11;")
+    a.e("R11 = LSHIFT R11 BY 3;")
+    a.e("R11 = -R11;")
+    a.e("R0 = LSHIFT R0 BY R11;")
+    a.e("R11 = 0xFF;")
+    a.e("R0 = R0 AND R11;", "the fade byte")
+    a.e("R1 = 0;")
+    a.e("R0 = PASS R0;")
+    a.jump("EQ", "wr_st_sp_flat")
+    a.e(f"R1 = {SUM_STEP:#x};")
+    a.label("wr_st_sp_flat")
+    a.e(f"R2 = {SUM_GAIN:#x};", "F2: the gain, sample by sample")
 
-        def one():
-            a.e("F0 = DM(I1, M6);", "R")
-            a.e("F0 = F2 * F0;")
-            a.e("F3 = DM(I4, M6);", "L")
-            a.e("F3 = F2 * F3;")
-            a.e("F0 = F0 - F3;", "g R - g L")
-            a.e("F3 = DM(0, I3);")
-            a.e("F3 = F3 + F0;")
-            a.e("DM(I3, M6) = F3;")
-            a.e("F2 = F2 - F1;")
-        _loop(a, f"wr_st_sp_s{sl}", BLOCK, one)
-        a.label(f"wr_st_sp_next{sl}")
+    def one():
+        a.e("F0 = DM(I1, M6);", "R")
+        a.e("F0 = F2 * F0;")
+        a.e("F3 = DM(I4, M6);", "L")
+        a.e("F3 = F2 * F3;")
+        a.e("F0 = F0 - F3;", "g R - g L")
+        a.e("F3 = DM(0, I3);")
+        a.e("F3 = F3 + F0;")
+        a.e("DM(I3, M6) = F3;")
+        a.e("F2 = F2 - F1;")
+    _loop(a, "wr_st_sp_s", BLOCK, one, 2)
+    _slots_end(a, "sp")
     a.label("wr_st_spost_out")
     a.restore(SAVE_SUM)
     a.e(SUM_POST_STOCK, "the displaced instruction")

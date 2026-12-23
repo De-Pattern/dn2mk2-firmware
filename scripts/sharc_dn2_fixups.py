@@ -57,6 +57,8 @@ post-fix), or replaces the step outright:
       parameter picked up its neighbour as bits 16-31 (Milestone 4, measured
       at 0x1c29fa; control: plain FEXT, opcode 0x10, at 0x1c28fc is right).
       The result register is recomputed after the step.
+  G14 (2026-12-23) Types 3d and 4d (byte and short transfers) had no PEy transfer in SIMD: see
+      MEM_NO_COMPANION.
   G9  (ours, not the runner's) G1's two-pass assumed every memory form names
       its DAG field `i`; the 16-bit Type 3c names it `dmi`. Met in SIMD at
       0x1c2857 in sw 0x1c2712 (Milestone 3).
@@ -171,6 +173,18 @@ def simd(state) -> bool:
 SIMD_NATIVE = {"2c", "2a_short", "14a", "3b", "15a"}
 # memory forms with no PEy companion transfer in the runner
 MEM_NO_COMPANION = {"3a", "4a", "4b", "15b", "3c"}
+# G14 (2026-12-23): the 48-bit byte and short forms, Types 3d and 4d, had no PEy transfer either. Stock's loop over the
+# voices' trigger bytes (sw 0x1c9ac9..0x1c9acf, in SIMD, eight turns of two voices, its pointers two bytes a turn) stored
+# only the first of each pair, so the amp (sw 0xb80345, its third argument DM(I3, M6) (bw) from 0x254ba4 + voice) never
+# opened for voices 2, 4, .. 16: silent in every run. PEy's address is one element of the access up (a byte, a short word),
+# not one normal word (SHARC+ PRM, "Byte Access in SIMD Mode": the two units take consecutive bytes). The same loop clears
+# the sixteen pending bytes, and three more arrays of sixteen, in its eight turns by storing M13 (0): both elements are
+# written although M13 has no complement. (The PRM's worked example, TCOUNT, a normal word, reads as one write; but stock's
+# loop is wrong on that reading: every second voice's note would strike again every block, and no unit does that.) So a
+# byte or short store of such a register writes both elements, in these two forms only.
+# DNFW_G14=0: as before (dev; the negative control)
+if os.environ.get("DNFW_G14") != "0":
+    MEM_NO_COMPANION |= {"3d", "4d"}
 FLOW = {"12a_imm", "12a_ureg", "11c", "11a", "9a_abs", "9b_abs", "25c_rframe", "9a_rel",
         "25a_direct", "25a_pcrel", "8a_abs", "8a_rel", "13a"}
 COND_UNSUPPORTED = {"6b_shiftimm", "6a_mem", "7a"}
@@ -485,9 +499,15 @@ class Fixups:
             iv = uy[idx]
             if not isinstance(iv, Const):
                 raise sr.Halt("two-pass: I register not concrete", s.pc_sw, insn.type_name)
-            uy[idx] = Const((iv.value + 4) & 0xFFFFFFFF)
+            step = 4
+            if insn.type_name in ("3d", "4d"):      # G14: PEy's element is as wide as the access
+                w = ACCESS_WIDTHS.get((F(f, "l"), F(f, "x"), F(f, "w"))) or ""
+                step = 1 if w.startswith("byte") else 2 if w.startswith("short") else 4
+            uy[idx] = Const((iv.value + step) & 0xFFFFFFFF)
             code = F(f, "dreg") if "dreg[3:0]" in f else F(f, "ureg")
             comp = fm._cureg_code(code) is not None
+            if step < 4 and F(f, "d"):
+                comp = True                         # G14: a store of a register without a complement writes both elements
         # PEy's multiplier result registers are MSF/MSB: give them to the
         # SISD pass under PEx's names, and take them back afterwards
         sp = dict(s.special)
