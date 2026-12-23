@@ -146,26 +146,10 @@ import gate_cache                                          # noqa: E402
 MAIN_BASE = 0x40000400
 # CODE chunks that hold only data, reached through a pointer and never jumped to.
 # Each is listed by name, on purpose: a chunk is assumed to execute unless it is here.
-DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
-    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
-    # as bytes from TABLE_LOAD, never called; dnfw.mods.waverider._tables)
-    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
-}
-
-
-def code_ranges() -> dict[int, list[tuple[int, int]]]:
-    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
-    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
-    label table) and then C (C_LOAD up to __text_end); between and after them are its
-    descriptors, strings, rodata and data, which a scan would misread as instructions
-    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
-    CODE chunk is checked whole."""
-    lay = json.loads((ROOT / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
-    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
-           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
-    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
-        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
-    return out
+# the audit's trial AK (F66): both facts live in the mod now, where ramcheck reads them too
+from dnfw.mods import waverider as _WR                     # noqa: E402
+DATA_ONLY = _WR.DATA_ONLY
+code_ranges = _WR.code_ranges
 # v0.40 (owner, 2026-11-05): the one build the missing Monomachine golden runs may be excepted
 # for -- its DSP image (section 7) and the MnM code and test as they were at v0.39 (dbbe804).
 # Any change to these ends the exception: the golden runs must exist again.
@@ -175,7 +159,42 @@ MNM_EXC_TREES = {"src/dnfw/mnm": "c27c4179af8142a94794fcafac097b5b99edd267",
 # without the golden runs test_mnm collects only its 8 tests that need none (they skip as a
 # module); its 366 golden cases are not collected at all (measured on v0.39's tree, 2026-11-05)
 MNM_EXC_REST = 8
-TESTS = ["test/test_safety.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
+# The unit step's allowed skips (the audit's F65, pass 26): (file, reason pattern, how many, why it is
+# allowed). Any other skip, one more of these, or a count that does not match the listing, fails the step.
+UNIT_SKIPS = [
+    ("test/test_perc_live.py", r"knob 16 is not on a \d+-step record", 1, "EFM-SD has no such knob: nothing to test"),
+    ("test/test_osport.py", r"stock 1\.11 and 1\.12 not beside the repo", 7, "OS 1.12 port tools, not in the build"),
+    ("test/test_apopt.py", r"corpus image Digitone_II_OS1\.10E_dist\.zip not present", 1, "an old OS's image, not ours"),
+]
+
+
+def unit_skips(out: str, last: str, mnm_excepted: bool = False) -> str | None:
+    """None when every skip in pytest's `-rs` output is one of UNIT_SKIPS, else why not"""
+    if (x := re.search(r"\b[1-9]\d* x(?:failed|passed)\b", last)):
+        return f"{x.group(0)}: no test in the gate may be an expected failure"    # the audit's pass 27
+    m = re.search(r"\b(\d+) skipped\b", last)
+    total = int(m.group(1)) if m else 0
+    left = [n for _f, _r, n, _w in UNIT_SKIPS]
+    listed, bad = 0, []
+    for n, where, reason in re.findall(r"^SKIPPED \[(\d+)\] ([^\s:]+)(?::\d+)?: (.*)$", out, re.M):
+        n = int(n)
+        listed += n
+        if mnm_excepted and where == "test/test_mnm.py":
+            continue                              # the owner's one exception: py_body counts those itself
+        for k, (f, r, _n, _w) in enumerate(UNIT_SKIPS):
+            if where == f and re.search(r, reason):
+                left[k] -= n
+                if left[k] < 0:
+                    bad.append(f"more than {_n}: {where}: {reason}")
+                break
+        else:
+            bad.append(f"[{n}] {where}: {reason}")
+    if listed != total:
+        return f"{total} skipped, {listed} listed by -rs: not every skip is accounted for"
+    return f"skips not allowed (UNIT_SKIPS): {'; '.join(bad)[:600]}" if bad else None
+
+
+TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_gate_side_by_side.py", "test/test_mods_ramcheck.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
          "test/test_waverider_mod.py", "test/test_waverider_dsp.py",
          "test/test_waverider_pages.py",                    # v0.45: test_ping_coldfire/_live dropped with PING
          "test/test_shft_live.py", "test/test_mnm.py",
@@ -343,6 +362,7 @@ class Stop(Exception):
 
 LOWTRAP: dict[int, list[str]] = {}         # v0.46: wild reads seen, per thread (emulib/lowtrap.py)
 LIVE: list[subprocess.Popen] = []            # steps running (the SHARC runner beside the rest)
+HALT = threading.Event()                     # the gate has failed: run() starts nothing more
 
 
 def run(name, cmd, log_dir, env=None, cwd=ROOT, trace=None):
@@ -356,9 +376,13 @@ def run(name, cmd, log_dir, env=None, cwd=ROOT, trace=None):
         env["DNFW_GATE_TRACE"] = str(trace)
         env["PYTHONPATH"] = os.pathsep.join([str(HERE / "gate_trace")]
                                             + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
+    if HALT.is_set():                           # the gate has failed: nothing more is started
+        return -9, "not started: the gate has stopped"
     proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     LIVE.append(proc)
+    if HALT.is_set():
+        proc.kill()
     out, _ = proc.communicate()
     LIVE.remove(proc)
     (log_dir / f"{name}.log").write_text(out)
@@ -368,6 +392,22 @@ def run(name, cmd, log_dir, env=None, cwd=ROOT, trace=None):
     print(f"    rc {proc.returncode}, {round(time.time() - t)} s, log {log_dir / (name + '.log')}",
           flush=True)
     return proc.returncode, out
+
+
+def outputs_apart(cmds: dict[str, list], work) -> list[str]:
+    """the paths two steps' commands would both write (--json, --png-dir, --out): none, or the steps may not run side by side"""
+    seen: dict[str, str] = {}
+    bad = []
+    for sid, cs in cmds.items():
+        mine = set()
+        for c in cs:
+            c = [str(x) for x in c] if isinstance(c, (list, tuple)) else []
+            mine |= {v for k, v in zip(c, c[1:]) if k in ("--json", "--png-dir", "--out")}
+        for v in mine:
+            if v in seen:
+                bad.append(f"{seen[v]} and {sid}: {v}")
+            seen[v] = sid
+    return bad
 
 
 def own_inputs(own=None) -> dict[str, str]:
@@ -410,6 +450,9 @@ def main() -> int:
     p.add_argument("--only", metavar="STEP[,STEP...]",
                    help="run just these steps (--list), each recorded in the reuse cache as a full run "
                         "would; never a gate pass, never the build's .gate.json")
+    # from the sibling firmware (2026-12-23): the slow ColdFire steps ran one behind another while a core idled
+    p.add_argument("--emu-jobs", type=int, default=int(os.environ.get("DNFW_EMU_JOBS", max(1, min((os.cpu_count() or 2) // 3, 6)))),
+                   help="ColdFire emulator steps run side by side (default: a third of the cores, at most 6; 1: one at a time)")
     p.add_argument("--list", action="store_true", help="print the steps' names, in the full run's order")
     a = p.parse_args()
     a.sharc_py = a.pypy if a.pypy and os.path.isfile(a.pypy) else sys.executable
@@ -4030,8 +4073,11 @@ def main() -> int:
         # would wait on it). No test of TESTS shares a file with another (test_safety's
         # out/safety/waverider.syx is one test's own); module fixtures and lru_caches are built
         # in each worker. Before the SHARC runner starts, so they have both cores)
-        tests = [t for t in TESTS if (ROOT / t).exists()]
-        py_cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-m", "not slow",
+        # the audit's F65 (pass 26): a listed file that is gone was dropped in silence, and any number of
+        # tests could skip; now both fail (UNIT_SKIPS names the skips allowed, `-rs` lists the ones there were)
+        tests = list(TESTS)
+        gone = [t for t in TESTS if not (ROOT / t).exists()]
+        py_cmd = [sys.executable, "-m", "pytest", "-q", "-rs", "--color=no", "-p", "no:cacheprovider", "-m", "not slow",
                   "-n", "2", "--dist", "load", *tests]
 
         def py_body(tdir):
@@ -4039,6 +4085,8 @@ def main() -> int:
             if importlib.util.find_spec("xdist") is None:
                 return False, ("pytest-xdist is not installed for this python (pip install "
                                "--break-system-packages pytest-xdist): unchecked is not passing")
+            if gone:
+                return False, f"listed in TESTS but not in the tree: {', '.join(gone)}"
             # v0.40 (owner, 2026-11-05): the Monomachine golden runs were lost with the old
             # workspace. The owner approved ONE exception, for this DSP image only: if they are
             # missing, test_mnm's cases may go unrun when the build's section 7 and the MnM code
@@ -4053,6 +4101,10 @@ def main() -> int:
             last = out.strip().splitlines()[-1] if out.strip() else ""
             # "586 passed, 1 skipped in 512.3s (0:08:32)": the counts, as serial pytest prints them
             ok = rc == 0 and re.search(r"\b\d+ passed\b", last) is not None
+            if ok:
+                why = unit_skips(out, last, mnm_excepted=exc is not None)
+                if why:
+                    return False, f"{last} -- {why}"
             if ok and exc is not None:
                 m = re.search(r"\b(\d+) skipped\b", last)
                 skipped = int(m.group(1)) if m else 0
@@ -4104,12 +4156,39 @@ def main() -> int:
         # SHARC part that has failed stops the gate
         ran = set()
         for sid, _gname in EMU:
-            if sid in plan and wanted(sid):
+            if a.emu_jobs <= 1 and sid in plan and wanted(sid):
                 gname, cname, cmds, body = plan[sid]
                 sharc_failed()
                 gate(gname, *cached(cname, cmds, body))
                 ran.add(sid)
                 sharc_failed()
+
+        # --emu-jobs: the same steps, commands, checks and reuse records, --emu-jobs of them at a time, started in EMU's order.
+        # Each is its own process with its own files (outputs_apart), its own trace and its own trap log (by thread). A
+        # verdict is given as a step ends; the first failure stops the gate, as before
+        todo = [sid for sid, _gname in EMU if sid in plan and wanted(sid) and sid not in ran]
+        if todo:
+            import concurrent.futures as _cfe   # noqa: PLC0415
+            bad = outputs_apart({sid: plan[sid][2] for sid in todo}, work)
+            if bad:
+                gate("ColdFire steps side by side", False, f"two steps write the same file: {bad}")
+            with _cfe.ThreadPoolExecutor(max_workers=a.emu_jobs) as ex:
+                futs = {ex.submit(cached, plan[sid][1], plan[sid][2], plan[sid][3]): sid for sid in todo}
+                left = set(futs)
+                try:
+                    while left:
+                        done, left = _cfe.wait(left, timeout=10, return_when=_cfe.FIRST_COMPLETED)
+                        for f in sorted(done, key=lambda x: todo.index(futs[x])):
+                            gate(plan[futs[f]][0], *f.result())
+                            ran.add(futs[f])
+                        sharc_failed()
+                except BaseException:           # no step starts after this; the ones running are ended
+                    HALT.set()
+                    for f in left:
+                        f.cancel()
+                    for proc in list(LIVE):
+                        proc.kill()
+                    raise
 
         if sharc is not None:
             print("  (waiting for the SHARC runner)", flush=True)
