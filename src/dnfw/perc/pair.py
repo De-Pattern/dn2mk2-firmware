@@ -9,7 +9,8 @@ on the emitted text, between labels and branches, and only joins or moves lines 
 - a line this file does not know word for word ends the stretch and stays where it is.
 
 What may share a cycle (SHARC+ PGR, instruction types 1, 3 and 4): any one compute with `DM(Ii, M6)`; a compute that is not a
-shift by a number with `DM(k, Ii)`, k in -32..31; `Fa * Fb` (a in 0..3, b in 4..7) with `Fc + Fd` or `Fc - Fd` (c in 8..11, d in 12..15).
+shift by a number with `DM(k, Ii)`, k in -32..31 but 0 (stock's code has 851 of these pairs and none at offset 0, and one
+of the gate's two disassemblers misreads `compute, DM(0, I5)`: not made); `Fa * Fb` (a in 0..3, b in 4..7) with `Fc + Fd` or `Fc - Fd` (c in 8..11, d in 12..15).
 Reads come before writes in a cycle. The runner holds the assembled code to the model bit for bit, as it did before.
 """
 from __future__ import annotations
@@ -46,7 +47,7 @@ class _Op:
                     near = True
                 elif k in ("load", "store"):
                     reg, off, i = (g[0], g[1], g[2]) if k == "load" else (g[2], g[0], g[1])
-                    near = -32 <= int(off, 0) <= 31
+                    near = -32 <= int(off, 0) <= 31 and int(off, 0) != 0     # (0: see the docstring)
                 else:
                     reg, i, near = (g[0] if k == "loadabs" else g[1]), None, False
                 self.w = {"r" + reg} if k.startswith("load") else set()

@@ -77,3 +77,9 @@ def test_a_shift_by_a_number_never_joins_an_offset_move():
     for first in ("R1 = LSHIFT R2 BY 3;", "R1 = PASS R2;"):          # (PASS: the second disassembler drops it)
         t = f"      {first}\n      R4 = DM(2, I1);\n"
         assert P.pair(t) == t
+
+
+def test_offset_0_never_joins():
+    t = "      R1 = R3 + R2;\n      R4 = DM(0, I5);\n"
+    assert P.pair(t) == t
+    assert P.pair(t.replace("DM(0,", "DM(1,")).count(";") == 1
