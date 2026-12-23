@@ -151,6 +151,11 @@ def init_on(snap, m2mach, image: Image, warm: bool = False):
             if L.tables <= a < L.T[MDK.SHIPPED]:
                 m2.poke(runner.state, a, w)
         m2.poke(runner.state, L.C["fill"], MDK.Z_N)
+        # v1.17: and the 2^x table PERC doubles up in its first block (the model reads the DSP's memory as PERC finds it,
+        # so in that block alone it would read the words not made yet; the "sine" run checks the DSP's own fill, cold)
+        T = PL.layout().T["exp2"]
+        for k, v in enumerate(PM.table_exp2()):
+            m2.poke(runner.state, T + 4 * k, struct.unpack("<I", struct.pack("<f", v))[0])
         # v0.26: and the Digibank stand-in DENS and DDRW read, built (8 s after the tables)
         from dnfw.mnm import dpro as MNP
         for a, w in MNP.bench_words(L.mnm).items():
@@ -1044,6 +1049,8 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
     runs["single_sd"] = run_blocks(init, frames(sd), blocks)
     runs["note72"] = run_blocks(init, frames(rs, note=0x4800), blocks)
     # v0.17: the Machinedrum's sine, which the DSP fills itself 1,024 words a block
+    # v1.17: (its control: before the first block the 2^x table is not whole, so a pass is the DSP's own work)
+    exp2_before = [m2.word((cold or init).state, PL.layout().T["exp2"] + 4 * k) for k in range(PM.EXP2_N)]
     runs["sine"] = run_blocks(cold or init, frames(0, trig=()), MDK.Z_N // MDK.Z_PER_BLOCK + 1)
     runs["retrig"] = run_blocks(init, frames(sd, trig=(1, RETRIG)), blocks)
     runs["silent"] = run_blocks(init, frames(0, trig=()), blocks)
@@ -1093,10 +1100,12 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
     zc72 = zero_crossings(perc_series(runs["note72"], 0)) if runs["note72"]["ok"] else 0
     groups = [sorted({t for blk in runs[f"g{g}"]["perc"] for t in blk}) if runs[f"g{g}"]["ok"] else []
               for g in range(groups_n)]
-    sine_ok = False
+    sine_ok = exp2_ok = False
     if runs["sine"]["ok"]:
         st = runs["sine"]["state"].state
         L = PL.layout()
+        whole = [struct.unpack("<I", struct.pack("<f", v))[0] for v in PM.table_exp2()]
+        exp2_ok = exp2_before != whole and [m2.word(st, L.T["exp2"] + 4 * k) for k in range(PM.EXP2_N)] == whole
         got = [round(V.bits_f32(m2.word(st, L.md.T["sine"] + 4 * k) or 0) * 2 ** 23) for k in range(MDK.SINE_N)]
         sine_ok = got == MDK.md_sine_words()
         # and the packed tables, unpacked into their floats (unpack_fill), word for word
@@ -1151,6 +1160,7 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
         f"all {PM.N} Machinedrum machines sound at the Machinedrum's defaults (peak > 0.002 within {blocks} blocks)":
             all(v is not None and v > 0.002 for v in peaks.values()),
         "v0.17: the DSP's sine is the Machinedrum's own table, and its unpacked tables the firmware's, word for word, once filled": sine_ok,
+        "v1.17: the DSP's 2^x table, made from the 16 words that ship, is the whole table word for word": exp2_ok,
         "nothing is non-finite or above 4.0 in any PERC buffer":
             ok_runs and all(math.isfinite(x) and abs(x) <= 4.0 for r in runs.values() for blk in r["perc"]
                             for v in blk.values() for x in v["out"]),
