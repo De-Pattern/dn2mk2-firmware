@@ -749,7 +749,7 @@ scripts into it untracked.
   - To rebuild `ah116`: `477e8f25` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` + `pass22-runner-probes.patch` + `pass27-runner-probes.patch` (`patch -p1 -F1`), the bench's `make_00_resources.py`, then `sharc_waverider_voice.py --fresh` (about 3 minutes; FAILs under AH, expected).
 - **Next pass otherwise:** the decisions on F67 and AK; v1.16's gate result.
 
-### Pass 28, 2026-12-23 16:47 to about 18:00 (scheduled task)
+### Pass 28, 2026-12-23 16:47 to about 18:10 (scheduled task)
 - **Setup.** A fresh container: the bench's `setup.sh` with the stock files from the project's files and `BENCH_UNICORN_REBUILD_MAY_DIFFER=1`, clean (`bench_selfcheck` 162 OK). Worktrees under `/home/claude/dn2` (gone with the container): `big117` (`stab/big117` `0143786b`), `al117` (the same + trial AL, its DSP objects regenerated, and the step's F68 check with AL's shift). One init snapshot (`sharc_waverider_voice.py --fresh`, its own check FAILs, as before), copied into `al117/out/waverider/` (the snapshot is keyed by stock and the reader, not by our image).
 - **New since pass 27:** v1.16 released; `gate/frame` `fea8764e` (AK taken), `f3b8da93` (F67's tool), `dc7e0636`, `78221f17`, `5811af4a`; `stab/big117` (v1.17-t1's work, the send effects at rest, `0143786b`); the replies to pass 27 and to F67 (accepted; two questions: FM DRUM, and FM TONE's four sites by the encoding).
 - **Checked:** AK as taken (as offered, plus the three gaps). The guard reads the send words the mix uses in that block (each written once before our entry, read once after).
