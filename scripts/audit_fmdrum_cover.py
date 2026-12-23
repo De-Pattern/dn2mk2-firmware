@@ -113,6 +113,7 @@ def main() -> None:
     pk = lambda v: max((abs(x) for x in v), default=0.0)        # noqa: E731
     res = {"typ": a.typ, "pcs": a.pcs, "data": a.data, "fill": a.fill, "set": a.set,
            "after_machines": [round(pk(run["machine"][b][0]), 6) for b in range(a.blocks)],
+           "end_of_chain": [round(pk(run["buffers"][b][0]), 6) for b in range(a.blocks)],
            "instructions_in_range": {b: sum(c.values()) for b, c in sorted(cover.items())},
            "distinct_pcs": {b: len(c) for b, c in sorted(cover.items())}}
     blocks = sorted(cover)

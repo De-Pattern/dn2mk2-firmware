@@ -847,5 +847,91 @@
 0.0
 ]
 }
+},
+"under AH (ah116: 477e8f25 + AC + AD + AH) and at the end of the chain": {
+"AH: FM DRUM, every 0 slot at 0x4000": {
+"typ": 2,
+"fill": "4000",
+"set": "",
+"after_machines": [
+0.0,
+0.0,
+0.714053,
+0.878422,
+0.648464,
+0.542532
+],
+"end_of_chain": null
+},
+"AH: FM DRUM, 42 43 46 47 at 0x4000": {
+"typ": 2,
+"fill": null,
+"set": "42=4000,43=4000,46=4000,47=4000",
+"after_machines": [
+0.0,
+0.0,
+0.954638,
+0.69154,
+0.924856,
+0.870295
+],
+"end_of_chain": [
+0.0,
+0.0,
+0.012874,
+0.033919,
+0.050644,
+0.052254
+]
+},
+"stab/big117: FM DRUM, 42 43 46 47 at 0x4000": {
+"typ": 2,
+"fill": null,
+"set": "42=4000,43=4000,46=4000,47=4000",
+"after_machines": [
+0.0,
+0.0,
+0.954638,
+0.69154,
+0.924856,
+0.870295
+],
+"end_of_chain": [
+0.0,
+0.0,
+0.012874,
+0.033919,
+0.050644,
+0.052254
+]
+},
+"AH: FM TONE, its page as is": {
+"typ": 0,
+"fill": null,
+"set": "",
+"after_machines": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"end_of_chain": null
+},
+"AH: FM TONE, every 0 slot at 0x4000": {
+"typ": 0,
+"fill": "4000",
+"set": "",
+"after_machines": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"end_of_chain": null
+}
 }
 }
