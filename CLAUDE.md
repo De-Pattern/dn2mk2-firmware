@@ -75,6 +75,14 @@ Discord content (names, messages) stays in the bench: never copy it into this pu
 - None of this waits for the owner or pauses work. A report of something that could harm a
   unit goes to him in your usual report, without stopping.
 
+## Big releases only (owner, 2026-12-23)
+
+The gate is the longest wait, so a full gate is spent on a release with major work in it, never on one small fix
+(owner: *"make sure that the releases include big work and don't split them into tiny chunks"*). Small fixes wait on
+the working branch and ride along. Exception: a crash, lost data or a risk to a unit goes out at once, with whatever big
+work is already proven. Between gates, run only the steps a change touches. When an item is proven, check whether the
+sibling firmware should have it, and hand it off if so.
+
 ## Every cleared build is published
 
 When a build prints `CLEARED TO FLASH`, in the same session:
