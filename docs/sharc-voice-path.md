@@ -86,6 +86,8 @@ Inside the 16-track loop:
 
 A per-track value clamped to `0..4` and multiplied by 512 to index something is
 the shape of a **machine-type selector into a table of five 512-word records**.
+*(Superseded, stability audit pass 25: it is VELOCITY TO VOL, and the records are five
+512-byte velocity curves of 128 floats at `0x8045a6c8`.)*
 
 Two independent things agree with it, which is why it is worth recording:
 digikit note DN2's **"stage A bound is 5, not 6"** where DT2's is 6; and the

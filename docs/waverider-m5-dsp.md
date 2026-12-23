@@ -79,8 +79,9 @@ still reach it. This is the first-flash risk that a crash at boot would point to
 ~~the per-track selector clamp `min(R2, 4)` ... raised to `min(R2, 5)`~~ (M3). Run
 through the unpack with a type-5 frame, the clamp sees R2 = 0; set the frame's
 per-track field at offset `84 + 2t` to 3 and it sees 3. Its input is that field
-(the ColdFire's per-track byte `0x80003af0 + 153t + 3470`, not identified), and the
-value it clamps indexes 512-word records at `0x8045a6c8`. The machine type reaches
+(the ColdFire's per-track byte `0x80003af0 + 153t + 3470`: the track's VELOCITY TO VOL,
+stability audit pass 25), and the value it clamps indexes five 512-byte records (128 floats
+each, the velocity curves OFF, LOG, LIN, EXP, EXP 2) at `0x8045a6c8`. The machine type reaches
 record `+0x1b4` through the lookup `0x25d748[nibble]` alone: with the stock clamp
 and the lookup patched a type-5 frame gives 5; without the lookup patch it gives
 0. M3's control fed R2 = 5 by hand, so it proved the arithmetic, not the role.

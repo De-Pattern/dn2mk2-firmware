@@ -998,12 +998,16 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
     # PP.MNM_QUIET_BLOCKS blocks (as the Monomachine's, v0.29), and its next note wakes it.
     # GND-SN with every control at its top never decays; the chain's silence is made right
     # after track 0's amp, as in step_mnm's rest run. The control: the same without it.
-    rest_at = PP.MNM_QUIET_BLOCKS + 4
+    # audit F62 (trial AI) and pass 25 (trial AJ): a note rests early only once it has been heard, so the chain is
+    # hushed from block HUSH_FROM, after the note has sounded through it, as in step_mnm (before, from block 0: a
+    # note never heard, which since AI rests only after PP.MNM_PRE_BLOCKS)
+    HUSH_FROM = 4
+    rest_at = PP.MNM_QUIET_BLOCKS + HUSH_FROM + 4
     sn = PM.NAMES.index("GND-SN")
     hushed = {"on": True}
 
     def hush(r):
-        if hushed["on"] and len(r_seen) < rest_at - 1:
+        if hushed["on"] and HUSH_FROM + 1 <= len(r_seen) < rest_at - 1:
             buf = m2.word(r.state, PP.BUFFERS) or 0
             for k in range(BLOCK):
                 m2.poke(r.state, buf + 4 * k, 0)
@@ -4907,7 +4911,11 @@ def step_mnm(init, sound, machines, blocks) -> dict:
     # (its buffer zeroed there, as an AMP envelope that has closed would leave it, which is
     # what PERC's entry reads next block); the voice's own render, taken at the sample
     # machines' entry, is what the check reads after the wake
-    REST_AT = PP.MNM_QUIET_BLOCKS + 4
+    # audit F62 (trial AI): a note rests early only once it has been heard, so the chain is hushed from block
+    # HUSH_FROM, after the note has sounded through it (before, from block 0: a note never heard, which now rests
+    # only after PP.MNM_PRE_BLOCKS)
+    HUSH_FROM = 4
+    REST_AT = PP.MNM_QUIET_BLOCKS + HUSH_FROM + 4
     seen_cost = {}
 
     def rest_frame(b):
@@ -4918,7 +4926,7 @@ def step_mnm(init, sound, machines, blocks) -> dict:
         seen_cost[len(seen_cost)] = m2.word(r.state, PP.ordw(PERC_L, PP.MNM_COSTS_OFF)) or 0
 
     def hush(r):                                # after the amp: the chain's block silent
-        if len(seen_cost) <= REST_AT - 1:
+        if HUSH_FROM + 1 <= len(seen_cost) <= REST_AT - 1:
             buf = m2.word(r.state, PP.BUFFERS) or 0
             for k in range(BLOCK):
                 m2.poke(r.state, buf + 4 * k, 0)
@@ -4927,6 +4935,16 @@ def step_mnm(init, sound, machines, blocks) -> dict:
         if rr["ok"] and all(0 in rr["perc"][b] for b in (REST_AT, REST_AT + 1, REST_AT + 2)) else 0.0
     rest_ok = rr["ok"] and seen_cost.get(REST_AT - 2) == 0 and seen_cost.get(2, 0) > 0 and rest_peak_after > 0.01
     rr.pop("state", None)
+    # audit F62 (trial AI): VO-6 with CONS 60 (consonant row 9) begins its vowel 68 blocks after its strike, as the
+    # Monomachine does; the voice's own rest (dnfw.md.voice, 32 blocks) ended it before it began
+    vo6 = MM.NAMES.index("VO-6")
+    vk = list(MM.DEFAULTS["VO-6"])
+    vk[4] = 60
+    VO6_LATE = 84
+    vr = run_blocks(init, frames(vo6, knobs=vk), VO6_LATE)
+    vo6_late = [V.peak(vr["perc"][b][0]["out"]) if vr["ok"] and 0 in vr["perc"][b] else 0.0 for b in range(VO6_LATE)] \
+        if vr["ok"] else []
+    vr.pop("state", None)
     ok_runs = all(r["ok"] for r in runs.values())
     exact = {k: perc_exact(r) for k, r in runs.items() if r["ok"]}
     peaks = {name: V.peak(perc_series(runs[name], 0)) if runs[name]["ok"] else None for name in MM.NAMES}
@@ -4971,6 +4989,9 @@ def step_mnm(init, sound, machines, blocks) -> dict:
         and all(v == 0.0 for v in last[:4 - fits]))
     n["dynamic_newest_peaks"], n["dynamic_last_peaks"] = newest, last
     checks["v0.29: a voice whose sound has died away rests (no cost) and its next note wakes it"] = rest_ok
+    checks["audit F62: VO-6 with CONS 60 is silent until its vowel, then sounds by block 80 (it is not ended first)"] = (
+        len(vo6_late) == VO6_LATE and max(vo6_late[:60]) == 0.0 and max(vo6_late[60:81]) > 0.005)
+    n["vo6_cons60_first_loud"] = next((b for b, x in enumerate(vo6_late) if x > 0.0), None)
     n["rest_costs"] = {k: seen_cost.get(k) for k in (2, REST_AT - 2, REST_AT + 1)}
     n["rest_peak_after"] = rest_peak_after
     n["budget_peaks"] = budget

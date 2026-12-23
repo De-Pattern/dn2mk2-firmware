@@ -41,6 +41,10 @@ KNOB_SCALE = 16256.0                          # knob 0..1 -> 0..127 << 7
 START = 35.0                                  # the read position that asks for a new block
 QUIET_LEVEL = 2.0 ** -21                      # a block whose peak is under this is silence
 QUIET_BLOCKS = 32                             # this many in a row (23 ms) and the machine rests
+# audit F62 (trial AI): a note that has not yet sounded rests only after PRE_BLOCKS silent blocks (85 ms): VO-6's
+# consonant rows 6, 8, 9, 10 and 12 begin their vowel 41 to 68 blocks after the strike, as the Monomachine's do, and
+# the 32 ended them first. The strike sets the count to QUIET_BLOCKS - PRE_BLOCKS; its first loud block puts it at 0
+PRE_BLOCKS = 128
 
 
 def _same_code(step: str) -> dict[int, int]:
@@ -232,6 +236,7 @@ def advance(p: Prog, L: K.Layout) -> None:
         _each(p, L, "trig")
         p.iconst(0, 0)
         K.vws(p, "trg", 0)
+        p.iconst(0, QUIET_BLOCKS - PRE_BLOCKS)   # audit F62 (trial AI): not yet sounded
         K.vws(p, "quiet", 0)
     p.ifz(0, "NE", trig)
 

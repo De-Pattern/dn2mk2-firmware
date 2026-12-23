@@ -2261,22 +2261,44 @@ def main() -> int:
             _order = list(_cfw.LIST_NEW)
             vo = lay["vc_one_voice"]
             vc = "wait:3," + ",".join(f"call:{vo:#x}:{t}" for t in _order)
-            vjs = {k: work / f"voices1{k}.json" for k in "abc"}
+            # Runs D to G (v1.16, Q-D-35: back on a stock machine the track stayed on one voice): track 1
+            # on PERC (5) at VOICES 1, MACHINE SEL up to the stock machine before it (3). D: the VOICES kept
+            # when PERC took the track (vc_back[0] poked to 3, from the snapshot's playing pattern, this
+            # project) comes back. E: nothing kept (0xFF), the track stays on 1. F and G (audit F63): kept on
+            # another pattern (stays on 1, and 3 stays kept for that one), or before another project came
+            # (stays on 1, and is forgotten)
+            vbk, vbp, vbj = lay["vc_back"], lay["vc_back_pat"], lay["vc_back_prj"]
+            vr = 0x4121898C                     # pattern 1's; each run reads that it is the one playing
+
+            def v_back(pokes):
+                return (f"wait:3,mem:0x42c5a9a0:4,poke:{ty:#x}:05,{pokes}wait:4,tap:2,wait:6,call:{rv:#x}:0,"
+                        f"call:{sv:#x}:long@{cs:#x}:0:1,call:{rv:#x}:0,func-src,wait:20,up,wait:4,yes,wait:20,"
+                        f"types,call:{rv:#x}:0,mem:{vbk:#x}:1")
+            vd = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr:08x},")
+            ve = v_back("")
+            vf = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr + 122478:08x},")
+            vg = v_back(f"poke:{vbk:#x}:03,poke:{vbp:#x}:{vr:08x},poke:{vbj:#x}:00000007,")
+            vjs = {k: work / f"voices1{k}.json" for k in "abcdefg"}
             v_cmds = {k: [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                           "--snapshot", snap, "--steps", st, "--png-dir", work / f"voices1{k}", "--json", vjs[k]]
-                      for k, st in (("a", va), ("b", vb), ("c", vc))}
+                      for k, st in (("a", va), ("b", vb), ("c", vc), ("d", vd), ("e", ve), ("f", vf), ("g", vg))}
 
             def v_body(tdir):
-                got = {}
-                for k in "abc":
+                got, mem = {}, {}
+                for k in "abcdefg":
                     rc, out = run(f"one voice {k}", v_cmds[k], logs, env=EMU_ENV, trace=tdir)
                     if rc != 0 or not vjs[k].exists():
                         return False, out[-800:]
                     r = json.loads(vjs[k].read_text())
                     fn = vo if k == "c" else rv
                     c = [x["d0"] for x in r.get("direct_calls", []) if int(x["fn"], 16) == fn]
-                    got[k] = (c + [None] * 4, (r["memory"].get("types@0") or [None])[0])
+                    ty_ = next((v for n_, v in r["memory"].items() if n_.startswith("types@")), None)   # by its order
+                    got[k] = (c + [None] * 4, (ty_ or [None])[0])
+                    mem[k] = r["memory"]
                 (ca, ta), (cb, tb), (cc, _tc) = got["a"], got["b"], got["c"]
+                kept = {k: str(mem[k].get(hex(vbk))) for k in "defg"}
+                pat_ok = all(int(str(mem[k].get("0x42c5a9a0")), 16) == vr for k in "defg")
+                back = {k: got[k][1] == 3 and got[k][0][1] == 1 for k in "defg"}     # on 1, then on the stock machine
                 from dnfw.mnm import machines as _mm                  # noqa: PLC0415
                 want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
                 rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
@@ -2285,13 +2307,19 @@ def main() -> int:
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want}
+                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want,
+                         "D to G: pattern 1 playing; a PERC track on VOICES 1, then a stock machine": pat_ok and all(back.values()),
+                         "D: MACHINE SEL back to a stock machine gives back the 3 it had, once": got["d"][0][2] == 3 and kept["d"] == "ff",
+                         "E: with nothing kept, it stays on VOICES 1": got["e"][0][2] == 1,
+                         "F: kept on another pattern: VOICES 1, and still kept for that one": got["f"][0][2] == 1 and kept["f"] == "03",
+                         "G: kept before another project: VOICES 1, and forgotten": got["g"][0][2] == 1 and kept["g"] == "ff"}
                 good = all(facts.values())
                 return good, ("a track switched to PERC starts on VOICES 1 (track 2 untouched); a Monomachine "
                               "track on VOICES 3 keeps 3 when switched to another; the rule gives one voice to PERC, "
-                              "SLICE and the Monomachine machines and to nothing else" if good else f"{facts} {got}")
+                              "SLICE and the Monomachine machines and to nothing else; back on a stock machine the track "
+                              "gets the VOICES it had before, on its own pattern and project only" if good else f"{facts} {got} {kept}")
             later("voices1", "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)",
-                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds["a"], v_cmds["b"], v_cmds["c"], sorted(EMU_ENV.items())], v_body)
+                  "PERC, SLICE and Monomachine tracks start on one voice (ColdFire)", [v_cmds[k] for k in "abcdefg"] + [sorted(EMU_ENV.items())], v_body)
 
         # 6m. v0.32: FUNC + turn on our machines' controls (a tester's list; the owner: a control
         # that jumps with FUNC goes on jumping to its next value, one that does not stays put).
