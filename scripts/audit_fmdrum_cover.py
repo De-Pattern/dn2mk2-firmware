@@ -35,6 +35,8 @@ def main() -> None:
     ap.add_argument("--typ", type=int, default=2)
     ap.add_argument("--pcs", default="1c778b-1c8a90")
     ap.add_argument("--data", default="246800-247400")
+    ap.add_argument("--fill", default=None, help="HEX: every slot of the page that is 0 set to this (a test of the page)")
+    ap.add_argument("--set", default="", help="SLOT=HEX,...: these slots of the page set")
     ap.add_argument("--json", type=pathlib.Path)
     a = ap.parse_args()
     plo, phi = (int(x, 16) for x in a.pcs.split("-"))
@@ -47,6 +49,11 @@ def main() -> None:
     sound, machines = m4.init_sound(a.image)
     R.OUT.mkdir(parents=True, exist_ok=True)
     page = dict(machines.get(a.typ, {}))
+    if a.fill:
+        page = {k: (v or int(a.fill, 16)) for k, v in page.items()}
+    for kv in filter(None, a.set.split(",")):
+        k, v = kv.split("=")
+        page[int(k)] = int(v, 16)
     blk = {"b": -1}
     cover: dict = collections.defaultdict(collections.Counter)
     writes: dict = collections.defaultdict(dict)
@@ -56,7 +63,20 @@ def main() -> None:
         f = FR.init_frame(sound, a.typ, trigger=(b == 1), track0=page)
         f.header(FR.NOTE, 0, 0x3C00)
         return f.to_bytes()
-    orw = mem._dm_write
+    orw, orr = mem._dm_write, mem._dm_read
+    reads: dict = collections.defaultdict(dict)      # pc -> address -> [n, last value], in the pc range, blocks 2..
+
+    def rd(state, address, width, *x, **k):
+        out = orr(state, address, width, *x, **k)
+        pc = getattr(state, "pc_sw", 0)
+        if plo <= pc <= phi and blk["b"] >= 2:
+            av = getattr(address, "value", address)
+            if isinstance(av, int):
+                e = reads[f"{pc:#x}"].setdefault(f"{av:#x}", [0, None])
+                e[0] += 1
+                v = getattr(out, "value", out)
+                e[1] = f"{v & 0xFFFFFFFF:#x}" if isinstance(v, int) else str(v)[:40]
+        return out
 
     def wr(state, address, width, value, *x, **k):
         av = getattr(address, "value", address)
@@ -73,11 +93,12 @@ def main() -> None:
                 e["last"] = f"{vv & 0xFFFFFFFF:#x}"
         return orw(state, address, width, value, *x, **k)
     for m in list(sys.modules.values()):
-        if getattr(m, "_dm_write", None) is orw:
-            try:
-                setattr(m, "_dm_write", wr)
-            except (AttributeError, TypeError):
-                pass
+        for name, old, new in (("_dm_write", orw, wr), ("_dm_read", orr, rd)):
+            if getattr(m, name, None) is old:
+                try:
+                    setattr(m, name, new)
+                except (AttributeError, TypeError):
+                    pass
     hooks = {}
     for pc in range(plo, phi + 1):
         hooks[pc] = (lambda pc: lambda r: cover[blk["b"]].update((pc,)))(pc)
@@ -90,7 +111,7 @@ def main() -> None:
         print("run failed:", run.get("halt"))
         raise SystemExit(1)
     pk = lambda v: max((abs(x) for x in v), default=0.0)        # noqa: E731
-    res = {"typ": a.typ, "pcs": a.pcs, "data": a.data,
+    res = {"typ": a.typ, "pcs": a.pcs, "data": a.data, "fill": a.fill, "set": a.set,
            "after_machines": [round(pk(run["machine"][b][0]), 6) for b in range(a.blocks)],
            "instructions_in_range": {b: sum(c.values()) for b, c in sorted(cover.items())},
            "distinct_pcs": {b: len(c) for b, c in sorted(cover.items())}}
@@ -99,6 +120,11 @@ def main() -> None:
         res[f"ran in {b0} not {b1}"] = [hex(p) for p in sorted(set(cover[b0]) - set(cover[b1]))][:80]
         res[f"ran in {b1} not {b0}"] = [hex(p) for p in sorted(set(cover[b1]) - set(cover[b0]))][:80]
     res["hot (block 2)"] = [(hex(p), n) for p, n in cover.get(2, collections.Counter()).most_common(24)]
+    res["reads (blocks 2..): pc -> address -> [n, last]"] = {pc: dict(sorted(v.items())[:8]) | ({"...": len(v)} if len(v) > 8 else {})
+                                                              for pc, v in sorted(reads.items())}
+    st = run["state"].state if hasattr(run["state"], "state") else run["state"]
+    res["tables"] = {f"{a:#x}": [f"{(m2.word(st, a + 4 * j) or 0) & 0xFFFFFFFF:#x}" for j in range(8)]
+                     for a in (0x200779F8, 0x200781F8)}
     res["writes"] = {b: {pc: {**e, "lo": hex(e["lo"]), "hi": hex(e["hi"])} for pc, e in sorted(w.items())} for b, w in sorted(writes.items())}
     print(json.dumps({k: v for k, v in res.items() if k != "writes"}, indent=0)[:6000])
     if a.json:
