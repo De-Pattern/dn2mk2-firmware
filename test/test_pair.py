@@ -74,5 +74,6 @@ def test_nothing_crosses_a_label_a_branch_or_an_unknown_line():
 
 
 def test_a_shift_by_a_number_never_joins_an_offset_move():
-    t = "      R1 = LSHIFT R2 BY 3;\n      R4 = DM(2, I1);\n"
-    assert P.pair(t) == t
+    for first in ("R1 = LSHIFT R2 BY 3;", "R1 = PASS R2;"):          # (PASS: the second disassembler drops it)
+        t = f"      {first}\n      R4 = DM(2, I1);\n"
+        assert P.pair(t) == t

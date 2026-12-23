@@ -79,7 +79,9 @@ def _joins(slot: list[_Op], x: _Op) -> bool:
         return False
     if len(comps) == 2 and not (any(_MUL.match(a.text) and _ADD.match(b.text) for a, b in (comps, comps[::-1]))):
         return False
-    if any(c.kind == "shift" for c in comps) and any(m.kind == "move" for m in moves):
+    # (PASS with an offset move is a legal type 4a, encoded right by selas; one of the gate's two independent
+    # disassemblers prints only its move, so it is not made: both must read every instruction as its source)
+    if any(c.kind == "shift" or " = PASS " in c.text for c in comps) and any(m.kind == "move" for m in moves):
         return False
     return not any(a.w & b.w for k, a in enumerate(ops) for b in ops[k + 1:])
 
