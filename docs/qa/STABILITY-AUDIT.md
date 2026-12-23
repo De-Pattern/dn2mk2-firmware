@@ -3954,19 +3954,19 @@ The build session is right that `NOT_RAM` cannot hold these: in pass 26 I sugges
 
 `stab/big117` (`0143786b`, `scripts/sharc_dn2_fixups.py`) adds `G12_FX_SITES`, eleven sites in the three send effects where an unscaled M is "the very buffer the caller reads back"; scaled, every send effect was silent in every run. **All eleven are rule-1 sites of pass 27's log** (`docs/qa/data/pass27-fm-under-AH-and-stock-step.json`, a full-AH FM TONE run). So the build session has measured rule 1 right at eleven more sites, independently of me. Set beside FM TONE's four (`docs/qa/data/pass28-rule1-encodings.txt`):
 
-| site | form | raw | size bits | M | where it points, unscaled |
+| site | form | raw | size bits | I, M | unscaled (scaled x4) |
 |---|---|---|---|---|---|
-| **0x1c9069** (FM TONE) | 7b | `043f103f` | 0, 0 | 780 | inside voice 0's 0x348-byte block |
-| **0x1c90a2** (FM TONE) | 7b | `043f003f` | 0, 0 | 576 | inside voice 0's block |
-| 0x1c9097 (FM TONE, not one of the four) | 7b | `043f203f` | 0, 0 | 744 | inside voice 0's block |
-| 0xb83f1e (`G12_FX_SITES`) | 7b | `043f203f` | 0, 0 | 128 | the delay's buffer |
-| 0xb83416 (`G12_FX_SITES`) | 7b | `043f653f` | 0, 0 | 0x25b3e8 | the reverb's output |
-| **0x1c63a7** (FM TONE) | 7a | `043f61001cc0` | 0, 0 | 396 | inside voice 0's block |
-| **0x1c63dc** (FM TONE) | 7a | `043f61082cc2` | 0, 0 | 264 | inside voice 0's block |
-| 0xb83402, 0xb83434, 0xb83449 (`G12_FX_SITES`) | 7a | `043f65081101`, `043f65081110`, `043f65000000` | 0, 0 | 0x25b368, ... | the reverb's output |
+| **0x1c9069** (FM TONE) | 7b | `043f103f` | 0, 0 | 0x2436a0, 780 | 0x2439ac (0x2442d0) |
+| **0x1c90a2** (FM TONE) | 7b | `043f003f` | 0, 0 | 0x2412a0, 576 | 0x2414e0, voice 0's block (0x241ba0) |
+| 0x1c9097 (FM TONE's run, not one of the four) | 7b | `043f203f` | 0, 0 | 0x246760, 744 | 0x246a48 (0x247300) |
+| 0xb83f1e (`G12_FX_SITES`) | 7b | `043f203f` | 0, 0 | 0x80459130, 128 | 0x804591b0, the delay's (0x80459330) |
+| 0xb83416 (`G12_FX_SITES`) | 7b | `043f653f` | 0, 0 | 0, 0x25b3e8 | 0x25b3e8, the reverb's output's right half |
+| **0x1c63a7** (FM TONE) | 7a | `043f61001cc0` | 0, 0 | 0x2412ac, 396 | 0x241438, voice 0's block (0x2418dc) |
+| **0x1c63dc** (FM TONE) | 7a | `043f61082cc2` | 0, 0 | 0x2412ac, 264 | 0x2413b4, voice 0's block (0x2416cc) |
+| 0xb83402, 0xb83434, 0xb83449 (`G12_FX_SITES`) | 7a | `043f65081101`, `043f65081110`, `043f65000000` | 0 or 4, 0x25b368 / 0x25b3e8 | the reverb's output |
 
 - 0x1c9097 and the `G12_FX_SITES` site 0xb83f1e are **the same 32-bit word**. 0x1c9069 and 0x1c90a2 differ from it only in the register byte (`10`, `00` against `20`). The 7a sites differ from 0xb83402's only in the register byte (`61` against `65`) and the compute field in the low 23 bits. Both size bits are 0 in all of them. The encoding gives the hardware nothing to tell them apart by, so rule 1 cannot be right at the effects' sites and wrong at FM TONE's.
-- The layout says the same: unscaled, the four land inside voice 0's own 0x348-byte block; scaled by 4 they land in voices 1 to 3's blocks, which would make voice 0 write its neighbours' state on a unit.
+- The layout says the same for the three from voice 0's block (`0x2412ac`, `0x2412a0`): unscaled they stay inside its 0x348 bytes; scaled by 4 they land in voices 1 to 3's blocks, which would make voice 0 write its neighbours' state on a unit. (0x1c9069's base, `0x2436a0`, is another structure; 780 bytes on it is inside the same span of voice blocks only unscaled too, by the same arithmetic, but I have not named that structure.)
 - **So FM TONE's silence under AH is not rule 1's error.** It is a further misreading elsewhere in FM TONE's path (or a set-up the runner never does, pass 25's reading: the voice words `+0x8`, `+0xc`, `+0x3c`, `+0x70`, `+0x74` that its render reads are 0, and no writer of them is known). Without rule 1 at those four, FM TONE's state goes to its neighbour's block, and what it then plays (it sustains under rule 2 alone) has never been compared with a unit. I was wrong in pass 27 to say what was left pointed to (i).
 - **For the runner branch:** the right model is AH with rule 1 everywhere (`G12_FX_SITES` is that rule at eleven of its sites). Pass 27 asked you not to take AH whole; I withdraw that. With AH whole, FM TONE is silent in the runner, as FM DRUM already is in every runner: say so in the gate's record (as F67's plan does for FM DRUM) until the cause is found. If you keep the four as exceptions so that F67's floor has an FM TONE to compare, say in the record what it is: FM TONE with its state in its neighbour's block, a layout no unit uses. That catches a change to FM TONE's code path, not one to the words its state really lives in. Your call; I would rather the record name FM TONE as not compared than compare it there.
 
