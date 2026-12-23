@@ -57,6 +57,9 @@ COND = {"EQ": lambda c: c == 0, "NE": lambda c: c != 0, "LT": lambda c: c < 0,
 NOT = {"EQ": "NE", "NE": "EQ", "LT": "GE", "GE": "LT", "LE": "GT", "GT": "LE"}
 
 
+PAIR = True                                    # dnfw.perc.pair on the emitted text of PERC's and the sampler's programs
+
+
 class Mem:
     """Run mode's memory: word reads and writes at byte addresses; READ supplies what
     this run has not written (the DSP's own memory, in the runner)."""
@@ -531,4 +534,8 @@ class Prog:
             self.e("JUMP (M14, I12);")
 
     def text(self) -> str:
-        return "\n".join(self.lines) + "\n"
+        t = "\n".join(self.lines) + "\n"
+        if self.fast and PAIR:
+            from .pair import pair              # 2026-12-23: a compute and a memory move in one cycle, where nothing can tell
+            t = pair(t)
+        return t
