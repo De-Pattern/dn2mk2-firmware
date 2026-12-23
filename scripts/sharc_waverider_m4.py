@@ -83,6 +83,13 @@ UNPACK_CALLER = 0x1C9FC2        # where sw 0x1c9e76 resumes after it
 RX_BASE, RX_PAGE = 0x2C0478, 0x2C08E8     # the frame source R12, and the stack argument
 RX_INDEX = 0x268A38             # the double-buffer index both are offset by
 UNPACK_LOCAL = 0x284800         # a scratch stand-in for the caller's 10-word local
+# stability audit F53 (c), trial AC (2026-12-19): the routine's first stack argument (i7 + 4) is the buffer its tail
+# hands sw 0x1c244d, which writes 32 records of 84 bytes at +0x1c (0xa9c bytes). On a unit the caller passes a real
+# buffer; the harness passed 0, so with the tail's frame intact (G12's F53 site) the records went to 0x1c..0xa9c, low
+# memory the recorder drops and FM TONE's oscillator reads (F49). A scratch of the harness's own, after UNPACK_LOCAL
+# (not in DN2's boot stream; sharc_memmap counts any access to it from elsewhere). DNFW_UNPACK_ARG0=0 (dev): as before
+UNPACK_ARG0 = 0 if os.environ.get("DNFW_UNPACK_ARG0") == "0" else 0x284840
+UNPACK_ARG0_BYTES = 0xAA0
 AMP_RETURN = 0x1C99D3           # the dispatch resumes here after the amp stage
 
 MACHINE5D = ROOT / "csrc" / "waverider" / "sharc" / "machine5_dir.json"
@@ -125,7 +132,8 @@ class M4Machine:
         reserved = [("voice blocks", dk.ldr.SW_ALIAS_BASE + VBLOCK_DM, 16 * VBLOCK_STRIDE),
                     ("save area", dk.ldr.SW_ALIAS_BASE + m3.SAVE_DM, 0x100),
                     ("reader params", dk.ldr.SW_ALIAS_BASE + m1.PARAMS_DM, 64),
-                    ("unpack local", dk.ldr.SW_ALIAS_BASE + UNPACK_LOCAL, 64)]
+                    ("unpack local", dk.ldr.SW_ALIAS_BASE + UNPACK_LOCAL, 64),
+                    ("unpack argument 0", dk.ldr.SW_ALIAS_BASE + 0x284840, UNPACK_ARG0_BYTES)]   # audit F53 (c)
         base = dk.ldr.LoadedMemory.from_stream(stream)
         self.placement = []
         for name, at, size in [(n, a, len(b)) for n, a, b in spans] + reserved:
@@ -225,7 +233,7 @@ def unpack_call(state_runner, frame: bytes, i7: int | None = None):
                                 return_address=UNPACK_CALLER)
     for k in range(10):
         m2.poke(r.state, UNPACK_LOCAL + 4 * k, 0)
-    m2.poke(r.state, i7 + 4, 0)
+    m2.poke(r.state, i7 + 4, UNPACK_ARG0)        # audit F53 (c): a buffer for sw 0x1c244d's records, not 0
     m2.poke(r.state, i7 + 8, RX_PAGE + (idx << 11))
     for k in range(0, len(frame), 4):
         m2.poke(r.state, rx + k, struct.unpack_from("<I", frame, k)[0])

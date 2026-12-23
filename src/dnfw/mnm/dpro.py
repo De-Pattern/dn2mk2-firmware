@@ -169,7 +169,73 @@ def need(p: Prog, L: C.Layout) -> None:
 
 
 # -- interp -------------------------------------------------------------------------------
+def _interp_fast(p: Prog, L: C.Layout) -> None:
+    """2026-12-23 (budget): _interp with its words in L1, the taps overlapped: a multiply, an add and a load in one cycle,
+    three cycles a tap (seven instructions before). The same operations on the same values in the same order, so the same
+    words. Long-lived: R2 P, R3 il, R6 g, R7 the count, R10 m, R11 0, R14 32.0, R15 1.0; I5 the output."""
+    W = L.W
+    p.ld(2, W["fr"])
+    p.ld(3, W["il"])
+    p.ld(6, W["g"])
+    p.ld(10, W["m"])
+    p.ld(0, W["out"])
+    p.seti(5, 0)
+    p.iconst(11, 0)
+    p.fconst(14, 32.0)
+    p.fconst(15, 1.0)
+
+    def one():
+        p.trunc(0, 2)                           # the buffer index
+        p.float_(1, 0, 11)
+        p.fop(1, 2, "-", 1)
+        p.fconst(12, 0.5)
+        p.fop(1, 1, "+", 12)
+        p.if_(1, "GE", 15, lambda: p.fop(1, 1, "-", 15))
+        p.fop(1, 1, "*", 14)
+        p.trunc(5, 1)                           # the phase, 0..31
+        p.float_(8, 5, 11)
+        p.fop(4, 1, "-", 8)                     # the residual
+        p.lsh(0, 0, 2)
+        p.iconst(12, L.BUF)
+        p.iop(0, 12, "+", 0)
+        p.seti(1, 0)
+        p.lsh(8, 5, 4)
+        p.lsh(9, 5, 2)
+        p.iop(9, 8, "+", 9)                     # 20 bytes a phase
+        p.iconst(12, L.INTERP_L1)
+        p.iop(9, 12, "+", 9)
+        p.seti(2, 9)                            # the a's
+        p.iconst(12, C.INTERP_B_OFF)
+        p.iop(9, 12, "+", 9)
+        p.seti(0, 9)                            # the b's (I0: no machine keeps it across a call; I3 is the slot)
+        p.fconst(8, 0.0)
+        # tap k: F0 b, F12 b res, F9 a, F1 a + b res, F5 the sample, F13 its product, F8 the sum
+        p.ldpost(0, 0)
+        p.par(("fop", 12, 0, "*", 4), ("ldpost", 9, 2))
+        p.par(("fop", 1, 9, "+", 12), ("ldpost", 5, 1))
+        for _ in range(4):
+            p.par(("fop", 13, 1, "*", 5), ("ldpost", 0, 0))
+            p.par(("fop", 12, 0, "*", 4), ("fop", 8, 8, "+", 13), ("ldpost", 9, 2))
+            p.par(("fop", 1, 9, "+", 12), ("ldpost", 5, 1))
+        p.fop(13, 1, "*", 5)
+        p.par(("fop", 8, 8, "+", 13))
+        C.sat(p, 8)
+        p.fop(8, 8, "*", 6)
+        p.ifz(10, "NE", lambda: (p.ldi(9, 0, 5), p.fop(8, 8, "+", 9)))
+        p.par(("fop", 2, 2, "+", 3), ("stpost", 5, 8))
+    p.loop_r(7, N2, one)
+    p.st(W["P"], 2)
+    p.ld(0, W["out"])
+    p.iconst(12, 4 * N2)
+    p.iop(0, 12, "+", 0)
+    p.st(W["out"], 0)
+    p.st(W["t"], 7)
+    p.st(W["k"], 7)
+
+
 def _interp(p: Prog, L: C.Layout) -> None:
+    if L.INTERP_L1 is not None:
+        return _interp_fast(p, L)
     W = L.W
     # v0.42: P, il, g and out held in registers (R0, R11, R13, R14) and the count in R15, the
     # five taps unrolled (v0.41 loaded them from L2 every sample, and counted the taps in a
@@ -649,17 +715,18 @@ def bench_words(L: C.Layout) -> dict[int, int]:
     """the bench's memory past the shipped tables: the stand-in, built (and its done word)"""
     out = {L.DIGI + 4 * k: v for k, v in enumerate(digibank_reference(L))}
     out[L.DG["w"]] = 32
-    if L.DT_AT is not None:                    # v0.36: and the DPRO tables' copy in L2, as build() leaves it
+    if L.DT_AT is not None or L.INTERP_L1 is not None:
         from ..perc.dsl import bits
         words = rom.table_words()
         k0 = (L.DT_FROM - L.tables) // 4
+    if L.INTERP_L1 is not None:
+        i0 = k0 + _interp_first()
+        for j in range(C.INTERP_PAIRS):
+            out[L.INTERP_L1 + 4 * j] = bits(words[i0 + 2 * j] * C.Q23)
+            out[L.INTERP_L1 + C.INTERP_B_OFF + 4 * j] = bits(words[i0 + 2 * j + 1] * C.Q23)
+    if L.DT_AT is not None:                    # v0.36: and the DPRO tables' copy in L2, as build() leaves it
         for j in range(L.DT_WORDS):
             out[L.DT_AT + 4 * j] = bits(words[k0 + j] * C.Q23)
-        if L.INTERP_L1 is not None:
-            i0 = k0 + _interp_first()
-            for j in range(C.INTERP_PAIRS):
-                out[L.INTERP_L1 + 4 * j] = bits(words[i0 + 2 * j] * C.Q23)
-                out[L.INTERP_L1 + C.INTERP_B_OFF + 4 * j] = bits(words[i0 + 2 * j + 1] * C.Q23)
         out[L.DG["c"]] = 1
     return out
 

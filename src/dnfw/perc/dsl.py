@@ -379,6 +379,39 @@ class Prog:
             self.r[d] = self.mem.get(self.i[i])
             self.i[i] += 4
 
+    # -- one cycle, several operations (2026-12-23) --------------------------------------
+    def par(self, *ops, note: str = "") -> None:
+        """One instruction doing several of these at once, as the SHARC does and stock's own loops are written: a compute
+        (or F0..3 * F4..7 with F8..11 + or - F12..15) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
+        ("stpost", i, s), ("ldi", d, k, i) with k in -32..31. Every source is read before anything is written."""
+        comps, moves, names = [o for o in ops if o[0] == "fop"], [o for o in ops if o[0] != "fop"], set()
+        assert ops and len(comps) <= 2 and len(moves) <= 1, ops
+        if len(comps) == 2:
+            m, a = comps
+            assert m[3] == "*" and m[2] in range(0, 4) and m[4] in range(4, 8), ("multiplier's registers", m)
+            assert a[3] in "+-" and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
+        dests = [o[1] for o in ops if o[0] != "stpost"]
+        assert len(set(dests)) == len(dests), ("two writes of one register", ops)
+        for o in moves:
+            assert o[0] in ("ldpost", "stpost", "ldi") and (o[0] != "ldi" or -32 <= o[2] <= 31), o
+        texts, r0, i0, r1, i1, steps = [], list(self.r), list(self.i), list(self.r), list(self.i), self.steps
+        lines, known = self.lines, dict(self.known)
+        for o in ops:
+            self.r, self.i, self.lines = list(r0), list(i0), []
+            getattr(self, o[0])(*o[1:])
+            texts += [ln.split("//")[0].strip().rstrip(";") for ln in self.lines]
+            if o[0] != "stpost":
+                r1[o[1]] = self.r[o[1]]
+            i1 = [n if n != b else c for n, b, c in zip(self.i, i0, i1)]
+        self.r, self.i, self.lines, self.steps, self.known = r1, i1, lines, steps, known
+        for d in dests:
+            self.known.pop(d, None)
+        if self.run:
+            self.steps += 1
+        else:
+            line = "      " + ", ".join(texts) + ";"
+            self.lines.append(line.ljust(40) + f"// {note}" if note else line)
+
     # -- structured control flow ------------------------------------------------------
     def _cmp(self, a: int, b: int, kind: str) -> int:
         if kind == "f":

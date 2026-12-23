@@ -40,6 +40,28 @@ L2 = (0x20000000, 0x20100000)
 DDR = (0x80000000, 0xA0000000)
 # the harness's own: the runner's stack (down from 0x300000) and m4's UNPACK_LOCAL
 EXEMPT = [(0x2F0000, 0x300000), (0x284800, 0x284840)]
+# stability audit F53 (a), trial AC (2026-12-19): stock never writes the stack above the frame the per-block routine
+# (sw 0x1c2712) was called with (its arguments at I6 + 4.., the caller's frame), and its third tail call returns with
+# that frame (I6 not 0 at sw 0x1c3064). Before G12's F53 site, every block of every step broke both (32 words at sw
+# 0xb85362). Counted per part; a part that breaks either fails (rc 6), and the merge sums them
+UNPACK_SW, TAIL3_RET_SW, UNPACK_RETURN_SW, STACK_TOP = 0x1C2712, 0x1C3064, 0x1C3156, 0x300000
+STACK = {"calls": 0, "i6_zero_after_third_tail_call": 0, "stock_writes_above_the_frame": 0, "first": None}
+# (a)'s third part, the merge's (pass 20): stock writes nothing inside memory that is ours by address, whoever else
+# touches the word in the run, unless docs/memmap.json lists the word as shared with stock: REGION (L1), L2 above stock's
+# image (scripts/sharc_l2_ceiling.py: stock never goes there), the sample pool in DDR. Before trial AC, F53's tail wrote
+# 2,688 bytes at a time into them (the scenes part: 23 times into the pool), and the review could not flag it: no object
+# of ours touched those words, and our reads of a stock write are inputs. A part records; the merge judges (shared list)
+OURS_BY_ADDRESS: list = []
+
+
+def ours_by_address() -> list:
+    if not OURS_BY_ADDRESS:
+        from dnfw.waverider import dsp as _dsp
+        from dnfw.sampler import machines as _sm
+        OURS_BY_ADDRESS.extend([tuple(_dsp.REGION), (0x20088400, 0x20100000),
+                                (_dsp.SMP_POOL_DDR, _dsp.SMP_POOL_DDR + _sm.POOL_BYTES)])
+    return OURS_BY_ADDRESS
+FRAME: list = [None]                              # I6 at the routine's entry, this call
 
 OURS: list[tuple[int, int, str]] = []            # (lo_sw, hi_sw, object)
 # word (byte address & ~3) -> packed bits: owner k's read at bit 2k, its write at 2k+1 (OWNERS[k]; 0 is stock).
@@ -140,11 +162,22 @@ def install(runner_cls) -> None:
     step = getattr(runner_cls.step, "__wrapped_memmap__", runner_cls.step)
 
     def traced_step(self):
-        EXEC[0] = self.state.pc_sw
+        pc = EXEC[0] = self.state.pc_sw
+        if pc == UNPACK_SW or pc == TAIL3_RET_SW:      # audit F53 (a)
+            i6 = getattr(self.state.uregs[16 + 6], "value", None)
+            if pc == UNPACK_SW:
+                STACK["calls"] += 1
+                FRAME[0] = i6
+                STACK.setdefault("frames", collections.Counter())[hex(i6) if i6 is not None else "?"] += 1
+            elif i6 == 0:
+                STACK["i6_zero_after_third_tail_call"] += 1
+                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "what": "I6 = 0 at sw 0x1c3064"}
         try:
             return step(self)
         finally:
             EXEC[0] = None
+            if pc == UNPACK_RETURN_SW:
+                FRAME[0] = None                       # (the routine has returned: its frame is no longer one)
     traced_step.__wrapped_memmap__ = step
     runner_cls.step = traced_step
     import sharc_core.memory as mem
@@ -157,6 +190,14 @@ def install(runner_cls) -> None:
         return orig_r(state, address, width, *args, **kw)
 
     def w(state, address, width, value):
+        pc, fr = EXEC[0], FRAME[0]
+        if pc is not None and fr:                     # audit F53 (a): stock above the routine's frame
+            a = getattr(address, "value", address)
+            b = norm(a) if isinstance(a, int) else None
+            if b is not None and fr < b < STACK_TOP and owner(pc) == "stock":
+                STACK["stock_writes_above_the_frame"] += 1
+                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "pc": hex(pc), "address": hex(b),
+                                                    "frame": hex(fr)}
         note(state, address, width, True)
         return orig_w(state, address, width, value)
     r.__wrapped_memmap__ = orig_r
@@ -207,6 +248,9 @@ def analyse() -> dict:
         owners = set(unpack(touched[w]))
         return next((n for lo, hi, n, ok in shared if lo <= w < hi and owners <= ok), None)
     clash_w = [w for w, v in touched.items() if v > 3 and clash(unpack(v))]
+    ours_mem = ours_by_address()
+    stray_w = [w for w, v in touched.items() if v & 2 and any(lo <= w < hi for lo, hi in ours_mem)
+               and not any(lo <= w < hi and "stock" in ok for lo, hi, _n, ok in shared)]   # audit F53 (a), third part
     per_obj = collections.defaultdict(list)
     for w, v in touched.items():
         if v <= 3:
@@ -218,7 +262,8 @@ def analyse() -> dict:
                       for k, n in counts.items()},
            "our_objects": [(f"{lo:#x}", f"{hi:#x}", n) for lo, hi, n in OURS],
            "footprint": {o: [(f"{lo:#x}", f"{hi:#x}") for lo, hi in ranges(ws)] for o, ws in sorted(per_obj.items())},
-           "overlaps": []}
+           "overlaps": [],
+           "stock_in_our_memory": [(f"{lo:#x}", f"{hi:#x}") for lo, hi in ranges(stray_w)]}
     groups = collections.OrderedDict()
     for w in sorted(clash_w):
         key = tuple(sorted(unpack(touched[w]).items()))
@@ -298,6 +343,13 @@ def main(argv=None) -> int:
                     touched[w] = touched.get(w, 0) | bits
             for w, ex in json.loads(f.read_text()).get("raw_where", {}).items():
                 where[int(w, 16)] = (where[int(w, 16)] + [tuple(e) for e in ex])[:6]
+            st = json.loads(f.read_text()).get("stack")      # audit F53 (a)
+            if st:
+                for k in ("calls", "i6_zero_after_third_tail_call", "stock_writes_above_the_frame"):
+                    STACK[k] += st.get(k, 0)
+                for k, n in (st.get("frames") or {}).items():
+                    STACK.setdefault("frames", collections.Counter())[k] += n
+                STACK["first"] = STACK["first"] or (st.get("first") and dict(st["first"], part=f.name))
         rc = report(a.out, 0)
         if a.write_baseline:
             res = json.loads(a.out.read_text())
@@ -321,12 +373,18 @@ def main(argv=None) -> int:
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
     verdict = report(a.out, rc)
-    return rc if a.runner_rc else (rc or verdict)
+    bad_stack = 6 if stack_broken() else 0          # audit F53 (a): the runner's truth, not a review list
+    return (rc or bad_stack) if a.runner_rc else (rc or bad_stack or verdict)
+
+
+def stack_broken() -> bool:
+    return bool(STACK["i6_zero_after_third_tail_call"] or STACK["stock_writes_above_the_frame"])
 
 
 def report(out: pathlib.Path, rc: int) -> int:
     res = analyse()
     res["runner_rc"] = rc
+    res["stack"] = dict(STACK)                    # audit F53 (a)
     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
     for w in sorted(touched):
         v = touched[w]
@@ -345,8 +403,14 @@ def report(out: pathlib.Path, rc: int) -> int:
         print(f"   {o['lo']}..{o['hi']} ({o['bytes']} B) {o['who']}  e.g. {o['examples'][:3]}")
     for o, rs in res["new_footprint"].items():
         print(f"  NEW memory for {o}: {rs[:8]}{' ...' if len(rs) > 8 else ''}")
+    if res["stock_in_our_memory"]:
+        print(f"  stock wrote inside our memory (audit F53 (a), not listed as shared with stock"
+              f"{'; a part does not read the list, the merge judges' if NO_REVIEW else ''}): {res['stock_in_our_memory'][:12]}")
+    print(f"  stock's stack (audit F53): {STACK['calls']} calls of sw 0x1c2712, I6 = 0 after the third tail call "
+          f"{STACK['i6_zero_after_third_tail_call']}, stock writes above the frame {STACK['stock_writes_above_the_frame']}"
+          + (f", first {STACK['first']}" if STACK["first"] else ""))
     print(f"  written to {a_out}")
-    return 1 if res["clashes"] or res["new_footprint"] else 0
+    return 1 if res["clashes"] or res["new_footprint"] or stack_broken() or (res["stock_in_our_memory"] and not NO_REVIEW) else 0
 
 
 if __name__ == "__main__":

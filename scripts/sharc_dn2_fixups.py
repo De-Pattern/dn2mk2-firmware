@@ -236,6 +236,17 @@ def as_const(x: float):
 # run's voices and its master-mix buffer moved. Every release before was gated, and confirmed on
 # hardware, on the runner as it was there; widening G12 waits for each site's own evidence.
 G12_LO, G12_HI = 0x1C9AE7, 0x1C9B30
+# G12's second measured site (stability audit F53, trial AC, 2026-12-19): stock's two-pass loop in L2 code
+# (LCNTR = 2 at sw 0xb8532d), reached through the per-block routine's third tail call (sw 0x1c3061) every block.
+# Its second pass takes `I5 = MODIFY(I1, M2)` (Type 7b, sw 0xb85332, M2 = 4, no size suffix: bits 23 and 7, Type
+# 7a's w and l, are 0). Scaled, I5 moved 16 bytes instead of 4: the pass took a saved frame pointer on the stack
+# as its 32-word buffer and wrote over the routine's own frame (sw 0xb85362), so the routine ran its last calls
+# with I6 = 0 and sw 0x1c244d wrote its 2,688 bytes wherever DM(4) pointed (the stereo step's 0x2e5b64 writes).
+# Unscaled, nothing writes the stack and I6 is the routine's frame on every block of every step. Type 7b only,
+# only here: every 7b unscaled also changes init and stock's voices elsewhere (F53), which waits for the 7b
+# encode table. Engine init never runs this loop (0 of 5,019,618 instructions), so snapshots are unchanged.
+# DNFW_G12_F53=0 (dev): the runner as before, the negative control of sharc_memmap's stack check.
+G12_7B_SITES = () if os.environ.get("DNFW_G12_F53") == "0" else ((0xB85320, 0xB85370),)
 
 
 class Fixups:
@@ -284,8 +295,9 @@ class Fixups:
         if t == "7a" and (F(f, "w") or F(f, "l")):
             return None
         s = runner.state
-        if not (G12_LO <= s.pc_sw <= G12_HI) and os.environ.get("DNFW_G12_WIDE") != "1":
-            return None                             # (only where it was measured: G12_LO's note; dev: DNFW_G12_WIDE=1)
+        f53 = t == "7b" and any(lo <= s.pc_sw <= hi for lo, hi in G12_7B_SITES)
+        if not (G12_LO <= s.pc_sw <= G12_HI) and not f53 and os.environ.get("DNFW_G12_WIDE") != "1":
+            return None                             # (only where it was measured: G12_LO's note, F53's; dev: DNFW_G12_WIDE=1)
         if not getattr(s, "assume_nw32", False):
             return None                             # (the runner scales by 1 already)
         bank = 8 if F(f, "g") else 0
@@ -301,7 +313,8 @@ class Fixups:
             now = r.state.uregs[16 + dst]
             if isinstance(now, Const) and now.value == scaled and scaled != want:
                 r.state.uregs[16 + dst] = Const(want)       # (not taken, or run otherwise: left)
-                self.note("MODIFY without a width: M unscaled (G12)", pc)
+                self.note("MODIFY without a width: M unscaled (G12, F53's site)" if f53
+                          else "MODIFY without a width: M unscaled (G12)", pc)
         return post
 
     def _pre0(self, runner, insn):

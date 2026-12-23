@@ -346,3 +346,21 @@ path. The active render paths (a non-null pointer) all run and match a reference
 bit for bit, so this is only the degenerate silence path; we prove silence
 instead with a triggered all-zero sample, which renders exact zero. Worth a look
 at where the zero-fill count is meant to come from; **not a PR yet**.
+
+## 22. A Type 7b MODIFY with no size suffix is scaled by the word size (candidate; the 7b encode table first)
+
+(Stability audit F53, 2026-12-18; trial AC, 2026-12-19.) `_type_7b` always scales M by the normal word
+(`_access_modifier_scale("normal-word", ...)`, x4). The 32-bit Type 7b is Type 7a's top 32 bits, so its bits 23
+and 7 sit where 7a's `w` and `l` do, and `_type_7a` already reads those (blank, `(sw)`, `(nw)`). Every 7b the DN2
+voice path runs has both bits 0. At stock's two-pass loop in L2 code (`LCNTR = 2`, sw `0xb8532d`), reached every
+block through the per-block routine's third tail call, `I5 = MODIFY(I1, M2)` (sw `0xb85332`, and its partner at
+`0xb85339`) with M2 = 4 moved 16 bytes: the second pass took a saved frame pointer as its buffer, wrote 32 words
+over the routine's own frame (sw `0xb85362`), and the routine ran its last calls with I6 = 0. On a unit that would
+wreck the engine task's stack every 0.67 ms, so the unscaled reading is the silicon's here.
+
+**What we do** (`sharc_dn2_fixups.G12_7B_SITES`): G12's rule (M unscaled for a MODIFY without a width) at that one
+loop, Type 7b only. Every 7b unscaled is not the rule yet: it also changes init (a voice check moves) and other
+stock voices, which waits for the manual's 7b encode table. Engine init never runs this loop, so snapshots stay.
+`sharc_memmap.py` checks every recorded part: I6 is never 0 when the third tail call returns (sw `0x1c3064`), and
+stock never writes above the frame the routine was called with. The harness also passes a buffer of its own as the
+routine's first stack argument (`m4.UNPACK_ARG0`), where it passed 0.
