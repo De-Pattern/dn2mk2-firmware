@@ -1,0 +1,53 @@
+Pass 28 (F68): step fxrest's move scene on the guard's moving clock, no sends: the guard must hold the effect's time in every block it runs.
+On stab/big117 0143786b as built this check FAILS (F68); with trial AL (and the move check shifted one block, below) it passes.
+
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 3ca65a33..c13b47ad 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -5080,6 +5080,24 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
+             "the chain's sends alone": ((FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB), 0),
+             "an external input's send": ((FX.INPUT_SENDS[0] + 20,), c + d + r3)}
+     held_got = {k: held(set(v[0])) for k, v in want.items()}
++
++    def moved_held():
++        """audit F68 (pass 28): the move scene, no sends, on the guard's moving clock: per block, what ran and what was held"""
++        def at_block(hooks, b, row):
++            def at_perc(r):
++                m2.poke(r.state, G.MARK0, (b + 1) * P_)
++                for k in range(3):
++                    m2.poke(r.state, FX.rec(k) + 4 * FX.R_COST, cost[k])
++                for addr in [e.sends + 4 * t for e in E3 for t in range(16)] + [FX.INPUT_SENDS[0] + 4 * j for j in range(6)] \
++                        + [FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB]:
++                    m2.poke(r.state, addr, 0)
++
++            def after(r):
++                row["held"] = (m2.word(r.state, FX.TAILX) or 0) - (m2.word(r.state, G.TAIL) or 0)
++            hooks[dsp.PERC_SW], hooks[dsp.PING_SW] = at_perc, after
++        rows, _ = play(settled, n=10, rest_at=1, move=(5, 34, 0x5000), hit=(), at_block=at_block)
++        return rows
++    mvh = moved_held()
+     checks = {
+         "control: every effect sounds after the burst": all(v[0] > 1e-5 for v in level.values()),
+         "never at rest: the three outputs are stock's calls' bit for bit, every block, the settings moving":
+@@ -5092,13 +5110,17 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
+         "after the rest the chorus and the delay play what they would have, within 1e-6":
+             apart["chorus"] < 1e-6 and apart["delay"] < 1e-6,
+         "and the plate the same level within 1 dB": 0.89 < level["reverb"][1] / max(level["reverb"][0], 1e-12) < 1.12,
+-        "a setting that moves makes the resting effect run, the others rest": all(x["ran"] == {1} for x in mv[6:])
+-            and not mv[4]["ran"] and not mv[5]["ran"],              # (stock reads a frame's settings a block later)
++        "a setting that moves makes the resting effect run, the others rest": all(x["ran"] == {1} for x in mv[7:])
++            and not mv[4]["ran"] and not mv[5]["ran"] and not mv[6]["ran"],   # (stock reads a frame's settings a block later;
++                                                                              # audit trial AL: it rests one block more)
+         "silent blocks are counted: three short of its rest, three blocks more":
+             [len(x["ran"]) for x in ag] == [3] * 4 + [0] * 4,
+         "the guard holds back what may run, no more": all(held_got[k] == v[1] for k, v in want.items()),
++        "and a setting that moves: the guard holds the effect's time in every block it runs (audit F68)":
++            any(1 in x["ran"] for x in mvh) and all(x.get("held", 0) >= d for x in mvh if 1 in x["ran"]),
+     }
+-    return {"ok": all(checks.values()), "checks": checks, "levels (never at rest, rested)": level, "apart": apart, "held": held_got}
++    return {"ok": all(checks.values()), "checks": checks, "levels (never at rest, rested)": level, "apart": apart, "held": held_got,
++            "moved (audit F68)": [{"b": b, "ran": sorted(x["ran"]), "held": x.get("held")} for b, x in enumerate(mvh)]}
+ 
+ 
+ def step_mainrec(init, sound, machines, blocks) -> dict:

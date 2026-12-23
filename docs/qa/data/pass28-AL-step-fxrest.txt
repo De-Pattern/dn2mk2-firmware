@@ -1,0 +1,12 @@
+step 3x: silent send effects rest, and wake in the same block (v1.17)
+  PASS  control: every effect sounds after the burst
+  PASS  never at rest: the three outputs are stock's calls' bit for bit, every block, the settings moving
+  PASS  at rest: none of the three runs, their outputs are zeros
+  PASS  a burst wakes each in its own block
+  PASS  and into one, that one alone
+  PASS  after the rest the chorus and the delay play what they would have, within 1e-6
+  PASS  and the plate the same level within 1 dB
+  FAIL  a setting that moves makes the resting effect run, the others rest
+  PASS  silent blocks are counted: three short of its rest, three blocks more
+  PASS  the guard holds back what may run, no more
+  FAIL  (543 s; report: out/waverider/m5_report.json)
