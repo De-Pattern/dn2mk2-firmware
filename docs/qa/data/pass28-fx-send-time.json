@@ -1,0 +1,972 @@
+{
+"slot 86": [
+{
+"b": 0,
+"ran": [
+0,
+1,
+2
+],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 1,
+"ran": [
+0,
+1,
+2
+],
+"held": 197244,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 2,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 3,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 4,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 5,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+}
+],
+"slot 87": [
+{
+"b": 0,
+"ran": [
+0,
+1,
+2
+],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 1,
+"ran": [
+0,
+1,
+2
+],
+"held": 197244,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 2,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 3,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 4,
+"ran": [],
+"held": 107567,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x3f418306"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x3f418306"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 5,
+"ran": [],
+"held": 107567,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x3f418306"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x3f418306"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+}
+],
+"slot 88": [
+{
+"b": 0,
+"ran": [
+0,
+1,
+2
+],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 1,
+"ran": [
+0,
+1,
+2
+],
+"held": 197244,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 2,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 3,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 4,
+"ran": [],
+"held": 57729,
+"entry_send_t": {
+"chorus": "0x3f418306",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x3f418306",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 5,
+"ran": [],
+"held": 57729,
+"entry_send_t": {
+"chorus": "0x3f418306",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x3f418306",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+}
+],
+"send 0 to X on the strike": [
+{
+"b": 0,
+"ran": [
+0,
+1,
+2
+],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 1,
+"ran": [
+0,
+1,
+2
+],
+"held": 197244,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 2,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 3,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 4,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 5,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 6,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 7,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 8,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 9,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 10,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 11,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 12,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 13,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+}
+],
+"send X to 0 on the strike": [
+{
+"b": 0,
+"ran": [
+0,
+1,
+2
+],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 1,
+"ran": [
+0,
+1,
+2
+],
+"held": 197244,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 2,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 3,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 4,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 5,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 6,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 7,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 8,
+"ran": [],
+"held": 31922,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x3f418306",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 9,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 10,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 11,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 12,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+},
+{
+"b": 13,
+"ran": [],
+"held": 0,
+"entry_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"call_send_t": {
+"chorus": "0x0",
+"delay": "0x0",
+"reverb": "0x0"
+},
+"inp": {
+"chorus": 0.0,
+"delay": 0.0,
+"reverb": 0.0
+}
+}
+]
+}

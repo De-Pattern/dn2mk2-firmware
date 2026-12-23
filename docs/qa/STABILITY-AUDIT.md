@@ -3940,3 +3940,84 @@ The build session is right that `NOT_RAM` cannot hold these: in pass 26 I sugges
 - **Taken and checked:** F65 (`25df1540`), F66's first half (`25df1540`).
 - **Accepted, in hand:** F66's second half (AK offered), AH with AD's first site and F56's strengthening (the runner branch; AH's rule 1 at FM TONE's four sites to settle first), F57, F53 (AC, with the stereo line's build), F49; the runner refusing a step name it has no block for.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+
+## Pass 28, 2026-12-23, 16:47 (`stab/big117` `0143786b` read: the send effects rest while silent, and a moved setting wakes a resting one in the same block with no time held for it by the guard, F68, with trial AL; the guard does read the sends the mix uses in that block; the build session's question on FM TONE's four sites answered from the encoding: rule 1 is right there, which corrects pass 27's lean)
+
+**New since pass 27:** v1.16 released (gate cleared 2026-12-23; F67's tool run by hand before it); `gate/frame` `fea8764e` (trial AK taken: `test_mods_ramcheck.py` in `TESTS`, `--color=no`, an `xfailed`/`xpassed` count fails the unit step, a mod's own RAM extents compared), `f3b8da93` (`scripts/audit_stock_audible.py`, F67's comparison where the stock machines sound), `dc7e0636` (`--emu-jobs`), `78221f17`, `5811af4a`; `stab/big117`, the next big gate (v1.17-t1 on v1.16), up to `0143786b`: `gate/frame` merged, the metronome after the recorder's tap, VO-6's multiplies, DENS/DDRW's interpolator, a decode check, and the send effects at rest (`docs/fx-rest.md`). The build session's replies to pass 27 and to F67 (both accepted; two questions for me: why FM DRUM is silent in the runner, and whether rule 1 is wrong at FM TONE's four sites "from the encoding, not only by the sound").
+
+### Checked: trial AK as taken (`fea8764e`), and F67's tool (`f3b8da93`)
+
+- `ship_gate.py` takes `DATA_ONLY` and `code_ranges` from `dnfw.mods.waverider` (where `ramcheck` reads them too); `test_mods_ramcheck.py` is in `TESTS`; the unit command has `--color=no`; the pattern `\b[1-9]\d* x(?:failed|passed)\b` matches pytest's `1 xfailed` and `2 xpassed`. As offered, plus the three small gaps of pass 27. Nothing to add.
+- F67: `step_stock` itself is not yet changed on `stab/big117` (it still compares bit patterns only; the floor per machine is the build session's plan for this gate, item 7). Its tool is run by hand. Fine as a plan; the gate's record for v1.17-t1 should say which of the four stock machines its `stock` step compared where they sound.
+
+### The build session's question: is AH's rule 1 wrong at FM TONE's four sites, from the encoding? No. They are the same instruction form as the eleven sites `stab/big117` itself proved unscaled (`G12_FX_SITES`). This corrects pass 27's lean to reading (i)
+
+`stab/big117` (`0143786b`, `scripts/sharc_dn2_fixups.py`) adds `G12_FX_SITES`, eleven sites in the three send effects where an unscaled M is "the very buffer the caller reads back"; scaled, every send effect was silent in every run. **All eleven are rule-1 sites of pass 27's log** (`docs/qa/data/pass27-fm-under-AH-and-stock-step.json`, a full-AH FM TONE run). So the build session has measured rule 1 right at eleven more sites, independently of me. Set beside FM TONE's four (`docs/qa/data/pass28-rule1-encodings.txt`):
+
+| site | form | raw | size bits | M | where it points, unscaled |
+|---|---|---|---|---|---|
+| **0x1c9069** (FM TONE) | 7b | `043f103f` | 0, 0 | 780 | inside voice 0's 0x348-byte block |
+| **0x1c90a2** (FM TONE) | 7b | `043f003f` | 0, 0 | 576 | inside voice 0's block |
+| 0x1c9097 (FM TONE, not one of the four) | 7b | `043f203f` | 0, 0 | 744 | inside voice 0's block |
+| 0xb83f1e (`G12_FX_SITES`) | 7b | `043f203f` | 0, 0 | 128 | the delay's buffer |
+| 0xb83416 (`G12_FX_SITES`) | 7b | `043f653f` | 0, 0 | 0x25b3e8 | the reverb's output |
+| **0x1c63a7** (FM TONE) | 7a | `043f61001cc0` | 0, 0 | 396 | inside voice 0's block |
+| **0x1c63dc** (FM TONE) | 7a | `043f61082cc2` | 0, 0 | 264 | inside voice 0's block |
+| 0xb83402, 0xb83434, 0xb83449 (`G12_FX_SITES`) | 7a | `043f65081101`, `043f65081110`, `043f65000000` | 0, 0 | 0x25b368, ... | the reverb's output |
+
+- 0x1c9097 and the `G12_FX_SITES` site 0xb83f1e are **the same 32-bit word**. 0x1c9069 and 0x1c90a2 differ from it only in the register byte (`10`, `00` against `20`). The 7a sites differ from 0xb83402's only in the register byte (`61` against `65`) and the compute field in the low 23 bits. Both size bits are 0 in all of them. The encoding gives the hardware nothing to tell them apart by, so rule 1 cannot be right at the effects' sites and wrong at FM TONE's.
+- The layout says the same: unscaled, the four land inside voice 0's own 0x348-byte block; scaled by 4 they land in voices 1 to 3's blocks, which would make voice 0 write its neighbours' state on a unit.
+- **So FM TONE's silence under AH is not rule 1's error.** It is a further misreading elsewhere in FM TONE's path (or a set-up the runner never does, pass 25's reading: the voice words `+0x8`, `+0xc`, `+0x3c`, `+0x70`, `+0x74` that its render reads are 0, and no writer of them is known). Without rule 1 at those four, FM TONE's state goes to its neighbour's block, and what it then plays (it sustains under rule 2 alone) has never been compared with a unit. I was wrong in pass 27 to say what was left pointed to (i).
+- **For the runner branch:** take AH with rule 1 everywhere (`G12_FX_SITES` is that rule at eleven of its sites); do not take "AH without the four sites". With AH, FM TONE is silent in the runner, as FM DRUM already is in every runner: say so in the gate's record (as F67's plan does for FM DRUM) until the cause is found.
+- **FM DRUM:** not traced this pass (the time went to F68). Next pass.
+
+### F68. A resting send effect that a moved setting wakes runs in that same block, and the guard held no time for it: the frame can run past its end (medium; DSP; `stab/big117`, not released). Measured, with a trial fix (AL)
+
+**What the code does** (`csrc/waverider/sharc/fxrest.asm`, `scripts/gen_fxrest_asm.py`; `src/dnfw/perc/guard.py`):
+
+- `fx_expect` (in the guard, at our entry) holds back an effect's cost only if it is not resting (`R_AGE < R_NEED`) or a send to it is not 0. Its docstring: "an effect left out here cannot wake in it".
+- `fxrest.asm`, at the effect's call (after our voices), compares the effect's settings (5 or 7 words at its R8) and the word `0x26c3b8` (`FX.TEMPO`) with the last block's. If any differs, `R_AGE = min(R_AGE, R_NEED / 4)` and the effect **runs in that block** (`wr_fx_same`: `R_AGE < R_NEED`).
+- So a setting that moves while every send to the effect is 0 runs a resting effect the voices' `LIMIT` left no time for. The step `fxrest`'s check "a setting that moves makes the resting effect run" shows the run; its guard check ("the guard holds back what may run, no more") covers sends only.
+
+**Measured** (`scripts/audit_fx_wake.py`: `audit_reserve`'s memory clock, as `audit_lost_notes --rested`: the effects at rest after two silent blocks; no sends; at block 20 the frame moves one setting of each effect, chorus slot 26, delay 34, reverb 42, which stock takes a block later; `docs/qa/data/pass28-fx-wake.json`). Twelve tracks of ours (`heavier`: TRX-CY, EFM-CY, EFM-CB, PI-SD, PI-RS, PI-MT, three DPRO-DENS, two VO-6, TRX-CY), struck together at block 20 after a silence:
+
+| block 21 (the move taken) | effects run | held back for them (`TAILX - TAIL`) | `LIMIT` | our end | load (end / frame) |
+|---|---|---|---|---|---|
+| as built, settings moved | chorus, delay, reverb | **0** | 380,467 | 277,460 | **0.972** |
+| as built, nothing moved | none | 0 | 380,467 | 277,460 | 0.718 |
+| the effects never resting (control) | all three | 196,726 | 180,343 | 171,011 | 0.769 |
+| as built, settings moved, stock's time before us +100,000 | all three | **0** | 380,466 | 360,382 | **1.096: past the frame by 64,000 cycles** |
+| the same, nothing moved | none | 0 | 380,466 | 360,382 | 0.842 |
+| **trial AL**, settings moved, +100,000 | none in block 21; all three in 22 | 0; in 22, 197,220 | 380,466; in 22, 183,295 | 360,382; in 22, 177,494 | **0.842; in 22, 0.822** |
+
+- The jump is the effects' whole cost (chorus 57,729, delay 31,923, reverb 107,515 on this clock: 0.254 of a frame) in a block whose `LIMIT` was set as if they rest. The guard's margin is P/8 (83,333). So any block whose voices run close to `LIMIT` goes past the frame by up to about 114,000 cycles (0.17 P) on this clock; on a unit the doc's own figures (170,000 for the three) give about the same.
+- With the model's own stock share before our entry (54,000 cycles, 8 %) this kit ends at 0.972; with 100,000 more (154,000, 23 %, still under the 33.3 % `docs/sharc-load.md` measured on a unit with FM Tone playing) it runs past the frame. I have not shown a kit that does so on the model's clock alone: the twelve-track kits here use at most about 233,000 of their 380,000 after start-up. A kit of sixteen of ours, or a sample chord, would come nearer.
+- **When it happens on a unit:** a kit with no send to an effect, long enough for it to rest (1.4 s; the delay 11 s), then any change to that effect's settings: a knob on the FX page, a pattern or kit change that brings other FX settings, a p-lock or LFO on one, or the word `0x26c3b8` changing. A tempo change is the one that would wake all three in one block, but in the runner that word did not follow the frame's tempo (offset 216, 120 to 130 BPM: it stayed `0x3f7fd51f`, 0.99935), so what moves it is not known to me.
+- **What it does:** one block past its frame: a click or a short dropout at that moment. Not lasting: F28's page slip is handled since v1.06 (`page_slip.asm`), and the next block has the effects' time held (`R_AGE` is under `R_NEED` from then on). It is the guard's own invariant that breaks, in the very kits v1.17's rest is for.
+- **Since when:** `0143786b` (v1.17's work, not in any release).
+
+**Trial AL** (`docs/qa/data/f68-trial-AL.patch`, on `0143786b`; then `python3 scripts/gen_fxrest_asm.py` and `python3 scripts/gen_waverider_sharc.py --assemble`): an effect at rest whose settings moved rests one block more (its output zeros), with `R_AGE` already at a quarter of `R_NEED`; from the next block it runs, and the guard counts it by its age. Five instructions; fxrest.asm 616 bytes of its 1,024. Stock's smoothing of the setting starts 0.67 ms later, while the effect has no input. Measured above: no run without time held. An input still wakes an effect in its own block, as before (that path is counted by the sends).
+- The step `fxrest`'s check "a setting that moves makes the resting effect run, the others rest" (`mv[6:]` run, `mv[4]`, `mv[5]` not) moves one block under AL (`mv[7:]`; `mv[4..6]` not). The step should also require, in that scene, that the guard holds back the effect's cost in every block it runs (`TAILX - TAIL` read at `dsp.PING_SW`), which would have caught F68.
+- **Applies to the sibling firmware:** yes, if it takes the rest as the build session handed it off on 2026-12-23: that handoff's point 2 says "a wake is never a surprise", which holds for sends, not for a moved setting.
+
+### Checked: the guard reads the very send words the effects' inputs are made from, in that block
+
+The rest's other claim, "stock writes the send targets before our voices run". `scripts/audit_fx_sendreads.py` (every DM read and write in `0x257980..0x257b00` for four blocks, by pc, before or after our entry; `docs/qa/data/pass28-fx-send-reads.json`):
+
+- The three send tables (`0x25798c`, `0x2579d8`, `0x257a24`, 16 words each), the sends between effects (`0x257a20`, `0x257a6c`, `0x257a70`) and the external inputs' (`0x257a8c..`) are each **written once a block, before our entry** (`0x1c2c5f`, `0x1c2c92`, `0x1c2c95` the tables; `0x1c2e1e..0x1c3027` the rest), and **read once, after it** (`0x1c1781..0x1c1839`, the mix; `0x1c1be8`, `0x1c1c5f`, `0x1c1c68` at the effects' calls). No second copy of them is written in that range after our entry. So what `fx_expect` reads is what the mix multiplies by in that block. A ramp kept elsewhere is not ruled out by this (one read per word makes it unlikely).
+- A frame's send (slot 86 is the delay's, 87 the reverb's, `audit_fx_sendtime.py`) reaches its word one block after the frame, before our entry, and `fx_expect` counts it in that block (held 31,922 for the delay, 107,567 for the reverb).
+- **A gap in the runner, not in the firmware:** in this runner no track's sound reaches an effect's input through a send. TRX-CY on track 3 with a delay send of 0x6000, struck: the delay's input stayed 0.0 (the tracks' signal after stock's chain is -0.0, F67, F57/F58). So `fxrest`'s "a burst wakes each in its own block" pokes the inputs; the path from a send to a wake has never run. Under AH (WaveTone and SWARMER reach the end of the chain) it could: a case for the step once AH is in.
+
+### Notes on the rest (no finding)
+
+- The 2^x table that ships as one octave (`exp2_fill`): filled at `wr_perc`'s entry, every block's first act, before any reader (PERC's machines and the Monomachine's); each word is exactly twice the one 16 before (doubling is exact in binary floating point over 2^-16..2^16). Fine.
+- An effect's cost is measured from its call to the next effect's call, so stock's code between two calls counts as the first effect's while it runs and as TAIL's while it rests: counted twice while it runs (safe), and uncounted for one block when an effect first rests, until TAIL's held peak learns it (a few hundred cycles at most, by the mix code's size between the calls).
+- A NaN in an effect's output reads as not silent (the scan's `COMP` with NaN), so an effect stuck on NaN never rests, as before: no change from stock.
+
+### Where the findings stand
+
+- **New this pass:** F68 (a moved setting wakes a resting effect unbudgeted; medium; trial AL). Pass 27's lean on FM TONE's four sites corrected: rule 1 is right there by the encoding.
+- **Waiting for a decision:** F68, F55 (held until AD) and F61 (after AH): three; the limit is eight.
+- **Taken and checked:** trial AK (`fea8764e`), F65, F66.
+- **Accepted, in hand:** F67 (the floor in `step_stock`; FM DRUM named as not compared), AH (now: with rule 1 everywhere), F57, F53, F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.

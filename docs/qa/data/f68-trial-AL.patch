@@ -1,0 +1,26 @@
+Audit trial AL (F68, pass 28), on stab/big117 0143786b. Apply: patch -p1 < this; then python3 scripts/gen_fxrest_asm.py
+and python3 scripts/gen_waverider_sharc.py --assemble (fxrest.asm, fxrest.json and sharc_code.json follow).
+An effect at rest whose settings (or the tempo word) moved rests one block more; from the next it runs, counted by the guard.
+
+diff --git a/scripts/gen_fxrest_asm.py b/scripts/gen_fxrest_asm.py
+index 662f4e60..07198566 100644
+--- a/scripts/gen_fxrest_asm.py
++++ b/scripts/gen_fxrest_asm.py
+@@ -144,11 +144,15 @@ def emit() -> str:
+     a("      R2 = PASS R2;")
+     jmp("IF EQ", "wr_fx_same")
+     a("      R0 = LSHIFT R12 BY -2;")
+-    a("      R1 = MIN(R1, R0);                // a setting moved: three quarters of its rest's wait again")
+-    a(f"      DM({FX.R_AGE}, I4) = R1;")
++    a("      R0 = MIN(R1, R0);                // a setting moved: three quarters of its rest's wait again")
++    a(f"      DM({FX.R_AGE}, I4) = R0;")
++    a("      COMP(R1, R12);                   // audit trial AL (F68): one at rest rests this block too, so the guard,")
++    jmp("IF LT", "wr_fx_run")              # which counts it by its age, has time for it from the next block on
++    jmp("", "wr_fx_rest")
+     lab("wr_fx_same")
+     a("      COMP(R1, R12);")
+     jmp("IF LT", "wr_fx_run")
++    lab("wr_fx_rest")
+     a("      // at rest: 64 zeros out, and back to stock's caller")
+     a(f"      R0 = DM({FX.R_OUT}, I4);")
+     a("      I0 = R0;")
