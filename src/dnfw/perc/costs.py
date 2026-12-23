@@ -22,7 +22,7 @@ import struct
 # guard still expected v0.96's costs, so December's lighter code did not become room for notes.
 # VO-6 is its cost at note 108 (C8): it pays 2,500 a vocal pulse, 22,400 at note 60 and 44,749 at note 127. Its true worst here would refuse
 # ordinary notes for a pitch nobody plays; above C8 the first note is expected up to 15,000 short, once (guard.RECS keeps what a slot
-# has cost), inside the 41,667 the limit stands before the frame's end. Until v1.16: 30,577 against 53,895 at note 120.
+# has cost), inside the P/8 (83,333) the limit keeps clear before the frame's end (guard.tail_limit). Until v1.16: 30,577 against 53,895 at note 120.
 HEAVIEST = {
     "TRX-BD": 7112, "TRX-B2": 10086, "TRX-SD": 11192, "TRX-XT": 7261, "TRX-CP": 16471, "TRX-RS": 11001,
     "TRX-CB": 12556, "TRX-CH": 16517, "TRX-OH": 16567, "TRX-CY": 21964, "TRX-MA": 16471, "TRX-CL": 9500,
