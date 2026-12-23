@@ -18,8 +18,11 @@ import struct
 
 # 2026-12-23 (v1.17): every machine measured again on this program (audit_cost_blocks.py, 10 blocks: PERC at its defaults with every
 # track effect on and with every knob at its top; the Monomachine machines at their top and defaults, and swept over notes 24..120 with
-# three knob sets, DENS over every semitone of two octaves, since their cost depends on the note). Sum 908,764 -> 699,331. Until now the
+# three knob sets, DENS over every semitone of two octaves, since their cost depends on the note). Sum 908,764 -> 675,044. Until now the
 # guard still expected v0.96's costs, so December's lighter code did not become room for notes.
+# VO-6 is its cost at note 108 (C8): it pays 2,500 a vocal pulse, 22,400 at note 60 and 44,749 at note 127. Its true worst here would refuse
+# ordinary notes for a pitch nobody plays; above C8 the first note is expected up to 15,000 short, once (guard.RECS keeps what a slot
+# has cost), inside the 41,667 the limit stands before the frame's end. Until v1.16: 30,577 against 53,895 at note 120.
 HEAVIEST = {
     "TRX-BD": 7112, "TRX-B2": 10086, "TRX-SD": 11192, "TRX-XT": 7261, "TRX-CP": 16471, "TRX-RS": 11001,
     "TRX-CB": 12556, "TRX-CH": 16517, "TRX-OH": 16567, "TRX-CY": 21964, "TRX-MA": 16471, "TRX-CL": 9500,
@@ -27,7 +30,7 @@ HEAVIEST = {
     "EFM-RS": 20366, "EFM-CB": 20882, "EFM-HH": 16451, "EFM-CY": 22125, "GND-SN": 7087, "GND-NS": 6560,
     "GND-IM": 6347, "PI-BD": 20997, "PI-SD": 24222, "PI-MT": 23051, "PI-ML": 20164, "PI-MA": 11932, "PI-RS": 23876,
     "PI-RC": 20028, "PI-CC": 21201, "PI-HH": 19626, "SID 6581": 11034, "DPRO-WAVE": 16461, "DPRO-DDRW": 15735,
-    "DPRO-DENS": 25011, "VO-6": 53895, "FM+STAT": 11607, "FM+PAR": 17316, "FM+DYN": 11702,
+    "DPRO-DENS": 25011, "VO-6": 29608, "FM+STAT": 11607, "FM+PAR": 17316, "FM+DYN": 11702,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
 MNM_BASE = 128               # 128 + frame type: a Monomachine machine
