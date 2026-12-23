@@ -728,3 +728,23 @@ scripts into it untracked.
   3. The voice check with a struck note under AH; `park`, `mnm`, `perc` and `scenes` under AH; AH on the stereo line's runner.
   - To rebuild `ah116`: `477e8f25` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` (`patch -p1`, all apply clean), the bench's `make_00_resources.py`, then `sharc_waverider_voice.py --fresh` (about 3 minutes; its voice check FAILs under AH, expected).
 - **Next pass otherwise:** the decisions on F65 and F66; v1.16's gate result (its `frame` run by hand); the stereo line's memmap review when it is done; a captured ColdFire frame for the long task.
+
+### Pass 27, 2026-12-22 22:47 to about 01:00 (scheduled task)
+- **Setup.** A fresh container: the bench's `setup.sh` with the stock files from the project's files and `BENCH_UNICORN_REBUILD_MAY_DIFFER=1`, clean (`bench_selfcheck` 162 OK). Worktrees under `/home/claude/dn2` (gone with the container): `ak-wt` (`25df1540` + trial AK), `rc-<commit>` for v0.39, v0.69, v0.70, v1.00, v1.16, the stereo line (each with AK's `ramcheck.py` beside its own as `ramcheck_ak.py`), `ah116` (`477e8f25` + AC-main + AD + AH + pass 22's and pass 27's probes), `acad116` (`477e8f25` + AC-main + AD + pass 22's probes).
+- **New since pass 26:** `gate/frame` `25df1540` (F65's allow-list; F66's first half); the reply to pass 26 (all accepted); the bench's worklog (container restart, v1.16's batches relaunched).
+- **Checked:** F65's fix on the real output and afresh (957 passed, 9 skipped with AK; `unit_skips` None); fails closed; two notes (colour, `xfail`). F66's first half (96 -> 69); a note (one owner's extents never compared).
+- **Trial AK** (F66's other half: `ramcheck` tells false names from real ones by what the bytes are; `docs/qa/data/f66-trial-AK.patch`, `scripts/audit_ramcheck_ak.py`): on six trees every false name cleared, every real one kept; its test file 5/5.
+- **New: F67** (medium for the gate): the runner's `stock` step compares -0.0, 0 and NaN on its four stock tracks; its liveness check is met by -0.0 (`scripts/audit_stock_step_tracks.py`).
+- **Long task item 2 advanced:** FM TONE's silence under AH is AH's own rule 1 at four sites (0x1c63a7, 0x1c63dc, 0x1c9069, 0x1c90a2); rule 2 alone makes FM TONE sustain; FM DRUM silent in every runner (`scripts/audit_fm_own_page.py`, `docs/qa/data/pass27-runner-probes.patch`). The runner's frame is not the cause (no ColdFire frame needed).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-27-f66-trial-AK-ramcheck-tells-false-names-by-bytes-2026-12-22.md`. No message to the owner: no unit risk, no decision only he can make. The owner's page unchanged.
+- **Traps:**
+  - The boot ladder's snapshots carry no timer state (`emulib.Panel` refuses them); `ui800M-v014` holds v0.14 and cannot be rebuilt (bench RECORD.md §2.3). A stock frame from the ColdFire is not to be had cheaply here.
+  - The runner's init snapshot (`out/waverider/m2_init_<hash>.snap`) is keyed by the image, not by `DNFW_AH*`: after changing those, run `sharc_waverider_voice.py --fresh` again before a run, or the old rules' snapshot is used.
+  - `pass22-runner-probes.patch` applies on AC + AD (with or without AH), not on a bare tree.
+  - `grep -i rift` matches "drift": read the hits before calling a push unsafe.
+  - The time in this container ran far ahead of my sense of it; check `date` before planning the rest of a pass.
+- **Long task under way: F57/F58 to the end.** Where it stopped:
+  2. FM TONE under AH: settle reading (i) or (ii) for rule 1 at the four sites. Next: under AH, find the branch before 0x1c653b and 0x1c63ac (the writers that stop running) and what it reads through which form (`ah116` + `pass27-runner-probes.patch`: `DNFW_AH1LOG`, `DNFW_AH1_SKIP`, `DNFW_AH=1|2`; `DNFW_VWATCH=240000-246000:348`). Then FM DRUM (type 2, own page; silent in all runners).
+  3. The voice check with a struck note under AH; `park`, `mnm`, `perc` and `scenes` under AH; AH on the stereo line's runner.
+  - To rebuild `ah116`: `477e8f25` + `f53-trial-AC-main.patch` + `f57-trial-AD.patch` + `f58-trial-AH.patch` + `pass22-runner-probes.patch` + `pass27-runner-probes.patch` (`patch -p1 -F1`), the bench's `make_00_resources.py`, then `sharc_waverider_voice.py --fresh` (about 3 minutes; FAILs under AH, expected).
+- **Next pass otherwise:** the decisions on F67 and AK; v1.16's gate result.
