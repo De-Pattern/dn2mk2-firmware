@@ -38,14 +38,20 @@ def ranges() -> list[tuple[int, int, str]]:
            (dsp.SMP_SW, dsp.SMP_SW + len(obj["smp"]) // 2, "smp.asm"),
            (dsp.PVMIX_SW, dsp.PVMIX_SW + len(dsp.pvmix_object()) // 2, "pvmix.asm"),
            (dsp.CLICK_SW, dsp.CLICK_SW + len(obj["click"]) // 2, "click.asm"),
+           (dsp.FXR_SW, dsp.FXR_SW + len(obj["fxrest"]) // 2, "fxrest.asm"),
+           (dsp.PLATE_SW, dsp.PLATE_SW + len(obj["plate"]) // 2, "plate.asm"),
+           (dsp.PARK_SW, dsp.PARK_SW + len(obj["park"]) // 2, "park.asm"),
+           (dsp.SLIP_SW, dsp.SLIP_SW + len(obj["page_slip"]) // 2, "page_slip.asm"),
            (dsp.PING_SW, dsp.PING_SW + len(obj["ping"]) // 2, "ping.asm"),
            (dsp.IDLE_SW, dsp.IDLE_SW + len(obj["idle_load"]) // 2, "idle_load.asm"),
            (dsp.COUNT_SW, dsp.COUNT_SW + len(obj["block_count"]) // 2, "block_count.asm"),
            (dsp.EMARK_SW, dsp.EMARK_SW + len(obj["entry_mark"]) // 2, "entry_mark.asm")]
     for name, sw in (("the entry JUMP", dsp.ENTRY_SW), ("the machine lookup's base", dsp.LOOKUP_SITE_SW),
-                     ("the idle loop's back edge", dsp.IDLE_SITE_SW), ("the handler's call", dsp.CALL_SITE_SW),
+                     ("the idle loop's back edge", dsp.IDLE_SITE_SW), ("the reverb core's call", dsp.PLATE_SITE_SW),
+                     ("the audio task's skip", dsp.SLIP_SITE_SW), ("the handler's call", dsp.CALL_SITE_SW),
                      ("the driver's call of the mix", dsp.PVMIX_SITE_SW),
-                     ("the engine's call of the click", dsp.CLICK_SITE_SW)):
+                     ("the engine's call of the click", dsp.CLICK_SITE_SW),
+                     *((f"the engine's call of a send effect at {site:#x}", site) for site, _s, _o in dsp.fxrest_jumps())):
         out.append((sw - 48, sw + 48, f"round {name}"))
     # v0.84-t7: the stereo R pass (stereo.asm) and a window round each of its patched call sites
     # (the stage calls, the four hooks, the comb's call), on a build with stereo

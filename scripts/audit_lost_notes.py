@@ -34,6 +34,7 @@ def main() -> None:
     p.add_argument("--kit", default="mixed")
     p.add_argument("--blocks", type=int, default=200)
     p.add_argument("--step", type=int, default=12, help="blocks a sixteenth (187 at 120 BPM; short here: denser than music)")
+    p.add_argument("--rested", action="store_true", help="the send effects at rest from the start, as after 11 s without a send (v1.17)")
     p.add_argument("--json", type=pathlib.Path)
     a = p.parse_args()
     names = KITS.get(a.kit, a.kit).split()
@@ -87,6 +88,10 @@ def main() -> None:
         img = R.Image(dk, dsp.section7(stock))
         for label in ("free", "guarded"):
             init = R.init_on(snap, mach, img, warm=True)
+            if a.rested:
+                from dnfw.waverider import fxrest as FX
+                for k in range(3):                                       # (a wait of two silent blocks: a run is far shorter than the real one)
+                    m2.poke(init.state, FX.rec(k) + 4 * FX.R_NEED, 2)
             init._cache = {}
             scale = EC.MEM_SCALE
             peaks.clear()
@@ -143,6 +148,7 @@ def main() -> None:
     part = {"stock_before": [r["entry"] for r in rows], "ours": [r["ours_end"] - r["entry"] for r in rows],
             "stock_after": [r["load"] * P - r["ours_end"] for r in rows]}
     tot["kcycles"] = {k: [round(sum(v) / len(v) / 1000, 1), round(max(v) / 1000, 1)] for k, v in part.items()} | {"frame": P // 1000}
+    tot["limit"] = [min(r["limit"] for r in rows), max(r["limit"] for r in rows)]
     print("TOTAL", json.dumps(tot))
     if a.json:
         a.json.write_text(json.dumps({"total": tot, "tracks": out}, indent=1))

@@ -76,6 +76,33 @@ def table_exp2() -> list[float]:
     return [dsl.f32(2.0 ** (EXP2_LO + k / EXP2_STEPS)) for k in range(EXP2_N)]
 
 
+EXP2_SEEDS = EXP2_STEPS                   # v1.17: the words that ship; every later one is exactly twice the one 16 before
+
+
+def exp2_fill(p: Prog, L: Layout, ready: int) -> None:
+    """v1.17: the rest of the 2^x table, in PERC's first block (READY 0 at power-on): each word twice the one an octave
+    below, which is exact. 1,988 bytes the DSP image need not carry. Emit only. Clobbers R0, R11, R12, I1, I4."""
+    if p.run:
+        return                                 # (the model has the whole table)
+
+    def fill():
+        p.iconst(12, L.T["exp2"])
+        p.seti(1, 12)
+        p.iconst(12, L.T["exp2"] + 4 * EXP2_SEEDS)
+        p.seti(4, 12)
+
+        def one():
+            p.ldpost(0, 1)
+            p.fop(0, 0, "+", 0)
+            p.stpost(4, 0)
+        p.loop_r(11, EXP2_N - EXP2_SEEDS, one)
+        p.iconst(0, 1)
+        p.st(ready, 0)
+    p.comment("v1.17: the 2^x table, an octave at a time (once)")
+    p.ld(0, ready)
+    p.ifz(0, "EQ", fill)
+
+
 def table_tan() -> list[float]:
     return [dsl.f32(math.tan(math.pi * TAN_TOP * k / TAN_N)) for k in range(TAN_N + 2)]
 

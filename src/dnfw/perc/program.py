@@ -1153,6 +1153,8 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.raw("wr_perc.:")
     for k, r in enumerate(SAVE_REGS):
         p.e(f"DM({SAVE + 4 * k:#x}) = {r};")
+    from ..waverider import fxrest as FX
+    M.exp2_fill(p, L, FX.EXP2_READY)
     from ..md import core as MDK
     MDK.table_fill(p, L.md)                    # the Machinedrum's sine and tables, 1024 words a block until whole (v0.24: zpack)
     from ..mnm import dpro as MNP

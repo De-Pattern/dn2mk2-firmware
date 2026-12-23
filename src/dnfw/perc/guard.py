@@ -35,7 +35,7 @@ SKIPMASK = GUARD + 0x18          # v0.30: the slots skipped since the ColdFire l
 # v0.32: the limit from what the stock does after our voices, measured (the owner's dropouts
 # with many voices: the fixed 0.6 of a frame assumed the stock's tail -- the voice chain,
 # FX, mix -- took 0.29 of it, as measured with few voices; with sixteen it takes more)
-TAIL = GUARD + 0x1C              # the stock's tail after our voices, cycles, held at its peak
+TAIL = GUARD + 0x1C              # the stock's tail after our voices, less its send effects (v1.17), cycles, held at its peak
 PREV_AFTER = GUARD + 0x20        # idle_load's AFTER total at the last entry
 PREV_MARK = GUARD + 0x24         # MARK (our entry, block_count.asm) at the last entry
 OURS_END = GUARD + 0x28          # EMUCLK as our voices finished (smp.asm's tail)
@@ -115,6 +115,7 @@ def entry(p, chain=None) -> None:
     p.comment("v0.27: the frame's length (MARK0 - the last MARK0) and the limit, 0.6 of it")
     keep = p.label("gkeep")
     ok = p.label("gok")
+    fx_spent(p)
     p.ld(8, MARK0)
     p.ld(9, PREV)
     p.st(PREV, 8)
@@ -151,6 +152,60 @@ def entry(p, chain=None) -> None:
     p.place(ok)
 
 
+def fx_spent(p) -> None:
+    """v1.17: what the send effects took in the last frame (fxrest.asm's count), read once a frame whatever its length."""
+    from ..waverider import fxrest as FX
+    p.comment("v1.17: the send effects' time in the last frame")
+    p.ld(8, FX.SPENT)
+    p.st(FX.SPENT_LAST, 8)
+    p.iconst(8, 0)
+    p.st(FX.SPENT, 8)
+
+
+def fx_expect(p) -> None:
+    """v1.17: R8 (TAIL, the stock's tail without its send effects) += the highest cost of every send effect that may run this
+    frame (docs/fx-rest.md): one that is not resting, or that a send could wake: a track's or an external input's send that is
+    not 0, or one from an effect that may run. The sends are the ones this very frame uses (stock works them out before our
+    voices run), so an effect left out here cannot wake in it. Emit only. Clobbers R2, R3, R9-R12, I4."""
+    from ..waverider import fxrest as FX
+    p.comment("v1.17: and the send effects that may run this frame")
+    at, n = FX.INPUT_SENDS
+    p.iconst(12, at)
+    p.seti(4, 12)
+    p.ldpost(9, 4)
+    for _ in range(n - 1):
+        p.ldpost(12, 4)
+        p.iop(9, 9, "OR", 12)                  # R9: any external input's send
+    p.iconst(2, 0)                             # R2: a send to the delay from the chorus; R3: to the reverb from either
+    p.iconst(3, 0)
+    for k, e in enumerate(FX.EFFECTS):
+        r = FX.rec(k)
+        p.ipass(10, 9)
+        p.iconst(12, e.sends)
+        p.seti(4, 12)
+
+        def any_send():
+            p.ldpost(12, 4)
+            p.iop(10, 10, "OR", 12)
+        p.loop_r(11, 16, any_send)
+        if k:
+            p.iop(10, 10, "OR", 2 if k == 1 else 3)
+        p.ld(11, r + 4 * FX.R_AGE)
+        p.ld(12, r + 4 * FX.R_NEED)
+        p.if_(11, "LT", 12, lambda: p.iconst(10, 1), kind="i")
+
+        def may_run(k=k, r=r):
+            p.ld(12, r + 4 * FX.R_COST)
+            p.iop(8, 8, "+", 12)
+            if k == 0:
+                p.ld(2, FX.CHORUS_TO_DELAY)
+                p.ld(3, FX.CHORUS_TO_REVERB)
+            elif k == 1:
+                p.ld(12, FX.DELAY_TO_REVERB)
+                p.iop(3, 3, "OR", 12)
+        p.ifz(10, "NE", may_run)
+
+
 def tail_limit(p, chain=None) -> None:
     """v0.32: LIMIT = min(0.6 P, max(P - TAIL - P/8, P/4)), P the frame's length (R9 on entry).
     TAIL: the last frame's busy stretch after our entry (idle_load's AFTER moved on: the idle
@@ -158,6 +213,7 @@ def tail_limit(p, chain=None) -> None:
     by 1/4096 a frame; a reading that is not between 0 and 0.7 P is not taken. With no reading
     (the runner, or no idle time at all) TAIL stays 0 and the limit 0.6 P, as before.
     Emit only (as the rest of the guard). Clobbers R8, R10-R13."""
+    from ..waverider import fxrest as FX
     p.comment("v0.32: the stock's tail after our voices, measured, sets the limit")
     no = p.label("tno")
     done = p.label("tdone")
@@ -179,6 +235,10 @@ def tail_limit(p, chain=None) -> None:
         p.iop(8, 8, "-", 12)
         p.e("R8 = PASS R8;")
         p.jump("LE", no)
+    p.ld(12, FX.SPENT_LAST)
+    p.iop(8, 8, "-", 12)                       # v1.17: and less the send effects: TAIL is the tail without them
+    p.e("R8 = PASS R8;")
+    p.jump("LE", no)
     p.lsh(10, 13, -1)                          # 0.7 P = P/2 + P/8 + P/16 (0.6875)
     p.lsh(11, 13, -3)
     p.iop(10, 10, "+", 11)
@@ -194,6 +254,8 @@ def tail_limit(p, chain=None) -> None:
     p.lsh(10, 8, -12)
     p.e("R8 = R8 - R10;", "eased by 1/4096 (about 3 s)")
     p.st(TAIL, 8)
+    fx_expect(p)                               # R8 += the send effects that may run
+    p.st(FX.TAILX, 8)
     p.ld(10, MARK)
     p.st(PREV_MARK, 10)
     p.e("R10 = R13 - R8;", "P - TAIL")
@@ -211,7 +273,7 @@ def tail_limit(p, chain=None) -> None:
     p.st(LIMIT, 10)
     p.place(keep)
     if chain is not None:
-        chain.limit(p, LIMIT, TAIL)            # R13: P
+        chain.limit(p, LIMIT, FX.TAILX)        # R13: P
 
 
 def meter(p, dst: int) -> None:

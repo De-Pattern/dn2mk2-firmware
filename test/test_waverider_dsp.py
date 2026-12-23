@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import pathlib
+import re
 import struct
 
 import pytest
@@ -166,6 +167,9 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
                | set(range(idle_off, idle_off + 6)) | set(range(call_off, call_off + 6))
                | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6))
                | set(range(sl_off, sl_off + 6)) | set(range(ck_off, ck_off + 6)))
+    for site, _stock_b, _ours in dsp.fxrest_jumps():      # v1.17: the three send effects' calls (their bytes: the test below)
+        off = bootstream.spans(stock7, dsp.sw_to_load(site), 6)[0][0]
+        allowed |= set(range(off, off + 6))
     from dnfw.sampler import machines as SMT
     if SMT.STEREO:                              # stereo: each stage call and the three sum hooks
         for site, stock_b, ours in dsp.stereo_jumps():
@@ -179,6 +183,7 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
 
 def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     from dnfw.md import core as MDK
+    from dnfw.perc import machines as PM
     ddr = dsp.ddr_spans()
     # the Monomachine's scratch and state (zeros; v0.26: RESONATOR's and CZ's state and
     # tables went), PING's and PERC's tables (v0.27: SHFT's and GRAN's, GRAN's buffers went);
@@ -186,18 +191,19 @@ def test_ddr_spans_are_clear_of_the_stock_image_and_the_engine():
     # host's pitch table, zpack) are not in the image: the ColdFire sends them at power-on.
     # v0.45: PING's tables went with PING
     assert [a for _, a, _ in ddr] == [dsp.SHFT_TABLES_DDR,                      # v0.31: AMD's sine
-                                      dsp.PERC_TABLES_DDR,
+                                      dsp.PERC_TABLES_DDR,                      # v1.17: 2^x, its first octave; then tan
+                                      dsp.PERC_TABLES_DDR + 4 * PM.EXP2_N,
                                       dsp.WORST_DDR,                            # v1.06: the machines' worst blocks
                                       dsp.MD_TABLES_DDR,
                                       dsp.MD_DELAY_DDR,                         # v0.32: P-I's lines, zeroed
                                       dsp.SMP_POOL_DDR, dsp.SMP_POOL_DDR + 8,   # v0.17: the MD's
                                       dsp.PLATE_DDR]                            # v0.91: the plate's state header
     assert not any(ddr[-1][2]) and not any(ddr[-2][2])   # the plate's header; the pool's rest
-    assert not any(ddr[3][2]) and not any(ddr[4][2])      # the MD's tables (the DSP fills them), P-I's lines
-    assert dsp.MD_TABLES_DDR + len(ddr[3][2]) <= dsp.MD_DELAY_DDR
+    assert not any(ddr[4][2]) and not any(ddr[5][2])      # the MD's tables (the DSP fills them), P-I's lines
+    assert dsp.MD_TABLES_DDR + len(ddr[4][2]) <= dsp.MD_DELAY_DDR
     # v1.06 (audit F27, F29): the worst-block table, after PERC's tables and before the MD's
     from dnfw.perc import costs as PC
-    assert ddr[2][2] == PC.table_bytes() and dsp.PERC_TABLES_DDR + len(ddr[1][2]) <= dsp.WORST_DDR
+    assert ddr[3][2] == PC.table_bytes() and ddr[2][1] + len(ddr[2][2]) <= dsp.WORST_DDR
     assert dsp.WORST_DDR + 4 * PC.WORDS <= dsp.MD_TABLES_DDR
     # v0.32: the voices' working state in L2 (zeros), inside the room proven on units
     from dnfw.perc import live as PL
@@ -505,7 +511,46 @@ def test_every_table_perc_reads_is_loaded_by_a_span():
     sdata, at = SL.tables_bytes()
     assert loaded(L.sin, sdata[at["sin"]:at["sin"] + 4 * (SL.SIN_N + 1)]), "PERC's sine (AMD) is not loaded"
     pdata, _ = PM.tables_bytes()
-    assert loaded(L.tables, pdata), "PERC's tables are not loaded"
+    # v1.17: 2^x ships as its first octave, and PERC's first block doubles it up to the whole table (test below)
+    n = 4 * PM.EXP2_N
+    assert loaded(L.tables, pdata[:4 * PM.EXP2_SEEDS]) and loaded(L.tables + n, pdata[n:]), "PERC's tables are not loaded"
+
+
+def test_v117_the_send_effects_calls_and_their_wrapper(stock7):
+    """fxrest.asm: at stock's three calls (their bytes checked), in L2 clear of everything, its records as it loads, every
+    register but the C runtime's scratch saved, every effect jumped to with its arguments"""
+    from dnfw.waverider import dsp, fxrest as FX
+    jumps = dsp.fxrest_jumps()
+    assert [j[0] for j in jumps] == [0x1C1BE1, 0x1C1C58, 0x1C1D11]
+    for (_site, sj, ours), e in zip(jumps, FX.EFFECTS):
+        assert len(sj) == len(ours) == 6 and sj != ours
+    out = dsp.section7(stock7)
+    for site, sj, ours in jumps:
+        assert bootstream.read_span(stock7, dsp.sw_to_load(site), 6) == sj
+        assert bootstream.read_span(out, dsp.sw_to_load(site), 6) == ours
+    spans = {w: (a, p) for w, a, p in dsp.l2_spans()}
+    (at, payload), = [v for w, v in spans.items() if w.startswith("fxrest.asm")]
+    assert at == dsp.FXR_L2_LOAD == FX.LOAD == dsp.PARK_STATE_L2 + 0x100 and at + len(payload) <= dsp.PERC_L2_LOAD
+    state = payload[FX.ROOM:]
+    for k, e in enumerate(FX.EFFECTS):
+        w = struct.unpack_from("<16I", state, FX.rec(k) - FX.STATE)
+        assert w[FX.R_AGE] == w[FX.R_COST] == 0 and w[FX.R_NEED] == e.need and w[FX.R_IN] == e.inp
+        assert w[FX.R_OUT] == e.out and w[FX.R_COUNT] == e.count and w[FX.R_HEARD] == e.heard
+        assert FX.R_SET + e.count <= 16
+    lines = _code_lines("fxrest")
+    written = {m.group(1) for ln in lines for m in [re.match(r"\s*[RF](\d+) = ", ln)] if m}
+    assert written <= {"0", "1", "2", "4", "8", "12"}, written
+    assert {m.group(0) for ln in lines for m in [re.match(r"I\d+ = ", ln.strip())] if m} <= {"I0 = ", "I4 = ", "I12 = "}
+    for e in FX.EFFECTS:
+        assert any(f"JUMP {e.stock:#x};" in ln for ln in lines)
+    # each longer than what it could still play: the delay's line, the plate's pre-delay and tank, in blocks
+    assert FX.DELAY.need > 524288 // 32 and FX.REVERB.need > (16384 + 24000) // 32 and FX.CHORUS.need > 1280 // 32
+
+
+def test_v117_the_2x_table_is_exact_doublings_of_what_ships():
+    from dnfw.perc import machines as PM
+    t = PM.table_exp2()
+    assert len(t) == PM.EXP2_N and all(t[k + PM.EXP2_SEEDS] == 2 * t[k] for k in range(PM.EXP2_N - PM.EXP2_SEEDS))
 
 
 def test_v117_touching_spans_are_joined_and_nothing_else():

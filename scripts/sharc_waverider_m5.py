@@ -558,7 +558,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -795,6 +795,12 @@ def main(argv=None):
             results["3k_click"] = step_click(init, sound, machines, snap, m2mach, stock_img)
             gc.collect()
             show(results["3k_click"])
+
+        if "fxrest" in steps:
+            print("\nstep 3x: silent send effects rest, and wake in the same block (v1.17)")
+            results["3x_fxrest"] = step_fxrest(warm(), sound, machines, snap, m2mach, dk)
+            gc.collect()
+            show(results["3x_fxrest"])
 
         if "mainrec" in steps:
             print("\nstep 3m: MAIN recorded, previewed and played, in the instrument's order (v0.38)")
@@ -4959,6 +4965,140 @@ def step_click(init, sound, machines, snap, m2mach, stock: Image) -> dict:
         "a loud mix and a full click stay under 1": 0.8 < num["loud_peak"] < 1,
     }
     return {"ok": all(checks.values()), "checks": checks, "numbers": num}
+
+
+def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
+    """v1.17 (docs/fx-rest.md): stock's send effects rest while silent (fxrest.asm). Their inputs are poked where the engine
+    calls the first of them; the frame carries their settings. Three programs: PLAIN, the build with stock's own three calls
+    back; NEVER, the build with a rest it never reaches; REST, resting from block 1 (their silent-block counts set there: the
+    real figures are 1.4 and 11 s) after SETTLE blocks in which stock's smoothing of the settings ends. A burst comes in at
+    block HIT; the delay's own echo is far longer than a run, so a burst is also put in its line, where it reads next, and
+    its smoothed time (it glides for seconds) made the same in both. Checks: NEVER is PLAIN bit for bit (nothing an effect sees
+    or leaves has changed); REST runs none of the three up to the burst, on zeros; the burst wakes each in its own
+    block, and what it then plays is NEVER's (the chorus and the delay within 1e-6, -80 dB; the plate, whose slow
+    movement stood still, within 1 dB of level); a burst into one wakes that one alone; a setting that moves makes a resting effect run;
+    after NEED silent blocks each rests again; what the guard holds back (TAILX less TAIL) is what may run."""
+    import numpy as np                           # noqa: PLC0415
+    from dnfw.image import bootstream          # noqa: PLC0415
+    from dnfw.perc import guard as G           # noqa: PLC0415
+    from dnfw.waverider import fxrest as FX    # noqa: PLC0415
+    HIT, N, SETTLE, FAR = 8, 70, 300, 100_000               # (the plate clears its lines for its first 17 blocks)
+    LINE, LINE_N, DIST, READ_AT, TIME = (0x80059230, 0x80259230), 524_288, 0x80459230, 0x80459238, 0x8045936C   # the delay's
+    SET = {25: 0, 26: 0x2000, 27: 0, 28: 0x4000, 29: 0, 30: 0, 31: 0x7F00,                  # chorus, depth 0
+           32: 0x0100, 33: 0, 34: 0x4000, 35: 0x4000, 36: 0, 37: 0x7F00, 38: 0, 39: 0x7F00,  # delay, a short time
+           41: 0, 42: 0x6000, 43: 0x4000, 44: 0x4000, 45: 0, 46: 0x7F00, 47: 0x7F00}         # reverb
+    E3 = FX.EFFECTS
+    noise = [struct.unpack("<I", struct.pack("<f", float(x) * 0.01))[0] for x in np.random.RandomState(7).randn(192)]
+    plain = bytearray(dsp.section7(m1.dn2_section7(m4.IMAGE)))
+    for site, stock_j, _ours in dsp.fxrest_jumps():
+        bootstream.write_span(plain, dsp.sw_to_load(site), stock_j)
+    plain_img = Image(dk, bytes(plain))
+
+    def play(state, n=N, hit=(0, 1, 2), rest_at=None, less=0, move=None, at_block=None, echo=None):
+        """ECHO: the delay's smoothed time from block HIT on, with a burst in its line where it reads next"""
+        rows, i7 = [], m2.word_reg(state, "I7")
+        for b in range(n):
+            f = bytearray(base_frame(sound, machines, t0=0).to_bytes())
+            for i, v in SET.items():
+                struct.pack_into("<H", f, PLATE_FRAME_PRE + 2 * (i - 41), v)
+            if move and b >= move[0]:
+                struct.pack_into("<H", f, PLATE_FRAME_PRE + 2 * (move[1] - 41), move[2])
+            row = {"ran": set(), "out": {}}
+
+            def at_first(r, b=b):
+                for k, e in enumerate(E3):
+                    on = HIT <= b < HIT + 3 and k in hit
+                    for j in range(64):
+                        m2.poke(r.state, e.inp + 4 * j, noise[64 * (b - HIT) + j] if on else 0)
+                    if b == 0:
+                        m2.poke(r.state, FX.rec(k) + 4 * FX.R_NEED, FAR)
+                    if b == rest_at:
+                        m2.poke(r.state, FX.rec(k) + 4 * FX.R_AGE, FAR - less)
+                if echo is not None and b == HIT:
+                    at = (m2.word(r.state, READ_AT) or 0) + (m2.word(r.state, DIST) or 0) - int(V.bits_f32(echo))
+                    m2.poke(r.state, TIME, echo)
+                    for j in range(96):
+                        for line in LINE:
+                            m2.poke(r.state, line + 4 * ((at + 128 + j) % LINE_N), noise[j])
+            hooks = {E3[0].site: at_first}
+            for k, e in enumerate(E3):
+                hooks[e.stock] = lambda r, k=k, row=row: row["ran"].add(k)
+                for q in range(7, 12):                       # (where stock's caller goes on, past the call's two pushes)
+                    hooks[e.site + q] = lambda r, k=k, e=e, row=row: row["out"].setdefault(
+                        k, [m2.word(r.state, e.out + 4 * j) or 0 for j in range(64)])
+            if at_block:
+                at_block(hooks, b, row)
+            r = m4.unpack_call(state, bytes(f), i7=i7)
+            res = fx.run(r, 8_000_000, fixups(hooks))
+            if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
+                raise RuntimeError(f"fxrest, block {b}: {res[0]} {getattr(res[1], 'pc_sw', None)}")
+            state = r
+            rows.append(row)
+        return rows, state
+
+    def outs(rows, k):
+        return np.array([w for r in rows for w in r["out"][k]], np.uint32).view(np.float32).astype(float)
+
+    def rms(x):
+        return float(np.sqrt(np.mean(x * x)))
+    a, _ = play(init_on(snap, m2mach, plain_img, warm=True), n=HIT + 24)      # (cold: the settings move)
+    cold, _ = play(init, n=HIT + 24)
+    _, settled = play(init, n=SETTLE, hit=())
+    echo = m2.word(settled.state, TIME) or 0
+    n_, _ = play(settled, echo=echo)
+    r_, _ = play(settled, rest_at=1, echo=echo)
+    one = {k: play(settled, n=HIT + 2, hit=(k,), rest_at=1)[0] for k in range(3)}
+    mv, _ = play(settled, n=9, rest_at=1, move=(5, 34, 0x5000), hit=())
+    ag, _ = play(settled, n=8, rest_at=1, less=3, hit=())
+    level = {E3[k].name: [round(rms(outs(x[HIT:], k)), 8) for x in (n_, r_)] for k in range(3)}
+    apart = {E3[k].name: float(np.max(np.abs(outs(n_[HIT:], k) - outs(r_[HIT:], k)))) for k in range(3)}
+
+    # the guard's side, on a moving clock: a frame every EC-sized period, the effects' costs known, the sends as poked
+    P_, cost = 666_667, (50_000, 30_000, 70_000)
+
+    def held(sends):
+        got = {}
+
+        def at_block(hooks, b, row):
+            def at_perc(r):
+                m2.poke(r.state, G.MARK0, (b + 1) * P_)
+                for k in range(3):
+                    m2.poke(r.state, FX.rec(k) + 4 * FX.R_COST, cost[k])
+                for addr in [e.sends + 4 * t for e in E3 for t in range(16)] + [FX.INPUT_SENDS[0] + 4 * j for j in range(6)] \
+                        + [FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB]:
+                    m2.poke(r.state, addr, 0x3F000000 if addr in sends else 0)
+
+            def after(r):
+                got["held"] = (m2.word(r.state, FX.TAILX) or 0) - (m2.word(r.state, G.TAIL) or 0)
+            hooks[dsp.PERC_SW], hooks[dsp.PING_SW] = at_perc, after
+        play(settled, n=4, hit=(), rest_at=1, at_block=at_block)
+        return got["held"]
+    c, d, r3 = cost
+    ch, de, re_ = (e.sends for e in E3)
+    want = {"no send": ((), 0), "a chorus send": ((ch + 8,), c), "a delay send": ((de + 60,), d), "a reverb send": ((re_,), r3),
+            "a chorus send, the chorus into the delay, the delay into the reverb": ((ch, FX.CHORUS_TO_DELAY, FX.DELAY_TO_REVERB), c + d + r3),
+            "the chain's sends alone": ((FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB), 0),
+            "an external input's send": ((FX.INPUT_SENDS[0] + 20,), c + d + r3)}
+    held_got = {k: held(set(v[0])) for k, v in want.items()}
+    checks = {
+        "control: every effect sounds after the burst": all(v[0] > 1e-5 for v in level.values()),
+        "never at rest: the three outputs are stock's calls' bit for bit, every block, the settings moving":
+            all(x["out"] == y["out"] and x["ran"] == y["ran"] == {0, 1, 2} for x, y in zip(a, cold))
+            and rms(outs(a[HIT:], 0)) > 1e-5 and rms(outs(a[HIT:], 2)) > 1e-6,
+        "at rest: none of the three runs, their outputs are zeros":
+            all(not x["ran"] and not any(any(o) for o in x["out"].values()) for x in r_[1:HIT]),
+        "a burst wakes each in its own block": r_[HIT]["ran"] == {0, 1, 2},
+        "and into one, that one alone": all(one[k][HIT]["ran"] == {k} for k in range(3)),
+        "after the rest the chorus and the delay play what they would have, within 1e-6":
+            apart["chorus"] < 1e-6 and apart["delay"] < 1e-6,
+        "and the plate the same level within 1 dB": 0.89 < level["reverb"][1] / max(level["reverb"][0], 1e-12) < 1.12,
+        "a setting that moves makes the resting effect run, the others rest": all(x["ran"] == {1} for x in mv[6:])
+            and not mv[4]["ran"] and not mv[5]["ran"],              # (stock reads a frame's settings a block later)
+        "silent blocks are counted: three short of its rest, three blocks more":
+            [len(x["ran"]) for x in ag] == [3] * 4 + [0] * 4,
+        "the guard holds back what may run, no more": all(held_got[k] == v[1] for k, v in want.items()),
+    }
+    return {"ok": all(checks.values()), "checks": checks, "levels (never at rest, rested)": level, "apart": apart, "held": held_got}
 
 
 def step_mainrec(init, sound, machines, blocks) -> dict:

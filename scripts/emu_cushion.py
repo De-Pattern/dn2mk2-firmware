@@ -112,7 +112,7 @@ def frames_for(sound, machines, tracks: dict, every: int):
 def clock_sites() -> list[tuple[int, str]]:
     """every `Rn = EMUCLK;` in our per-block code: (the sw of the next instruction, Rn)"""
     out = []
-    for name in ("block_count", "perc", "smp", "ping"):
+    for name in ("block_count", "perc", "smp", "ping", "fxrest"):
         spec = json.loads((R.SHARC / f"{name}.json").read_text(encoding="utf-8"))
         src = [ln.split("//", 1)[0].strip() for ln in (R.SHARC / f"{name}.asm").read_text().splitlines()]
         src = [c for c in src if c and not c.startswith(".") and not c.endswith(":")]

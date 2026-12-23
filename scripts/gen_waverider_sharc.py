@@ -106,6 +106,11 @@ def main(argv=None) -> int:
             cjump = one_jump(CLICK_LINE, dsp.CLICK_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
             park = assemble("park", dsp.PARK_SW, work)
+            from dnfw.waverider import fxrest as FX  # noqa: PLC0415
+            fxr = assemble("fxrest", dsp.FXR_SW, work)
+            lab = RJ.labels((SHARC / "fxrest.asm").read_text(encoding="utf-8"))
+            fjumps = [one_jump(f"CJUMP {dsp.FXR_SW + fxr['instruction_offsets'][lab[f'wr_fx_{e.name}']] // 2:#x} (DB);",
+                               e.site, work) for e in FX.EFFECTS]
             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
             ejump = one_jump(EMARK_LINE, dsp.CALL_SITE_SW, work)
             lptr = one_jump(LOOKUP_LINE, dsp.LOOKUP_SITE_SW, work)
@@ -127,6 +132,7 @@ def main(argv=None) -> int:
             clk, cjump = committed("click"), old["click_jump"]
             plate = committed("plate")
             park = committed("park")
+            fxr, fjumps = committed("fxrest"), old["fxrest_jumps"]
             pljump = old["plate_jump"]
             ejump = old["emark_jump"]
             lptr = old["lookup_ptr"]
@@ -154,7 +160,9 @@ def main(argv=None) -> int:
             "plate_jump": pljump,
             "stereo": {k: v for k, v in stereo.items() if k != "instruction_offsets"},
             "stereo_jumps": sjumps,
-            "park": {k: v for k, v in park.items() if k != "instruction_offsets"}}
+            "park": {k: v for k, v in park.items() if k != "instruction_offsets"},
+            "fxrest": {k: v for k, v in fxr.items() if k != "instruction_offsets"},
+            "fxrest_jumps": fjumps}
     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
     return 0

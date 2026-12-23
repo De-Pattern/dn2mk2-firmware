@@ -831,7 +831,7 @@ wr_plt_fi_8.:
       M3 = DM(0x200affe8);
       M4 = DM(0x200affec);
       ASTAT = DM(0x200afff0);
-      JUMP 0xb83715;                    // the FX function, after the stock core's call
+      JUMP 0xbdc880;                    // fxrest.asm (v1.17), which goes back to the FX function, after the stock core's call
 .GLOBAL wr_plt_sub_o_exp2.;
 wr_plt_sub_o_exp2.:
       F15 = PASS F0;

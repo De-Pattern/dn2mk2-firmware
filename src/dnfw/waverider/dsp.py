@@ -292,6 +292,12 @@ PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: 0x100 byt
 PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
 
 
+# v1.17: fxrest.asm (docs/fx-rest.md): stock's three send effects rest while they are silent. The engine's three calls of
+# them (CJUMP, its two pushes stay) and the plate's end come to it; its code and state follow park.asm's state in L2
+FXR_L2_LOAD = PARK_STATE_L2 + 0x100                      # 0x200b9100
+FXR_SW = 0xB80000 + (FXR_L2_LOAD - 0x20000000) // 2
+
+
 class DspError(ValueError):
     pass
 
@@ -333,7 +339,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump", "click", "click_jump", "plate", "plate_jump", "park")}
+                         "pvmix", "pvmix_jump", "click", "click_jump", "plate", "plate_jump", "park", "fxrest")}
 
 
 def pvmix_object() -> bytes:
@@ -406,6 +412,16 @@ def _perc_tables() -> bytes:
     return perc_machines.tables_bytes()[0]
 
 
+def _exp2_shipped() -> int:
+    from ..perc import machines as perc_machines
+    return 4 * perc_machines.EXP2_SEEDS
+
+
+def _exp2_bytes() -> int:
+    from ..perc import machines as perc_machines
+    return 4 * perc_machines.EXP2_N
+
+
 def _worst() -> bytes:
     from ..perc import costs
     return costs.table_bytes()
@@ -422,7 +438,9 @@ def ddr_spans() -> list[tuple[str, int, bytes]]:
         # v0.29 and v0.30). The sine only; test_waverider_dsp checks every table PERC reads
         # is loaded by a span.
         ("PERC's amp-modulation sine (SHFT's table, kept for AMD)", SHFT_TABLES_DDR, _perc_sine()),
-        ("PERC tables", PERC_TABLES_DDR, _perc_tables()),
+        # v1.17: the 2^x table's first octave; PERC's first block makes the rest of it (perc.machines.exp2_fill)
+        ("PERC tables: 2^x, its first octave", PERC_TABLES_DDR, _perc_tables()[:_exp2_shipped()]),
+        ("PERC tables: tan", PERC_TABLES_DDR + _exp2_bytes(), _perc_tables()[_exp2_bytes():]),
         ("each PERC and Monomachine machine's worst block, cycles (v1.06; dnfw.perc.costs)", WORST_DDR, _worst()),
         ("Machinedrum sine and tables (zeros: the DSP decodes them; v0.24)", MD_TABLES_DDR,
          bytes(_md_core().TABLE_LAYOUT[_md_core().SHIPPED][0])),
@@ -527,6 +545,25 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
         raise DspError(f"park.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
     out.append(("park.asm (wr_park) and its state, in L2 (audit F48, trial AB)", PARK_L2_LOAD,
                 code + bytes(PARK_ROOM - len(code)) + bytes(0x100)))
+    from . import fxrest as FX
+    code = obj["fxrest"]
+    if FX.LOAD != FXR_L2_LOAD or FX.ROOM - len(code) < 64:
+        raise DspError(f"fxrest.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room, or is not where fxrest.py has it")
+    out.append(("fxrest.asm (wr_fxrest) and its state, in L2 (v1.17)", FXR_L2_LOAD,
+                code + bytes(FX.ROOM - len(code)) + FX.state_bytes()))
+    return out
+
+
+def fxrest_jumps() -> list[tuple[int, bytes, bytes]]:
+    """(site sw, the stock CJUMP there, ours) for each send effect"""
+    from . import fxrest as FX
+    out = []
+    for e, j in zip(FX.EFFECTS, _code()["fxrest_jumps"], strict=True):
+        stock = sharc_object.load_bytes(bytes.fromhex(f"180400{e.stock:06x}"))
+        ours = sharc_object.load_bytes(bytes.fromhex(j["object_parcels_be"]))
+        if int(j["at_sw"], 16) != e.site or len(ours) != len(stock):
+            raise DspError(f"the {e.name}'s jump is not one CJUMP at sw {e.site:#x}")
+        out.append((e.site, stock, ours))
     return out
 
 
@@ -784,6 +821,9 @@ def section7(stock: bytes) -> bytes:
         raise DspError("sw 0x1c9ff1 is not the stock audio task's `IF NOT SZ JUMP (PC, 0xa)`")
     if len(obj["slip_jump"]) != len(SLIP_SITE_STOCK):
         raise DspError(f"the page-slip JUMP is {len(obj['slip_jump'])} bytes, not {len(SLIP_SITE_STOCK)}")
+    for site, stock_j, _ours in fxrest_jumps():
+        if bootstream.read_span(stock, sw_to_load(site), len(stock_j)) != stock_j:
+            raise DspError(f"sw {site:#x} is not stock's call of a send effect")
     lookup = struct.unpack("<8I", bootstream.read_span(stock, dm_to_load(LOOKUP_DM), 32))
     if lookup != LOOKUP_STOCK:
         raise DspError(f"the machine lookup is {lookup}, not stock {LOOKUP_STOCK}")
@@ -808,6 +848,8 @@ def section7(stock: bytes) -> bytes:
     bootstream.write_span(out, sw_to_load(PVMIX_SITE_SW), obj["pvmix_jump"])
     bootstream.write_span(out, sw_to_load(CLICK_SITE_SW), obj["click_jump"])    # v1.17: the metronome after the MAIN tap
     bootstream.write_span(out, l2_sw_to_load(PLATE_SITE_SW), obj["plate_jump"])    # v0.91: the plate reverb
+    for site, _stock_j, ours in fxrest_jumps():                                  # v1.17: silent send effects rest
+        bootstream.write_span(out, sw_to_load(site), ours)
     if _smp_types.STEREO:                       # stereo stage 3: the chain's stage calls -> the R pass
         for site, stock_call, ours in stereo_jumps():
             if bootstream.read_span(stock, sw_to_load(site), len(stock_call)) != stock_call:

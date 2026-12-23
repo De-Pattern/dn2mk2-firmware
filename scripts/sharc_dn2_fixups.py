@@ -249,6 +249,15 @@ G12_LO, G12_HI = 0x1C9AE7, 0x1C9B30
 G12_7B_SITES = () if os.environ.get("DNFW_G12_F53") == "0" else ((0xB85320, 0xB85370),)
 
 
+# G12's third (v1.17, 2026-12-23): the three send effects (chorus, delay, reverb: sw 0xb84d5c, 0xb8482c, 0xb836bc). Each
+# writes its block through `I = MODIFY(I<index>, M4)`, M4 the byte address of its output buffer (0x25b668, 0x25b068,
+# 0x25b368, + 0x80 the right side), the index 0, 4, 8 ..: unscaled that is the very buffer the caller (sw 0x1c1738) reads
+# back; scaled, the stores went to 4 x the address and every send effect was silent in every run. Each site measured
+# (notes/frame-profile-2026-12-23). DNFW_G12_FX=0 (dev): as before.
+G12_FX_SITES = frozenset() if os.environ.get("DNFW_G12_FX") == "0" else frozenset((
+    0xB80CC5, 0xB80CD4, 0xB83402, 0xB83416, 0xB83434, 0xB83449, 0xB83F1E, 0xB83F47, 0xB849E7, 0xB849FE, 0xB84A16))
+
+
 class Fixups:
     def __init__(self):
         self.counts = collections.Counter()
@@ -296,7 +305,7 @@ class Fixups:
             return None
         s = runner.state
         f53 = t == "7b" and any(lo <= s.pc_sw <= hi for lo, hi in G12_7B_SITES)
-        if not (G12_LO <= s.pc_sw <= G12_HI) and not f53 and os.environ.get("DNFW_G12_WIDE") != "1":
+        if not (G12_LO <= s.pc_sw <= G12_HI) and not f53 and s.pc_sw not in G12_FX_SITES and os.environ.get("DNFW_G12_WIDE") != "1":
             return None                             # (only where it was measured: G12_LO's note, F53's; dev: DNFW_G12_WIDE=1)
         if not getattr(s, "assume_nw32", False):
             return None                             # (the runner scales by 1 already)
