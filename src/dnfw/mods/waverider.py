@@ -125,6 +125,31 @@ def _md_ui() -> tuple[int, bytes, str] | None:
             "the Machinedrum's knob, pointers, clip and fonts (read from your MD OS, v0.20)")
 
 
+# The two facts about our CODE chunks that the ship gate's ColdFire step and `ramcheck` both read
+# (moved here from scripts/ship_gate.py by the audit's trial AK, F66, so the two cannot drift):
+# the chunks that are data, never called, and the ranges of the others that execute.
+DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
+    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
+    # as bytes from TABLE_LOAD, never called; _tables)
+    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
+}
+
+
+def code_ranges() -> dict[int, list[tuple[int, int]]]:
+    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
+    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
+    label table) and then C (C_LOAD up to __text_end); between and after them are its
+    descriptors, strings, rodata and data, which a scan would misread as instructions
+    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
+    CODE chunk is checked whole."""
+    lay = SPEC["layout"]
+    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
+           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
+    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
+        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
+    return out
+
+
 def ram() -> list[Extent]:
     from ..sampler import machines as SM
     from . import bootscreen as B

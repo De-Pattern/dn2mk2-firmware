@@ -31,6 +31,11 @@ def test_a_skip_the_listing_does_not_show_fails():
     assert "accounted" in G.unit_skips(OK, "946 passed, 10 skipped in 9s")
 
 
+def test_an_expected_failure_fails():
+    for word in ("xfailed", "xpassed"):
+        assert "expected failure" in G.unit_skips("", f"946 passed, 1 {word} in 9.0s")
+
+
 def test_every_listed_file_is_in_the_tree_and_this_one_is_listed():
     assert [t for t in G.TESTS if not (ROOT / t).exists()] == []
     assert "test/test_gate_unit_skips.py" in G.TESTS

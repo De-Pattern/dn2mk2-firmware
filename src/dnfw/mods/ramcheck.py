@@ -24,14 +24,42 @@ address (two instructions, ASCII). A mod lists the second kind in `NOT_RAM`,
 each with the place it was disassembled at, so the next change to the mod is
 checked afresh rather than waved through.
 
+A mod whose CODE chunks are rebuilt (compiled C) cannot keep such a list: its
+places move with every rebuild (the audit's F66, pass 27). So inside its CODE
+chunks three kinds of bytes are told apart by what they are, from facts the
+build records, not from places:
+
+- **Code** (`code`: the ranges the ship gate's ColdFire step checks as
+  instructions). A ColdFire instruction is at most three words, and a 32-bit
+  address or immediate always fills words 2-3 of a 6-byte one. So a value at
+  `at` can be an instruction's operand only when the word at `at - 2` is an
+  opcode that takes one (`takes_long`, measured from the disassembler). Any
+  other value there is opcode bytes (`not.l %d0` is 0x4680), whatever the
+  stream's alignment, so no disassembler's sync is trusted.
+- **The DSP's data** (`data`: chunks the ColdFire sends on as bytes and never
+  reads a word of, as the ship gate's `DATA_ONLY`): skipped.
+- **Other data**: a value read across the seam of two values that both fall in
+  declared RAM (a pointer table at 2 mod 4, read 2 bytes on) is not one; nor are
+  four printable characters followed by a NUL or a fifth (a name). An odd
+  pointer whose four bytes are all printable, followed by a NUL, would be read
+  as text: no address any mod declares has that form today.
+
+Outside CODE chunks (the mod's changed runs of MAIN OS) nothing changes.
+
 One subject: that comparison. Applying the mod is the caller's business.
 """
 
 from __future__ import annotations
 
+import functools
+import pathlib
+import re
+import shutil
 import struct
+import subprocess
+import tempfile
 
-from . import RAM, platform
+from . import RAM, ModError, platform
 from ..patch import area
 
 LO, HI = 0x466B74D0, 0x47000000
@@ -72,11 +100,89 @@ def named(stock: bytes, content: bytes) -> list[tuple[int, int]]:
     return sorted(set(found))
 
 
-def undeclared(stock: bytes, content: bytes, ram, not_ram=()) -> list[tuple[int, int]]:
+OBJDUMP_NAMES = ("m68k-linux-gnu-objdump", "m68k-elf-objdump", "m68k-none-elf-objdump")
+_MARK = 0x46801234                  # a value in the window, as each probe's words 2-3
+
+
+@functools.lru_cache(maxsize=None)
+def long_opcodes() -> frozenset[int]:
+    """Every opcode word the ColdFire disassembler decodes as a 6-byte instruction whose words 2-3
+    are one 32-bit address or immediate: all 65,536 probed, each followed by `_MARK` and five NOPs.
+
+    The same decoder (binutils, -m m68k:cfv4e) the ship gate's ColdFire step reads and our C is
+    assembled with. Where it is looser than the CPU (it takes ORI.L #imm with any mode bits as
+    `,Dn`), the set only grows: a false name may stay, a real one is never dropped. A rule written
+    by hand missed two (SWBEG.L 0x4AFD and TPF.L 0x51FB, audit pass 27), so the set is measured.
+    No disassembler: refused, since an unchecked check is not passing."""
+    tool = next(filter(None, map(shutil.which, OBJDUMP_NAMES)), None)
+    if tool is None:
+        raise ModError(f"ramcheck needs an m68k objdump ({', '.join(OBJDUMP_NAMES)}): none found")
+    probe = b"".join(struct.pack(">HI", op, _MARK) + b"\x4e\x71" * 5 for op in range(0x10000))
+    with tempfile.TemporaryDirectory() as tmp:
+        f = pathlib.Path(tmp) / "probe.bin"
+        f.write_bytes(probe)
+        out = subprocess.run([tool, "-D", "-b", "binary", "-m", "m68k:cfv4e", str(f)],
+                             capture_output=True, text=True, check=True).stdout
+    mark = re.compile(rf"(?<![0-9a-fx])(0x0*{_MARK:x}|#{_MARK})(?![0-9a-f])")
+    seen, longs = 0, set()
+    for m in re.finditer(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{4} )+)\s*(.*)$", out, re.M):
+        at = int(m.group(1), 16)
+        if at % 16:
+            continue
+        seen += 1
+        if len(m.group(2).split()) == 3 and mark.search(m.group(3)):
+            longs.add(at // 16)
+    if seen != 0x10000:
+        raise ModError(f"the opcode probe lost its alignment ({seen} of 65536 decoded at their place)")
+    return frozenset(longs)
+
+
+def takes_long(op: int) -> bool:
+    """Can OP begin a 6-byte instruction whose words 2-3 are a 32-bit address or immediate?"""
+    return op in long_opcodes()
+
+
+def _text(b: bytes) -> bool:
+    return (len(b) >= 5 and all(0x20 <= c < 0x7F for c in b[:4])
+            and (b[4] == 0 or 0x20 <= b[4] < 0x7F))
+
+
+def undeclared(stock: bytes, content: bytes, ram, not_ram=(), code=(), data=()) -> list[tuple[int, int]]:
     """(where, value) for each named address no declared range holds.
 
-    NOT_RAM: the places (`where`) a mod has shown not to hold an address."""
+    NOT_RAM: the places (`where`) a mod has shown not to hold an address.
+    CODE: [(lo, hi)] the instruction ranges of its CODE chunks (the module's docstring).
+    DATA: the load addresses of its CODE chunks that are the DSP's data, never read as words."""
     ranges = [(x.start, x.end) for x in list(ram) + platform.ram() if x.section == RAM]
     skip = set(not_ram)
+
+    def held(v: int) -> bool:
+        return any(lo - SLACK <= v < hi + SLACK for lo, hi in ranges)
+
+    chunks = []
+    if len(content) > platform.STOCK_LENGTH:
+        for cid, blob in platform.split(content)[1]:
+            if cid == area.CODE:
+                c = area.CodeChunk.unpack(blob)
+                chunks.append((c.load, c.image))
+
+    def why_not(at: int) -> bool:
+        """True when the bytes at AT, inside a CODE chunk, are shown not to be an address"""
+        for load, img in chunks:
+            if load <= at < load + len(img):
+                break
+        else:
+            return False                                # a changed run of MAIN OS: as before
+        if load in data:
+            return True
+        o = at - load
+        if any(lo <= at - 2 and at + 4 <= hi for lo, hi in code):
+            return not takes_long(struct.unpack_from(">H", img, o - 2)[0])
+        word = lambda k: struct.unpack_from(">I", img, k)[0] if 0 <= k <= len(img) - 4 else None
+        a, b = word(o - 2), word(o + 2)
+        if a is not None and b is not None and LO <= a < HI and LO <= b < HI and held(a) and held(b):
+            return True
+        return _text(img[o:o + 5])
+
     return [(at, v) for at, v in named(stock, content)
-            if at not in skip and not any(lo - SLACK <= v < hi + SLACK for lo, hi in ranges)]
+            if at not in skip and not held(v) and not why_not(at)]

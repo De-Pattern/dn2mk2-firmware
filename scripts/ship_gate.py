@@ -146,26 +146,10 @@ import gate_cache                                          # noqa: E402
 MAIN_BASE = 0x40000400
 # CODE chunks that hold only data, reached through a pointer and never jumped to.
 # Each is listed by name, on purpose: a chunk is assumed to execute unless it is here.
-DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
-    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
-    # as bytes from TABLE_LOAD, never called; dnfw.mods.waverider._tables)
-    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
-}
-
-
-def code_ranges() -> dict[int, list[tuple[int, int]]]:
-    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
-    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
-    label table) and then C (C_LOAD up to __text_end); between and after them are its
-    descriptors, strings, rodata and data, which a scan would misread as instructions
-    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
-    CODE chunk is checked whole."""
-    lay = json.loads((ROOT / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
-    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
-           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
-    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
-        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
-    return out
+# the audit's trial AK (F66): both facts live in the mod now, where ramcheck reads them too
+from dnfw.mods import waverider as _WR                     # noqa: E402
+DATA_ONLY = _WR.DATA_ONLY
+code_ranges = _WR.code_ranges
 # v0.40 (owner, 2026-11-05): the one build the missing Monomachine golden runs may be excepted
 # for -- its DSP image (section 7) and the MnM code and test as they were at v0.39 (dbbe804).
 # Any change to these ends the exception: the golden runs must exist again.
@@ -186,6 +170,8 @@ UNIT_SKIPS = [
 
 def unit_skips(out: str, last: str, mnm_excepted: bool = False) -> str | None:
     """None when every skip in pytest's `-rs` output is one of UNIT_SKIPS, else why not"""
+    if (x := re.search(r"\b[1-9]\d* x(?:failed|passed)\b", last)):
+        return f"{x.group(0)}: no test in the gate may be an expected failure"    # the audit's pass 27
     m = re.search(r"\b(\d+) skipped\b", last)
     total = int(m.group(1)) if m else 0
     left = [n for _f, _r, n, _w in UNIT_SKIPS]
@@ -208,7 +194,7 @@ def unit_skips(out: str, last: str, mnm_excepted: bool = False) -> str | None:
     return f"skips not allowed (UNIT_SKIPS): {'; '.join(bad)[:600]}" if bad else None
 
 
-TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
+TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_mods_ramcheck.py", "test/test_osport.py", "test/test_mods_list.py", "test/test_mods_platform.py",
          "test/test_waverider_mod.py", "test/test_waverider_dsp.py",
          "test/test_waverider_pages.py",                    # v0.45: test_ping_coldfire/_live dropped with PING
          "test/test_shft_live.py", "test/test_mnm.py",
@@ -3984,7 +3970,7 @@ def main() -> int:
         # tests could skip; now both fail (UNIT_SKIPS names the skips allowed, `-rs` lists the ones there were)
         tests = list(TESTS)
         gone = [t for t in TESTS if not (ROOT / t).exists()]
-        py_cmd = [sys.executable, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "-m", "not slow",
+        py_cmd = [sys.executable, "-m", "pytest", "-q", "-rs", "--color=no", "-p", "no:cacheprovider", "-m", "not slow",
                   "-n", "2", "--dist", "load", *tests]
 
         def py_body(tdir):
