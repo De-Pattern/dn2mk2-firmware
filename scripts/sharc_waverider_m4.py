@@ -80,7 +80,9 @@ PARK = True                     # audit F48, trial AB: run park.asm before each 
 PARK_BACK = 0x1C9FBC            # where it jumps back to (the handler's cjump)
 PARK_LAST: dict = {}
 UNPACK_CALLER = 0x1C9FC2        # where sw 0x1c9e76 resumes after it
-RX_BASE, RX_PAGE = 0x2C0478, 0x2C08E8     # the frame source R12, and the stack argument
+# 2026-12-23: the frame where the unit has it (stock's receive page, 0x2c29d0; sw 0x1ca029). At 0x2c0478, as until now, the
+# engine's own output page (RX_PAGE) overwrote the frame's tail before the click player read its two words: no click, ever
+RX_BASE, RX_PAGE = 0x2C29D0, 0x2C08E8     # the frame source R12, and the stack argument
 RX_INDEX = 0x268A38             # the double-buffer index both are offset by
 UNPACK_LOCAL = 0x284800         # a scratch stand-in for the caller's 10-word local
 # stability audit F53 (c), trial AC (2026-12-19): the routine's first stack argument (i7 + 4) is the buffer its tail

@@ -846,3 +846,11 @@ highest there, zoom 0 reads nothing; a note on the track's voice picks `(note - 
 track's note or a fixed SLCE picks nothing; NO closes with the table kept, on the +Drive too;
 in CREATE SLICE GRID, FUNC + E goes 13 → 16 → 32 → 16 → 8 → 4 → 2 → 2 and five detents to 64,
 while E alone moves one (the negative control).
+
+## The metronome and the recorder (v1.17)
+
+Stock's click player (sw `0x1ca84e`, called at `0x1c3093`) adds the click to the main mix, before the recorder's MAIN tap: it
+was in every MAIN take, and could start THRES. Since v1.17 the call goes to `click.asm`, which gives the player
+`machines.CLICK_BUF` (64 zeroed floats after the tap) for the mix; `program.click` in pvmix adds it to the mix after the tap,
+within +-1, and clears it. Muted where stock mutes its mix (the frame's `+0xa7e`). Heard as before (within 1e-6 of stock on a mix
+under the master limiter); in no take, no meter, no THRES. Gate: the runner's `click` step, with stock as the control.

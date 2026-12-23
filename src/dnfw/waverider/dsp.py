@@ -247,6 +247,12 @@ SLIP_SITE_STOCK = bytes.fromhex("300700000a00")
 # pushes, 18 bytes from sw 0x1c9fd2. The site becomes `JUMP PVMIX_SW`; wr_pvmix ends with
 # these same three instructions (absolute: the call, its pushes and its return are stock's).
 PVMIX_SITE_SW = 0x1C9FD2
+# v1.17: the engine's call of the metronome's click player: `CJUMP 0x1ca84e (DB)` -> `CJUMP CLICK_SW (DB)` (its two pushes
+# stay). click.asm gives the player our buffer for the main mix; it is the last 64 bytes of pvmix's room, zeros after it
+CLICK_SITE_SW = 0x1C3093
+CLICK_SITE_STOCK = bytes.fromhex("04181c004ea8f29fc09f1c009930089c700a")
+CLICK_ROOM = 64
+CLICK_SW = PVMIX_SW + (PVMIX_ROOM - CLICK_ROOM) // 2
 PVMIX_SITE_STOCK = bytes.fromhex("04181c003f9dfe5f00814d18c09f1c00da9f")
 
 # v0.91 (the owner, 2026-12-06: "port the master plate reverb"): plate.asm (wr_plt, docs/plate-reverb.md), Dattorro's
@@ -327,7 +333,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump", "plate", "plate_jump", "park")}
+                         "pvmix", "pvmix_jump", "click", "click_jump", "plate", "plate_jump", "park")}
 
 
 def pvmix_object() -> bytes:
@@ -462,10 +468,14 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
         if name == "smp":                       # v0.25: wr_pvmix in the span's last 1 KB
             room = PVMIX_L2_LOAD - at
             pv = pvmix_object()
-            if room - len(code) < 64 or PVMIX_ROOM - len(pv) < 64:
+            ck = obj["click"]
+            if len(ck) > CLICK_ROOM - 48:
+                raise DspError(f"click.asm ({len(ck)} bytes) leaves fewer than 48 bytes of its room")
+            if room - len(code) < 64 or PVMIX_ROOM - CLICK_ROOM - len(pv) < 64:
                 raise DspError(f"smp.asm ({len(code)} bytes) or pvmix.asm ({len(pv)}) leaves fewer than "
                                "64 bytes of its room")
-            out.append((what, at, code + bytes(room - len(code)) + pv + bytes(PVMIX_ROOM - len(pv))))
+            out.append((what, at, code + bytes(room - len(code)) + pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv))
+                        + ck + bytes(CLICK_ROOM - len(ck))))
             continue
         if span - len(code) < 64:
             raise DspError(f"{name}.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 span")
@@ -613,6 +623,10 @@ def placements() -> list[dict]:
                      "(the recorder's preview, then the same call)",
              "load_address": f"{sw_to_load(PVMIX_SITE_SW):#010x}", "bytes": len(PVMIX_SITE_STOCK),
              "stock": PVMIX_SITE_STOCK.hex(), "new": (obj["pvmix_jump"] + PVMIX_SITE_STOCK[6:]).hex()},
+            {"what": f"patch: the engine's call of the click player at sw {CLICK_SITE_SW:#x}: CJUMP 0x1ca84e -> {CLICK_SW:#x} "
+                     "(the same player, into our buffer; v1.17)",
+             "load_address": f"{sw_to_load(CLICK_SITE_SW):#010x}", "bytes": len(CLICK_SITE_STOCK),
+             "stock": CLICK_SITE_STOCK.hex(), "new": (obj["click_jump"] + CLICK_SITE_STOCK[6:]).hex()},
             {"what": f"patch: the stock reverb core's call at sw {PLATE_SITE_SW:#x} -> JUMP {PLATE_SW:#x} "
                      "(the plate reverb, then back past the call; v0.91)",
              "load_address": f"{l2_sw_to_load(PLATE_SITE_SW):#010x}", "bytes": len(PLATE_SITE_STOCK),
@@ -741,6 +755,10 @@ def section7(stock: bytes) -> bytes:
         raise DspError("sw 0x1c9fd2 is not the stock `CJUMP 0x1c9d3f (DB)` and its two pushes")
     if len(obj["pvmix_jump"]) != 6:
         raise DspError("the preview's JUMP is not one 48-bit instruction")
+    if bootstream.read_span(stock, sw_to_load(CLICK_SITE_SW), len(CLICK_SITE_STOCK)) != CLICK_SITE_STOCK:
+        raise DspError("sw 0x1c3093 is not the stock `CJUMP 0x1ca84e (DB)` and its two pushes")
+    if len(obj["click_jump"]) != 6:
+        raise DspError("the click's CJUMP is not one 48-bit instruction")
     if bootstream.read_span(stock, l2_sw_to_load(PLATE_SITE_SW), len(PLATE_SITE_STOCK)) != PLATE_SITE_STOCK:
         raise DspError(f"sw {PLATE_SITE_SW:#x} is not the stock reverb core's `CALL 0xb82d1a (DB)` and its pushes")
     if len(obj["plate_jump"]) != 6:
@@ -773,6 +791,7 @@ def section7(stock: bytes) -> bytes:
     bootstream.write_span(out, sw_to_load(CALL_SITE_SW), obj["emark_jump"])
     bootstream.write_span(out, sw_to_load(SLIP_SITE_SW), obj["slip_jump"])      # v1.06: audit F28
     bootstream.write_span(out, sw_to_load(PVMIX_SITE_SW), obj["pvmix_jump"])
+    bootstream.write_span(out, sw_to_load(CLICK_SITE_SW), obj["click_jump"])    # v1.17: the metronome after the MAIN tap
     bootstream.write_span(out, l2_sw_to_load(PLATE_SITE_SW), obj["plate_jump"])    # v0.91: the plate reverb
     if _smp_types.STEREO:                       # stereo stage 3: the chain's stage calls -> the R pass
         for site, stock_call, ours in stereo_jumps():

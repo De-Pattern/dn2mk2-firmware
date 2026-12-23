@@ -134,10 +134,15 @@ def main() -> None:
         out[f"{t + 1} {n}"] = {"notes": notes, "lost": len(lost), "late": len(late), "where": lost[:12]}
         tot = {"notes": tot["notes"] + notes, "lost": tot["lost"] + len(lost), "late": tot["late"] + len(late)}
         print(f"  {t + 1:2d} {n:10s} notes {notes:3d}  lost {len(lost):3d}  late {len(late):3d}", flush=True)
+    first, rows = rows[0]["load"], rows[1:]                                # the first frame after start-up builds tables: apart
     load = [r["load"] for r in rows]
     over = max(r["ours_end"] - r["limit"] for r in rows)
-    tot.update(kit=a.kit, worst_load=max(load), mean_load=round(sum(load) / len(load), 3), worst_past_limit=over,
+    tot.update(kit=a.kit, first_frame_load=first, worst_load=max(load), mean_load=round(sum(load) / len(load), 3), worst_past_limit=over,
                voice_blocks_left_out=sum(bin(r["skipmask"]).count("1") for r in rows))
+    P = EC.P                                                             # where a frame's time goes, in thousands of cycles
+    part = {"stock_before": [r["entry"] for r in rows], "ours": [r["ours_end"] - r["entry"] for r in rows],
+            "stock_after": [r["load"] * P - r["ours_end"] for r in rows]}
+    tot["kcycles"] = {k: [round(sum(v) / len(v) / 1000, 1), round(max(v) / 1000, 1)] for k, v in part.items()} | {"frame": P // 1000}
     print("TOTAL", json.dumps(tot))
     if a.json:
         a.json.write_text(json.dumps({"total": tot, "tracks": out}, indent=1))

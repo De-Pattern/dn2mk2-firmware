@@ -38,6 +38,7 @@ EMARK_LINE = f"JUMP {dsp.EMARK_SW:#x};"
 SLIP_LINE = f"IF NOT SZ JUMP {dsp.SLIP_SW:#x};"   # v1.06 (audit F28): the audio task's skip, via the page flip
 LOOKUP_LINE = f"I5 = {dsp.LOOKUP16_DM:#x};"
 PLATE_LINE = f"JUMP {dsp.PLATE_SW:#x};"           # v0.91: the stock reverb core's call, via the plate
+CLICK_LINE = f"CJUMP {dsp.CLICK_SW:#x} (DB);"     # v1.17: the metronome's click player, into our buffer
 PVMIX_LINE = f"JUMP {dsp.PVMIX_SW:#x};"           # v0.25: the driver's call of 0x1c9d3f, via the preview        # the machine lookup's base (v0.13)
 
 
@@ -101,6 +102,8 @@ def main(argv=None) -> int:
             sjumps.append(one_jump(f"CJUMP {ST.CODE_SW + stereo['instruction_offsets'][lab['wr_st_comb']] // 2:#x} (DB);",
                                    ST.COMB_SITE, work))          # v0.84-t7: the comb filters' wrapper
             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
+            clk = assemble("click", dsp.CLICK_SW, work)
+            cjump = one_jump(CLICK_LINE, dsp.CLICK_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
             park = assemble("park", dsp.PARK_SW, work)
             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
@@ -121,6 +124,7 @@ def main(argv=None) -> int:
             stereo = committed("stereo")
             sjumps = old["stereo_jumps"]
             pjump = old["pvmix_jump"]
+            clk, cjump = committed("click"), old["click_jump"]
             plate = committed("plate")
             park = committed("park")
             pljump = old["plate_jump"]
@@ -144,6 +148,8 @@ def main(argv=None) -> int:
             "ping": {k: v for k, v in ping.items() if k != "instruction_offsets"},
             "pvmix": {k: v for k, v in pvmix.items() if k != "instruction_offsets"},
             "pvmix_jump": pjump,
+            "click": {k: v for k, v in clk.items() if k != "instruction_offsets"},
+            "click_jump": cjump,
             "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
             "plate_jump": pljump,
             "stereo": {k: v for k, v in stereo.items() if k != "instruction_offsets"},

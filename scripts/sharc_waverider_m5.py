@@ -558,7 +558,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -789,6 +789,12 @@ def main(argv=None):
             results["3g_mainmark"] = step_mainmark(init, sound, machines)
             gc.collect()
             show(results["3g_mainmark"])
+
+        if "click" in steps:
+            print("\nstep 3k: the metronome's click, after the MAIN tap (v1.17)")
+            results["3k_click"] = step_click(init, sound, machines, snap, m2mach, stock_img)
+            gc.collect()
+            show(results["3k_click"])
 
         if "mainrec" in steps:
             print("\nstep 3m: MAIN recorded, previewed and played, in the instrument's order (v0.38)")
@@ -4868,6 +4874,87 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
     return {"ok": all(checks.values()), "checks": checks, "numbers": out}
 
 
+def step_click(init, sound, machines, snap, m2mach, stock: Image) -> dict:
+    """v1.17 (the metronome in takes, and starting THRES): stock's click player, set off by the frame's words alone
+    (+0xa54 which sound, +0xa56 volume << 8), through the engine and the driver's master-mix call, on stock's image and on
+    the build, over a known mix. Checks: stock plays it into the mix the tap copies (the control: the fault is there to
+    catch); on the build the tap with a click is the tap without one, bit for bit; the output carries the click as stock's
+    does, within 1e-6, for both sounds; with no click the build's output is stock's bit for bit; muted with stock's mix
+    (+0xa7e); a loud mix and a full click stay within 1."""
+    import math as _m
+    n, page_l = 4, 0x2C0478
+
+    def bits(x):
+        return struct.unpack("<I", struct.pack("<f", x))[0]
+
+    def play(state, ours, kind, vol, amp, mute=0):
+        taps, outs, pages, cur = [], [], [], {"b": 0}
+
+        def at_master(r):
+            for k in range(32):
+                w = 32 * cur["b"] + k
+                m2.poke(r.state, SM.MIX_BUF + 4 * k, bits(amp * _m.sin(2 * _m.pi * 220 * w / 48000)))
+                m2.poke(r.state, SM.MIX_BUF + 0x80 + 4 * k, bits(0.8 * amp * _m.cos(2 * _m.pi * 330 * w / 48000)))
+
+        def frame(b):
+            fb = bytearray(base_frame(sound, machines, t0=0).to_bytes())
+            struct.pack_into("<HH", fb, 0xA54, kind if b == 1 else 0, vol << 8)
+            struct.pack_into("<H", fb, 0xA7E, mute)
+            return bytes(fb)
+        for b in range(n):
+            cur["b"] = b
+            rr = run_blocks(state, lambda _b, b=b: frame(b), 1, extra_hooks={0x1C3064: at_master})
+            if not rr["ok"]:
+                raise RuntimeError(f"block {b}: {rr.get('halt')}")
+            st0 = rr["state"]
+            idx = m2.word(st0.state, 0x268A38) or 0
+            if not ours:                            # stock: what a tap at the same place would copy
+                taps.append([m2.word(st0.state, SM.MIX_BUF + 4 * k) or 0 for k in range(64)])
+            r = st0.fresh_call(dsp.PVMIX_SITE_SW, regs={"R4": page_l + (idx << 8), "R13": 4})
+            how = fx.run(r, 400000, fx.Fixups(), stop_at=[0x1C9D3F])
+            if how[0] == "stop":
+                if r.state.call_stack and r.state.call_stack[-1] == dsp.PVMIX_SW + (len(dsp.pvmix_object()) - 6) // 2:
+                    r.state.call_stack[-1] = 0x1C9FDB
+                how = fx.run(r, 400000, fx.Fixups(), stop_at=[0x1C9FDB])
+            if how[0] != "stop":
+                raise RuntimeError(f"the master-mix call, block {b}: {how[0]}")
+            if ours:
+                taps.append([m2.word(r.state, SM.MAIN_TAP + 4 * k) or 0 for k in range(64)])
+            outs.append([m2.word(r.state, SM.MIX_BUF + 4 * k) or 0 for k in range(64)])
+            pages.append([m2.word(r.state, page_l + (idx << 8) + 4 * k) or 0 for k in range(64)])
+            state = r
+        return taps, outs, pages
+
+    def fl(blocks):
+        return [V.bits_f32(w) for b in blocks for w in b]
+
+    def far(a, b):
+        return max(abs(x - y) for x, y in zip(fl(a), fl(b)))
+    st = init_on(snap, m2mach, stock)
+    q = 0.2
+    s0, s1, s2 = play(st, False, 0, 100, q), play(st, False, 1, 100, q), play(st, False, 2, 100, q)
+    smute = play(st, False, 1, 100, q, 1)
+    o0, o1, o2 = play(init, True, 0, 100, q), play(init, True, 1, 100, q), play(init, True, 2, 100, q)
+    omute = play(init, True, 1, 100, q, 1)
+    omute0 = play(init, True, 0, 100, q, 1)
+    loud = play(init, True, 1, 127, 0.9)
+    num = {"stock_tap_click": far(s1[0], s0[0]), "stock_tap_click_2": far(s2[0], s0[0]),
+           "ours_out_click": far(o1[1], o0[1]), "ours_vs_stock_out": far(o1[1], s1[1]),
+           "ours_vs_stock_out_2": far(o2[1], s2[1]), "loud_peak": max(map(abs, fl(loud[1]))),
+           "mute_stock": max(map(abs, fl(smute[1])))}
+    checks = {
+        "control: stock's click is in the mix the tap copies (0.305 at volume 100; the other sound 0.150)":
+            abs(num["stock_tap_click"] - 0.5 * (100 / 128) ** 2) < 1e-3 and 0.14 < num["stock_tap_click_2"] < 0.16,
+        "the MAIN tap with a click is the tap without one, bit for bit": o1[0] == o0[0] == o2[0],
+        "the click is heard as stock's, both sounds, within 1e-6":
+            num["ours_out_click"] > 0.3 and num["ours_vs_stock_out"] < 1e-6 and num["ours_vs_stock_out_2"] < 1e-6,
+        "no click: the mix and the SPORT page are stock's, bit for bit": o0[1] == s0[1] and o0[2] == s0[2],
+        "muted where stock mutes its mix, and stock's own then": omute[1] == omute0[1] and omute[1] == smute[1],
+        "a loud mix and a full click stay under 1": 0.8 < num["loud_peak"] < 1,
+    }
+    return {"ok": all(checks.values()), "checks": checks, "numbers": num}
+
+
 def step_mainrec(init, sound, machines, blocks) -> dict:
     """v0.38 (the testers: "the recorder with SRC MAIN gets no signal", "FUNC + YES in TRIM
     never plays", "what I record does not play"): the recorder, MAIN, its TRIM preview and
@@ -4975,7 +5062,9 @@ def step_mainrec(init, sound, machines, blocks) -> dict:
                     diffs.append(abs(heard - mx[32 * b + k] - got[f] * 0.25))
         pv_ok = max(diffs) < 1e-4 and max(abs(x) for x in got[:64]) > 0.05
     f32 = lambda x: V.bits_f32(bits(x))         # noqa: E731  (as the DSP holds it)
-    tap_ok = ok and all(all(t[k] == f32(mixL[32 * b + k]) and t[32 + k] == f32(mixR[32 * b + k])
+    # within a float's rounding: stock's master stage runs on the poked mix (x 1.42857, then x 0.7: up to 3.0e-8 off, on
+    # stock's own image too). Exact until 2026-12-23 only because the runner misread that loop (audit trial AC) and left it
+    tap_ok = ok and all(all(abs(t[k] - f32(mixL[32 * b + k])) < 6e-8 and abs(t[32 + k] - f32(mixR[32 * b + k])) < 6e-8
                             for k in range(32)) for b, t in enumerate(taps))
     back = max((abs(x) for x in played), default=0.0)
     checks = {

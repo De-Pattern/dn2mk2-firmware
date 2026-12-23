@@ -145,6 +145,13 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     assert bootstream.read_span(built, pv, 18) == dsp.objects()["pvmix_jump"] + dsp.PVMIX_SITE_STOCK[6:]
     pv_off = bootstream.spans(stock7, pv, 6)[0][0]
     # v0.91: the stock reverb core's call becomes JUMP wr_plt (the plate; its two delay slots stay, never reached)
+    # v1.17: the engine's call of the click player goes to ours (its two pushes stay), into the buffer after the tap
+    ck = dsp.sw_to_load(dsp.CLICK_SITE_SW)
+    assert bootstream.read_span(stock7, ck, 18) == dsp.CLICK_SITE_STOCK
+    assert bootstream.read_span(built, ck, 18) == dsp.objects()["click_jump"] + dsp.CLICK_SITE_STOCK[6:]
+    from dnfw.sampler import machines as SM
+    assert SM.MAIN_TAP + 0x100 == SM.CLICK_BUF == dsp.MAIN_TAP_L2 + dsp.MAIN_TAP_BYTES - 0x100
+    ck_off = bootstream.spans(stock7, ck, 6)[0][0]
     pl = dsp.l2_sw_to_load(dsp.PLATE_SITE_SW)
     assert bootstream.read_span(stock7, pl, 18) == dsp.PLATE_SITE_STOCK
     assert bootstream.read_span(built, pl, 18) == dsp.objects()["plate_jump"] + dsp.PLATE_SITE_STOCK[6:]
@@ -158,7 +165,7 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     allowed = (set(range(entry_off, entry_off + 8)) | set(range(look_off, look_off + 6))
                | set(range(idle_off, idle_off + 6)) | set(range(call_off, call_off + 6))
                | set(range(pv_off, pv_off + 6)) | set(range(pl_off, pl_off + 6))
-               | set(range(sl_off, sl_off + 6)))
+               | set(range(sl_off, sl_off + 6)) | set(range(ck_off, ck_off + 6)))
     from dnfw.sampler import machines as SMT
     if SMT.STEREO:                              # stereo: each stage call and the three sum hooks
         for site, stock_b, ours in dsp.stereo_jumps():
@@ -255,8 +262,11 @@ def test_perc_code_is_in_l2_above_the_stock_image_and_below_the_uncached_window(
         code = dsp.objects()[name]
         if name == "smp":                        # v0.25: wr_pvmix in the span's last 1 KB
             pv, room = dsp.pvmix_object(), dsp.PVMIX_L2_LOAD - at
-            assert payload[room:room + len(pv)] == pv and not any(payload[room + len(pv):])
-            assert len(payload) - room - len(pv) >= 64
+            assert payload[room:room + len(pv)] == pv
+            click, at_ck = dsp.objects()["click"], len(payload) - dsp.CLICK_ROOM     # v1.17: click.asm in its last 64
+            assert not any(payload[room + len(pv):at_ck]) and at_ck - room - len(pv) >= 64
+            assert payload[at_ck:at_ck + len(click)] == click and not any(payload[at_ck + len(click):])
+            assert at + at_ck == dsp.PVMIX_L2_LOAD + 2 * (dsp.CLICK_SW - dsp.PVMIX_SW) and len(click) <= dsp.CLICK_ROOM - 48
             payload_code = payload[:room]
         else:
             payload_code = payload

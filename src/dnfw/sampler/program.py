@@ -3737,6 +3737,7 @@ def pvmix(p: Prog, L: Layout) -> None:
         p.iop(1, 12, "+", 1)
         p.st(C["pvk"], 1)
     _loop16(p, C, tap_word, 64)
+    click(p, L)
     mon(p, L)
     p.ld(0, C["pvn"])
     p.iconst(12, 0)
@@ -4016,6 +4017,49 @@ def pvmix(p: Prog, L: Layout) -> None:
         p.iconst(12, 1 << 16)
         p.if_(1, "EQ", 12, some, stepped, kind="i")
     p.if_(0, "GT", 12, which, kind="i")
+
+
+def click(p: Prog, L: Layout) -> None:
+    """v1.17: MIX_BUF += CLICK_BUF (stock's metronome, sent there by wr_click: machines.CLICK_BUF), after the
+    MAIN tap, within +-CLICK_MAX; then CLICK_BUF = 0. The master stage's gain for a small signal is 1.42857 x 0.7 = 1,
+    so the level is stock's; muted where stock mutes its mix (CLICK_MUTE). Only in a block with a click: both its
+    sounds' samples 0 and 32, a block's first, are not 0. Uses R0..R3, R12, R13, I1, pvk."""
+    C = L.C
+
+    def live():
+        p.iconst(1, 0)
+        p.st(C["pvk"], 1)
+
+        def word():
+            p.ld(1, C["pvk"])
+            p.lsh(12, 1, 2)
+            p.iconst(13, SM.CLICK_BUF)
+            p.iop(13, 13, "+", 12)
+            p.seti(1, 13)
+            p.ldi(2, 0, 1)
+            p.iconst(3, 0)
+            p.sti(0, 1, 3)
+            p.ld(0, SM.CLICK_MUTE)
+            p.lsh(0, 0, -16)
+
+            def add():
+                p.iconst(13, SM.MIX_BUF)
+                p.iop(13, 13, "+", 12)
+                p.seti(1, 13)
+                p.ldi(3, 0, 1)
+                p.fop(3, 3, "+", 2)
+                p.fconst(2, SM.CLICK_MAX)
+                p.fop(3, 3, "MIN", 2)
+                p.fconst(2, -SM.CLICK_MAX)
+                p.fop(3, 3, "MAX", 2)
+                p.sti(0, 1, 3)
+            p.ifz(0, "EQ", add)
+            p.iconst(12, 1)
+            p.iop(1, 12, "+", 1)
+            p.st(C["pvk"], 1)
+        _loop16(p, C, word, 64)
+    p.ld(0, SM.CLICK_BUF)
+    p.ifz(0, "NE", live)
 
 
 def mon(p: Prog, L: Layout) -> None:

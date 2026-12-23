@@ -186,6 +186,13 @@ MIX_BUF = 0x268438                         # the main mix: filled after our code
 # preview goes in, so a preview is never recorded) and the recorder's MAIN reads this: the
 # block before, L 32 floats then R 32 (dnfw.waverider.dsp.MAIN_TAP_L2)
 MAIN_TAP = 0x200A9000
+# v1.17 (a tester of the sibling firmware, 2026-12-22: the metronome in takes, and starting THRES): stock's click player
+# (sw 0x1ca84e, called at 0x1c3093 with the main mix in R4, the frame's words +0xa54 (which sound) and +0xa56 (volume))
+# adds the click to the main mix before the tap. It now adds it to these 64 floats (L 32, R 32; zeros at load), and pvmix
+# adds them to the mix after the tap: in no take, no meter and no THRES, heard as before
+CLICK_BUF = MAIN_TAP + 0x100
+CLICK_MUTE = 0x25CF08                      # the frame's +0xa7c/+0xa7e: its high half not 0: stock's master stage mutes the mix
+CLICK_MAX = 1 - 2.0 ** -24                 # the sum's ceiling: stock's own mix ends under 0.68, a click at full volume is 0.5
 TRK_BUF = 0x259F68                         # track t's audio, panned, the last block's: L at
 TRK_STRIDE = 0x100                         # + 0x100 k, R at + 0x80 (Overbridge's per-track source B),
 TRK_ROUTE = 0x257898                       # k = the s16 at TRK_ROUTE + 2t (the ColdFire's slot map)
