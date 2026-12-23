@@ -83,7 +83,9 @@ def main() -> None:
         if isinstance(av, int) and dlo <= av < dhi:
             vv = getattr(value, "value", None)
             pc = getattr(state, "pc_sw", 0)
-            e = writes[blk["b"]].setdefault(f"{pc:#x}", {"n": 0, "lo": av, "hi": av, "max_abs": 0.0, "last": None})
+            e = writes[blk["b"]].setdefault(f"{pc:#x}", {"n": 0, "lo": av, "hi": av, "max_abs": 0.0, "last": None, "at": {}})
+            if isinstance(vv, int) and len(e["at"]) < 16:
+                e["at"][f"{av:#x}"] = f"{vv & 0xFFFFFFFF:#x}"
             e["n"] += 1
             e["lo"], e["hi"] = min(e["lo"], av), max(e["hi"], av)
             if isinstance(vv, int):
