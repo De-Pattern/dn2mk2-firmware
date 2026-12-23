@@ -129,7 +129,6 @@ LADDR = HOT + 0xC40              # [stage][slot]: the voice's state for that sta
 # every sample slot by perc.guard.perc_limit (perc.program.stereo_expect), read by the samples' guard.around
 EXPECT = HOT + 0x1A0         # 16 words
 EX_KEEP = HOT + 0x1E0        # perc_limit's own figure, kept while stereo_expect reads the frame
-STFSH = HOT + 0x1E4          # audit trial Y: what brings this pass's channel to a word's top half: 16 L, 0 R
 # audit trial R (F42): the right side of every voice with a slot runs through stock's chain again (filters, amp, pan, sum),
 # after our voices: cycles a block for each slot in use
 CHAIN_SLOT_SHIFTS = (15, 11)     # 32,768 + 2,048 = 34,816 a slot

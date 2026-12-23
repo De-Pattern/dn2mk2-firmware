@@ -1270,6 +1270,8 @@ def _tick(p: Prog, L: Layout) -> None:
 PHASE_ROWS = RELATCH + 16 * 16
 PHASE_TICKS = PHASE_ROWS + 8 * POLY_TAPS * 4
 PHASE_END = PHASE_TICKS + 64 * 4
+FRAMES = 0x2DD780                         # v1.17: a block's frames as floats, L then R (up to 72 frames), in the region's first
+FRAMES_KEY = FRAMES + 72 * 8              # 2 KB with the stereo voice's two starts (ST.HOT2); the pool address they came from
 PHASE_FLAG = PHASE_END                    # v1.08: 1 while this render reads PHASE_TICKS
 
 
@@ -1294,15 +1296,7 @@ def _batch_i16(p: Prog, L: Layout) -> None:
 
         def one_channel():
             p.ld(9, ST.STW_L)                 # 1.0 L, -1.0 R; 0 the mix (the slow reader's)
-
-            def pass_():
-                p.iconst(1, 0)
-                p.lsh(9, 9, -31)              # 0 L, 1 R
-                p.lsh(9, 9, 4)
-                p.iconst(12, 16)
-                p.iop(9, 12, "-", 9)
-                p.st(ST.STFSH, 9)
-            p.ifz(9, "NE", pass_)
+            p.ifz(9, "NE", lambda: p.iconst(1, 0))
         p.iconst(12, SM.FMT_I16S - SM.FMT_I16)
         p.if_(1, "EQ", 12, one_channel, kind="i")
     p.iop(0, 0, "OR", 1)
@@ -1357,50 +1351,84 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                 p.stpost(1, 0)
             p.iop(10, 10, "+", 13)
         p.loop_r(15, None, copy_row)
+
+        # v1.17: the block's frames once, from the pool (DDR) into L1 as floats, two words a frame (L, R; a mono sample's
+        # twice), then six taps of each position from there. Before, every position read its six frames from the pool: up to
+        # 384 reads of 69 frames, and again for R. Same shifts, masks and floats, so the same samples bit for bit
+        def unpack_mono():
+            p.iconst(12, -4)
+            p.iop(9, 8, "AND", 12)            # the word the first frame is in
+            p.iconst(12, 2)
+            p.iop(13, 8, "AND", 12)
+            p.lsh(13, 13, 2)                  # an odd first frame: 8 bytes on
+            p.iconst(12, POLY_TAPS - 1 + 1 + 7)
+            p.iop(15, 12, "+", 11)
+            p.lsh(15, 15, -3)                 # eights of frames
+
+            def four_words():
+                p.seti(0, 9)
+                for k in range(4):
+                    p.ldi(0, k, 0)
+                    p.lsh(1, 0, 16)
+                    p.float_(1, 1, 12)
+                    p.stpost(1, 1)
+                    p.stpost(1, 1)
+                    p.iop(0, 0, "AND", 10)
+                    p.float_(0, 0, 12)
+                    p.stpost(1, 0)
+                    p.stpost(1, 0)
+                p.iconst(7, 16)
+                p.iop(9, 9, "+", 7)
+            p.iconst(12, -31)
+            p.loop_r(15, None, four_words, one=7)
+
+        def unpack_stereo():
+            p.ld(9, ST.STW_L)
+            p.lsh(9, 9, -31)                  # this pass's channel: 0 L, 1 R
+            p.lsh(13, 9, 2)
+            p.ld(9, FRAMES_KEY)               # L's pass read these very frames for both
+
+            def read():
+                p.st(FRAMES_KEY, 8)
+                p.iconst(12, POLY_TAPS - 1 + 3)
+                p.iop(15, 12, "+", 11)
+                p.lsh(15, 15, -2)             # fours of frames
+                p.ipass(9, 8)
+
+                def four():
+                    p.seti(0, 9)
+                    for k in range(4):
+                        p.ldi(0, k, 0)
+                        p.lsh(1, 0, 16)
+                        p.float_(1, 1, 12)
+                        p.stpost(1, 1)
+                        p.iop(0, 0, "AND", 10)
+                        p.float_(0, 0, 12)
+                        p.stpost(1, 0)
+                    p.iconst(7, 16)
+                    p.iop(9, 9, "+", 7)
+                p.iconst(12, -31)
+                p.loop_r(15, None, four, one=7)
+            p.if_(9, "NE", 8, read, kind="i")
+        p.iconst(12, FRAMES)
+        p.seti(1, 12)
+        p.iconst(10, -65536)
+        if SM.STEREO:
+            p.ld(12, ST.STCTR)
+            p.ifz(12, "EQ", unpack_mono, unpack_stereo)
+        else:
+            unpack_mono()
+        p.iconst(8, FRAMES)
+        p.iop(8, 8, "+", 13)
         p.iconst(12, PHASE_TICKS)
         p.seti(1, 12)
 
-        def mono_taps():
-            p.iconst(12, -4)
-            p.iop(12, 8, "AND", 12)
-            p.seti(0, 12)
-            p.iconst(12, 2)
-            p.iop(13, 8, "AND", 12)
-            p.iop(8, 8, "+", 12)
-            p.iconst(10, -65536)
-            p.iconst(12, -31)
-
-            def pcm(first):
-                for k in range(POLY_TAPS):
-                    j = first + k
-                    if not k or j % 2 == 0:
-                        p.ldi(6, j // 2, 0)
-                    if j % 2:
-                        p.iop(k, 6, "AND", 10)
-                    else:
-                        p.lsh(k, 6, 16)
-                    p.float_(k, k, 12)
-            p.ifz(13, "EQ", lambda: pcm(0), lambda: pcm(1))
-
-        def stereo_taps():                    # audit trial Y: six words, this pass's channel of each
-            p.seti(0, 8)
-            p.iconst(12, 4)
-            p.iop(8, 8, "+", 12)
-            p.iconst(10, -65536)
-            p.iconst(12, -31)
-            p.ld(9, ST.STFSH)
-            for k in range(POLY_TAPS):
-                p.ldi(k, k, 0)
-                PP._shift_by(p, k, 9)
-                p.iop(k, k, "AND", 10)
-                p.float_(k, k, 12)
-
         def position():
-            if SM.STEREO:
-                p.ld(13, ST.STCTR)
-                p.ifz(13, "EQ", mono_taps, stereo_taps)
-            else:
-                mono_taps()
+            p.seti(0, 8)
+            for k in range(POLY_TAPS):
+                p.ldi(k, 2 * k, 0)
+            p.iconst(12, 8)
+            p.iop(8, 8, "+", 12)
             p.iconst(13, PHASE_ROWS)
             p.ipass(15, 14)
 
@@ -4453,6 +4481,7 @@ def stereo_voice(p: Prog, L: Layout) -> None:
     p.ifz(0, "GE", lambda: _weights(p, 1.0, -1.0))    # a slot: L from the left channel
     p.iconst(0, 0)
     p.st(ST.STPASS, 0)
+    p.st(FRAMES_KEY, 0)                           # v1.17: no frames read yet this block
 
     def state_i2():
         p.ld(9, C["t"])
