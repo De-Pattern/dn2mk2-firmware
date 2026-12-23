@@ -196,6 +196,7 @@ def render(p: Prog, L: C.Layout) -> None:
     p.ld(11, W["fb"])
     p.ld(13, W["w"])
     p.ld(14, W["y1"])
+    D.need(p, L)                                # R15: how many of them this half reads (2026-12-23), not always 37
     # v1.14 (budget): the loop's constants in registers too (1 R0, -31 R1, 0xFF R5): 4 instructions a sample less
     p.iconst(0, 1)
     p.iconst(1, -31)
@@ -226,7 +227,7 @@ def render(p: Prog, L: C.Layout) -> None:
         p.fop(4, 4, "+", 6)
         C.sat(p, 4)
         p.stpost(5, 4)
-    p.loop_r(15, D.NBUF, one)
+    p.loop_r(15, None, one)
     p.st(W["i0"], 8)
     p.iconst(1, L.MIX)
     p.st(W["out"], 1)

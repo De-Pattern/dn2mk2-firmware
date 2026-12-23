@@ -152,6 +152,22 @@ def start(p: Prog, L: C.Layout) -> None:
     p.call("dp_start", lambda: _start(p, L))
 
 
+def need(p: Prog, L: C.Layout) -> None:
+    """R15 = the samples of BUF that interp reads this half: its last index is trunc(fr + (N2 - 1) il) + 4, so
+    that + 5, and one more for the rounding of its N2 - 1 additions; at most NBUF. The waves are in DDR: each sample not
+    built is three words not read. Clobbers R2, R3, R12."""
+    p.ld(2, L.W["il"])
+    p.fconst(12, float(N2 - 1))
+    p.fop(2, 2, "*", 12)
+    p.ld(3, L.W["fr"])
+    p.fop(2, 2, "+", 3)
+    p.trunc(2, 2)
+    p.iconst(12, 6)
+    p.iop(2, 12, "+", 2)
+    p.iconst(12, NBUF)
+    p.iop(15, 2, "MIN", 12)
+
+
 # -- interp -------------------------------------------------------------------------------
 def _interp(p: Prog, L: C.Layout) -> None:
     W = L.W

@@ -142,16 +142,76 @@ def scenario_type(m, a, last):
     return res
 
 
+def scenario_values(m, a, last):
+    """2026-12-23 (the sibling firmware's finding: stock tracks nobody touched came back from a power-on load with three
+    values moved). Every kit k < KITS holds one of the mod's machines on track k % 16 and stock machines on the rest;
+    every byte of every sound's settings gets a pattern of its own. Restored as at power-on, the UI run on, saved again.
+    The image is written out: the caller compares the build's with stock's, byte for byte, on the stock tracks."""
+    from emulib.panel import Panel          # noqa: PLC0415
+    progress, convp = m.alloc(64), m.alloc(16)
+    call(m, SERIALISE, IMAGE, PROJECT, 0, 0xFFFFFFFF, progress)
+    kits, ours = 20, list(range(5, 21))
+    for k in range(kits):
+        for t in range(16):
+            o = IMAGE + sound_off(k, t)
+            rec = bytearray(m.read(o, SOUND_BYTES))
+            for j in range(0x18, TYPE_AT, 2):             # the settings' low bytes: the fraction, in range for any value
+                rec[j + 1] = (j * 5 + t * 29 + k * 53) & 0x7F
+            rec[TYPE_AT] = ours[k % len(ours)] if t == k % 16 and not a.all_stock else (t + k) % 4
+            m.write(o, bytes(rec))
+    m.flush()
+    asked = bytes(m.read(IMAGE + KITS_AT, KIT_BYTES * kits))
+    ok = call(m, RESTORE, PROJECT, IMAGE, convp)
+    m.write(IMAGE + KITS_AT, bytes(KIT_BYTES * kits))     # so that only the save below can fill it
+    m.flush()
+    call(m, SERIALISE, IMAGE, PROJECT, 0, 0xFFFFFFFF, progress)
+    loaded = bytes(m.read(IMAGE + KITS_AT, KIT_BYTES * kits))
+    panel = Panel(m, png_dir=a.png_dir or "out/mirror-screens")
+    panel.settle(10_000_000)
+    if not a.all_stock:                                   # MACHINE SEL on track 1: each family of ours in turn, then FM TONE
+        app = guest(m, APP)
+        for ty in (5, 8, 12, 14, 20, 0):
+            guest(m, COMMIT, app + 0xF4, 0, ty, 1, 1)
+            panel.settle(6_000_000)
+    if a.move:                                            # the control: one stock value of kit 0 moved by the mod
+        kit = struct.unpack(">I", m.read(0x800052A0, 4))[0]
+        at = kit + 52 + 1163 * 5 + 72                     # stored +94 (a sound's fields sit 22 bytes on in the image):
+        m.write(at, bytes([m.read(at, 1)[0] ^ 1]))        # its high byte, which every save keeps
+    # through guest(): after the panel has run, a plain call returned at once and saved nothing (found by the control,
+    # 2026-12-23). The kits are blanked first, so a save that does not run cannot pass
+    m.write(IMAGE + KITS_AT, bytes(KIT_BYTES * kits))
+    m.flush()
+    guest(m, SERIALISE, IMAGE, PROJECT, 0, 0xFFFFFFFF, progress, limit=3_000_000_000)
+    after = bytes(m.read(IMAGE + KITS_AT, KIT_BYTES * kits))
+    if a.dump:
+        pathlib.Path(a.dump).write_bytes(asked + loaded + after)
+
+    def where(x, y):
+        out = {}
+        for i in (i for i in range(len(x)) if x[i] != y[i]):
+            k, r = divmod(i, KIT_BYTES)
+            t, b = divmod(r - SOUND_AT, SOUND_BYTES)
+            key = f"kit{k}/t{t + 1}" if r >= SOUND_AT and t < 16 else f"kit{k}/+{r:#x}"
+            out.setdefault(key, []).append([b if r >= SOUND_AT and t < 16 else 0, x[i], y[i]])
+        return {k: v[:6] for k, v in list(out.items())[:12]}, len(out)
+    return {"restore_ok": ok & 0xFF, "converted": m.read(convp, 1)[0], "asked_vs_loaded": where(asked, loaded),
+            "loaded_vs_after_ui": where(loaded, after), "saved_again": any(after), "ok": (ok & 0xFF) == 1 and any(after) and not [i for i in range(len(loaded)) if loaded[i] != after[i]
+                                            and not SOUND_AT <= i < SOUND_AT + SOUND_BYTES]}   # kit 0's track 1: MACHINE SEL's
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--build", required=True, help="a directory with the build's section_3_MAIN_OS.bin")
     p.add_argument("--snapshot", required=True)
-    p.add_argument("--scenario", default="roundtrip", choices=("roundtrip", "type"))
+    p.add_argument("--scenario", default="roundtrip", choices=("roundtrip", "type", "values"))
     p.add_argument("--stock", action="store_true", help="install nothing: the control")
     p.add_argument("--types-last", type=int, default=None, help="the build's last type (default: dnfw's)")
     p.add_argument("--json", default=None)
     p.add_argument("--block-save", action="store_true", help="type: the mirror's SAVE job does nothing (negative)")
     p.add_argument("--png-dir", default=None)
+    p.add_argument("--dump", default=None, help="values: write the three images of the kits here")
+    p.add_argument("--all-stock", action="store_true", help="values: no machine of ours")
+    p.add_argument("--move", action="store_true", help="values: one stock value moved after the load (negative)")
     a = p.parse_args()
 
     m = Machine(a.snapshot)
@@ -197,9 +257,9 @@ def main() -> int:
         return m.read(IMAGE + off, n)
 
     res: dict = {"scenario": a.scenario, "stock": a.stock, "types_last": last}
-    if a.scenario == "type":
+    if a.scenario in ("type", "values"):
         try:
-            res.update(scenario_type(m, a, last))
+            res.update((scenario_type if a.scenario == "type" else scenario_values)(m, a, last))
         except UcError as exc:
             faults.append(f"UcError {exc}")
             res["ok"] = False
