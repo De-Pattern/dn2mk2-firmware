@@ -3847,7 +3847,7 @@ The worklog (12-22, 11:50) found that with 16 tracks struck the amp stage's inpu
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **Notes for the build session, not numbered:** the runner accepts step names it has no block for; `docs/machine-list.md` and `docs/waverider-feasibility.md` still say "512-word records" in their historical lists; the stereo line (`ba1d6d4a`) has the same `inkey` gap as v1.16.
 
-## Pass 27, 2026-12-22, 22:47 (`gate/frame` `25df1540` checked: F65's allow-list holds on the real output and fails closed; F66's first half declares `inkey`'s chunks, the 27 gone; F66's other half, the check that tells false names from real ones by what the bytes are, written as trial AK and measured on six trees from v0.39 to v1.16 and the stereo line; no new finding)
+## Pass 27, 2026-12-22, 22:47 (`gate/frame` `25df1540` checked: F65's allow-list holds on the real output and fails closed; F66's first half declares `inkey`'s chunks, the 27 gone; F66's other half, the check that tells false names from real ones by what the bytes are, written as trial AK and measured on six trees from v0.39 to v1.16 and the stereo line; the runner's `stock` step compares only -0.0, 0 and NaN on its stock tracks, F67; FM TONE's silence under AH is AH's own rule 1 at four sites)
 
 **New since pass 26:** `gate/frame` `25df1540` (the unit step's `UNIT_SKIPS` allow-list, `-rs`, a listed file that is gone fails the step; `inkey`'s two chunks in `waverider.ram()`; "F66's other half (the ramcheck test in TESTS) waits for a check that decodes the instruction at each hit: 69 false names are left, at places that move with every rebuild"); the reply to pass 26 (all accepted, none of it holds v1.16); the bench's worklog (container restart at 21:40 ET, v1.16's gate batches relaunched). Nothing on `main` or `stab/*`.
 
@@ -3887,11 +3887,55 @@ The build session is right that `NOT_RAM` cannot hold these: in pass 26 I sugges
 
 - Every false name is cleared in every tree, across six rebuilds of the C chunk; every real one stays. Every other mod in the registry: 0 as it is and 0 under AK, on every tree (`arpplocks`, `lfowaves` and `usbprobe` keep their `NOT_RAM` places, in MAIN OS).
 - `test/test_mods_ramcheck.py` under AK, 5 tests, all pass on `25df1540` + AK (30 s): every mod declares the RAM it names; lfo4's stamp is still caught; **with `inkey`'s two chunks left out of waverider's `ram()`, the 27 come back**; every 6-byte instruction with a 32-bit address or immediate that objdump decodes in the code that executes (8,765 of 45,540 instructions: 8,731 in the C chunk, 18 in the SYN chunk's assembly, 16 in the machines chunk's shims) has an opcode `takes_long` accepts; a table of known encodings, both ways.
+- **The gate's own unit command** on `25df1540` + AK (its `TESTS`, now with `test_mods_ramcheck.py`; `-rs`, `-n 2`, system `python3`, the bench's gate environment): **957 passed, 9 skipped** in 17:38 (pass 26's 947 plus the five tests of each new file), the same nine skips; the new `unit_skips` on that output: `None`, a pass (`docs/qa/data/pass27-unit-v116-AK.txt`).
 - **Suggested:** take AK as it is or as a base. With it, `test_mods_ramcheck.py` can go into `TESTS` (it is in the patch), where F65's allow-list holds it: it skips only without `00_Resources`, which the step would now refuse. The unit step then needs an m68k objdump, as the `coldfire` step already does.
 - **Applies to the sibling firmware:** where it shares `dnfw.mods.ramcheck` and the C chunk's layout; its own run of `audit_ramcheck_ak.py` would show it.
 
-### The long task (F57/F58 item 2): the route for a frame the ColdFire builds, mapped; not run
+### F67. The SHARC runner's `stock` step, the gate's "types 0-4 bit-identical to stock", compares nothing a stock machine played: on its four stock tracks every sample it compares is -0.0, 0 or NaN, and its liveness check is met by -0.0, which every track holds (medium for the gate; no unit effect shown; runner). Measured
 
-- FM TONE's silence under AH is either AH's or the runner's synthetic frame's. A frame stock's own ColdFire builds, struck on track 0 through the runner with and without AH, decides it.
-- **What stops it here:** `emu_waverider_menu.py --stock ... frame:NAME` needs a snapshot with timer state (`emulib.Panel` refuses the boot ladder's, `boot60M`..`boot400M`). The only one with it, `ui800M-v014.snap`, holds v0.14, and its recipe cannot be rerun on any public digikit commit (the bench's RECORD.md §2.3). `emu_boot_engine.py` boots from reset (stock: `--build` the `sec111` sections) but writes no frame. The tool behind the build session's 12-22 capture ("booted v1.16 with added machines on every track, 300 interrupts to settle") is not committed; `releases-draft/v1.16/frame-check/` holds only its readers.
-- **Next:** either the build session's capture tool or one of its frames with FM TONE on a track, or a `--dump-frame N` in `emu_boot_engine.py` (after N ISRs, write `0x80005e60`'s 2,688 bytes); then `waverider_cf_frames.py FRAME DIR --machine <FM TONE>` and `sharc_waverider_m5.py --frames 'DIR/*.bin'` on `ah116` and on `477e8f25`.
+**What the step promises:** `CLAUDE.md` lists the SHARC runner as "(types 0-4 bit-identical to stock)". `step_stock` (`scripts/sharc_waverider_m5.py`) puts WaveTone, FM TONE, FM DRUM and SWARMER on tracks 1-4 (each with its own machine page, track 0 MIDI), strikes them, runs the build's image and stock's, and requires (a) all 16 track buffers bit-identical (`buffer_bits`: each track's buffer at the end of the per-block call), (b) the same with type 5, ONESHOT, WERP and each Monomachine machine on track 0, (c) "stock machines wrote their tracks (non-zero bits on at least one of tracks 1-4)".
+
+**Measured** (`scripts/audit_stock_step_tracks.py`: the step's own frames, `frames(4)`, on stock's image, 8 blocks; `docs/qa/data/pass27-fm-under-AH-and-stock-step.json`), runner as committed (`477e8f25`, the gate's):
+
+| track | machine | after the machines (peak) | what the step compares, at the end of the chain |
+|---|---|---|---|
+| 0 | MIDI | 0 | **0.020** (a sound on a MIDI track: F58's misread record) |
+| 1 | WaveTone | 1.0 | 256 of 256 samples `0x80000000` (-0.0) |
+| 2 | FM TONE | 0.198, 0.013, then 0 | 219 NaN (`0xffffffff`), 37 zero |
+| 3 | FM DRUM | 0 | 256 x -0.0 |
+| 4 | SWARMER | 0 | 0 and -0.0 |
+| 5, 9, 15 | MIDI | 0 | 256 x -0.0 |
+
+- So (a) compares -0.0, NaN and zero on every stock track: a change our build made to how a stock machine sounds, upstream of where the runner's stock chain loses it, could not show. (c) is met by -0.0's sign bit: all of tracks 1-15, MIDI tracks included, have "non-zero bits" (the step's own `active` list is 1..15).
+- (b) is the same comparison with our machine on track 0, so it shows that our track does not disturb tracks 1-15's -0.0 and NaN. That is weaker than it reads too.
+- **Under trial AH** (the runner branch's plan; AC + AD + AH): WaveTone reaches the end of the chain (0.119), SWARMER plays (0.47 after the machines, 0.025 at the end), the MIDI track is clean (0). FM TONE and FM DRUM are silent on every block (next section). **Under AH without rule 1 at four FM TONE sites** FM TONE plays too (0.198..0.244 after the machines, 0.021 at the end); FM DRUM stays silent in every runner I tried.
+- **Since when:** the step dates from v0.13 or before (its ONESHOT/WERP check is v0.13's, its Monomachine check v0.33's). I measured only today's runner, so how long it has compared -0.0 is not measured; it is F57/F58's misreads seen from this step. Nothing says a build changed a stock machine. The DSP identity step and `memmap` cover part of the same ground statically and by footprint. But the dynamic check the owner's rule names has not been looking.
+- **Suggested:** (1) in `step_stock`, require each of tracks 1-4 to carry a finite sample above a floor (say |x| > 1e-3) at the end of the chain, separately, with no NaN, and compare after the machines too (`run["machine"]`), where WaveTone and FM TONE do carry something today. (2) Take AH with that check, and with FM TONE's four sites settled (next section); until FM DRUM plays in the runner, say in the gate's record that FM DRUM is not compared. (3) Until then, the gate record's "types 0-4 bit-identical" should read as what it is: 0-4 unchanged where the runner hears them, which today is nowhere at the end of the chain.
+- **Applies to the sibling firmware:** yes, if its gate runs the same `step_stock` on the same runner.
+
+### The long task (F57/F58 item 2): FM TONE's silence under AH is AH's rule 1 at four sites; FM DRUM silent in every runner (measured)
+
+- **The runner's frame is not the cause.** `base_frame` gives track 0 WaveTone's page whatever its machine (`machines.get(1)`), so the runner's own `fm_tone_note` case (a whole-block number, reported only) strikes FM TONE with WaveTone's values. With FM TONE's own init page (`m4.init_sound`, group 0) it is still silent under AH, warm or cold (`scripts/audit_fm_own_page.py`). So no ColdFire frame is needed for this question.
+- **By runner, FM TONE on track 0 with its own page** (peak after the machines, blocks 0-7):
+
+| runner | FM TONE |
+|---|---|
+| `477e8f25` as committed | 0.195, 0.013, then **NaN** from block 2 |
+| + AC + AD | 0.195, 0.215, 0.063, then 0 |
+| + AC + AD + AH (both rules) | **0 on every block** |
+| + AH rule 1 only (`DNFW_AH=1`, snapshot rebuilt) | 0 on every block |
+| + AH rule 2 only (`DNFW_AH=2`) | 0.195, 0.215, 0.063, 0.152, 0.228, 0.240, 0.180, 0.193: **sustains** |
+| + AH, rule 1 not at 0x1c63a7, 0x1c63dc, 0x1c9069, 0x1c90a2 | the same as rule 2 only, block for block |
+
+- **Where rule 1 acts** in an FM TONE run (`docs/qa/data/pass27-runner-probes.patch`, `DNFW_AH1LOG`): 33 sites, each with I, M, the scaled and the unscaled result, its type and raw word. The four that silence FM TONE set pointers from voice 0's block (I = 0x2412ac, 0x2412a0, 0x2436a0) with M = 396, 264, 780 and 576. Scaled x4 they land in the next voice blocks (0x2418dc, ...); unscaled they stay inside voice 0's (0x241438, ...). The write watch (`DNFW_VWATCH`) shows it: FM TONE's render sites 0x1c37fd..0x1c39ec write about one voice block (0x348) lower under AH, and its writers at 0x1c653b..0x1c65aa (values 1.0 and 0.375) and 0x1c63ac..0x1c6424 do not run at all.
+- **Two readings, not settled:** the four are ordinary 7a/7b forms like the sites where rule 1 is right (nothing in their raw words sets them apart), and their offsets (all multiples of 4, inside a 0x348-byte block only unscaled) look like byte offsets, which is rule 1's reading. So either (i) rule 1 is wrong at these sites, or (ii) it is right, and FM TONE then lacks state whose writers (0x1c653b.., 0x1c63ac..) the runner still never reaches under AH, a further mis-modelled form on the way to them. (i) restores sound by putting FM TONE's state in its neighbour's block; if (i) is wrong, that same misplacement could be what gives the NaN and the early decay in the runners without AH. (ii) is the one to rule out first. **Next:** the branch before 0x1c653b and 0x1c63ac under AH, what it reads, and through which form.
+- **FM DRUM** (type 2, its own page): silent after the machines in all three runners (committed, AC + AD, AH). Not yet traced.
+- **Not the trial AH the build session has accepted any more:** taking AH as it is would make FM TONE silent in the runner, and F67's check, once strengthened, would then fail on FM TONE. Rule 2 alone is a strict gain for FM TONE (it sustains, which no runner did before).
+
+### Where the findings stand
+
+- **New this pass:** F67 (the `stock` step compares -0.0, 0 and NaN; medium for the gate). Trial AK answers F66's open half. Trial AH as offered silences FM TONE in the runner (rule 1 at four sites, above): not yet to be taken as it is. Three notes (colour and `xfail` in the unit step; a mod's own RAM extents never compared).
+- **Waiting for a decision:** F67; F55 (held until AD) and F61 (after AH): three; the limit is eight.
+- **Taken and checked:** F65 (`25df1540`), F66's first half (`25df1540`).
+- **Accepted, in hand:** F66's second half (AK offered), AH with AD's first site and F56's strengthening (the runner branch; AH's rule 1 at FM TONE's four sites to settle first), F57, F53 (AC, with the stereo line's build), F49; the runner refusing a step name it has no block for.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
