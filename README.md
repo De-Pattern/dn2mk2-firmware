@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.16 | 2026-12-23 | **MnM VO-6's late consonants sound** (audit F62), a track gets its VOICES back when it leaves a one-voice machine (audit F63) | `builds/v1.16-VOWELS/` | yes |
 | v1.15 | 2026-12-22 | **MODULATION SETUP's crash fixed** (a MIDI track's VAL1..VAL16 as a target overwrote a stock function: audit F59), PERFORM's interrupt work cut to about a tenth at rest | `builds/v1.15-MACROS/` | yes |
 | v1.14 | 2026-12-21 | **PERFORM back** ([MOD] + [FX] macros on again; MODULATION SETUP hardened: names and machine-parameter lookups it cannot trust are refused, never followed) | `builds/v1.14-PERFORM/` | yes |
 | v1.13 | 2026-12-20 | **Lighter** (TRX, EFM and P-I about half the DSP time at their heaviest, DENS/DDRW and the sample decimator lighter, every sound bit-identical; GRID cell 64 and SLICE slice 64 playable; GRID cells meet exactly) | `builds/v1.13-LIGHTER/` | yes |
@@ -154,6 +155,41 @@ Every flash, every version:
 
 ---
 
+## v1.16 — VOWELS (VO-6's late consonants, VOICES given back)
+
+`DN2mod_v1.16_VOWELS_OS1.11.syx` (on `builds` under `v1.16-VOWELS/`)
+sha256 `de031df44a9d7a08bc7d8e0e822d4fce951a5393c51f0ae72dd306a363a3712a`
+Gate: CLEARED TO FLASH, 2026-12-23, run in the build session (86 gates; the slow steps passed in batches with
+`--only`, then reused by the full run under exact reuse). Source: commit `7d508f08` (branch `fix/voices-back`).
+
+**What changes** (v1.15 underneath):
+- **MnM VO-6, CONS 37-42, 49-67 and 74-79** (audit F62). These consonants begin their vowel 41 to 68 blocks after
+  the strike, as the Monomachine's do; the rest rule ended a voice after 32 silent blocks (64 for the AMP tail),
+  before the vowel. A note that has not sounded yet now rests only after 128 silent blocks (85 ms); once it has
+  sounded, the old counts hold.
+- **VOICES given back** (Q-D-35, audit F63). PERC, SLICE and the Monomachine machines set a track to one voice; the
+  value it had is kept and given back when the track goes to any other kind of machine, if it is still on that 1,
+  on the pattern it came from, and with no project loaded or made since. It is kept in working memory only.
+- Gate: `voices1` checks the value given back, nothing kept, another pattern and another project. The SHARC runner's
+  `voice` rest case hushes after the note is heard (audit F64: a fault in the test, not in the build).
+
+**Tests**
+1. MnM VO-6, CONS 60 (then 40 and 77), a trig per beat: every trig sounds.
+2. FM TONE on 3 VOICES, to PERC (1), back to FM TONE: 3 again.
+3. VOICES set to 2 by hand on a PERC track, then FM TONE: stays 2.
+
+**Known issues**
+- Everything listed for v1.13.
+- A track already left on one voice by an earlier build stays there; raise VOICES by hand once.
+
+**Not proven by the gate**
+- Everything on hardware.
+- The gate's "stock machines bit-identical" step compared only silence on the stock tracks (audit F67; earlier releases
+  very likely had the same). Checked by hand on this file instead: WaveTone, FM TONE and SWARMER sound and are
+  bit-identical to stock after the machines and at the end of the chain, on 4 and on 15 tracks, with PERC or ONESHOT
+  on track 1 or neither. FM DRUM makes no sound in the simulator, on stock either, so it is not compared; the bytes of
+  Elektron's own DSP code are the same as in v1.15.
+
 ## v1.15 — MACROS (MODULATION SETUP's crash fixed, PERFORM lighter)
 
 `DN2mod_v1.15_MACROS_OS1.11.syx` (on `builds` under `v1.15-MACROS/`)
@@ -218,7 +254,7 @@ Gate: CLEARED TO FLASH, 2026-12-21, run in the build session (85 gates; the slow
 **Known issues**
 - **MODULATION SETUP still crashes on a MIDI track's CC values** (audit F59, found after release): a target set to VAL1..VAL16
   on the active track, when that track is MIDI, overwrites a stock function and the next draw gives the EXCEPTION. Avoid
-  those targets; a power cycle clears it (nothing saved is harmed). Fixed in v1.15.
+  those targets; a power cycle clears it. Fixed in v1.15.
 - Everything listed for v1.13.
 - A name SETUP cannot check shows as `--`. If you see `--` where a real name should be, tell us the machine and
   parameter.
