@@ -635,7 +635,7 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
     if not c.read(KB_ON, 1)[0]:
         tap(18)
     c.machine.pc = P.press(c.machine.m, c.panel.profile, *key(33))
-    fw, per, notes, tunes = [], {}, {}, {}
+    fw, per, notes, tunes, twords, nwords = [], {}, {}, {}, {}, {}
     c.phase = "the note on the ONESHOT track"
     for n in range(60):
         if not c.period():
@@ -645,8 +645,10 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
             fw.append(struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0])
             if "bufs" in mid:
                 per.setdefault(v, []).append(mid["bufs"][v])
+                twords.setdefault(v, []).append(struct.unpack(">H", c.last_frame[168 + 2 * SLOT_TUNE + 146 * v:][:2])[0])
             if "notes" in mid:
                 notes[v] = mid["notes"][v]
+                nwords.setdefault(v, []).append(mid["notes"][v])
             tunes[v] = struct.unpack(">H", c.read(OUT + 2 * (17 + 101 * v + SLOT_TUNE), 2))[0]
     c.machine.pc = P.release(c.machine.m, c.panel.profile, *key(33))
     c.periods(2)
@@ -661,21 +663,31 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
     if peak > 0.001:
         start = next(i for i, x in enumerate(out) if abs(x) > 1e-4)
         note = notes.get(note_v)
-        tw = tunes.get(note_v, 0x4000)
-        tune = max(0, min(120, (tw >> 8) - 4)) - 60
-        rate = 2.0 ** ((note - 60 + tune) / 12.0) if note is not None else None
-        seg = out[start + 32:start + 32 + 1536]
-        best = (None, -2.0)
-        if rate:
+        # v1.17 (2026-12-24): the pitch is followed block by block, from the note the DSP read and the
+        # TUNE word the frame gave the voice. The sound's own LFO moves TUNE (emulib/emacfix.py corrected
+        # the emulator's halved products, which had hidden that), and the DSP follows its fraction every
+        # block (v0.51). The key's note reaches the DSP a block after its trigger, so the first block
+        # plays at the voice's last note (0 here). Before, one fixed rate was compared, from the last
+        # block's note and TUNE's whole semitones: it passed on a false alignment of the take's sweep
+        # (corr 0.975, 68 frames in; the voice's own position read from the DSP: from frame 0).
+        words, ns = twords.get(note_v, []), nwords.get(note_v, [])
+        lfo = [struct.unpack(">8H", c.read(snd2 + 20 + 2 * (1 + 8 * n), 16)) for n in range(3)]
+
+        def fit(blockrate):
+            """the render's 1,536 samples from 32 after its start, against the take read at these rates"""
+            pos, x = [], 0.0
+            for i in range(start, min(start + 32 + 1536, len(out))):
+                pos.append(x)
+                x += blockrate(i // 32)
+            seg, pos = out[start + 32:start + 32 + 1536], pos[32:]
+            best = (None, -2.0)
             for lag8 in range(0, 8 * 256 + 1, 4):              # the head 0 .. 256 frames in, in 1/2
-                f0 = lag8 / 8.0 + 32 * rate
                 ref = []
-                for i in range(len(seg)):
-                    x = f0 + i * rate
-                    k = int(x)
+                for q in pos:
+                    k = int(q + lag8 / 8.0)
                     if k + 1 >= len(take):
                         break
-                    ref.append(take[k] + (take[k + 1] - take[k]) * (x - k))
+                    ref.append(take[k] + (take[k + 1] - take[k]) * (q + lag8 / 8.0 - k))
                 n = len(ref)
                 if n < 256:
                     continue
@@ -683,17 +695,31 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
                 den = math.sqrt(sum(p * p for p in seg[:n]) * sum(q * q for q in ref)) or 1.0
                 if num / den > best[1]:
                     best = (lag8 / 8.0, num / den)
-        lag, corr = best
-        rep["numbers"]["pool"].update({"note": note, "tune": tune, "rate": rate, "lag": lag, "corr": corr,
+            return best
+
+        def semis(w):
+            return max(0.0, min(120.0, w / 256.0 - 4)) - 60
+        lag, corr, late, fixed, off = None, -2.0, None, (None, -2.0), (None, 2.0)
+        if ns and words:
+            def at(xs, b):
+                return xs[max(0, min(b, len(xs) - 1))]
+            for d in (0, 1, 2):                                # the frame the DSP played it from: 0..2 blocks on
+                got = fit(lambda b, d=d: 2.0 ** ((at(ns, b) - 60 + semis(at(words, b - d))) / 12.0))
+                if got[1] > corr:
+                    lag, corr, late = got[0], got[1], d
+            fixed = fit(lambda b: 2.0 ** ((note - 60) / 12.0))   # (reported: the last note, TUNE at 0)
+            # the check's own control, every run: a semitone up must not fit (measured 0.19 to 0.25)
+            off = fit(lambda b, d=late: 2.0 ** ((at(ns, b) - 59 + semis(at(words, b - d))) / 12.0))
+        span = (min(map(semis, words)), max(map(semis, words))) if words else (0.0, 0.0)
+        rep["numbers"]["pool"].update({"note": note, "tune_words": words, "note_blocks": ns, "tune_span": span, "lag": lag, "corr": corr,
+                                       "blocks_late": late, "fixed_pitch": fixed, "semitone_up": off, "lfo_slots": lfo,
                                        "notes": notes, "tunes": tunes, "start": start,
                                        "render": [round(x, 5) for x in out[:6000]],
                                        "take": [round(x, 5) for x in take[:6000]]})
-        # (the note's voice is often sounding when the reading starts, a sequencer trig on track 2 or
-        # the key's press a block or two before: the head is allowed four blocks in, 128 frames;
-        # measured 2026-11-15: about 70 frames in, corr 0.98)
-        link("P3. the render is the take at the note's pitch, from its start (within four blocks)",
-             rate is not None and corr > 0.95 and lag is not None and lag <= 128,
-             f"note {note}, TUNE {tune:+d}: rate {rate}; corr {corr:.4f}, head {lag}")
+        link("P3. the render is the take at the note's pitch, from its start (within 8 frames)",
+             corr > 0.98 and lag is not None and lag <= 8 and off[1] < 0.8,
+             f"note {ns[0] if ns else None} then {note}, TUNE {span[0]:+.2f} to {span[1]:+.2f} semitones over the note, followed block by block "
+             f"({late} blocks late); corr {corr:.4f}, head {lag}; at a fixed pitch {fixed[1]:.4f}, a semitone up {off[1]:.4f}")
     mute_links(c, a, lay, rep, link, held, tap, key, P, T2)
     return finish()
 
