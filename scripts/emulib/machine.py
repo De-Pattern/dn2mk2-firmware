@@ -53,6 +53,8 @@ class Machine:
         self.count = 0
         self.bitrev_count = 0
         self._bitrev_shim()
+        from emulib.emacfix import install as emac_install   # 2026-12-23: fractional products (emulib/emacfix.py)
+        emac_install()
         if os.environ.get("DNFW_LOWTRAP") == "1":   # v0.46: the wild-read trap (emulib/lowtrap.py)
             from emulib.lowtrap import install
             install(self.uc)

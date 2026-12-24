@@ -221,6 +221,8 @@ def load_frames(a) -> list[bytes] | None:
         return [pathlib.Path(a.frame).read_bytes()]
     if a.frame_be:
         return [swap16(pathlib.Path(a.frame_be).read_bytes())]
+    if a.frames_be:
+        return [swap16(pathlib.Path(p).read_bytes()) for p in a.frames_be.split(",")]
     if a.frames:
         return [pathlib.Path(p).read_bytes() for p in sorted(glob.glob(a.frames))]
     return None
@@ -584,10 +586,11 @@ def main(argv=None):
     p.add_argument("--blocks", type=int, default=8)
     p.add_argument("--seconds", type=float, default=2.5)
     p.add_argument("--frame", help="a 2,688-byte frame in DSP memory order (dnfw.waverider.frame)")
+    p.add_argument("--frames-be", default="", help="frames as the ColdFire holds them, comma-separated, a block each, the last held")
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,frame,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -2164,7 +2167,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
              "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
              "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10",
              "steady count=1 after=TRX-BD samples=8 again=24",
-             "steady count=1 after=TRX-BD samples=8 again=24 become=11,12 to=TRX-BD at=26",          # (audit trial AA, F51)
+             # (audit trial AA, F51. 2026-12-23: four VO-6, not one TRX-BD: with the batch reader even eight TRX-BD leave no
+             # sample's note owed, and the check had nothing to judge. v1.10 strikes TRX-BD on tracks 11 and 12 here too)
+             "steady count=4 after=VO-6 samples=8 again=24 become=9,10,11,12 to=TRX-BD at=26",
              "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=ONESHOT at=26",
              "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=DPRO-DENS at=26")
     m4.unpack_call = S.keep_smp

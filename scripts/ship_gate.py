@@ -282,6 +282,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("flexlag0", "FLEX: a take on PLAY's own first step plays back on it, on both processors (coupled)"),
        ("mute", "FLEX MUTE SRC: the SRC track out of the mix, still recorded, on both processors (coupled)"),
        ("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)"),
+       ("cfframe", "the firmware's own frames, played on the DSP (ColdFire + SHARC)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
@@ -3182,6 +3183,42 @@ def main() -> int:
             later("kbhold", "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire)",
                   "KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire)",
                   [kh_cmd, sorted(EMU_ENV.items())], kh_body)
+
+        # 2026-12-23: the frames the ColdFire itself builds, given to the DSP. Every other SHARC step makes its frames from
+        # dnfw.waverider.frame, so a difference between that model and the firmware passed them all; the runner's own step
+        # `frame` was in the gate with no frame, and so never ran (its part passed on `mnm`). Track 1 is set to a machine of
+        # each family, struck and held (scripts/emu_cf_frame.py); the frame's TYPE word must name the machine the kit holds
+        # and its level words be the kit's; then the runner plays the sequence: audible, and bit for bit the model's.
+        # First the emulator's fractional products against the manual (emulib/emacfix.py; before it, every word came out
+        # at half: 92 of 94 products wrong, and this step's first fact fails)
+        if "wr_screen_obj" in lay:
+            import emu_cf_frame as CF                    # noqa: PLC0415
+            cf_js = work / "cfframe.json"
+            em_cmd = [a.venv, "scripts/emulib/emacfix.py"]
+            cf_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir, "--snapshot", snap,
+                      "--steps", ",".join(CF.steps()), "--png-dir", work / "cfframe", "--json", cf_js]
+            seq = CF.sequence()
+            cs_cmd = [a.sharc_py, "scripts/sharc_waverider_m5.py", "--image", a.stock, "--digikit", a.digikit_sharc,
+                      "--steps", "frame", "--frames-be", ",".join(str(work / "cfframe" / f"{n}.frame_be.bin") for n in seq),
+                      "--blocks", str(len(seq)), "--tag", "cfframe"]
+
+            def cf_body(tdir):
+                rc, out = run("emac", em_cmd, logs, trace=tdir)
+                if rc != 0:
+                    return False, "the emulator's fractional products: " + out[-600:]
+                rc, out = run("cfframe", cf_cmd, logs, env=EMU_ENV, trace=tdir)
+                if rc != 0 or not cf_js.exists():
+                    return False, out[-800:]
+                bad = CF.wrong(work / "cfframe")
+                if bad:
+                    return False, "; ".join(bad)[:800]
+                rc, out = run("cfframe dsp", cs_cmd, logs, env={"PYTHONPATH": "src"}, trace=tdir)
+                return rc == 0, (f"{len(CF.machines())} machines set, struck and held in the kit: the ColdFire's own frames name each "
+                                 "and carry its words; on the DSP each is audible and bit for bit the model's; the emulator's "
+                                 "fractional products are the manual's" if rc == 0 else out[-800:])
+            later("cfframe", "the firmware's own frames, played on the DSP (ColdFire + SHARC)",
+                  "the firmware's own frames, played on the DSP (ColdFire + SHARC)",
+                  [em_cmd, cf_cmd, cs_cmd, sorted(EMU_ENV.items())], cf_body)
 
         # v0.67: the arpeggiator on MIDI tracks (the midiarp mod from upstream, Angel Linares's
         # dn2_firmware_explore: tested on his unit 2026-09-17 as arp-midi-play4; docs/midiarp.md). Three runs, KEYBOARD on, [TRIG 1] held then let go, a frame

@@ -143,6 +143,8 @@ def main() -> int:
         uc.hook_add(UC_HOOK_CODE, reporter, begin=REPORTER, end=REPORTER)
         uc.hook_add(UC_HOOK_CODE, redraw, begin=REDRAW, end=REDRAW)
         uc.hook_add(UC_HOOK_CODE, frame, begin=profile.panel_diff, end=profile.panel_diff)
+        from emulib.emacfix import install as emac_install   # 2026-12-23: fractional products (emulib/emacfix.py)
+        emac_install()
         if os.environ.get("DNFW_HEAPTRAP") == "1":   # 2026-12-05: the allocator guard (emulib/heaptrap.py)
             from emulib.heaptrap import install as heap_install
             heap_install(uc)

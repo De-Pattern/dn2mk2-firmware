@@ -35,7 +35,7 @@ def default_steps() -> list[str]:
 # early (v0.45: ping dropped with PING; the part is stock alone); ship_gate stops at the first part that fails. Each part runs in its own process, so
 # the order changes nothing a part checks.
 GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",), ("stereo",),
-          ("mnm", "frame"), ("decode", "map", "voice", "guard"), ("link", "rec", "click", "fxrest", "mainrec", "pvmix", "tdm"),
+          ("mnm",), ("decode", "map", "voice", "guard"), ("link", "rec", "click", "fxrest", "mainrec", "pvmix", "tdm"),
           ("flexlevel",),         # v0.50: a FLEX take's level, unity and GAIN
           ("mainmark",),          # v0.66: FLEX takes of MAIN and IN marked, made up on playback
           ("smpcost",),           # v0.86: the sample voices' cost held (LEAN)
