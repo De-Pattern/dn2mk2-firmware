@@ -4113,6 +4113,8 @@ The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sit
 | 32 (`0`, `0x6000`) | 0.0476 | 4.6e-8 (-120 dB) | |
 | 29, 30, 31, 37, 41, 55, 62 | 0.0479 | as the control | these moves change nothing in this sound, so they test nothing |
 
+- **The controls:** the same moves of slots 26 and 50 made at block 3 (during the first note, before any park): 1.2e-7 and 1.7e-7 of the note, as the unmoved control (`docs/qa/data/pass29-park-moved-setting-per-block.json`). So the difference comes from the move falling while the voice is parked, nothing else.
+
 - **Why:** while parked, the unpack sees MIDI for the voice, so FM TONE's own state does not take its page. A never-parked silent voice takes each change on the block it comes, and its smoothing has settled by the note. The parked one gets the new value only on the note's block and glides there from the old one.
 - **When, on a unit:** an FM TONE voice released and silent for 5 ms, and a setting of its page that moves before its next note. That means a knob turned between notes, a kit or pattern change that keeps FM TONE, or **an LFO on an FM TONE parameter**, which moves the frame's slot every block (Ratio C is a usual target). A p-lock on the note itself arrives with the note in both runs, so it is not affected. A trigless lock carries trigger bits, so it unparks the voice.
 - **What it does:** the note's first block differs by up to -36 dB of the note, then a small glide over about 20 to 50 ms. Nothing lasting, no harm. But it is the kind of difference a "sounds the same as stock" claim has to name, and the step and the sibling's tests do not move anything while parked.
@@ -4122,3 +4124,16 @@ The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sit
   - Either way, add a moved setting to step `park` (slot 26 at least), so the record says which it is.
   - Which slots matter needs all 37 measured (about 75 minutes on the runner); I measured ten.
 - **Applies to the sibling firmware:** yes. It is the same loop.
+
+### F61 now: half answered by `cfframe`, and its header table to be re-read
+
+- **`cfframe`** (`e84875c4`, `scripts/emu_cf_frame.py`) is F61's suggestion made for machine 5's four families: the ColdFire's own frames, struck and held, checked against the kit and played on the DSP. **The stock machines still get only model frames.** That includes FM TONE, the one machine park now acts on, and the four F67's `stock` step compares. Worth adding FM TONE to `cfframe` (its page, the tuning word, the header) and giving step `park` its frames.
+- **The header table of F61** (offset 0 = 3; velocity `52 + 2 t` = `0x6400`; `84 + 2 t` = 3; 212 = `0xffff`; 216 = `0x25f8`) was read from emulated frames before the fractional products were put right. The build session has the list of the 416 words wrong without the correction. If none is at those offsets, the table stands as read.
+
+### Where the findings stand
+
+- **New this pass:** F69 (the chain repair leaves stock voices off tracks 0, 4, 8, 12 silent; medium for the gate) and F70 (a setting moved while an FM TONE voice is parked reaches its next note late; low; `stab/stereo-cost`). My miss owned: PARK's bound was trial AB's (pass 18). Corrected: pass 28's FM DRUM answer (it was the tuning word) and the voice block size (0x240). Closed: the long task's FM TONE question (item 2).
+- **Waiting for a decision:** F68 (AL applies cleanly to `e84875c4`, checked), F69, F70, F55 (held until AD), F61 (after AH; half answered by `cfframe`). Five; the limit is eight.
+- **Taken and checked:** PARK's bound (`9596a69f`); the emulator's fractional products (`e84875c4`, the build session's own find).
+- **Accepted, in hand:** F67, AH (rule 1 everywhere: F69 is the same rule seen from the chain), F57, F53, F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
