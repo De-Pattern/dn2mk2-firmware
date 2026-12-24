@@ -3,7 +3,7 @@
   "source_sha256": "3fe388a1b2474f848aedcbda5031abf85ef096ceb2dd3272721693cf5bc25358",
   "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
   "section": "seg_pmco",
-  "load_sw": "0xbdbfe0",
+  "load_sw": "0xbcdde0",
   "object_parcels_be": "0f04200a9100063e001ca84e",
   "instruction_offsets": [
     0,

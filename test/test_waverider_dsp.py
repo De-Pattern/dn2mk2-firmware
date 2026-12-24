@@ -266,16 +266,7 @@ def test_perc_code_is_in_l2_above_the_stock_image_and_below_the_uncached_window(
         assert at + len(payload) <= dsp.SMP_L2_LOAD or at >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN
     for (what, at, payload), name in zip(spans, ("perc", "smp")):
         code = dsp.objects()[name]
-        if name == "smp":                        # v0.25: wr_pvmix in the span's last 1 KB
-            pv, room = dsp.pvmix_object(), dsp.PVMIX_L2_LOAD - at
-            assert payload[room:room + len(pv)] == pv
-            click, at_ck = dsp.objects()["click"], len(payload) - dsp.CLICK_ROOM     # v1.17: click.asm in its last 64
-            assert not any(payload[room + len(pv):at_ck]) and at_ck - room - len(pv) >= 64
-            assert payload[at_ck:at_ck + len(click)] == click and not any(payload[at_ck + len(click):])
-            assert at + at_ck == dsp.PVMIX_L2_LOAD + 2 * (dsp.CLICK_SW - dsp.PVMIX_SW) and len(click) <= dsp.CLICK_ROOM - 48
-            payload_code = payload[:room]
-        else:
-            payload_code = payload
+        payload_code = payload
         assert payload_code[:len(code)] == code and not any(payload_code[len(code):])
         assert len(payload_code) - len(code) >= 64
         assert dsp.L2_IMAGE_END + 0x10000 <= at and at + len(payload) <= dsp.L2_NOCACHE - 0x10000
@@ -622,3 +613,36 @@ def test_v091_a_sample_voice_is_reserved_at_its_own_floor():
     # a chord of four ONESHOT voices measured at 20,000 cycles each now holds back 120,000, not 240,000
     held = lambda cost, floor: 4 * max(cost + cost // 2, floor)          # noqa: E731
     assert held(20_000, G.SMP_FLOOR) == 120_000 and held(20_000, G.FLOOR) == 240_000
+
+
+def test_the_stereo_pass_and_the_batch_reader_have_their_l1_words_to_themselves():
+    """v1.17: the R pass's working words (ST.HOT, ST.HOT2) and the sample reader's (its frames, R's ticks, its keys) lie in
+    L1 that loads as zeros, clear of each other and of the voice order's words and the Machinedrum slots, and only the
+    programs that own them name an address in them"""
+    import re
+    from dnfw.sampler import program as SP
+    from dnfw.sampler import stereo as ST
+    ours = [("HOT", ST.HOT, ST.HOT_END), ("two starts", ST.SNAP_PRE, ST.SNAP_POST + 4 * 48),
+            ("frames", SP.FRAMES, SP.FRAMES + 8 * SP.FRAMES_N), ("R's ticks", SP.RTICKS, SP.RTICKS + 256),
+            ("keys", SP.FRAMES_KEY, SP.RT_KEYS + 32), ("the batch's words", SP.PHASE_FLAG, SP.B_FROM + 4),
+            ("R's old ticks", SP.RTICKS_OLD, SP.RTICKS_OLD + 256)]
+    s = sorted(ours, key=lambda x: x[1])
+    assert all(a[2] <= b[1] for a, b in zip(s, s[1:])), s
+    mem = {}
+    for _w, at, payload in dsp.spans():
+        mem.update((at + k, x) for k, x in enumerate(payload) if x)
+    for what, lo, hi in ours:
+        assert dsp.REGION[0] <= lo and hi <= dsp.REGION[1]
+        assert not any(dsp.dm_to_load(a) in mem for a in range(lo, hi)), what
+    assert ST.HOT >= dsp.ORD_DM + 0xD0 and ST.HOT_END <= dsp.MD_STATE_L2
+    assert ST.HOT2_END <= dsp.STATE_DM and SP.PHASE_FLAG >= SP.PHASE_END and SP.RTICKS_OLD + 256 <= dsp.PING_CODE_DM
+    root = dsp.CODE.parent.parent.parent.parent / "csrc/waverider/sharc"
+    for f in sorted(root.glob("*.asm")):
+        if f.stem in ("smp", "stereo") or not (dsp.objects().get(f.stem) if f.stem in dsp.objects() else None):
+            continue
+        named = {int(x, 16) for x in re.findall(r"0x2[de][0-9a-f]{4}\b", f.read_text())}
+        for what, lo, hi in ours:
+            hit = {hex(a) for a in named if lo <= a < hi}
+            if f.stem == "perc" and what == "HOT":
+                hit = {h for h in hit if int(h, 16) >= ST.SAVE_IN and not ST.LADDR <= int(h, 16) < ST.LADDR + 16}   # (the guard's: the control words, the slots in use)
+            assert not hit, (f.name, what, hit)

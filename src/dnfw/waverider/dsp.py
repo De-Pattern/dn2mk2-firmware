@@ -118,8 +118,9 @@ MD_DELAY_DDR = 0x82200000                    # 16 slots x core.PI_DELAY_STRIDE
 SMP_L2_LOAD = 0x200B0000                     # v1.08: the stereo line's place (its test builds on units since v0.76-t5); PERC_L2_LOAD + PERC_L2_SPAN = 0x200e4000 v0.59..v1.07
 SMP_L2_SPAN = 0x8000                         # v1.08: 32 KB, as the stereo line (the fast PCM reader; 24 KB v0.28..v1.07)
 SMP_SW = 0xB80000 + (SMP_L2_LOAD - 0x20000000) // 2          # 0xbf2000 (v0.59; 0xbf1800 v0.24..v0.58; 0xbea000 v0.17..v0.23)
-PVMIX_ROOM = 0x800                           # its place: the last 2 KB of the sample machines' L2 span (t9: stereo + the stepped preview; 1.5 KB v0.85, 1 KB before)
-PVMIX_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN - PVMIX_ROOM    # v0.25: pvmix.asm (wr_pvmix); v0.85: its room 1.5 KB
+PVMIX_ROOM = 0x800                           # its place's size (t9: stereo + the stepped preview; 1.5 KB v0.85, 1 KB before)
+PVMIX_L2_LOAD = 0x2009B400                   # v0.25: pvmix.asm (wr_pvmix), then click.asm; v1.17: the end of the stereo R pass's
+#                                              code room (ST.CODE_L2 .. ST.DATA_L2; its code 2.3 KB shorter), so smp.asm has its 32 KB
 PVMIX_SW = 0xB80000 + (PVMIX_L2_LOAD - 0x20000000) // 2
 SMP_STATE_DM, SMP_STATE_STRIDE = 0x2DEF00, 128  # 16 voices x 128 bytes (v0.15)
 SMP_SCRATCH_DM = 0x2DF700                    # after 16 x 128 bytes of state (v0.15)
@@ -485,18 +486,6 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     for what, name, at, span in (("perc.asm (wr_perc), in L2", "perc", PERC_L2_LOAD, PERC_L2_SPAN),
                                  ("smp.asm (wr_smp), in L2", "smp", SMP_L2_LOAD, SMP_L2_SPAN)):
         code = obj[name]
-        if name == "smp":                       # v0.25: wr_pvmix in the span's last 1 KB
-            room = PVMIX_L2_LOAD - at
-            pv = pvmix_object()
-            ck = obj["click"]
-            if len(ck) > CLICK_ROOM - 48:
-                raise DspError(f"click.asm ({len(ck)} bytes) leaves fewer than 48 bytes of its room")
-            if room - len(code) < 64 or PVMIX_ROOM - CLICK_ROOM - len(pv) < 64:
-                raise DspError(f"smp.asm ({len(code)} bytes) or pvmix.asm ({len(pv)}) leaves fewer than "
-                               "64 bytes of its room")
-            out.append((what, at, code + bytes(room - len(code)) + pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv))
-                        + ck + bytes(CLICK_ROOM - len(ck))))
-            continue
         if span - len(code) < 64:
             raise DspError(f"{name}.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 span")
         out.append((what, at, code + bytes(span - len(code))))
@@ -529,10 +518,16 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     if _smp_types.STEREO:                       # stereo stage 3: the R pass's code and its data (zeros)
         from ..sampler import stereo as ST
         code = stereo_object()
-        room = ST.DATA_L2 - ST.CODE_L2
+        room = PVMIX_L2_LOAD - ST.CODE_L2
         if room - len(code) < 64:
             raise DspError(f"stereo.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
-        out.append(("stereo.asm (the R pass), in L2", ST.CODE_L2, code + bytes(room - len(code))))
+        pv, ck = pvmix_object(), obj["click"]
+        if len(ck) > CLICK_ROOM - 48:
+            raise DspError(f"click.asm ({len(ck)} bytes) leaves fewer than 48 bytes of its room")
+        if PVMIX_L2_LOAD + PVMIX_ROOM != ST.DATA_L2 or PVMIX_ROOM - CLICK_ROOM - len(pv) < 64:
+            raise DspError(f"pvmix.asm ({len(pv)} bytes) leaves fewer than 64 bytes of its room, or is not where it is thought")
+        out.append(("stereo.asm (the R pass), then pvmix.asm and click.asm, in L2", ST.CODE_L2,
+                    code + bytes(room - len(code)) + pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv)) + ck + bytes(CLICK_ROOM - len(ck))))
         out.append(("the R pass's state, blocks and saves, in L2 (zeros)", ST.DATA_L2, bytes(ST.DATA_BYTES)))
         # t9: nothing of the plate's (code, lines, saves) inside the R pass's room
         for lo, hi in ((PLATE_L2_LOAD, PLATE_L2_LOAD + len(obj["plate"]) + 256),

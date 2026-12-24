@@ -131,13 +131,17 @@ EXPECT = HOT + 0x1A0         # 16 words
 EX_KEEP = HOT + 0x1E0        # perc_limit's own figure, kept while stereo_expect reads the frame
 # audit trial R (F42): the right side of every voice with a slot runs through stock's chain again (filters, amp, pan, sum),
 # after our voices: cycles a block for each slot in use
-CHAIN_SLOT_SHIFTS = (15, 11)     # 32,768 + 2,048 = 34,816 a slot
+CHAIN_SLOT_SHIFTS = (14, 12)     # 16,384 + 4,096 = 20,480 a slot (v1.17: 17,800 measured, every filter type; 34,816 before the recode)
 STNEXT = HOT + 0x1E8         # slots in use or promised to a note struck this block (perc_limit)
 STREF = HOT + 0x1EC          # slots refused for want of time (guard.tail_limit; 0 until a frame has been measured)
 DRUM_ROOM = 80_000               # audit pass 15: held for the voices that are not samples before a slot is promised
-SLOT_NEEDS = 80_000              # what one more slot takes of the block: its chain pass and the time held for its renders
-# measured in the runner with trial U (docs/qa/STABILITY-AUDIT.md, pass 14), + about 5 %
-EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 46_000, 78_000, 58_000, 40_000
+SLOT_NEEDS = 46_000              # (v1.17; 80,000) what one more slot takes of the block: its chain pass and the time held for its renders
+# measured in the runner, every sample machine, three play modes, off the exact pitch ratios (v1.17,
+# docs/stereo-cost.md), + about 5 %. STRETCH is the dearest: 21,500 from silence, 40,000 struck again, 20,400 for a mono
+# note after a stereo one; the others 17,000, 33,600, 20,900. (Trial U's, before the batch reader: 46,000, 78,000, 58,000,
+# 40,000.) A voice the batch reader leaves to tick() still costs 34,000 and 65,000: over two octaves and two semitones up,
+# a forward loop under 16 frames, a backward one at its start; ringing, the guard counts what it last cost
+EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 23_000, 42_000, 23_000, 36_000
 EX_SLACK = 8_000                 # how far past LIMIT a ringing stereo voice may end
 EX_MIX_FIRST, EX_MIX_AGAIN = 24_000, 42_000    # past the four slots: the mix
 SAVE_IN = HOT + 0x200        # 21 words: R0..R15, I0, I1, I3, I4, ASTAT as the body called
