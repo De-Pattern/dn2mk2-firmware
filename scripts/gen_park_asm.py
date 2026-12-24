@@ -29,7 +29,7 @@ is not a stock engine. The unpark leaves the frame alone: that block's unpack se
 
 Its page must stand still (audit F70, 2026-12-24). Stock takes a silent voice's settings on every block and smooths them; a
 parked voice's unpack sees MIDI, so a knob, an LFO or a new kit's value reached the next note as a glide from the old one. So the
-sum of the voice's page (frame slots 25..65, 41 half words) is taken every block: when it differs from the last block's, the
+turned sum of the voice's page (frame slots 25..65, 41 half words) is taken every block: when it differs from the last block's, the
 voice must be still for dsp.PARK_STILL blocks before it may be parked, and a parked one is woken on that very block, as a
 trigger wakes it. A voice whose page always moves (an LFO on it) is never parked: it costs what it does on stock.
 
@@ -193,12 +193,20 @@ def emit() -> str:
     lab("wr_ps_words")
     a("      R10 = 0x14;")
     lab("wr_ps_word")
+    # the running sum turned by one bit before each word (RIFT's F128): a plain sum is blind to two settings an even number
+    # of slots apart that trade values on one block. ROT is not used: the emulator and selas each refuse one of its forms.
+    a("      R1 = LSHIFT R5 BY -31;")
+    a("      R5 = R5 + R5;")
+    a("      R5 = R5 + R1;")
     a("      R6 = DM(I4, M6);")
     a("      R5 = R5 + R6;")
     a("      R10 = R10 - 1;")
     jmp("IF NE", "wr_ps_word")
     a("      R7 = PASS R7;")
     jmp("IF EQ", "wr_ps_summed")
+    a("      R1 = LSHIFT R5 BY -31;")
+    a("      R5 = R5 + R5;")
+    a("      R5 = R5 + R1;")
     a("      R6 = DM(0, I4);")
     a("      R6 = LSHIFT R6 BY 16;")
     a("      R5 = R5 + R6;")

@@ -2064,8 +2064,11 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
                 bad.append(f"{name}: next note differs by {diff:.1e} of {loud:.1e}, strikes {strike}")
         # audit F70: a setting moved (Syn Ratio C, slot 26) and kept: while parked, the voice wakes on that block; in the quiet
         # blocks before, it is not parked at all (its page not still for PARK_STILL blocks); the next note is the unparked one's
-        for name, at in (("a setting moved while parked", 28), ("a setting moved before the park", 10)):
-            no, yes = both(0, phrt=0x100, moved=(26, 0x6000, at))
+        # RIFT's F128: two settings 2 slots apart that trade values on one block (a plain sum of the page does not see it)
+        for name, at, kw in (("a setting moved while parked", 28, {"moved": (26, 0x6000, 28)}),
+                             ("a setting moved before the park", 10, {"moved": (26, 0x6000, 10)}),
+                             ("two settings exchanged while parked", 28, {"swap": (26, 28, 0x2000, 0x6000, 28)})):
+            no, yes = both(0, phrt=0x100, **kw)
             parked = [r["b"] for r in yes if r["mask"] & 1]
             diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
             loud = max(pk(no, b) for b in range(second, blocks))
@@ -2104,7 +2107,7 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
               "FM TONE: parked once quiet, at least 8,000 instructions a block back; WAVETONE, FM DRUM, SWARMER never parked": not any(
                   "parked" in b and not any(w in b for w in ("trigger", "held note", "moved setting")) or "instructions" in b for b in bad),
               "its next note, the same or another, PHASE RESET on or off, is the unparked one's to 120 dB under it, on the same block": not any("next note" in b and "moved setting" not in b for b in bad),
-              "a setting that moves while it is parked wakes it on that block, one that moved just before keeps it from parking, and the "
+              "a setting that moves while it is parked wakes it on that block (two that trade values too: RIFT's F128), one that moved just before keeps it from parking, and the "
               "next note is the unparked one's (audit F70)": not any("moved setting" in b for b in bad),
               "a held note is never parked": not any("held" in b for b in bad),
               "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}

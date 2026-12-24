@@ -47,6 +47,10 @@ def frames(sound, machines, a, typ, track=0):
             f.param(track, 33, a.phrt)               # FM TONE's PHASE RESET: 0x100 on, 0 off
         if getattr(a, "moved", None) and b >= a.moved[2]:
             f.param(track, a.moved[0], a.moved[1])   # (audit F70) one setting moved, and kept
+        if getattr(a, "swap", None):                 # (RIFT's F128) two settings that trade values on block AT, and keep them
+            s1, s2, v1, v2, at = a.swap
+            f.param(track, s1, v2 if b >= at else v1)
+            f.param(track, s2, v1 if b >= at else v2)
         if b >= a.second and getattr(a, "note2", None):
             f.header(R.FR.NOTE, track, a.note2 << 8)
         if b in (1, a.second):
