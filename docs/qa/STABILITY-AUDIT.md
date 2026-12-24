@@ -4185,7 +4185,7 @@ So, for both programs as they are, the liveness is sound on every count above: I
   3. Drop the `Rr = PASS R0` form, which nothing uses today, or require that no conditional comes after it before the flags are set again.
 - **Applies to the sibling firmware:** only if it takes `regs.py`. Nothing in it does today that I know of.
 
-### Answer: a word outside parameters 25..65 that FM TONE smooths while silent (measured; one candidate, SRR, being checked under rule 1)
+### Answer: a word outside parameters 25..65 that FM TONE smooths while silent (measured: none in the track's slot; the frame's MASTER TUNE being checked under rule 1)
 
 `scripts/audit_park_outside.py` (new; on the build session's `audit_park_trial.run`, so the timing is step `park`'s). `stab/v117` `52d6ba5f`, default run-time rules, track 0, FM TONE's init sound, PHASE RESET on, release knob 2: a note at block 1, its release at 5, the page counted as still from block 2 (`still_at`, as the step does), parked from block 19. One word moved at block 28 while parked, and kept; the next note at 44. Each case is run with park.asm and without, and the table gives the next note's most different sample against its peak (`docs/qa/data/pass30-park-outside-page-t0.json`):
 
@@ -4197,17 +4197,14 @@ So, for both programs as they are, the liveness is sound on every count above: I
 | 66..79, the filter page (FREQ, RESO, env depth and times, BASE, WIDTH, routing, key tracking) | 19..43 | as the control (1.4e-7 at most; FREQ: 2.9e-9 of a note it closes to 0.0025) |
 | 80..92, the amp page (attack, hold, decay, sustain, release, pan, volume, mode, reset) | 19..43 | as the control |
 | 95 bit reduction, 97, 98 overdrive, 99 | 19..43 | as the control (98: 2.2e-7) |
-| **96, sample-rate reduction (`0` to `0x6000`)** | 19..43 | **1.1e-3 of 0.036 (-30 dB)** |
+| 96, sample-rate reduction (`0` to `0x6000`) | 19..43 | 1.1e-3 of 0.036 (-30 dB) under the default rules; **under rule 1 everywhere, at `0x6000` and at `0x2000`: 3.7e-9, as the control.** The default rules' misreading, not the park (below) |
 | header FILTER type | 19..43 | 1.8e-8 |
 | header LEVEL | 19..43 | as the control (see the limits) |
 | **MASTER TUNE (frame word `0xa58`, 4400 to 4320)** | 19..43 | **9.6e-5 of 0.027 (3.6e-3, -49 dB)** |
 | 26 up `0x1000` and 50 down `0x1000` on the same block | 19..43: **not woken** (the sum stands) | **7.1e-6 of 0.043 (1.7e-4, -76 dB)** |
 | 26 up `0x1000` and 52 down `0x1000` | 19..43: not woken | as the control (these values change nothing in this note) |
 
-- **So the park skips FM TONE's render alone.** The filter and amp go on running for a parked track, or what they smooth does not depend on it. RIFT's auditor found the same on its tree today (its report 69, all 36 rows within 1e-7). Its row for 96 is clean, though. My SRR row is the one result here that disagrees with it, so it is being run again under rule 1 everywhere, both at my value and at RIFT's (`0x2000`), before I call it a finding.
-- **SRR, default rules, per block** (`pass30-park-srr-*-default-rules.json`):
-  - Moved at block 28 while parked: 1.1e-3 on the strike block, 4.3e-4, then 5.4e-5 falling about 2 % a block.
-  - Set from block 0 and never moved: 4.5e-4 of 0.050 (-41 dB) on the first two blocks, then 2.6e-5 falling about 1.5 % a block.
-  - Read as it stands: stock smooths SRR at about 2 % a block, half the page's rate, and a parked track does not take it.
+- **So the park skips FM TONE's render alone.** The filter, amp and FX stages go on running for a parked track, or what they smooth does not depend on it. RIFT's auditor found the same on its tree today (its report 69, all 36 rows within 1e-7).
+- **SRR is the runner's, not the park's (evidence for F69).** Under the default run-time rules the SRR row differs. Moved at block 28 while parked: 1.1e-3 on the strike block, 4.3e-4, then 5.4e-5 falling about 2 % a block. Set from block 0 and never moved: 4.5e-4 of 0.050 (-41 dB), then 2.6e-5 falling about 1.5 % a block (`pass30-park-srr-*-default-rules.json`). Under rule 1 everywhere (`DNFW_G12_WIDE=1`, its own snapshot), the same moves at `0x6000` and at RIFT's `0x2000` give 3.7e-9, exactly the control (`pass30-park-srr-moved-rule1-everywhere.json`). So the default rules misread stock's sample-rate reducer **on track 0** too. F69 had them misreading the chain only off tracks 0, 4, 8 and 12. A step that runs a stock track with SRR on, under the default rules, can show a difference the unit does not have, or hide one it does. One more reason for F69's decision (rule 1 everywhere, then every step again); until then, keep SRR off in the steps' stock sounds. I nearly reported this as a park fault. RIFT's clean row is what made me run it again.
 - **The pair** is RIFT's F128, found first there and handed to the build session today with a fix (`31775e6c`, the rotated sum), and since F132 a still better sum (rotated plus plain shifted up 8). This run confirms only that `stab/v117` has the plain sum's gap, nothing new.
 - **Limits.** Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.
