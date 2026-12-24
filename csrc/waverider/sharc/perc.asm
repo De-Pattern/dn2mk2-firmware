@@ -35,7 +35,7 @@ wr_perc.:
       DM(0x2dde68) = M3;
       DM(0x2dde6c) = M4;
       // v1.17: the 2^x table, an octave at a time (once)
-      R0 = DM(0x200b9528);
+      R0 = DM(0x200b9728);
       R0 = PASS R0;
       IF NE JUMP 0xbe0074;                   // -> wr_pk_else_1.
       R12 = -0x7edea000;
@@ -50,7 +50,7 @@ wr_pk_loop_2.:
       R11 = R11 - 1, DM(I4, M6) = F0;
       IF NE JUMP 0xbe0067;                   // -> wr_pk_loop_2.
       R0 = 0x1;
-      DM(0x200b9528) = R0;
+      DM(0x200b9728) = R0;
 .GLOBAL wr_pk_else_1.;
 wr_pk_else_1.:
       R0 = DM(-0x74020200);
@@ -4323,10 +4323,10 @@ wr_pk_loop_562.:
       DM(0x2e06c0) = R9;
       R0 = 0x0;
       DM(0x2e06c4) = R0;
-      R8 = DM(0x200b951c);
-      DM(0x200b9524) = R8;
+      R8 = DM(0x200b971c);
+      DM(0x200b9724) = R8;
       R8 = 0x0;
-      DM(0x200b951c) = R8;
+      DM(0x200b971c) = R8;
       R8 = DM(0x2de13c);
       R9 = DM(0x2de004);
       DM(0x2de004) = R8;
@@ -4373,7 +4373,7 @@ wr_pk_gfine_565.:
       R8 = R8 - R12;
       R8 = PASS R8;
       IF LE JUMP 0xbe1c30;                   // -> wr_pk_tno_566.
-      R12 = DM(0x200b9524);
+      R12 = DM(0x200b9724);
       R8 = R8 - R12;
       R8 = PASS R8;
       IF LE JUMP 0xbe1c30;                   // -> wr_pk_tno_566.
@@ -4414,8 +4414,8 @@ wr_pk_loop_568.:
       R10 = R10 OR R12;
       R11 = R11 - 1;
       IF NE JUMP 0xbe1c5a;                   // -> wr_pk_loop_568.
-      R11 = DM(0x200b9540);
-      R12 = DM(0x200b9548);
+      R11 = DM(0x200b9740);
+      R12 = DM(0x200b9748);
       COMP(R11, R12);
       IF GE JUMP 0xbe1c6c;                   // -> wr_pk_else_569.
       R10 = 0x1;
@@ -4423,7 +4423,7 @@ wr_pk_loop_568.:
 wr_pk_else_569.:
       R10 = PASS R10;
       IF EQ JUMP 0xbe1c7a;                   // -> wr_pk_else_570.
-      R12 = DM(0x200b9544);
+      R12 = DM(0x200b9744);
       R8 = R8 + R12;
       R2 = DM(0x257a6c);
       R3 = DM(0x257a70);
@@ -4440,8 +4440,8 @@ wr_pk_loop_571.:
       R11 = R11 - 1;
       IF NE JUMP 0xbe1c82;                   // -> wr_pk_loop_571.
       R10 = R10 OR R2;
-      R11 = DM(0x200b9580);
-      R12 = DM(0x200b9588);
+      R11 = DM(0x200b9780);
+      R12 = DM(0x200b9788);
       COMP(R11, R12);
       IF GE JUMP 0xbe1c95;                   // -> wr_pk_else_572.
       R10 = 0x1;
@@ -4449,7 +4449,7 @@ wr_pk_loop_571.:
 wr_pk_else_572.:
       R10 = PASS R10;
       IF EQ JUMP 0xbe1ca1;                   // -> wr_pk_else_573.
-      R12 = DM(0x200b9584);
+      R12 = DM(0x200b9784);
       R8 = R8 + R12;
       R12 = DM(0x257a20);
       R3 = R3 OR R12;
@@ -4466,8 +4466,8 @@ wr_pk_loop_574.:
       R11 = R11 - 1;
       IF NE JUMP 0xbe1ca9;                   // -> wr_pk_loop_574.
       R10 = R10 OR R3;
-      R11 = DM(0x200b95c0);
-      R12 = DM(0x200b95c8);
+      R11 = DM(0x200b97c0);
+      R12 = DM(0x200b97c8);
       COMP(R11, R12);
       IF GE JUMP 0xbe1cbc;                   // -> wr_pk_else_575.
       R10 = 0x1;
@@ -4475,11 +4475,11 @@ wr_pk_loop_574.:
 wr_pk_else_575.:
       R10 = PASS R10;
       IF EQ JUMP 0xbe1cc4;                   // -> wr_pk_else_576.
-      R12 = DM(0x200b95c4);
+      R12 = DM(0x200b97c4);
       R8 = R8 + R12;
 .GLOBAL wr_pk_else_576.;
 wr_pk_else_576.:
-      DM(0x200b9520) = R8;
+      DM(0x200b9720) = R8;
       R10 = DM(0x2de124);
       DM(0x2de024) = R10;
       R10 = R13 - R8;                   // P - TAIL
@@ -4497,7 +4497,7 @@ wr_pk_tdone_567.:
       DM(0x2de000) = R10;
 .GLOBAL wr_pk_tkeep_577.;
 wr_pk_tkeep_577.:
-      R8 = DM(0x200b9520);
+      R8 = DM(0x200b9720);
       R8 = R13 - R8;
       R10 = LSHIFT R13 BY -5;
       R10 = R8 - R10;
