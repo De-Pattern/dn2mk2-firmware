@@ -4200,7 +4200,7 @@ So, for both programs as they are, the liveness is sound on every count above: I
 | 96, sample-rate reduction (`0` to `0x6000`) | 19..43 | 1.1e-3 of 0.036 (-30 dB) under the default rules; **under rule 1 everywhere, at `0x6000` and at `0x2000`: 3.7e-9, as the control.** The default rules' misreading, not the park (below) |
 | header FILTER type | 19..43 | 1.8e-8 |
 | header LEVEL | 19..43 | as the control (see the limits) |
-| **MASTER TUNE (frame word `0xa58`, 4400 to 4320)** | 19..43 | **9.6e-5 of 0.027 (3.6e-3, -49 dB)** |
+| MASTER TUNE (frame word `0xa58`, 4400 to 4320) | 19..43 | 9.6e-5 of 0.027 (3.6e-3, -49 dB) under the default rules; under rule 1 everywhere, see below |
 | 26 up `0x1000` and 50 down `0x1000` on the same block | 19..43: **not woken** (the sum stands) | **7.1e-6 of 0.043 (1.7e-4, -76 dB)** |
 | 26 up `0x1000` and 52 down `0x1000` | 19..43: not woken | as the control (these values change nothing in this note) |
 
@@ -4218,4 +4218,4 @@ So, for both programs as they are, the liveness is sound on every count above: I
 
   So two inputs of the voice's pitch lie outside the page, the frame's NOTE word for the track and MASTER TUNE, and the sum watches neither. MASTER TUNE at a real setting (432 Hz), with PHASE RESET on and off, is running. Off matters most, because the kept phases step at the rate measured at the park.
 - **The pair** is RIFT's F128, found first there and handed to the build session today with a fix (`31775e6c`, the rotated sum), and since F132 a still better sum (rotated plus plain shifted up 8). This run confirms only that `stab/v117` has the plain sum's gap, nothing new.
-- **Limits.** Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.
+- **Limits.** The table above is under the default rules, which misread SRR (below): a clean row there is backed by RIFT's same sweep, and every row that differed was run again under rule 1. Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.
