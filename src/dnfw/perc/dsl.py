@@ -537,5 +537,6 @@ class Prog:
         t = "\n".join(self.lines) + "\n"
         if self.fast and PAIR:
             from .pair import pair              # 2026-12-23: a compute and a memory move in one cycle, where nothing can tell
-            t = pair(t)
+            from .regs import counts            # and a loop's count in a register the program leaves free there
+            t = pair(counts(t))
         return t
