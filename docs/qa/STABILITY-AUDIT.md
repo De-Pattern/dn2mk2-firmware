@@ -4184,3 +4184,30 @@ So, for both programs as they are, the liveness is sound on every count above: I
   2. Refuse a loop if its count word's address, or one within the program's index reach of it, appears in any line other than `DM(w)` (or keep the count words in a scratch area nothing indexes, and assert it).
   3. Drop the `Rr = PASS R0` form, which nothing uses today, or require that no conditional comes after it before the flags are set again.
 - **Applies to the sibling firmware:** only if it takes `regs.py`. Nothing in it does today that I know of.
+
+### Answer: a word outside parameters 25..65 that FM TONE smooths while silent (measured; one candidate, SRR, being checked under rule 1)
+
+`scripts/audit_park_outside.py` (new; on the build session's `audit_park_trial.run`, so the timing is step `park`'s). `stab/v117` `52d6ba5f`, default run-time rules, track 0, FM TONE's init sound, PHASE RESET on, release knob 2: a note at block 1, its release at 5, the page counted as still from block 2 (`still_at`, as the step does), parked from block 19. One word moved at block 28 while parked, and kept; the next note at 44. Each case is run with park.asm and without, and the table gives the next note's most different sample against its peak (`docs/qa/data/pass30-park-outside-page-t0.json`):
+
+| moved at block 28 | parked | next note, parked against never parked |
+|---|---|---|
+| nothing (control) | 19..43 | 3.7e-9 of 0.027 (1.4e-7) |
+| parameter 25 (the page's first; `0` to `0x6000`) | 19..27: **woken at the move** | 1.1e-33 |
+| parameter 65 (the page's last) | 19..27: **woken at the move** | 1.1e-33 |
+| 66..79, the filter page (FREQ, RESO, env depth and times, BASE, WIDTH, routing, key tracking) | 19..43 | as the control (1.4e-7 at most; FREQ: 2.9e-9 of a note it closes to 0.0025) |
+| 80..92, the amp page (attack, hold, decay, sustain, release, pan, volume, mode, reset) | 19..43 | as the control |
+| 95 bit reduction, 97, 98 overdrive, 99 | 19..43 | as the control (98: 2.2e-7) |
+| **96, sample-rate reduction (`0` to `0x6000`)** | 19..43 | **1.1e-3 of 0.036 (-30 dB)** |
+| header FILTER type | 19..43 | 1.8e-8 |
+| header LEVEL | 19..43 | as the control (see the limits) |
+| **MASTER TUNE (frame word `0xa58`, 4400 to 4320)** | 19..43 | **9.7e-5 of 0.027 (3.6e-3, -49 dB)** |
+| 26 up `0x1000` and 50 down `0x1000` on the same block | 19..43: **not woken** (the sum stands) | **4.5e-6 of 0.043 (1.7e-4, -75 dB)** |
+| 26 up `0x1000` and 52 down `0x1000` | 19..43: not woken | as the control (these values change nothing in this note) |
+
+- **So the park skips FM TONE's render alone.** The filter and amp go on running for a parked track, or what they smooth does not depend on it. RIFT's auditor found the same on its tree today (its report 69, all 36 rows within 1e-7). Its row for 96 is clean, though. My SRR row is the one result here that disagrees with it, so it is being run again under rule 1 everywhere, both at my value and at RIFT's (`0x2000`), before I call it a finding.
+- **SRR, default rules, per block** (`pass30-park-srr-*-default-rules.json`):
+  - Moved at block 28 while parked: 1.1e-3 on the strike block, 4.3e-4, then 5.4e-5 falling about 2 % a block.
+  - Set from block 0 and never moved: 4.5e-4 of 0.050 (-41 dB) on the first two blocks, then 2.6e-5 falling about 1.5 % a block.
+  - Read as it stands: stock smooths SRR at about 2 % a block, half the page's rate, and a parked track does not take it.
+- **The pair** is RIFT's F128, found first there and handed to the build session today with a fix (`31775e6c`, the rotated sum), and since F132 a still better sum (rotated plus plain shifted up 8). This run confirms only that `stab/v117` has the plain sum's gap, nothing new.
+- **Limits.** Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.
