@@ -4096,3 +4096,29 @@ The sibling found it this morning: frame `+0xa58` is the master tuning in tenths
 - **FM DRUM sounds on every track too** (peak 0.048), with the page whose level slots pass 28 called the cause. **Pass 28's answer to the build session was wrong:** its silence was the tuning word as well. Setting those slots to 0x4000 made it sound some other way at 0 Hz. Its "suggested" (give FM DRUM a page the ColdFire sends) still has value, but not as the cure.
 - **A second correction:** passes 27 and 28 called FM TONE's voice block 0x348 bytes. It is 0x240 (576): stock's tuning writer and my own pass 22 table both say so. The conclusion on the four sites stands (`0x241438` and `0x2413b4` are inside voice 0's 0x240 bytes too).
 - **Long task F57/F58:** item 2 is done. What is left is item 3 (the voice check with a struck note, `park`, `mnm`, `perc` and `scenes` under rule 1 everywhere, and the stereo line's runner); F69 above is the same rule seen from the chain.
+
+### Checked: step `park` under rule 1 everywhere
+
+The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sites are placed as the sibling and pass 28 found): **PASS**, all five checks, the same numbers to the last digit (parked 19 to 43, 11,113 instructions back, the next note 3.7e-9 of 0.027). The oscillator the default rules misplace is not one this sound uses, so the step's FM TONE evidence holds under either rule set.
+
+### F70. A setting moved while an FM TONE voice is parked reaches its next note late: the note starts from the value the voice was parked with and glides to the new one over tens of milliseconds (low; `stab/stereo-cost`, not released; measured)
+
+`scripts/audit_park_moved.py` (`e84875c4`, rule 1 everywhere; step park's FM TONE sound, PHASE RESET on: a note at block 1, its release at 5, parked from block 19; one slot of FM TONE's page moved at block 24, while parked, and kept; the next note at block 30; run with park.asm and without, as step park does; `docs/qa/data/pass29-park-moved-setting.json`):
+
+| slot moved (from, to) | the next note's peak | most different sample, parked against never parked | the blocks after the strike |
+|---|---|---|---|
+| none (control) | 0.0479 | 7.5e-9 (-136 dB) | |
+| 26, Syn Ratio C (`0x300`, `0x6000`) | 0.0458 | **1.9e-4 (-47 dB)**, on the strike block | 2.8e-5, falling about 5 % a block (2.2e-5 nine blocks on) |
+| 50 (`0x4000`, `0x2000`) | 0.0289 | **4.8e-4 (-36 dB)**, on the strike block | 9.9e-5, falling about 5 % a block |
+| 32 (`0`, `0x6000`) | 0.0476 | 4.6e-8 (-120 dB) | |
+| 29, 30, 31, 37, 41, 55, 62 | 0.0479 | as the control | these moves change nothing in this sound, so they test nothing |
+
+- **Why:** while parked, the unpack sees MIDI for the voice, so FM TONE's own state does not take its page. A never-parked silent voice takes each change on the block it comes, and its smoothing has settled by the note. The parked one gets the new value only on the note's block and glides there from the old one.
+- **When, on a unit:** an FM TONE voice released and silent for 5 ms, and a setting of its page that moves before its next note. That means a knob turned between notes, a kit or pattern change that keeps FM TONE, or **an LFO on an FM TONE parameter**, which moves the frame's slot every block (Ratio C is a usual target). A p-lock on the note itself arrives with the note in both runs, so it is not affected. A trigless lock carries trigger bits, so it unparks the voice.
+- **What it does:** the note's first block differs by up to -36 dB of the note, then a small glide over about 20 to 50 ms. Nothing lasting, no harm. But it is the kind of difference a "sounds the same as stock" claim has to name, and the step and the sibling's tests do not move anything while parked.
+- **Suggested:**
+  - Either unpark a voice whose machine page changed since its park (a running sum of its page's words, kept at the park and compared each block: about 20 reads a parked voice a block). Such a voice then pays stock's cost while its page moves, as on stock, and parks again 8 quiet blocks after.
+  - Or ship it as known and name it in the test build's notes: "a setting changed or modulated while an FM TONE voice is silent reaches its next note gradually".
+  - Either way, add a moved setting to step `park` (slot 26 at least), so the record says which it is.
+  - Which slots matter needs all 37 measured (about 75 minutes on the runner); I measured ten.
+- **Applies to the sibling firmware:** yes. It is the same loop.
