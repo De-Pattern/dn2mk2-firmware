@@ -4206,5 +4206,16 @@ So, for both programs as they are, the liveness is sound on every count above: I
 
 - **So the park skips FM TONE's render alone.** The filter, amp and FX stages go on running for a parked track, or what they smooth does not depend on it. RIFT's auditor found the same on its tree today (its report 69, all 36 rows within 1e-7).
 - **SRR is the runner's, not the park's (evidence for F69).** Under the default run-time rules the SRR row differs. Moved at block 28 while parked: 1.1e-3 on the strike block, 4.3e-4, then 5.4e-5 falling about 2 % a block. Set from block 0 and never moved: 4.5e-4 of 0.050 (-41 dB), then 2.6e-5 falling about 1.5 % a block (`pass30-park-srr-*-default-rules.json`). Under rule 1 everywhere (`DNFW_G12_WIDE=1`, its own snapshot), the same moves at `0x6000` and at RIFT's `0x2000` give 3.7e-9, exactly the control (`pass30-park-srr-moved-rule1-everywhere.json`). So the default rules misread stock's sample-rate reducer **on track 0** too. F69 had them misreading the chain only off tracks 0, 4, 8 and 12. A step that runs a stock track with SRR on, under the default rules, can show a difference the unit does not have, or hide one it does. One more reason for F69's decision (rule 1 everywhere, then every step again); until then, keep SRR off in the steps' stock sounds. I nearly reported this as a park fault. RIFT's clean row is what made me run it again.
+- **Under rule 1 everywhere** (`pass30-park-pair-note-tune-rule1-everywhere.json`, `pass30-park-srr-from-block0-rule1-everywhere.json`; the next note at 44, read to block 55):
+
+| moved at block 28, while parked | parked | next note, parked against never parked | per block from the note |
+|---|---|---|---|
+| nothing | 19..43 | 7.5e-9 of 0.048 (1.6e-7) | |
+| SRR set from block 0 (`0x6000`), never moved | 19..43 | 3.7e-9 | as the control |
+| 26 up `0x1000`, 50 down `0x1000` | 19..43: not woken | **7.1e-6 of 0.046 (1.5e-4, -76 dB)** | 7.1e-6, then 8.4e-7 falling about 5 % a block |
+| the track's NOTE word (header `2 + 2t`, `0x3c00` to `0x6000`), no trigger bit | 19..43: not woken | **3.0e-4 of 0.046 (6.4e-3, -44 dB)** | the strike block alone; 2e-7 the next, then the control |
+| MASTER TUNE to `0x6000` (an extreme value) | 19..43: not woken | 2.1e-6 of 0.046 (4.6e-5, -87 dB) | 2.1e-6, then 3.7e-7 falling about 5 % a block |
+
+  So two inputs of the voice's pitch lie outside the page, the frame's NOTE word for the track and MASTER TUNE, and the sum watches neither. MASTER TUNE at a real setting (432 Hz), with PHASE RESET on and off, is running. Off matters most, because the kept phases step at the rate measured at the park.
 - **The pair** is RIFT's F128, found first there and handed to the build session today with a fix (`31775e6c`, the rotated sum), and since F132 a still better sum (rotated plus plain shifted up 8). This run confirms only that `stab/v117` has the plain sum's gap, nothing new.
 - **Limits.** Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.

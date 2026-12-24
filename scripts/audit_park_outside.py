@@ -111,6 +111,9 @@ def main() -> None:
             cases += [(f"header {x} + 2t", [("header", int(x), away(word(int(x) + 2 * a.track)))]) for x in w[4:].split("+")]
         if w.startswith("word:"):                                # a frame-wide word, e.g. word:0+212+216
             cases += [(f"frame word {x}", [("put", int(x), away(word(int(x))))]) for x in w[5:].split("+")]
+        if w.startswith("wordset:"):                             # a frame-wide word to a given value, e.g. wordset:2648=4320
+            x, v = w[8:].split("=")
+            cases.append((f"frame word {x} to {v}", [("put", int(x), int(v, 0))]))
         if w.startswith("set:"):                                 # one parameter to a given value, e.g. set:96=0x2000
             x, v = w[4:].split("=")
             cases.append((f"slot {x} to {v}", [("param", int(x), int(v, 0))]))
