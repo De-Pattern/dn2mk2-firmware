@@ -1270,28 +1270,30 @@ def _tick(p: Prog, L: Layout) -> None:
 PHASE_ROWS = RELATCH + 16 * 16
 PHASE_TICKS = PHASE_ROWS + 8 * POLY_TAPS * 4
 PHASE_END = PHASE_TICKS + 64 * 4
-FRAMES = 0x2DD780                         # v1.17: a block's frames as floats, L then R, in the region's first 2 KB, after the
-FRAMES_N = 160                            # stereo voice's two starts (ST.HOT2)
+PHASE_FLAG = PHASE_END                    # v1.08: while this render reads ready ticks, where they are, else 0
+# v1.17: the batch's own words, after the flag (zeros at power-on, dnfw.waverider.dsp)
+B_K, B_N1, B_ADDR, B_COUNT, B_DEST, B_ADV, B_OFF, B_KEYS = (PHASE_FLAG + 4 + 4 * k for k in range(8))
+RTICKS_OLD = 0x2E0400                     # R's 64 ticks for a retrigger's first pass (the old note fading), to 0x2e0500
+FRAMES = 0x2DD780                         # a block's frames as floats, L then R, in the region's first 2 KB, after the
+FRAMES_N = 160                            # stereo voice's two starts (ST.HOT2); the first at FRAMES + 8
 RTICKS = FRAMES + FRAMES_N * 8            # R's 64 ticks at any rate, made beside L's
-FRAMES_KEY = RTICKS + 64 * 4              # the pool address the frames came from
-RT_KEY = FRAMES_KEY + 4                   # RTICKS': that address, the fraction and the rate they started from; the pass, its first
-                                          # frame's place, how many frames were read
-RATE_MAX = 2.25                           # frames a 96 kHz sample: 64 x 2.25 + 3 + 6 + 7 <= FRAMES_N
-assert int(64 * RATE_MAX) + 3 + POLY_TAPS + 7 <= FRAMES_N and RT_KEY + 24 <= 0x2DDE00
-PHASE_FLAG = PHASE_END                    # v1.08: while this render reads ready ticks, where (PHASE_TICKS or RTICKS), else 0
+FRAMES_KEY = RTICKS + 64 * 4              # the pool address the frames came from, and how many
+RT_KEYS = FRAMES_KEY + 8                  # RTICKS' and RTICKS_OLD's, four words each: that address, the fraction and the rate
+#                                           they started from, and where the ticks are
+RATE_MAX = 2.25                           # frames a 96 kHz sample
+assert int(64 * RATE_MAX) + 3 + POLY_TAPS - 1 + 1 + 7 <= FRAMES_N and RT_KEYS + 32 <= 0x2DDE00
+assert B_KEYS + 4 <= RTICKS_OLD and RTICKS_OLD + 256 <= 0x2E0500
 
 
 def _batch_i16(p: Prog, L: Layout) -> None:
-    """Produce one contiguous block's 64 oversampled ticks, or leave it to tick().
-    R8 returns where the ticks are when the whole block was produced, else 0. The forward mono
-    reader can reuse six samples across phases and reuse the coefficient
-    rows across positions. Restrict this to exact binary steps from phase
-    zero so all 64 positions are identical to advance(), including the end.
-    The retrigger's two passes still have their own voice and fade state.
-    v1.17: and any other pitch up to RATE_MAX, a tick at a time (any_ticks).
-    Keeps I2 (voice) and I4 (output). Only I1 and I5 stream
-    through the scratch blocks. The caller can leave circular lengths
-    on I0 and I3, so use fixed displacements for all their reads."""
+    """One block's 64 ticks of a forward int16 voice (one channel of a stereo sample), or leave it to tick(): R8 returns
+    where the ticks are, 0 for none. As _tick and advance make them one by one, bit for bit:
+    - v1.08 (kittito's reader): at the exact binary steps from phase zero, six samples serve all of a position's phases;
+    - v1.17: any other pitch up to RATE_MAX, a tick at a time (any_ticks), a stereo sample's two sides in one go;
+    - v1.17: the frames come from the pool (DDR) once a block, as floats in L1. A forward loop that wraps inside the block
+      is read in two pieces, so its frames lie in a row like any others (a loop shorter than the block's frames is not).
+    The retrigger's two passes still have their own voice and fade state. Keeps I2 (voice) and I4 (output). Only I1 and I5
+    stream: the caller can leave circular lengths on I0 and I3, so they use fixed displacements for all their reads."""
     C = L.C
     p.iconst(8, 0)
     v(p, 0, "frac")
@@ -1309,8 +1311,8 @@ def _batch_i16(p: Prog, L: Layout) -> None:
     v(p, 7, "mode")
     p.iconst(12, 2)
     p.if_(7, "LT", 12, lambda: p.iconst(1, 1), kind="i")
-    v(p, 7, "on")
-    p.ifz(7, "EQ", lambda: p.iconst(1, 1))    # R1: 0 a playing forward int16 voice, one channel; R0 its frac
+    v(p, 9, "on")
+    p.ifz(9, "EQ", lambda: p.iconst(1, 1))    # R1: 0 a playing forward int16 voice, one channel; R0 its frac, R7 its mode
 
     def candidate():
         p.ld(2, C["rate"])
@@ -1328,7 +1330,7 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                 p.if_(2, "EQ", 12, matches, kind="i")
         p.ifz(0, "EQ", on_a_frame)
 
-        def any_rate():                       # v1.17: every other pitch, up to RATE_MAX frames a 96 kHz sample
+        def any_rate():
             def fits():
                 p.fconst(12, 64.0)
                 p.fop(3, 2, "*", 12)
@@ -1339,45 +1341,71 @@ def _batch_i16(p: Prog, L: Layout) -> None:
             p.ifz(2, "GT", lambda: p.if_(2, "LT", 12, fits))
         p.ifz(11, "EQ", any_rate)
 
-        def inside():                         # every tap inside the window, the end not reached
+        def inside():                         # R3: the frames the taps read; to the end, or once round a longer loop
             v(p, 9, "pos")
-            p.ld(10, C["b"])
-            p.if_(9, "LT", 10, lambda: p.iconst(11, 0), kind="i")
-            p.iop(9, 9, "+", 11)
             p.iconst(12, POLY_TAPS - 1)
-            p.iop(12, 12, "+", 9)                  # exclusive end of last six taps
+            p.iop(3, 12, "+", 11)
             p.ld(10, C["c"])
-            p.if_(12, "GT", 10, lambda: p.iconst(11, 0), kind="i")
+            p.iop(6, 10, "-", 9)              # R6: frames before the end
+            p.st(B_N1, 6)
+            p.st(B_K, 3)
+
+            def past():
+                p.iconst(12, 2)
+
+                def loop():
+                    p.ld(12, C["b"])
+                    p.iop(10, 10, "-", 12)
+                    p.if_(10, "LT", 3, lambda: p.iconst(11, 0), kind="i")
+                p.if_(7, "EQ", 12, loop, lambda: p.iconst(11, 0), kind="i")
+            p.if_(3, "GT", 6, past, kind="i")
+            p.ifz(6, "LE", lambda: p.iconst(11, 0))
             p.ifz(11, "NE", produce)
         p.ifz(11, "NE", inside)
 
     def produce():
         v(p, 8, "pos")
-        p.lsh(8, 8, 1)
-        if SM.STEREO:                         # a stereo sample's frame is a word
-            p.ld(12, ST.STCTR)
-            p.ifz(12, "NE", lambda: p.lsh(8, 8, 1))
-        v(p, 12, "base")
-        p.iop(8, 8, "+", 12)
+        p.st(B_ADV, 11)                       # (the exact ratios' advance: any_ticks writes its own)
+        address(8, 8)
         if not SM.STEREO:
             fill()
             return
+        p.iconst(9, RT_KEYS)                  # which of R's two tick buffers: a retrigger renders the old note, then the new
+        p.ld(12, C["kill"])
+        p.ifz(12, "NE", lambda: p.iconst(9, RT_KEYS + 16))
+        p.st(B_KEYS, 9)
 
         def r_made():                         # R's pass at any rate: L's made its ticks beside its own, from the same start
-            p.ld(9, RT_KEY)
-            p.if_(9, "EQ", 8, lambda: (
-                v(p, 9, "frac"), p.ld(12, RT_KEY + 4),
-                p.if_(9, "EQ", 12, lambda: (p.ld(12, RT_KEY + 8), p.if_(2, "EQ", 12, lambda: p.iconst(11, 0), kind="i")),
-                      kind="i")), kind="i")
-        p.ld(9, ST.STW_L)
-        p.ifz(9, "LT", lambda: p.ifz(14, "EQ", r_made))
-        p.ifz(11, "NE", fill, lambda: p.iconst(8, RTICKS))
+            p.seti(3, 9)
+            p.ldi(12, 0, 3)
+
+            def same_frames():
+                p.ldi(12, 1, 3)
+
+                def same_frac():
+                    p.ldi(12, 2, 3)
+                    p.if_(2, "EQ", 12, lambda: p.iconst(11, 0), kind="i")
+                p.if_(0, "EQ", 12, same_frac, kind="i")
+            p.if_(8, "EQ", 12, same_frames, kind="i")
+        p.ld(12, ST.STW_L)
+        p.ifz(12, "LT", lambda: p.ifz(14, "EQ", r_made))
+
+        def made():
+            p.ld(9, B_KEYS)
+            p.seti(3, 9)
+            p.ldi(8, 3, 3)
+        p.ifz(11, "NE", fill, made)
+
+    def address(d, k):                        # Rd = the pool address of frame Rk (R12)
+        p.lsh(d, k, 1)
+        if SM.STEREO:                         # a stereo sample's frame is a word
+            p.ld(12, ST.STCTR)
+            p.ifz(12, "NE", lambda: p.lsh(d, d, 1))
+        v(p, 12, "base")
+        p.iop(d, d, "+", 12)
 
     def fill():
         def exact_rows():
-            v(p, 9, "pos")
-            p.iop(9, 9, "+", 11)
-            vs(p, "pos", 9)                   # exactly 64 advances, frac remains zero
             p.iconst(10, L.T["poly"])
             p.iconst(12, PHASE_ROWS)
             p.seti(1, 12)
@@ -1392,20 +1420,28 @@ def _batch_i16(p: Prog, L: Layout) -> None:
             p.loop_r(15, None, copy_row)
         p.ifz(14, "NE", exact_rows)
 
-        # v1.17: the block's frames once, from the pool (DDR) into L1 as floats, two words a frame (L, R; a mono sample's
-        # twice), then six taps of each position from there. Before, every position read its six frames from the pool: up to
-        # 384 reads of 69 frames, and again for R. Same shifts, masks and floats, so the same samples bit for bit
-        def unpack_mono():
-            p.iconst(12, -4)
-            p.iop(9, 8, "AND", 12)            # the word the first frame is in
+        def mono():
+            """B_COUNT frames from B_ADDR to B_DEST, each twice, in eights from the aligned word: the frame before B_DEST,
+            which an odd address writes over, is put back"""
+            p.ld(8, B_ADDR)
+            p.ld(9, B_DEST)
+            p.iconst(12, -8)
+            p.iop(12, 12, "+", 9)
+            p.seti(3, 12)
+            p.ldi(2, 0, 3)
             p.iconst(12, 2)
-            p.iop(13, 8, "AND", 12)
-            p.lsh(13, 13, 2)                  # an odd first frame: 8 bytes on
-            p.iconst(12, POLY_TAPS - 1 + 1 + 7)
-            p.iop(15, 12, "+", 11)
-            p.lsh(15, 15, -3)                 # eights of frames
+            p.iop(12, 8, "AND", 12)
+            p.lsh(12, 12, 2)
+            p.iop(9, 9, "-", 12)              # an odd first frame: a frame lower
+            p.seti(1, 9)
+            p.iconst(12, -4)
+            p.iop(9, 8, "AND", 12)
+            p.ld(15, B_COUNT)
+            p.iconst(12, 1 + 7)
+            p.iop(15, 12, "+", 15)
+            p.lsh(15, 15, -3)
 
-            def four_words():
+            def eight():
                 p.seti(0, 9)
                 for k in range(4):
                     p.ldi(0, k, 0)
@@ -1420,51 +1456,81 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                 p.iconst(7, 16)
                 p.iop(9, 9, "+", 7)
             p.iconst(12, -31)
-            p.loop_r(15, None, four_words, one=7)
+            p.loop_r(15, None, eight, one=7)
+            p.sti(0, 3, 2)
+            p.sti(1, 3, 2)
 
-        def unpack_stereo():
-            p.ld(9, ST.STW_L)
-            p.lsh(9, 9, -31)                  # this pass's channel: 0 L, 1 R
-            p.lsh(13, 9, 2)
-            p.ld(9, FRAMES_KEY)               # L's pass read these very frames for both
+        def stereo():
+            p.ld(9, B_DEST)
+            p.seti(1, 9)
+            p.ld(9, B_ADDR)
+            p.ld(15, B_COUNT)
+            p.iconst(12, 3)
+            p.iop(15, 12, "+", 15)
+            p.lsh(15, 15, -2)
 
-            def read():
-                p.st(FRAMES_KEY, 8)
-                p.st(RT_KEY + 20, 11)
-                p.iconst(12, POLY_TAPS - 1 + 3)
-                p.iop(15, 12, "+", 11)
-                p.lsh(15, 15, -2)             # fours of frames
-                p.ipass(9, 8)
+            def four():
+                p.seti(0, 9)
+                for k in range(4):
+                    p.ldi(0, k, 0)
+                    p.lsh(1, 0, 16)
+                    p.float_(1, 1, 12)
+                    p.stpost(1, 1)
+                    p.iop(0, 0, "AND", 10)
+                    p.float_(0, 0, 12)
+                    p.stpost(1, 0)
+                p.iconst(7, 16)
+                p.iop(9, 9, "+", 7)
+            p.iconst(12, -31)
+            p.loop_r(15, None, four, one=7)
 
-                def four():
-                    p.seti(0, 9)
-                    for k in range(4):
-                        p.ldi(0, k, 0)
-                        p.lsh(1, 0, 16)
-                        p.float_(1, 1, 12)
-                        p.stpost(1, 1)
-                        p.iop(0, 0, "AND", 10)
-                        p.float_(0, 0, 12)
-                        p.stpost(1, 0)
-                    p.iconst(7, 16)
-                    p.iop(9, 9, "+", 7)
-                p.iconst(12, -31)
-                p.loop_r(15, None, four, one=7)
-            p.ld(12, RT_KEY + 20)             # ... and at least as many
-            p.if_(12, "LT", 11, lambda: p.iconst(9, 0), kind="i")
-            p.if_(9, "NE", 8, read, kind="i")
-        p.iconst(12, FRAMES)
-        p.seti(1, 12)
-        p.iconst(10, -65536)
+        def read():
+            p.st(B_ADDR, 8)
+            p.ld(3, B_K)
+            p.ld(12, B_N1)
+            p.iop(3, 3, "MIN", 12)
+            p.st(B_COUNT, 3)
+            p.iconst(12, FRAMES + 8)
+            p.st(B_DEST, 12)
+            p.iconst(10, -65536)
+
+            def piece():
+                if SM.STEREO:
+                    p.ld(12, ST.STCTR)
+                    p.ifz(12, "EQ", mono, stereo)
+                else:
+                    mono()
+                # the rest, from the loop's start (a loop that wraps in this block); none: a count of 0
+                p.ld(9, C["b"])
+                address(8, 9)
+                p.st(B_ADDR, 8)
+                p.ld(9, B_N1)
+                p.lsh(12, 9, 3)
+                p.iconst(8, FRAMES + 8)
+                p.iop(12, 12, "+", 8)
+                p.st(B_DEST, 12)
+                p.ld(8, B_K)
+                p.iop(8, 8, "-", 9)
+                p.st(B_COUNT, 8)
+                p.st(B_K, 9)                  # (nothing left after that)
+            piece_top(p, piece, B_COUNT)
         if SM.STEREO:
-            p.ld(12, ST.STCTR)
-            p.ifz(12, "EQ", unpack_mono, unpack_stereo)
+            def r_frames():                   # R's pass, exact ratio: L's read these very frames for both
+                p.ld(9, FRAMES_KEY)
+                p.ld(12, FRAMES_KEY + 4)
+                p.ld(3, B_K)
+                p.if_(12, "LT", 3, lambda: p.iconst(9, 0), kind="i")
+
+                def fresh():
+                    p.st(FRAMES_KEY, 8)
+                    p.st(FRAMES_KEY + 4, 3)
+                    read()
+                p.if_(9, "NE", 8, fresh, kind="i")
+            p.iconst(9, 0)
+            p.st(B_OFF, 9)
+            r_frames()
         else:
-            unpack_mono()
-        p.iconst(8, FRAMES)
-        p.iop(8, 8, "+", 13)
-        p.iconst(12, PHASE_TICKS)
-        p.seti(1, 12)
+            read()
 
         def position():
             p.seti(0, 8)
@@ -1489,9 +1555,20 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                 p.stpost(1, 7)
             p.loop_r(15, None, phase)
 
+        def exact():
+            p.iconst(8, FRAMES + 8)
+            if SM.STEREO:
+                p.ld(9, ST.STW_L)
+                p.lsh(9, 9, -31)              # this pass's channel: 0 L, 1 R
+                p.lsh(9, 9, 2)
+                p.ld(12, ST.STCTR)
+                p.ifz(12, "NE", lambda: p.iop(8, 8, "+", 9))
+            p.loop_r(11, None, position)
+            p.iconst(8, PHASE_TICKS)
+
         def any_ticks():
-            """v1.17: 64 ticks at any rate, as _tick and advance make them one by one (the row floor(frac 256), six taps in
-            order, floor16, frac += rate), from the frames in L1; a stereo sample's two sides in one go, R's into RTICKS."""
+            """64 ticks as _tick and advance make them one by one: the row floor(frac 256), six taps in order, floor16,
+            frac += rate. Stereo: both sides, R's into its own buffer, with what they started from."""
             v(p, 2, "frac")
 
             def ticks(both):
@@ -1523,60 +1600,80 @@ def _batch_i16(p: Prog, L: Layout) -> None:
                         p.fpass(7, 13)
                         _floor16(p, 9, 10)
                         p.stpost(5, 7)
-                    p.ld(3, C["rate"])
-                    p.fop(2, 2, "+", 3)
+                    p.fop(2, 2, "+", 4)
                     p.trunc(5, 2)              # whole frames
                     p.iconst(12, 0)
                     p.float_(6, 5, 12)
                     p.fop(2, 2, "-", 6)
                     p.lsh(5, 5, 3)
                     p.iop(8, 8, "+", 5)
+                p.iconst(8, FRAMES + 8)
+                p.ld(4, C["rate"])
                 p.iconst(15, 64)
                 p.loop_r(15, None, tick1)
 
-            def mono():
-                ticks(False)
-
-            def stereo():
-                p.iconst(9, 4)                 # both from the first frame, whichever side this pass is
-                p.iop(9, 9, "AND", 13)
-                p.iop(8, 8, "-", 9)
-                p.iop(13, 13, "-", 9)
-                p.iconst(12, RTICKS)
-                p.seti(5, 12)                  # (the decimator's pointer is set after this, render)
+            def stereo_ticks():
+                p.ld(9, B_KEYS)
+                p.seti(3, 9)
                 p.ld(12, FRAMES_KEY)
-                p.st(RT_KEY, 12)
-                p.st(RT_KEY + 4, 2)
+                p.sti(0, 3, 12)
+                p.sti(1, 3, 2)
                 p.ld(12, C["rate"])
-                p.st(RT_KEY + 8, 12)
-                p.st(RT_KEY + 12, 9)           # 4: R's pass (its key did not match)
-                p.iconst(13, 0)
-                p.st(RT_KEY + 16, 13)
+                p.sti(2, 3, 12)
+                p.iconst(12, RTICKS)
+                p.iconst(10, RT_KEYS)
+                p.if_(9, "NE", 10, lambda: p.iconst(12, RTICKS_OLD), kind="i")
+                p.sti(3, 3, 12)
+                p.st(B_OFF, 12)
+                p.seti(5, 12)                  # (the decimator's pointer is set after this, render)
                 ticks(True)
-            p.st(RT_KEY + 16, 13)              # where the first frame is in the buffer (a mono sample's odd one: 8 bytes)
             if SM.STEREO:
                 p.ld(12, ST.STCTR)
-                p.iconst(14, 0)
-                p.ifz(12, "EQ", mono, stereo)
+                p.ifz(12, "EQ", lambda: ticks(False), stereo_ticks)
             else:
-                mono()
+                ticks(False)
             vs(p, "frac", 2)
-            p.iconst(12, FRAMES)
-            p.iop(8, 8, "-", 12)
-            p.ld(12, RT_KEY + 16)
+            p.iconst(12, FRAMES + 8)
             p.iop(8, 8, "-", 12)
             p.lsh(8, 8, -3)
-            v(p, 9, "pos")
-            p.iop(9, 9, "+", 8)
-            vs(p, "pos", 9)
-        p.iconst(12, 0)
-        p.st(RT_KEY + 12, 12)
-        p.ifz(14, "NE", lambda: p.loop_r(11, None, position), any_ticks)
-        p.iconst(8, PHASE_TICKS)
-        if SM.STEREO:
-            p.ld(9, RT_KEY + 12)
-            p.ifz(9, "NE", lambda: p.iconst(8, RTICKS))
+            p.st(B_ADV, 8)
+            p.iconst(8, PHASE_TICKS)
+            if SM.STEREO:                      # (R's own pass, when L's ticks were not its own: the side it is)
+                def r_side():
+                    p.ld(9, ST.STW_L)
+                    p.ifz(9, "LT", lambda: p.ld(8, B_OFF))
+                p.ld(12, ST.STCTR)
+                p.ifz(12, "NE", r_side)
+        p.iconst(12, PHASE_TICKS)
+        p.seti(1, 12)
+        p.ifz(14, "NE", exact, any_ticks)
+        v(p, 9, "pos")
+        p.ld(12, B_ADV)
+        p.iop(9, 9, "+", 12)
+        p.ld(10, C["c"])
+
+        def wrapped():                        # as advance's: pos = loop + (pos - hi)
+            p.iop(9, 9, "-", 10)
+            p.ld(12, C["b"])
+            p.iop(9, 12, "+", 9)
+        p.if_(9, "GE", 10, wrapped, kind="i")
+        vs(p, "pos", 9)
     p.ifz(1, "EQ", candidate)
+
+
+def piece_top(p: Prog, body, count: int) -> None:
+    """BODY, again while the word at COUNT is over 0 (two passes at most)"""
+    top = p.label("pc")
+    p.place(top)
+    if p.run:
+        while True:
+            body()
+            if s32(p.mem.get(count)) <= 0:
+                return
+    body()
+    p.ld(8, count)
+    p.e("R8 = PASS R8;")
+    p.jump("GT", top)
 
 
 def _floor16(p: Prog, i: int, f: int) -> None:
@@ -4610,7 +4707,8 @@ def stereo_voice(p: Prog, L: Layout) -> None:
     p.iconst(0, 0)
     p.st(ST.STPASS, 0)
     p.st(FRAMES_KEY, 0)                           # v1.17: no frames read yet this block, no ticks made for R
-    p.st(RT_KEY, 0)
+    p.st(RT_KEYS, 0)
+    p.st(RT_KEYS + 16, 0)
 
     def state_i2():
         p.ld(9, C["t"])
