@@ -857,6 +857,48 @@ def _bqf_body(p: Prog, L: C.Layout) -> None:
     p.sti(3, 0, 5)
 
 
+def _bqr_body(p: Prog, L: C.Layout, twice: bool, out: int = 2) -> None:
+    """2026-12-23 (the budget): both biquads (TWICE: the output one, its sum doubled at the end): y = sat(c0 x + c1 x1 + c2 x2
+    - c3 y1 - c4 y2), the same float operations in the same order as _bq_body and _bqf_body, the same words. The five
+    coefficients, floats at CO, stay in registers; two samples a pass, so x1 / x2 and y1 / y2 change places instead of being
+    copied; the products sit where the SHARC multiplies and adds in one cycle. I5 the input, I<out> the output, I0 the state."""
+    for d, k in ((10, 0), (0, 1), (1, 2), (2, 3), (3, 4)):
+        p.ld(d, _a(L, "CO") + 4 * k)
+    for d, k in ((4, 0), (5, 1), (6, 2), (7, 3)):
+        p.ldi(d, k, 0)
+    K.sat_bounds(p, 14, 15)
+
+    def sample(x1, x2, y1, y2):
+        p.fop(13, 1, "*", x2)                   # c2 x2, then x in x2's place
+        p.ldpost(x2, 5)
+        p.fop(8, 10, "*", x2)                   # c0 x
+        p.fop(12, 0, "*", x1)                   # c1 x1
+        p.fop(8, 8, "+", 12)
+        p.fop(12, 2, "*", y1)                   # c3 y1
+        p.fop(8, 8, "+", 13)
+        p.fop(13, 3, "*", y2)                   # c4 y2
+        p.fop(8, 8, "-", 12)
+        p.fop(8, 8, "-", 13)
+        if twice:
+            p.fop(8, 8, "+", 8)
+        p.fop(y2, 8, "MIN", 14)
+        p.fop(y2, y2, "MAX", 15)
+        p.stpost(out, y2)
+
+    def two():
+        sample(4, 5, 6, 7)
+        sample(5, 4, 7, 6)
+    p.loop_r(11, 8, two)
+    for d, k in ((4, 0), (5, 1), (6, 2), (7, 3)):
+        p.sti(k, 0, d)
+
+
+BQ_REGS = True                                  # False: _bq_body, _bqf_body and the coefficients' halves
+# 2026-12-23: the per-sample loops of the source, the Z mix, RR, the follower and the gain with their constants in registers
+# (each sample loaded the limiter's two bounds up to four times), two samples a pass; the same operations, the same words
+LOOP_REGS = True
+
+
 def _biquad(p, L, coefs, src, dst, state):
     """the output biquad (state 'ob', COEFS constants, float) or the consonant's (state 'cb',
     exact: CO already holds its coefficients' halves, COEFS None)"""
@@ -874,8 +916,12 @@ def _biquad(p, L, coefs, src, dst, state):
     p.seti(0, 1)
     if exact and BQX_EXACT:
         p.call("vo6_bqx", lambda: _bqx_body(p, L))
+    elif exact and BQ_REGS:
+        p.call("vo6_bqs", lambda: _bqr_body(p, L, False))
     elif exact:
         p.call("vo6_bqf", lambda: _bqf_body(p, L))
+    elif BQ_REGS and not FLOOR_EXACT:
+        p.call("vo6_bqo", lambda: _bqr_body(p, L, True, 4))      # straight to the voice's buffer, I4
     else:
         p.call("vo6_bq", lambda: _bq_body(p, L))
 
@@ -897,13 +943,13 @@ def _crossfade_f(p, L):
 
     def one():
         p.ldpost(5, 5)
-        p.fop(5, 5, "*", 1)
+        p.fop(12, 1, "*", 5)
         p.ldi(7, 0, 2)
-        p.fop(7, 7, "*", 3)
-        p.fop(7, 7, "+", 5)
-        K.sat_r(p, 7, 13, 14)
-        p.stpost(2, 7)
-    p.loop_r(0, 16, one)
+        p.fop(8, 3, "*", 7)
+        p.fop(8, 8, "+", 12)
+        K.sat_r(p, 8, 13, 14)
+        p.stpost(2, 8)
+    p.loop_r(0, 8, lambda: (one(), one()))
     p.iconst(12, 0)
     p.st(_a(L, "n3"), 12)
 
@@ -1084,6 +1130,10 @@ def _render(p: Prog, L: C.Layout) -> None:
     p.seti(2, 12)
     for f in range(34, 39):
         p.ldi(3, 21 * f, 0)
+        if BQ_REGS and not BQX_EXACT:           # the word's float is its 24 bits exactly: doubled, as _bqf_body made it from halves
+            p.fop(3, 3, "+", 3)
+            p.stpost(2, 3)
+            continue
         _word(p, 3, 3)
         _split(p, 3, 4, 5)
         p.stpost(2, 4)
@@ -1162,6 +1212,18 @@ def _zmix(p: Prog, L: C.Layout) -> None:
     p.iconst(12, _a(L, "EXC"))
     p.seti(2, 12)
     p.fconst(3, 0.5)
+    if LOOP_REGS:
+        K.sat_bounds(p, 14, 15)
+
+        def smp():
+            p.ldi(4, 0, 5)
+            p.ldpost(12, 2)
+            p.fop(8, 3, "*", 4)
+            p.fop(8, 8, "+", 12)
+            K.sat_r(p, 8, 14, 15)
+            p.stpost(5, 8)
+        p.loop_r(0, 8, lambda: (smp(), smp()))
+        return
 
     def one():
         p.ldi(1, 0, 5)
@@ -1186,6 +1248,16 @@ def _rrscale(p: Prog, L: C.Layout) -> None:
     _qconsts(p)
     p.iconst(12, _a(L, "EXC"))
     p.seti(5, 12)
+    if LOOP_REGS and not FLOOR_EXACT:
+        K.sat_bounds(p, 14, 15)
+
+        def smp():
+            p.ldi(2, 0, 5)
+            p.fop(2, 2, "*", 1)
+            K.sat_r(p, 2, 14, 15)
+            p.stpost(5, 2)
+        p.loop_r(3, 8, lambda: (smp(), smp()))
+        return
 
     def one():
         p.ldi(2, 0, 5)
@@ -1248,6 +1320,49 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
         if not parallel:
             p.stpost(2, 2)
     p.loop_r(8, 16, one)                       # 2026-12-19: the count in R8, not a scratch word
+    p.sti(0, 0, 2)
+    p.sti(1, 0, 3)
+
+
+# 2026-12-23 (the budget): the resonator with its ramps in it. The ramps' 32 words went to memory and straight back; here c1 and
+# c2 step in their registers, two samples a pass so y1 and y2 change places instead of being copied, and each product sits
+# where the SHARC multiplies and adds in one cycle. The same float operations in the same order: the same words, bit for bit
+# (scripts/mnm_identity.py). RES_RAMP = False: _res_body and its table.
+RES_RAMP = True
+
+
+def _res_ramp(p: Prog, L: C.Layout, parallel: bool) -> None:
+    """As _res_body, the ramps in registers: F4 c1, F5 c2, F0 and F7 their steps (in, all four); I5 the input, I0 the state
+    (y1, y2), the word R; I2 the output (series) or the sum (parallel)."""
+    p.ld(6, _a(L, "R"))
+    p.ldi(2, 0, 0)
+    p.ldi(3, 1, 0)
+    K.sat_bounds(p, 14, 15)
+
+    def sample(y1, y2):
+        p.ldpost(1, 5)
+        p.fop(8, 1, "*", 4)                     # c1 x
+        p.fop(12, y1, "*", 5)                   # c2 y1
+        p.fop(13, y2, "*", 6)                   # R y2
+        p.fop(8, 8, "-", 12)
+        p.fop(8, 8, "-", 12)
+        p.fop(4, 4, "+", 0)
+        p.fop(8, 8, "-", 13)
+        p.fop(5, 5, "+", 7)
+        if parallel:
+            p.ldi(9, 0, 2)
+            p.fop(9, 9, "+", 8)
+            K.sat_r(p, 9, 14, 15)
+            p.stpost(2, 9)
+        p.fop(y2, 8, "MIN", 14)
+        p.fop(y2, y2, "MAX", 15)
+        if not parallel:
+            p.stpost(2, y2)
+
+    def two():
+        sample(2, 3)
+        sample(3, 2)
+    p.loop_r(10, 8, two)
     p.sti(0, 0, 2)
     p.sti(1, 0, 3)
 
@@ -1372,6 +1487,7 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
         p.st(_a(L, f"R{k}i"), 1)
     p.iconst(0, 0)
     p.st(_a(L, "kk"), 0)
+    merged = RES_RAMP and not RAMP_EXACT and not SER_EXACT and not FLOOR_EXACT
 
     def one():
         p.ld(8, _a(L, "kk"))
@@ -1441,8 +1557,9 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
         limi(p, 6)
         p.iop(7, 7, "-", 2)
         limi(p, 7)
-        p.iconst(12, _a(L, "RAMP"))
-        p.seti(2, 12)
+        if not merged:
+            p.iconst(12, _a(L, "RAMP"))
+            p.seti(2, 12)
         if RAMP_EXACT:
             p.lsh(1, 1, 4)
             p.lsh(2, 2, 4)
@@ -1464,6 +1581,11 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
             p.fop(6, 6, "*", 12)
             p.fop(7, 7, "*", 12)
 
+            if merged:                             # to the resonator's registers; nothing until it touches them
+                p.fpass(4, 1)
+                p.fpass(5, 2)
+                p.fpass(0, 6)
+
             def ramp():
                 p.stpost(2, 1)
                 p.stpost(2, 2)
@@ -1471,7 +1593,7 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
                 p.fop(2, 2, "+", 7)
         if RAMP_EXACT:
             p.loop(_a(L, "n3"), 16, ramp)
-        else:
+        elif not merged:
             p.loop_r(9, 16, ramp)                  # 2026-12-19: the count in R9
         # the filter: its state at ser + 2 k (par follows ser)
         p.ld(1, L.md.C["mdb"])
@@ -1501,7 +1623,7 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
             if SER_EXACT:
                 p.call("vo6_ser", lambda: _ser_body(p, L))
             else:
-                p.call("vo6_sef", lambda: _res_body(p, L, False))
+                p.call("vo6_sef", lambda: (_res_ramp if merged else _res_body)(p, L, False))
 
         def parallel():
             p.iconst(12, 4)
@@ -1510,14 +1632,17 @@ def _formant_loop(p: Prog, L: C.Layout) -> None:
                 p.iconst(12, _a(L, "C30"))
                 p.seti(5, 12)
                 p.iconst(6, 0)
-                p.loop(_a(L, "n3"), 16, lambda: p.stpost(5, 6))
+                if merged:
+                    p.loop_r(10, 16, lambda: p.stpost(5, 6))
+                else:
+                    p.loop(_a(L, "n3"), 16, lambda: p.stpost(5, 6))
             p.ld(8, _a(L, "kk"))
             p.if_(8, "EQ", 12, clear, kind="i")
             p.iconst(12, _a(L, "UNV"))
             p.seti(5, 12)
             p.iconst(12, _a(L, "C30"))
             p.seti(2, 12)
-            p.call("vo6_par", lambda: _res_body(p, L, True))
+            p.call("vo6_par", lambda: (_res_ramp if merged else _res_body)(p, L, True))
         p.if_(8, "LT", 12, series, parallel, kind="i")
         p.ld(8, _a(L, "kk"))
         addk(p, 8, 8, 1)
@@ -1566,7 +1691,26 @@ def _source(p: Prog, L: C.Layout) -> None:
             p.iconst(12, -31)
             p.float_(5, 5, 12)
             p.stpost(5, 5)
-    p.loop(_a(L, "n1"), 8, one)
+    if LOOP_REGS:
+        p.ipass(8, 1)
+        p.ipass(9, 2)
+        p.iconst(10, M24)
+        p.iconst(11, -31)
+
+        def words():
+            p.iop(8, 8, "+", 9)                 # s
+            p.iop(8, 8, "AND", 10)
+            p.iop(9, 9, "+", 8)                 # t
+            p.iop(9, 9, "AND", 10)
+            for r in (8, 9):
+                p.lsh(5, r, 8)
+                p.float_(5, 5, 11)
+                p.stpost(5, 5)
+        p.loop_r(0, 8, words)
+        p.ipass(1, 8)
+        p.ipass(2, 9)
+    else:
+        p.loop(_a(L, "n1"), 8, one)
     ss(p, "nb", 2)
     ss(p, "nx", 1)
     C.knob(p, 1, 3)
@@ -1586,6 +1730,22 @@ def _source(p: Prog, L: C.Layout) -> None:
     p.iconst(12, _a(L, "EXC"))
     p.seti(1, 12)
 
+    if LOOP_REGS and not FLOOR_EXACT:
+        K.sat_bounds(p, 14, 15)
+        p.fconst(1, 0.125)
+
+        def smp():
+            p.ldi(4, 0, 5)
+            p.ldpost(6, 2)
+            p.fop(8, 2, "*", 4)
+            p.fop(12, 3, "*", 6)
+            p.fop(8, 8, "+", 12)
+            p.fop(4, 1, "*", 4)
+            K.sat_r(p, 8, 14, 15)
+            p.stpost(1, 8)
+            p.stpost(5, 4)
+        p.loop_r(0, 8, lambda: (smp(), smp()))
+        return
     _qconsts(p)
 
     def exc():
@@ -1616,6 +1776,29 @@ def _follower(p: Prog, L: C.Layout) -> None:
     ls(p, 3, "pa")
     p.iconst(12, _a(L, "EXC"))
     p.seti(5, 12)
+    if LOOP_REGS and not FLOOR_EXACT:
+        p.fpass(8, 2)                           # b
+        p.fpass(9, 3)                           # a
+        p.fpass(4, 10)                          # y0
+        K.sat_bounds(p, 14, 15)
+
+        def smp():
+            p.ldpost(1, 5)
+            p.fop(2, 8, "MIN", 14)
+            p.fop(2, 2, "MAX", 15)              # lim(b)
+            p.fop(12, 1, "*", 1)
+            p.fop(3, 9, "MIN", 14)
+            p.fop(3, 3, "MAX", 15)              # lim(a)
+            p.fop(13, 2, "*", 4)
+            p.fop(8, 8, "+", 12)
+            p.fop(12, 3, "*", 4)
+            p.fop(8, 8, "-", 13)
+            p.fop(9, 9, "+", 13)
+            p.fop(9, 9, "-", 12)
+        p.loop_r(0, 8, lambda: (smp(), smp()))
+        ss(p, "pb", 8)
+        ss(p, "pa", 9)
+        return
 
     def one():
         p.ldpost(1, 5)
@@ -1736,6 +1919,32 @@ def _gain_mix(p: Prog, L: C.Layout) -> None:
     p.iconst(12, _a(L, "UNV"))
     p.seti(2, 12)
 
+    if LOOP_REGS and not FLOOR_EXACT:
+        p.fpass(9, 4)                           # G, its step F1 -> F10
+        p.fpass(10, 1)
+        p.fpass(13, 3)                          # y31's step; y31 stays in F5
+        p.fconst(3, 4096.0)
+        K.sat_bounds(p, 14, 15)
+
+        def smp():
+            p.fop(7, 9, "MIN", 14)
+            p.ldpost(0, 5)
+            p.fop(7, 7, "MAX", 15)              # G[n]
+            p.ldpost(1, 1)
+            p.fop(4, 5, "MIN", 14)
+            p.fop(4, 4, "MAX", 15)              # y31[n]
+            p.fop(7, 0, "*", 7)
+            p.fop(2, 1, "*", 6)
+            p.fop(8, 3, "*", 7)
+            K.sat_r(p, 2, 14, 15)
+            p.fop(12, 2, "*", 4)
+            p.fop(9, 9, "+", 10)
+            p.fop(8, 8, "+", 12)
+            p.fop(5, 5, "+", 13)
+            K.sat_r(p, 8, 14, 15)
+            p.stpost(2, 8)
+        p.loop_r(11, 8, lambda: (smp(), smp()))
+        return
     _qconsts(p)
 
     def one():
@@ -1775,9 +1984,10 @@ def half(p: Prog, L: C.Layout) -> None:
     _agc(p, L)
     _gain_mix(p, L)
     _biquad(p, L, OUT_EQ, "UNV", "C30", "ob")
-    p.iconst(12, _a(L, "C30"))
-    p.seti(5, 12)
-    p.loop(_a(L, "n1"), 16, lambda: (p.ldpost(1, 5), p.stpost(4, 1)))
+    if not BQ_REGS or FLOOR_EXACT:
+        p.iconst(12, _a(L, "C30"))
+        p.seti(5, 12)
+        p.loop(_a(L, "n1"), 16, lambda: (p.ldpost(1, 5), p.stpost(4, 1)))
     ls(p, 1, "lev")
     addk(p, 1, 1, LEV_STEP)
     p.iconst(12, LEV_TOP)
