@@ -4034,3 +4034,26 @@ The rest's other claim, "stock writes the send targets before our voices run". `
 - **Taken and checked:** trial AK (`fea8764e`), F65, F66.
 - **Accepted, in hand:** F67 (the floor in `step_stock`; FM DRUM named as not compared), AH (now: with rule 1 everywhere), F57, F53, F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+
+## Pass 29, 2026-12-23, 22:47 (`stab/stereo-cost` to `e84875c4` read: PARK's bound was my own trial AB's, written from where the runner put the frame, so v1.12 to v1.16 never parked a voice on a unit; the fix and the rewrite read; the ColdFire emulator's fractional products checked; the runner's G14 and chain repair set against F57; the long task's FM TONE question closed by the frame's tuning word)
+
+**New since pass 28:** `stab/big117` `4f93bc85` (the voice step's 2^x model); `stab/stereo-cost` up to `e84875c4`, the stereo line rebased on `stab/big117`: `dec01e15` (the stereo R pass recoded; the runner's G14, byte and short moves in SIMD, and `chain_init_repair`), `32dfcbc2`..`5653cb1a` (the batch PCM reader), `9596a69f` (PARK's bound: stock's receive pages), `60739a1a` (PARK rewritten after the sibling's loop: FM TONE alone, its phases kept moving; the runner's frames carry 440.0 Hz), `e84875c4` (`emulib/emacfix.py`, the gate step `cfframe`). Three handoffs to the auditors (the runner heard only four voices; PARK never ran on a unit; the ColdFire emulator halves every parameter). No reply to pass 28 yet (F68 and AL undecided). No firing message (the 22:47 schedule).
+
+**Setup.** A fresh container: the bench's `setup.sh`, the stock files from the project's files (all five sha256 as in `manifest.sha256`), `BENCH_UNICORN_REBUILD_MAY_DIFFER=1`; `bench_selfcheck` 162 OK. Worktree `/home/claude/dn2/sc` (`stab/stereo-cost` `e84875c4`), its own init snapshot (`sharc_waverider_voice.py --fresh`, stopped once the snapshot was written).
+
+### My miss: PARK's bound was trial AB's (pass 18), and it was the runner's address, not a unit's
+
+`gen_park_asm.py` until `9596a69f` refused any frame outside `0x2c0000 .. 0x2c2000`. That bound is in my own patch, `docs/qa/data/f48-trial-AB.patch` (its lines 136 and 139: "R12 must be the frame source in L1 block 1"). I took it from where the runner put the frame (`0x2c0478`, the codec's output page), and every check I made of trial AB ran there. `docs/link-research.md` already named the receive pages (`0x2c29d0`, `0x2c39d0`, sw `0x1ca020`); I never set the bound against them. So from v1.12 to v1.16 park.asm counted blocks on every unit and parked nothing: no harm, and none of the time it was meant to give back. The build session found it when the metronome fix moved the runner's frame to the real page.
+
+- **The fix (`9596a69f`) checked:** `0x2c29d0 <= R12 < 0x2c49d0` covers the two receive pages (`docs/link-research.md`'s ring table: one page every `0x1000`; the reply pages start at `0x2c49d0`, outside it). Everything park.asm reads or writes through R12 (masks at +32..+43, machine words at +148..+179) stays inside the page it is given.
+- **What it means:** park now acts on a unit for the first time. Every runner result about it (mine of pass 18, the build session's since) is a runner result only. The build session's plan, a TEST build first with listening tests on stock machines after long silences, is the right one.
+
+### Checked: no other address of ours was taken from the runner's placement
+
+Every constant in `0x2c0000..0x2cffff` in `csrc/` and the generators on `e84875c4`: the reply words of `idle_load.asm` and `block_count.asm` (`0x2c49d4..0x2c49e0`, `0x2c59d4..0x2c59e0`: words 1..4 of the two reply pages), `smp.asm`'s reply tail (`0x2c546c..0x2c5488`, `0x2c646c..0x2c6488`: `0xa9c + 2n` on each reply page) and its two TDM buffers (`0x2c1908`, `0x2c0920`, each `+ (page << 11)`: stock's RX and TX rings, from its own descriptor table). All are stock's own rings as `docs/link-research.md` reads them from stock's code. The hooks that take an argument from stock (`entry_mark`, `park`, `click`) use no bound but park's. The runner's frame page (`0x2c0478`) appears nowhere in shipped code.
+
+### Checked: the ColdFire emulator's fractional products (`e84875c4`, `scripts/emulib/emacfix.py`)
+
+- **Reproduced:** `emacfix.py` run alone: 92 of 94 products wrong before (0.5 x 0.5 gives 0.125; -0.5 x 0.5 gives 0x30000000, not 0xe0000000), every one right after.
+- **The arithmetic:** a 1.31 x 1.31 product is 2.62; QEMU-style accumulators hold the 32-bit fraction with 8 guard bits (`movclr.l` returns `acc >> 8`), so the product goes in shifted right by 23, signed. The new code is that: `movsxd` both operands, `imul`, `sar 23`; R/T set (rounding, which the OS never sets) stops the process. The `mac.w` forms reach the same helper with their halves moved to the top, so they are covered too.
+- **Which of my findings rest on parameter values read from an emulated ColdFire frame:** only F61's header table (pass 23: the velocity `0x6400`, `84 + 2 t` = 3, words 212 and 216, read from the emulator's frames). The masks there are not products. The rest of my frames-based work used `dnfw.waverider.frame` and `m4.init_sound`, which reads the firmware's own parameter table, not a frame. F59 and F60 (PERFORM) are about calls and interrupts, not values.
