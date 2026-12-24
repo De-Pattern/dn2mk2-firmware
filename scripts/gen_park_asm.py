@@ -27,6 +27,12 @@ A voice's buffer is read only while it may be parked (a stock engine last block,
 its first sample at 2^-16 or over. A parked voice stays parked, its machine word rewritten every block, until a trigger bit for it, or a frame machine that
 is not a stock engine. The unpark leaves the frame alone: that block's unpack sees the voice's own machine.
 
+Its page must stand still (audit F70, 2026-12-24). Stock takes a silent voice's settings on every block and smooths them; a
+parked voice's unpack sees MIDI, so a knob, an LFO or a new kit's value reached the next note as a glide from the old one. So the
+sum of the voice's page (frame slots 25..65, 41 half words) is taken every block: when it differs from the last block's, the
+voice must be still for dsp.PARK_STILL blocks before it may be parked, and a parked one is woken on that very block, as a
+trigger wakes it. A voice whose page always moves (an LFO on it) is never parked: it costs what it does on stock.
+
 FM TONE's phases (dsp.PARK_PHASE, 2026-12-23): stock steps its four oscillators' phases (24 bits, voice + 0x14, + 0x98, + 0x11c,
 + 0x1a0) on every block, sounding or not, and a note restarts them only as PHASE RESET (slot 33) says. So the phases are kept on
 the quiet block before a park, their step over that block is measured as it parks (stock still renders the voice in the block
@@ -66,6 +72,7 @@ def emit() -> str:
     S = dsp.PARK_STATE_L2
     MAG, GATE, MASK, NPARK, BLOCKS = S, S + 4, S + 8, S + 12, S + 16
     AGE, SAVE = S + 0x40, S + 0x80
+    PSUM, STILL = S + 0x280, S + 0x2C0                                   # audit F70: a voice's page sum; blocks it must yet be still
     PST, PPH, PTY = S + 0x100, S + 0x140, S + 0x240                      # PARK_PHASE: 0 none, 1 phases kept, 2 steps known; 4 words a voice
     o = []
     a = o.append
@@ -99,7 +106,7 @@ def emit() -> str:
     a("      COMP(R0, R1);")
     jmp("IF EQ", "wr_pa_ready")
     a("      R0 = 0x0;")
-    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)),
+    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)), *(STILL + 4 * t for t in range(16)),
               *((PST + 4 * t for t in range(16)) if dsp.PARK_PHASE else ())):
         a(f"      DM({w:#x}) = R0;")
     a(f"      DM({MAG:#x}) = R1;")
@@ -160,8 +167,65 @@ def emit() -> str:
     a(f"      R3 = {dsp.PARK_TYPES:#x};                        // the last machine that is parked")
     a("      COMP(R2, R3);")
     jmp("IF GT", "wr_pa_clear")                        # not a stock engine
+    # its page's sum (audit F70): slots 25..65 at R12 + 218 + 146t, 41 half words: 20 words and a half one, at the low end for
+    # t even (in the high half of the word at 216 + 146t) and at the high end for t odd (in the low half)
+    a(f"      R5 = {AGE:#x};")
+    a("      R5 = R8 - R5;                    // 4t")
+    a("      R6 = LSHIFT R5 BY 5;")
+    a("      R10 = LSHIFT R5 BY 2;")
+    a("      R6 = R6 + R10;")
+    a("      R10 = LSHIFT R5 BY -1;")
+    a("      R6 = R6 + R10;                   // 146t")
+    a("      R6 = R6 + R12;")
+    a("      R7 = PASS R7;")
+    jmp("IF EQ", "wr_ps_even")
+    a(f"      R5 = {218:#x};")
+    a("      R6 = R6 + R5;")
+    a("      I4 = R6;")
+    a("      R5 = 0x0;")
+    jmp("", "wr_ps_words")
+    lab("wr_ps_even")
+    a(f"      R5 = {216:#x};")
+    a("      R6 = R6 + R5;")
+    a("      I4 = R6;")
+    a("      R5 = DM(I4, M6);")
+    a("      R5 = LSHIFT R5 BY -16;")
+    lab("wr_ps_words")
+    a("      R10 = 0x14;")
+    lab("wr_ps_word")
+    a("      R6 = DM(I4, M6);")
+    a("      R5 = R5 + R6;")
+    a("      R10 = R10 - 1;")
+    jmp("IF NE", "wr_ps_word")
+    a("      R7 = PASS R7;")
+    jmp("IF EQ", "wr_ps_summed")
+    a("      R6 = DM(0, I4);")
+    a("      R6 = LSHIFT R6 BY 16;")
+    a("      R5 = R5 + R6;")
+    lab("wr_ps_summed")
+    a(f"      R6 = {PSUM - AGE:#x};")
+    a("      R6 = R6 + R8;")
+    a("      I4 = R6;")
+    a("      R10 = DM(0, I4);")
+    a("      DM(0, I4) = R5;")
+    a("      R6 = DM(16, I4);                 // STILL")
+    a("      COMP(R5, R10);")
+    jmp("IF EQ", "wr_ps_same")
+    a(f"      R6 = {dsp.PARK_STILL + 1:#x};                     // it moved: still for so many blocks from here")
+    lab("wr_ps_same")
+    a("      R6 = PASS R6;")
+    jmp("IF EQ", "wr_ps_kept")
+    a("      R6 = R6 - 1;")
+    a("      DM(16, I4) = R6;")
+    lab("wr_ps_kept")
     a("      R1 = R13 AND R0;")
-    jmp("IF NE", "wr_pa_write")                        # parked: stays parked
+    jmp("IF EQ", "wr_pa_awake")
+    a("      R6 = PASS R6;")
+    jmp("IF NE", "wr_pa_clear")                        # parked, and its page moved: woken
+    jmp("", "wr_pa_write")                             # parked: stays parked
+    lab("wr_pa_awake")
+    a("      R6 = PASS R6;")
+    jmp("IF NE", "wr_pa_zero")                         # not still for long enough
     a("      R1 = R14 AND R0;")
     jmp("IF NE", "wr_pa_zero")                         # held
     a("      I4 = R9;")

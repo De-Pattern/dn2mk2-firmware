@@ -2041,7 +2041,7 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
             got = {}
             for on in (False, True):
                 m4.PARK = on
-                got[on] = PT.run(init, PT.frames(sound, machines, a, typ), blocks, counts)
+                got[on] = PT.run(init, PT.frames(sound, machines, a, typ), blocks, counts, still_at=2)
             m4.PARK = True
             return got[False], got[True]
         pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                       # noqa: E731
@@ -2062,6 +2062,18 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
                 bad.append(f"{name}: {gain} instructions a block back while parked (want 8,000 or more)")
             if not (loud > 1e-3 and diff < 1e-6 * loud) or strike[0] != strike[1]:
                 bad.append(f"{name}: next note differs by {diff:.1e} of {loud:.1e}, strikes {strike}")
+        # audit F70: a setting moved (Syn Ratio C, slot 26) and kept: while parked, the voice wakes on that block; in the quiet
+        # blocks before, it is not parked at all (its page not still for PARK_STILL blocks); the next note is the unparked one's
+        for name, at in (("a setting moved while parked", 28), ("a setting moved before the park", 10)):
+            no, yes = both(0, phrt=0x100, moved=(26, 0x6000, at))
+            parked = [r["b"] for r in yes if r["mask"] & 1]
+            diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
+            loud = max(pk(no, b) for b in range(second, blocks))
+            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "peak": loud, "next note's most different sample": diff}
+            if (not parked or parked[-1] != at - 1) if at > 20 else parked:
+                bad.append(f"moved setting: {name}: parked {parked[:1]}..{parked[-1:]}")
+            if not (loud > 1e-3 and diff < 1e-6 * loud):
+                bad.append(f"moved setting: {name}: next note differs by {diff:.1e} of {loud:.1e}")
         for typ, name in ((1, "WAVETONE"), (2, "FM DRUM"), (3, "SWARMER")):        # not proved: never parked
             _no, yes = both(typ)
             nums[name] = {"parked blocks": sum(r["mask"] & 1 for r in yes)}
@@ -2090,8 +2102,10 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
     checks = {"stock's own handler, run whole on each receive page, hands park.asm that page and it acts on it (v1.12 to "
               "v1.16 took no address a unit has: nothing was ever parked)": not any("handler" in b for b in bad),
               "FM TONE: parked once quiet, at least 8,000 instructions a block back; WAVETONE, FM DRUM, SWARMER never parked": not any(
-                  "parked" in b and "trigger" not in b and "held note" not in b or "instructions" in b for b in bad),
-              "its next note, the same or another, PHASE RESET on or off, is the unparked one's to 120 dB under it, on the same block": not any("next note" in b for b in bad),
+                  "parked" in b and not any(w in b for w in ("trigger", "held note", "moved setting")) or "instructions" in b for b in bad),
+              "its next note, the same or another, PHASE RESET on or off, is the unparked one's to 120 dB under it, on the same block": not any("next note" in b and "moved setting" not in b for b in bad),
+              "a setting that moves while it is parked wakes it on that block, one that moved just before keeps it from parking, and the "
+              "next note is the unparked one's (audit F70)": not any("moved setting" in b for b in bad),
               "a held note is never parked": not any("held" in b for b in bad),
               "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}
     return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
@@ -5170,6 +5184,24 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
             "the chain's sends alone": ((FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB), 0),
             "an external input's send": ((FX.INPUT_SENDS[0] + 20,), c + d + r3)}
     held_got = {k: held(set(v[0])) for k, v in want.items()}
+
+    def moved_held():
+        """audit F68 (pass 28): the move scene, no sends, on the guard's moving clock: per block, what ran and what was held"""
+        def at_block(hooks, b, row):
+            def at_perc(r):
+                m2.poke(r.state, G.MARK0, (b + 1) * P_)
+                for k in range(3):
+                    m2.poke(r.state, FX.rec(k) + 4 * FX.R_COST, cost[k])
+                for addr in [e.sends + 4 * t for e in E3 for t in range(16)] + [FX.INPUT_SENDS[0] + 4 * j for j in range(6)] \
+                        + [FX.CHORUS_TO_DELAY, FX.CHORUS_TO_REVERB, FX.DELAY_TO_REVERB]:
+                    m2.poke(r.state, addr, 0)
+
+            def after(r):
+                row["held"] = (m2.word(r.state, FX.TAILX) or 0) - (m2.word(r.state, G.TAIL) or 0)
+            hooks[dsp.PERC_SW], hooks[dsp.PING_SW] = at_perc, after
+        rows, _ = play(settled, n=10, rest_at=1, move=(5, 34, 0x5000), hit=(), at_block=at_block)
+        return rows
+    mvh = moved_held()
     checks = {
         "control: every effect sounds after the burst": all(v[0] > 1e-5 for v in level.values()),
         "never at rest: the three outputs are stock's calls' bit for bit, every block, the settings moving":
@@ -5182,13 +5214,17 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
         "after the rest the chorus and the delay play what they would have, within 1e-6":
             apart["chorus"] < 1e-6 and apart["delay"] < 1e-6,
         "and the plate the same level within 1 dB": 0.89 < level["reverb"][1] / max(level["reverb"][0], 1e-12) < 1.12,
-        "a setting that moves makes the resting effect run, the others rest": all(x["ran"] == {1} for x in mv[6:])
-            and not mv[4]["ran"] and not mv[5]["ran"],              # (stock reads a frame's settings a block later)
+        "a setting that moves makes the resting effect run, the others rest": all(x["ran"] == {1} for x in mv[7:])
+            and not mv[4]["ran"] and not mv[5]["ran"] and not mv[6]["ran"],   # (stock reads a frame's settings a block later;
+                                                                              # audit trial AL: it rests one block more)
         "silent blocks are counted: three short of its rest, three blocks more":
             [len(x["ran"]) for x in ag] == [3] * 4 + [0] * 4,
         "the guard holds back what may run, no more": all(held_got[k] == v[1] for k, v in want.items()),
+        "and a setting that moves: the guard holds the effect's time in every block it runs (audit F68)":
+            any(1 in x["ran"] for x in mvh) and all(x.get("held", 0) >= d for x in mvh if 1 in x["ran"]),
     }
-    return {"ok": all(checks.values()), "checks": checks, "levels (never at rest, rested)": level, "apart": apart, "held": held_got}
+    return {"ok": all(checks.values()), "checks": checks, "levels (never at rest, rested)": level, "apart": apart, "held": held_got,
+            "moved (audit F68)": [{"b": b, "ran": sorted(x["ran"]), "held": x.get("held")} for b, x in enumerate(mvh)]}
 
 
 def step_mainrec(init, sound, machines, blocks) -> dict:

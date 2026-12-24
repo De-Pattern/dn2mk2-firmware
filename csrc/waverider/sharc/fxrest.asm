@@ -98,7 +98,7 @@ wr_fx_oloud.:
 wr_fx_open.:
       R0 = DM(0x200b9710);
       R0 = PASS R0;
-      IF EQ JUMP 0xbdcaa5;                 // -> wr_fx_plate_back.
+      IF EQ JUMP 0xbdcaac;                 // -> wr_fx_plate_back.
       // this one: its input
       I4 = R0;
       R0 = DM(3, I4);
@@ -112,7 +112,7 @@ wr_fx_iscan.:
       F8 = F0 - F4;
       F4 = MAX(F4, F8);                // |x|
       COMP(F4, F1);
-      IF GE JUMP 0xbdca77;                 // -> wr_fx_iloud.
+      IF GE JUMP 0xbdca7e;                 // -> wr_fx_iloud.
       R12 = R12 - 1;
       IF NE JUMP 0xbdca17;                 // -> wr_fx_iscan.
       // its settings against the last block's (a record's words from R_SET on), then the tempo
@@ -141,14 +141,19 @@ wr_fx_set.:
       R1 = DM(0, I4);
       R12 = DM(2, I4);
       R2 = PASS R2;
-      IF EQ JUMP 0xbdca5b;                 // -> wr_fx_same.
+      IF EQ JUMP 0xbdca62;                 // -> wr_fx_same.
       R0 = LSHIFT R12 BY -2;
-      R1 = MIN(R1, R0);                // a setting moved: three quarters of its rest's wait again
-      DM(0, I4) = R1;
+      R0 = MIN(R1, R0);                // a setting moved: three quarters of its rest's wait again
+      DM(0, I4) = R0;
+      COMP(R1, R12);                   // audit trial AL (F68): one at rest rests this block too, so the guard,
+      IF LT JUMP 0xbdca82;                 // -> wr_fx_run.
+      JUMP 0xbdca66;                 // -> wr_fx_rest.
 .GLOBAL wr_fx_same.;
 wr_fx_same.:
       COMP(R1, R12);
-      IF LT JUMP 0xbdca7b;                 // -> wr_fx_run.
+      IF LT JUMP 0xbdca82;                 // -> wr_fx_run.
+.GLOBAL wr_fx_rest.;
+wr_fx_rest.:
       // at rest: 64 zeros out, and back to stock's caller
       R0 = DM(4, I4);
       I0 = R0;
@@ -158,7 +163,7 @@ wr_fx_same.:
 wr_fx_zero.:
       DM(I0, M6) = R0;
       R12 = R12 - 1;
-      IF NE JUMP 0xbdca67;                 // -> wr_fx_zero.
+      IF NE JUMP 0xbdca6e;                 // -> wr_fx_zero.
       R0 = DM(0x200b970c);
       I0 = R0;
       I12 = DM(M7, I6);

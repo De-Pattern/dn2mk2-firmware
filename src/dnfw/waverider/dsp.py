@@ -294,6 +294,10 @@ PARK_STATE_BYTES = 0x300                                 # (v1.17: FM TONE's kep
 PARK_TYPES = 0                                           # the last stock machine parked: FM TONE alone (v1.17; 3 before)
 PARK_PHASE = True                                        # its oscillators' phases stepped on while it is parked
 PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
+# audit F70: and its page (frame slots 25..65) must have stood still for as long as stock's smoothing of it takes: a setting
+# goes about 5 % of the way a block, so 192 blocks (128 ms) leave 5e-5 of the step (-85 dB of a change that was itself at most
+# -36 dB of the note). A page that moves wakes a parked voice on that block
+PARK_STILL = 192
 
 
 # v1.17: fxrest.asm (docs/fx-rest.md): stock's three send effects rest while they are silent. The engine's three calls of
