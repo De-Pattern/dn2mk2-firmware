@@ -784,6 +784,97 @@ def out_guard(p: Prog, L: M.Layout) -> None:
     p.ifz(0, "NE", blown)
 
 
+# 2026-12-23 (the budget): the track effects as a loop each over the block, their state and coefficients in registers. They
+# stand in series and each reads only its own state, so block by block is sample by sample; the filter's operations are
+# machines._svf_tick_body's in its order, so the words are the same bit for bit. Every PERC voice pays for these alike.
+# FX_LOOPS = False: the one loop with a test for each effect at every sample.
+FX_LOOPS = True
+
+
+def _fx_svf(p: Prog, L: M.Layout, which: int, kind: str) -> None:
+    """filter f{which} through the block. KIND: 'eq' (x + eqm band), 'hp', 'lp'"""
+    C, a, b = L.C, f"f{which}a", f"f{which}b"
+    p.ld(0, C["buf"])
+    p.seti(4, 0, "the slot's buffer, again")
+    for d, k in ((4, "a1"), (5, "a2"), (6, "a3")):
+        p.ld(d, C[f"s{which}{k}"])
+    if kind != "lp":
+        p.ld(7, C["eqm"] if kind == "eq" else C[f"s{which}k"])
+    M.v(p, 1, a)                                # ic1
+    M.v(p, 12, b)                               # ic2
+
+    def sample():
+        p.ldi(8, 0, 4)                          # x
+        p.fop(9, 1, "*", 5)                     # a2 ic1
+        p.fop(3, 8, "-", 12)                    # v3 = x - ic2
+        p.fop(10, 1, "*", 4)                    # a1 ic1
+        p.fop(9, 9, "+", 12)
+        p.fop(13, 3, "*", 5)                    # a2 v3
+        p.fop(14, 3, "*", 6)                    # a3 v3
+        p.fop(10, 10, "+", 13)                  # v1
+        p.fop(9, 9, "+", 14)                    # v2
+        p.fop(11, 10, "+", 10)
+        p.fop(1, 11, "-", 1)                    # ic1 = 2 v1 - ic1
+        p.fop(11, 9, "+", 9)
+        p.fop(12, 11, "-", 12)                  # ic2 = 2 v2 - ic2
+        if kind == "lp":
+            p.stpost(4, 9)
+            return
+        p.fop(13, 10, "*", 7)
+        p.fop(8, 8, "+" if kind == "eq" else "-", 13)
+        if kind == "hp":
+            p.fop(8, 8, "-", 9)                 # x - k v1 - v2
+        p.stpost(4, 8)
+    p.loop_r(0, 16, lambda: (sample(), sample()))
+    M.vs(p, a, 1)
+    M.vs(p, b, 12)
+
+
+def _fx_am(p: Prog, L: M.Layout) -> None:
+    """x (1 - amd (0.5 - 0.5 sin(2 pi amph))), SHFT's sine table, linear between its entries"""
+    C = L.C
+    p.ld(0, C["buf"])
+    p.seti(4, 0, "the slot's buffer, again")
+    M.v(p, 8, "amph")
+    p.ld(12, C["amdt"])
+    p.ld(6, C["amd"])
+    p.fconst(4, 256.0)
+    p.fconst(5, 256.0 - 0.001)
+    p.fconst(7, 0.5)
+    p.iconst(9, L.sin)
+    p.fconst(10, 1.0)
+    p.iconst(13, 0)
+
+    def sample():
+        p.fop(8, 8, "+", 12)
+        p.trunc(0, 8)                           # (the phase is never negative: M.frac's branch is for one that is)
+        p.float_(1, 0, 13)
+        p.fop(8, 8, "-", 1)
+        p.fop(2, 8, "*", 4)
+        p.fop(2, 2, "MAX", 13)
+        p.fop(2, 2, "MIN", 5)
+        p.trunc(0, 2)
+        p.float_(1, 0, 13)
+        p.fop(1, 2, "-", 1)
+        p.lsh(0, 0, 2)
+        p.iop(0, 9, "+", 0)
+        p.seti(1, 0)
+        p.ldi(2, 0, 1)
+        p.ldi(3, 1, 1)
+        p.fop(3, 3, "-", 2)
+        p.fop(3, 1, "*", 3)
+        p.fop(3, 2, "+", 3)
+        p.fop(3, 3, "*", 7)
+        p.fop(3, 7, "-", 3)
+        p.fop(3, 6, "*", 3)
+        p.fop(3, 10, "-", 3)
+        p.ldi(0, 0, 4)
+        p.fop(0, 0, "*", 3)
+        p.stpost(4, 0)
+    p.loop_r(11, 32, sample)
+    M.vs(p, "amph", 8)
+
+
 def fx(p: Prog, L: M.Layout) -> None:
     """The Machinedrum's track effects on the block the machine just wrote (rv_perc.c
     perc_render): amplitude modulation, a one-band peaking EQ, a high pass and a low pass
@@ -898,6 +989,12 @@ def fx(p: Prog, L: M.Layout) -> None:
     p.ld(5, C["ns"])
     p.fconst(one, 126.5)
     p.if_(5, "LE", one, lp_on)
+    if FX_LOOPS:
+        for flag, body in (("fxam", lambda: _fx_am(p, L)), ("fxeq", lambda: _fx_svf(p, L, 3, "eq")),
+                           ("fxhp", lambda: _fx_svf(p, L, 4, "hp")), ("fxlp", lambda: _fx_svf(p, L, 5, "lp"))):
+            p.ld(5, C[flag])
+            p.ifz(5, "NE", body)
+        return
     # anything on? then once more through the block
     p.ld(0, C["fxam"])
     p.ld(1, C["fxeq"])
