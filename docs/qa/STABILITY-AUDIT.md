@@ -4144,3 +4144,43 @@ The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sit
 - **Taken and checked:** PARK's bound (`9596a69f`); the emulator's fractional products (`e84875c4`, the build session's own find).
 - **Accepted, in hand:** F67, AH (rule 1 everywhere: F69 is the same rule seen from the chain), F57, F53, F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+
+## Pass 30, 2026-12-24, 16:47 (`stab/v117` read: F68 is trial AL as sent and F70's still-page rule checked line by line; the build session's question on `perc/regs.py` answered: its liveness holds for both programs it runs on, with one entry each, and three things it takes on trust that today's programs happen to keep, F71; the question on F70's rule, a word outside the page that FM TONE smooths while silent, measured)
+
+Read on `stab/v117` `52d6ba5f` (from `stab/loop-regs` `15be9dbd`, from `stab/stereo-cost` `49b85845`). The v1.17-t1 gate runs on `0d6ae7bd...` (stretch 7, 0 FAIL so far, per the build session's log).
+
+### Checked: F68 in `23af18ec`
+
+`scripts/gen_fxrest_asm.py`'s change is trial AL's, line for line: the moved setting's new age is written, the old age decides this block, so a send effect at rest rests one more block and runs from the next, when the guard has counted it. My step check (`moved_held`, "moved (audit F68)") is in step `fxrest`. The build session's log has step `fxrest` PASS (11 checks) and step `park` PASS on `4bf12a2e`. Nothing more to ask of it.
+
+### Checked: F70's rule, `23af18ec` (`scripts/gen_park_asm.py`), read line by line
+
+- **The page's place.** The frame is byte-addressed, little-endian, 146 bytes a track from 218; parameter 25 of track t is at byte 218 + 146t. For t even that byte is the high half of the word at 216 + 146t, so the code takes that half and then 20 words from 220 (parameters 26 to 65). For t odd 146t is 2 mod 4, so 218 + 146t is a word boundary: 20 words (25 to 64), then the low half of the next word (65), shifted up 16 so parameter 66 in the high half drops out. Both are right, and parameter 66 is never in the sum.
+- **The sum.** A word adds as `hi << 16 | lo`, so one parameter that changes always changes the sum (its change is under 2^16 in either half). Two that change together can cancel: see below.
+- **The wake and the wait.** A parked voice whose sum differs from the last block's is woken on that block. `STILL` is set to 193 and counted down from that block, and `AGE` is held at 0 until it reaches 0. So a voice parks again 192 + 8 blocks after the last move. On the wake, the registers the clear path reads (R2, the frame's machine; R7, the parity; I0, the machine word) are the ones set before the sum: the sum uses only R5, R6, R10 and I4. So the wake gives stock's copy of the last frame the voice's machine back, as a trigger's does.
+- **Not taken on a trigger block, nor for a machine that is not parked.** Those blocks jump past the sum, so the next block compares against an older one and may count a move that was not there. That only makes the voice wait longer: safe.
+- **`PSUM` is not in the zeroing list** (`GATE`, `MASK`, `NPARK`, `BLOCKS`, `AGE`, `STILL`, `PST`). The L2 state is zeros at load, so the first block reads 0, differs, and waits: safe too. Worth zeroing with the rest anyway, so a reload into dirty L2 does the same.
+
+### Answer: is the liveness in `src/dnfw/perc/regs.py` sound?
+
+I generated both programs the pass runs on at `52d6ba5f`, before and after it (`dnfw.perc.program` through `gen_perc_asm.build`: 36,452 lines, 189 counted loops, 105 moved; `dnfw.sampler.program`: 8,627 lines, 15 loops, 1 moved). Then I checked each way the pass could be wrong against the real text (`scripts/audit_regs_check.py`):
+
+| what could break it | what the pass does about it | what the programs do |
+|---|---|---|
+| an entry into our code that no label shows | nothing: it assumes none | **one entry each.** I checked every hex address in all 26 DSP sources against PERC's range (sw `0xbe0000..0xbf2000`) and SMP's. The only jump into PERC from outside it is `block_count.asm`'s `JUMP 0xbe0000`, `wr_perc`'s first line. The only jump into SMP is PERC's last, `JUMP 0xbd8000`, `wr_smp`'s first line. An interrupt returns with every register as it was, so it is no entry in this sense. |
+| a jump form it does not read | an unknown line reads everything, but its target is not a successor | none. PERC's 2,367 transfers are all of the three forms it reads (`JUMP 0x0;` with its target in the note, an absolute `JUMP 0x...;`, `JUMP (M14, I12);`), and so are SMP's 712. No `(DB)`, `CALL`, `RTS`, `DO` or conditional return. All 446 of PERC's `I12 = 0x0` calls are followed by a jump to their routine, which is what the pass's search for the callee assumes. |
+| a jump from outside a moved loop to a label inside its body | **not checked.** Only jumps to the top label are counted, and only jumps out of the body are refused. Liveness catches such a jump if it comes after the loop (the count word is then live after the loop), not if it comes from before it. | none: no label inside any of the 106 moved loops is the target of a jump from outside it |
+| the count word reached through an index register | **not checked.** The word is followed only as `DM(0x...)`. | none found. Of the six words PERC moved (`0x2ddee0`, `0x2ddee4`, `0x2ddf48`, `0x2e5d40`, `0x2e5dc0`, `0x2e5dd0`), only the last three have an index base within 1 KB below them: `I1 = 0x2e5d00`, given to `mnm_dec`, which reads `0x2e5d00..0x2e5d24` through it and its own loop's count `0x2e5d40` by address. Read, not traced on the emulator. |
+| the flags | **not modelled.** The pass's second init form, `Rr = PASS R0` (used when the count is not a constant), sets the ALU flags where the line it replaces (`DM(c) = R0`) set none. | not used. All 95 moved loops with their count outside R0 had a constant count (`R0 = N` became `Rr = N`), and 10 kept R0 itself. No `PASS` was added. |
+| a register stock or an interrupt keeps something in | the exit reads everything, so a register is free only where our own code writes it again on every way out | so the pass never takes a register our code did not already overwrite before leaving. An interrupt that relied on one would already have been broken by our code. It adds nothing new. |
+
+So, for both programs as they are, the liveness is sound on every count above: I found no entry into our code that no label shows. The model still counts in memory, and the runner compares outputs only, so a wrong register would show only in a scene that runs that loop. That is one more reason the three guards below belong in the pass itself.
+
+### F71. `perc/regs.py` takes three things on trust that today's programs happen to keep (nit, latent: no effect in either program at `52d6ba5f`; a guard for the next change)
+
+- **Evidence:** the table above.
+- **Suggested**, each a few lines in `counts()`, so that a later program that breaks one fails at generation and does not ship:
+  1. Refuse a loop if any label strictly inside it (after its top, up to its end) is the target of a jump from outside it.
+  2. Refuse a loop if its count word's address, or one within the program's index reach of it, appears in any line other than `DM(w)` (or keep the count words in a scratch area nothing indexes, and assert it).
+  3. Drop the `Rr = PASS R0` form, which nothing uses today, or require that no conditional comes after it before the flags are set again.
+- **Applies to the sibling firmware:** only if it takes `regs.py`. Nothing in it does today that I know of.
