@@ -596,6 +596,11 @@ def main(argv=None):
     if a.seconds < 2:
         raise SystemExit("--seconds must be at least 2")
     steps = set(a.steps.split(","))
+    # 2026-12-24: a name that is no step is refused; it was passed over, and the run passed on the others (or on nothing)
+    import re as _re
+    known = set(_re.findall(r'"([a-z0-9]+)" in steps', pathlib.Path(__file__).read_text(encoding="utf-8")))
+    if steps - known:
+        raise SystemExit(f"no such step: {', '.join(sorted(steps - known))}")
     OUT.mkdir(parents=True, exist_ok=True)
     t_start = time.perf_counter()
     dk = m1.Digikit(a.digikit)
