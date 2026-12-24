@@ -2037,21 +2037,28 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
             m4.PARK = True
             return got[False], got[True]
         pk = lambda rows, b: max(abs(x) for x in rows[b]["out"])                                       # noqa: E731
-        for typ, name in enumerate(("FM TONE", "WAVETONE", "FM DRUM")):
-            no, yes = both(typ)
+        for name, typ, kw in (("FM TONE", 0, {"phrt": 0x100}), ("FM TONE, PHASE RESET off", 0, {"phrt": 0}),
+                              ("FM TONE, another note", 0, {"phrt": 0, "note2": 67})):
+            no, yes = both(typ, **kw)
             parked = [r["b"] for r in yes if r["mask"] & 1]
             span = [b for b in parked if parked and b > parked[0]]
             gain = (sum(no[b]["instr"] - yes[b]["instr"] for b in span) // len(span)) if span else 0
             diff = max(max(abs(x - y) for x, y in zip(no[b]["out"], yes[b]["out"])) for b in range(second, blocks))
+            loud = max(pk(no, b) for b in range(second, blocks))
             strike = [next((b for b in range(second, blocks) if pk(rows, b) > 1e-6), None) for rows in (no, yes)]
-            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "instructions back": gain,
+            nums[name] = {"parked": [parked[0], parked[-1]] if parked else None, "instructions back": gain, "peak": loud,
                           "next note's most different sample": diff, "strike": strike}
             if not parked or parked[0] > off + 6 + 3 * 16 or parked[-1] != second - 1:
                 bad.append(f"{name}: parked {parked[:1]}..{parked[-1:]} (want from its quiet blocks to {second - 1})")
             if gain < 8000:
                 bad.append(f"{name}: {gain} instructions a block back while parked (want 8,000 or more)")
-            if diff > 1e-30 or strike[0] != strike[1] or strike[0] is None:
-                bad.append(f"{name}: next note differs by {diff:.1e}, strikes {strike}")
+            if not (loud > 1e-3 and diff < 1e-6 * loud) or strike[0] != strike[1]:
+                bad.append(f"{name}: next note differs by {diff:.1e} of {loud:.1e}, strikes {strike}")
+        for typ, name in ((1, "WAVETONE"), (2, "FM DRUM"), (3, "SWARMER")):        # not proved: never parked
+            _no, yes = both(typ)
+            nums[name] = {"parked blocks": sum(r["mask"] & 1 for r in yes)}
+            if nums[name]["parked blocks"]:
+                bad.append(f"{name}: held back from parking, and parked")
         no, yes = both(0, off=-1)
         held = [r["b"] for r in yes if r["mask"] & 1]
         nums["held"] = len(held)
@@ -2074,9 +2081,9 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
         m4.PARK = True
     checks = {"stock's own handler, run whole on each receive page, hands park.asm that page and it acts on it (v1.12 to "
               "v1.16 took no address a unit has: nothing was ever parked)": not any("handler" in b for b in bad),
-              "FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
-                  "parked" in b or "instructions" in b for b in bad),
-              "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
+              "FM TONE: parked once quiet, at least 8,000 instructions a block back; WAVETONE, FM DRUM, SWARMER never parked": not any(
+                  "parked" in b and "trigger" not in b and "held note" not in b or "instructions" in b for b in bad),
+              "its next note, the same or another, PHASE RESET on or off, is the unparked one's to 120 dB under it, on the same block": not any("next note" in b for b in bad),
               "a held note is never parked": not any("held" in b for b in bad),
               "a trigger with no note bit unparks the voice on its block": not any("trigger" in b for b in bad)}
     return {"ok": not bad, "checks": checks, "bad": bad, "numbers": nums}
@@ -3412,6 +3419,11 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                                                                      for p_, q in zip(x[32:64], z[32:64]) if p_ != q),
                        "same_words_differing": {b: sum(1 for x, y in zip(runs[b].get("sbuf", []), runs[a].get("sbuf", []))
                                                        for p_, q in zip(x, y) if p_ != q) for a, b in pairs}}
+    def near(x, y):
+        a, b = [V.bits_f32(w) for w in x], [V.bits_f32(w) for w in y]
+        top = max(map(abs, a + b))
+        return all(abs(p - q) <= 1e-6 * max(top, 1e-9) for p, q in zip(a, b))
+
     def hi_ok(hv):
         hm, hr, hh = runs[f"hi{hv}_mono"], runs[f"hi{hv}_mono_r"], runs[f"hi{hv}_half"]
         if not (hm["ok"] and hr["ok"] and hh["ok"]):
@@ -3423,8 +3435,13 @@ def step_stereo(init, sound, machines, blocks: int = 8) -> dict:
                 and len(hh["tb"]) == len(hm["tb"]) == len(hr["tb"]) == blocks
                 and all(x[:32] == y[:32] for blk_h, blk_m in zip(hh["tb"], hm["tb"])
                         for x, y in [(blk_h[t * 64:t * 64 + 64], blk_m[t * 64:t * 64 + 64]) for t in range(16)])
-                and all(x[32:64] == y[32:64] for blk_h, blk_r in zip(hh["tb"], hr["tb"])
-                        for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)]))
+                # the track buffers' R halves are g R - g L + g L (the sum hook's design): the R run's to rounding, not bit
+                # for bit. (Until 2026-12-23 these voices were silent after the chain in the runner, and 0 is exact)
+                and all(near(x[32:64], y[32:64]) for blk_h, blk_r in zip(hh["tb"], hr["tb"])
+                        for x, y in [(blk_h[t * 64:t * 64 + 64], blk_r[t * 64:t * 64 + 64]) for t in range(16)])
+                and max(abs(V.bits_f32(w)) for blk in hr["tb"] for w in blk[32:64]) > 1e-3
+                and [w[hv * 64:hv * 64 + 32] for w in hh["sbuf"]] == [w[hv * 64:hv * 64 + 32] for w in hm["sbuf"]]
+                and [w[hv * 64 + 32:hv * 64 + 64] for w in hh["sbuf"]] == [w[hv * 64 + 32:hv * 64 + 64] for w in hr["sbuf"]])
     def comb_ok(cf, cv):
         """voice CV's stereo buffer after the pan stage (the main bus's and the sends' source): R = -L/2
         gives its L side the mono L run's and its R side the mono R run's, bit for bit, every block; the

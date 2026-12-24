@@ -42,6 +42,10 @@ def frames(sound, machines, a, typ, track=0):
             f.header(R.FR.MACHINE, track, typ)
         f.sound(track, machines.get(typ, {}))
         f.param(track, 85, a.release << 8)
+        if getattr(a, "phrt", None) is not None:
+            f.param(track, 33, a.phrt)               # FM TONE's PHASE RESET: 0x100 on, 0 off
+        if b >= a.second and getattr(a, "note2", None):
+            f.header(R.FR.NOTE, track, a.note2 << 8)
         if b in (1, a.second):
             f.trigger(track, masks=(34, 38))
         elif b == a.off:

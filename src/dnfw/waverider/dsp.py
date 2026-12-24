@@ -289,13 +289,16 @@ PLATE_RESUME_SW = 0xB83715
 PARK_L2_LOAD = SMP_L2_LOAD + SMP_L2_SPAN                # 0x200b8000
 PARK_SW = 0xB80000 + (PARK_L2_LOAD - 0x20000000) // 2      # 0xbdc000
 PARK_ROOM = 0x1000                                       # its code (about 3 KB), then its state
-PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: 0x100 bytes, zeros
+PARK_STATE_L2 = PARK_L2_LOAD + PARK_ROOM                 # 0x200b9000: zeros
+PARK_STATE_BYTES = 0x300                                 # (v1.17: FM TONE's kept phases; 0x100 before)
+PARK_TYPES = 0                                           # the last stock machine parked: FM TONE alone (v1.17; 3 before)
+PARK_PHASE = True                                        # its oscillators' phases stepped on while it is parked
 PARK_BLOCKS = 8                                          # quiet blocks before a voice is parked (5.3 ms; gen_park_asm)
 
 
 # v1.17: fxrest.asm (docs/fx-rest.md): stock's three send effects rest while they are silent. The engine's three calls of
 # them (CJUMP, its two pushes stay) and the plate's end come to it; its code and state follow park.asm's state in L2
-FXR_L2_LOAD = PARK_STATE_L2 + 0x100                      # 0x200b9100
+FXR_L2_LOAD = PARK_STATE_L2 + PARK_STATE_BYTES           # 0x200b9300
 FXR_SW = 0xB80000 + (FXR_L2_LOAD - 0x20000000) // 2
 
 
@@ -539,7 +542,7 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     if PARK_ROOM - len(code) < 64:
         raise DspError(f"park.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room")
     out.append(("park.asm (wr_park) and its state, in L2 (audit F48, trial AB)", PARK_L2_LOAD,
-                code + bytes(PARK_ROOM - len(code)) + bytes(0x100)))
+                code + bytes(PARK_ROOM - len(code)) + bytes(PARK_STATE_BYTES)))
     from . import fxrest as FX
     code = obj["fxrest"]
     if FX.LOAD != FXR_L2_LOAD or FX.ROOM - len(code) < 64:

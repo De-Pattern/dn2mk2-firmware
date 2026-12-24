@@ -161,6 +161,9 @@ class Frame:
         return bytes(self.data)
 
 
+MASTER_TUNE = 0xA58                        # the frame's master tuning, tenths of a hertz (unpack: sw 0x1c2888)
+
+
 def init_frame(sound: dict[int, int], machine: int, *, cf_filter: int = 0, trigger: bool = False,
                track0: dict[int, int] | None = None) -> Frame:
     """A frame with every track on the init sound SOUND (index -> value): track 0 on
@@ -175,6 +178,8 @@ def init_frame(sound: dict[int, int], machine: int, *, cf_filter: int = 0, trigg
         f.header(LEVEL, t, 0x6400)
         f.sound(t, sound)
     f.sound(0, dict(track0 or {}))
+    f.put(MASTER_TUNE, 4400)               # 2026-12-23 (found by the sibling firmware): 440.0 Hz, as the ColdFire sends it.
+    #                                        At 0, as until now, FM TONE and FM DRUM ran at 0 Hz: silent in every run
     if trigger:
         f.trigger(0)
     return f

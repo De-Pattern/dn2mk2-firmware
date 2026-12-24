@@ -2840,7 +2840,7 @@ static int bk_next(void)
             smp_bk_why = 1u << 24 | (bad(k) ? 2u : 0u) | (smp_lib_count() ? 1u : 0u);
             return 1;
         }
-        u32 bytes = (fr * (fmt ? 2u : 4u) + 511u) & ~511u;
+        u32 bytes = (fr * FRAME_BYTES(fmt) + 511u) & ~511u;
         u32 off = pool_room(bytes, 1);
         if (!off) {
             bk_m[k >> 5] &= ~(1u << (k & 31));

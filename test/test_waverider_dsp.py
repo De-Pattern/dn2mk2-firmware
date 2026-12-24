@@ -382,16 +382,13 @@ def test_park_saves_what_it_writes_and_writes_only_its_state_and_the_frame_words
     written = {m.group(1) for ln in lines for m in [re.match(r"([RFI]\d+) =", ln)] if m}
     written = {("R" + w[1:]) if w[0] == "F" else w for w in written} - {"R4"}
     assert written - {"I0", "I4"} <= saved and {"I0", "I4"} <= written
-    assert "R8 =" not in " ".join(lines) and "R12 =" not in " ".join(lines)
-    lo, hi = dsp.PARK_STATE_L2, dsp.PARK_STATE_L2 + 0x100
+    assert "R12 =" not in " ".join(lines)
+    lo, hi = dsp.PARK_STATE_L2, dsp.PARK_STATE_L2 + dsp.PARK_STATE_BYTES
     for ln in lines:
         m = re.match(r"DM\((0x[0-9a-f]+)\) =", ln)
         if m:
             assert lo <= int(m.group(1), 16) < hi, ln
-        m = re.match(r"DM\((\d+), I0\) =", ln)
-        if m:
-            assert 37 <= int(m.group(1)) <= 44, ln
-    assert dsp.PARK_L2_LOAD >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN and dsp.PARK_STATE_L2 + 0x100 <= dsp.PERC_L2_LOAD
+    assert dsp.PARK_L2_LOAD >= dsp.SMP_L2_LOAD + dsp.SMP_L2_SPAN and dsp.PARK_STATE_L2 + dsp.PARK_STATE_BYTES <= dsp.FXR_L2_LOAD <= dsp.PERC_L2_LOAD
 
 
 def _code_lines(name):
@@ -521,7 +518,7 @@ def test_v117_the_send_effects_calls_and_their_wrapper(stock7):
         assert bootstream.read_span(out, dsp.sw_to_load(site), 6) == ours
     spans = {w: (a, p) for w, a, p in dsp.l2_spans()}
     (at, payload), = [v for w, v in spans.items() if w.startswith("fxrest.asm")]
-    assert at == dsp.FXR_L2_LOAD == FX.LOAD == dsp.PARK_STATE_L2 + 0x100 and at + len(payload) <= dsp.PERC_L2_LOAD
+    assert at == dsp.FXR_L2_LOAD == FX.LOAD == dsp.PARK_STATE_L2 + dsp.PARK_STATE_BYTES and at + len(payload) <= dsp.PERC_L2_LOAD
     state = payload[FX.ROOM:]
     for k, e in enumerate(FX.EFFECTS):
         w = struct.unpack_from("<16I", state, FX.rec(k) - FX.STATE)
@@ -534,6 +531,7 @@ def test_v117_the_send_effects_calls_and_their_wrapper(stock7):
     assert {m.group(0) for ln in lines for m in [re.match(r"I\d+ = ", ln.strip())] if m} <= {"I0 = ", "I4 = ", "I12 = "}
     for e in FX.EFFECTS:
         assert any(f"JUMP {e.stock:#x};" in ln for ln in lines)
+    assert f"JUMP {dsp.FXR_SW:#x};" in _code_lines("plate")          # (plate.asm is written by hand: its way out is wr_fxrest)
     # each longer than what it could still play: the delay's line, the plate's pre-delay and tank, in blocks
     assert FX.DELAY.need > 524288 // 32 and FX.REVERB.need > (16384 + 24000) // 32 and FX.CHORUS.need > 1280 // 32
 
