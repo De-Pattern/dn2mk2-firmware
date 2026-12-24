@@ -1985,6 +1985,30 @@ def step_pageslip(snap, m2mach, m5, stock_img) -> dict:
     return {"ok": not bad, "checks": checks, "bad": bad, "stock": got["stock"], "build": got["build"]}
 
 
+def park_through_handler(init) -> dict:
+    """2026-12-23: the per-frame handler (sw 0x1c9d6b) run whole, as the audio task calls it, up to the engine's entry (sw
+    0x1c2712), a frame with a note on voice 1 in the page it is about to read -> {page: (R12 at the engine, the blocks
+    park.asm counted, its GATE word)}. The other checks give the call its arguments themselves: until today at an address
+    no unit has (the codec's page), which park.asm's own bounds had been written for"""
+    out = {}
+    for page in (0, 1):
+        s = init.state
+        i7 = m2.word_reg(init, "I7")
+        r = init.fresh_call(0x1C9D6B, regs={"I6": i7, "I7": i7 - 16, "MODE1": 0}, return_address=0x123456)
+        s = r.state
+        at = 0x2C29D0 + (page << 12)
+        m2.poke(s, 0x2C0450, page)                     # the page the link has just filled (sw 0x1ca020)
+        for k in range(0, 0xABC, 4):
+            m2.poke(s, at + k, 0)
+        m2.poke(s, at, 3)                              # the command: a block
+        m2.poke(s, at + 32, 1 << 16)                   # mask 34: a note on voice 1
+        m2.poke(s, dsp.PARK_STATE_L2, 0)               # its MAGIC: a clean start
+        got = []
+        fx.run(r, 60_000, fixups({0x1C2712: lambda q: got.append(m2.word_reg(q, "R12"))}), stop_at={0x1C2715})
+        out[page] = (got[0] if got else None, m2.word(r.state, dsp.PARK_STATE_L2 + 16), m2.word(r.state, dsp.PARK_STATE_L2 + 4))
+    return out
+
+
 def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
     """Audit F48, trial AB (park.asm): one stock voice, its machine's default sound with a short release: a note at block
     1, its release at OFF, the next note at SECOND; the other fifteen voices MIDI. Each run twice, park.asm run (as the
@@ -2042,10 +2066,15 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
         if k.get(second - 5) != 1 or k.get(second - 4) != 0 or t.get(second - 3) != 0:
             bad.append(f"a trigger with no note: parked {k.get(second - 5)}, {k.get(second - 4)} (want 1, then 0), "
                        f"the record's machine a block on {t.get(second - 3)} (want 0)")
+        nums["stock's handler"] = seen = park_through_handler(init)
+        if any(v != (0x2C29D0 + (k << 12), 1, 1) for k, v in seen.items()):
+            bad.append(f"through stock's handler: {seen} (want each receive page, a block counted, the note's gate on)")
     finally:
         undo()
         m4.PARK = True
-    checks = {"FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
+    checks = {"stock's own handler, run whole on each receive page, hands park.asm that page and it acts on it (v1.12 to "
+              "v1.16 took no address a unit has: nothing was ever parked)": not any("handler" in b for b in bad),
+              "FM TONE, WAVETONE, FM DRUM: parked once quiet, at least 8,000 instructions a block back": not any(
                   "parked" in b or "instructions" in b for b in bad),
               "their next note is the unparked one's (1e-30) and strikes on the same block": not any("next note" in b for b in bad),
               "a held note is never parked": not any("held" in b for b in bad),

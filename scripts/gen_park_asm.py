@@ -46,6 +46,9 @@ MAGIC = 0x5041524B                                     # "PARK": the state has b
 SAVED = ("R0", "R1", "R2", "R3", "R5", "R6", "R7", "R10", "R11", "R13", "R14", "R15")
 
 
+RX_LO, RX_HI = 0x2C29D0, 0x2C39D0 + 0x1000    # stock's receive pages (docs/link-research.md)
+
+
 def emit() -> str:
     S = dsp.PARK_STATE_L2
     MAG, GATE, MASK, NPARK, BLOCKS = S, S + 4, S + 8, S + 12, S + 16
@@ -87,10 +90,12 @@ def emit() -> str:
     a(f"      R0 = DM({BLOCKS:#x});")
     a("      R0 = R0 + 1;")
     a(f"      DM({BLOCKS:#x}) = R0;")
-    a("      R0 = 0x2c0000;                   // R12 must be the frame source in L1 block 1, or nothing is done")
+    # v1.17: stock's two receive pages (0x2c29d0 and 0x2c39d0, sw 0x1ca020), and nothing else. Until v1.16 the bounds were
+    # 0x2c0000 and 0x2c2000, from the place the runner put the frame (0x2c0478): on a unit nothing was ever parked
+    a(f"      R0 = {RX_LO:#x};                   // R12 must be one of stock's receive pages, or nothing is done")
     a("      COMP(R12, R0);")
     jmp("IF LT", "wr_pa_out")
-    a("      R0 = 0x2c2000;")
+    a(f"      R0 = {RX_HI:#x};")
     a("      COMP(R12, R0);")
     jmp("IF GE", "wr_pa_out")
     a("      I0 = R12;")
