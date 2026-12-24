@@ -208,7 +208,11 @@ TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_gate_
          "test/test_usbmulti.py",                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
          "test/test_dpro_cursor.py",                        # v0.98 (audit F15): a garbage DIGIPRO cursor rebuilds inside the bank
          "test/test_zero_at_load.py",                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded
-         "test/test_owed_machine.py"]                       # audit trial AA (F51): an owed note only on its own machine
+         "test/test_owed_machine.py",                       # audit trial AA (F51): an owed note only on its own machine
+         # 2026-12-24: on disk and on no list, so in no gate: the instruction pairing, the loop counts in registers, the fast
+         # sample reader (one of its tests still held v1.08's design), the resting sample voices, the plate's jump, the guardrail
+         "test/test_pair.py", "test/test_loop_regs.py", "test/test_pcmfast.py", "test/test_v114_sample_rest.py",
+         "test/test_plate_live.py", "test/test_guardrail.py", "test/test_heaptrap.py", "test/test_waverider_frame.py", "test/test_tunings.py"]
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
