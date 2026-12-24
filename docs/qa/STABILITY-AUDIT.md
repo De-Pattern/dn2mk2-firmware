@@ -4200,8 +4200,8 @@ So, for both programs as they are, the liveness is sound on every count above: I
 | **96, sample-rate reduction (`0` to `0x6000`)** | 19..43 | **1.1e-3 of 0.036 (-30 dB)** |
 | header FILTER type | 19..43 | 1.8e-8 |
 | header LEVEL | 19..43 | as the control (see the limits) |
-| **MASTER TUNE (frame word `0xa58`, 4400 to 4320)** | 19..43 | **9.7e-5 of 0.027 (3.6e-3, -49 dB)** |
-| 26 up `0x1000` and 50 down `0x1000` on the same block | 19..43: **not woken** (the sum stands) | **4.5e-6 of 0.043 (1.7e-4, -75 dB)** |
+| **MASTER TUNE (frame word `0xa58`, 4400 to 4320)** | 19..43 | **9.6e-5 of 0.027 (3.6e-3, -49 dB)** |
+| 26 up `0x1000` and 50 down `0x1000` on the same block | 19..43: **not woken** (the sum stands) | **7.1e-6 of 0.043 (1.7e-4, -76 dB)** |
 | 26 up `0x1000` and 52 down `0x1000` | 19..43: not woken | as the control (these values change nothing in this note) |
 
 - **So the park skips FM TONE's render alone.** The filter and amp go on running for a parked track, or what they smooth does not depend on it. RIFT's auditor found the same on its tree today (its report 69, all 36 rows within 1e-7). Its row for 96 is clean, though. My SRR row is the one result here that disagrees with it, so it is being run again under rule 1 everywhere, both at my value and at RIFT's (`0x2000`), before I call it a finding.
