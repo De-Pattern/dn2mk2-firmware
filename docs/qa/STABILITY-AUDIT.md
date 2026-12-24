@@ -4112,8 +4112,13 @@ The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sit
 | none (control) | 0.0479 | 7.5e-9 (-136 dB) | |
 | 26, Syn Ratio C (`0x300`, `0x6000`) | 0.0458 | **1.9e-4 (-47 dB)**, on the strike block | 2.8e-5, falling about 5 % a block (2.2e-5 nine blocks on) |
 | 50 (`0x4000`, `0x2000`) | 0.0289 | **4.8e-4 (-36 dB)**, on the strike block | 9.9e-5, falling about 5 % a block |
+| 52 (`0x4000`, `0x2000`) | 0.0370 | **4.9e-4 (-38 dB)**, on the strike block | 1.0e-4, falling |
+| 58 (`0x4000`, `0x2000`) | 0.0412 | 2.5e-5 (-64 dB) | 4.4e-6 |
+| 39 (`0`, `0x6000`) | 0.0459 | 1.1e-5 (-72 dB) | 1.2e-6 |
+| 43 (`0`, `0x6000`) | 0.0479 | 1.1e-5 (-73 dB) | 2.1e-6 |
 | 32 (`0`, `0x6000`) | 0.0476 | 4.6e-8 (-120 dB) | |
-| 29, 30, 31, 37, 41, 55, 62 | 0.0479 | as the control | these moves change nothing in this sound, so they test nothing |
+| 25 (`0`, `0x6000`) | 0.0467 | as the control | the sound changes, and is taken on the note's block: no difference |
+| the other 29 (27, 28, 29, 30, 31, 35..38, 40..42, 44..48, 51, 53..57, 59..64) | 0.0479 | as the control | these moves change nothing in this sound, so they test nothing |
 
 - **The controls:** the same moves of slots 26 and 50 made at block 3 (during the first note, before any park): 1.2e-7 and 1.7e-7 of the note, as the unmoved control (`docs/qa/data/pass29-park-moved-setting-per-block.json`). So the difference comes from the move falling while the voice is parked, nothing else.
 
@@ -4124,7 +4129,7 @@ The same step with `DNFW_G12_WIDE=1` and its own snapshot (so FM TONE's four sit
   - Either unpark a voice whose machine page changed since its park (a running sum of its page's words, kept at the park and compared each block: about 20 reads a parked voice a block). Such a voice then pays stock's cost while its page moves, as on stock, and parks again 8 quiet blocks after.
   - Or ship it as known and name it in the test build's notes: "a setting changed or modulated while an FM TONE voice is silent reaches its next note gradually".
   - Either way, add a moved setting to step `park` (slot 26 at least), so the record says which it is.
-  - Which slots matter needs all 37 measured (about 75 minutes on the runner); I measured ten.
+  - All 37 slots of the page are measured above, each moved one way from the init sound. Six give a difference above -120 dB (26, 50, 52, 58, 39, 43); 29 change nothing in this sound, so they say nothing.
 - **Applies to the sibling firmware:** yes. It is the same loop.
 
 ### F61 now: half answered by `cfframe`, and its header table to be re-read
