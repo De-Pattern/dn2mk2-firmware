@@ -202,6 +202,13 @@ def render(p: Prog, L: C.Layout) -> None:
     p.iconst(1, -31)
     p.iconst(5, 0xFF)
 
+    def inside():
+        """2026-12-23: the 56300's limiter could never act here, so it is not run (four instructions a sample): both words are
+        whole 24- and 16-bit fractions in -1..TOP and the weights are w = TOP - y1 and y1, so the sum is in -TOP..TOP. The
+        model holds every sample to that"""
+        if p.run:
+            assert -1.0 <= p.F(4) <= C.TOP, "dens: a sample outside the limiter's range"
+
     def one():
         p.iop(2, 8, "AND", 9)
         p.iop(8, 8, "+", 0)
@@ -214,8 +221,7 @@ def render(p: Prog, L: C.Layout) -> None:
         p.lsh(3, 2, 3)
         p.iop(3, 11, "+", 3)
         p.seti(1, 3)
-        p.ldi(6, 0, 1)
-        p.iop(6, 6, "AND", 5)
+        p.ldi(6, 0, 1)                          # (its low byte: the shift by 24 drops the rest)
         p.ldi(7, 1, 1)
         p.iop(7, 7, "AND", 5)
         p.lsh(6, 6, 24)
@@ -225,7 +231,7 @@ def render(p: Prog, L: C.Layout) -> None:
         p.fop(4, 4, "*", 13)
         p.fop(6, 6, "*", 14)
         p.fop(4, 4, "+", 6)
-        C.sat(p, 4)
+        inside()
         p.stpost(5, 4)
     def alone():
         """2026-12-23 (the budget): y1 = 0, no crossfade (15/16 of each octave, and the top level): the partner's two DDR
@@ -239,7 +245,7 @@ def render(p: Prog, L: C.Layout) -> None:
         p.lsh(4, 4, 8)
         p.float_(4, 4, 1)
         p.fop(4, 4, "*", 13)
-        C.sat(p, 4)
+        inside()
         p.stpost(5, 4)
     p.ifz(14, "EQ", lambda: p.loop_r(15, None, alone), lambda: p.loop_r(15, None, one))
     p.st(W["i0"], 8)
