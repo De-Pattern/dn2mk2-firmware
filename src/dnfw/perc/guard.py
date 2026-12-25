@@ -108,6 +108,12 @@ PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
 # stands; if that is LIMIT_DEFAULT (nothing measured yet) it stands for good and every block is late. A late frame
 # holds LIMIT to about what a measured one gives at most
 LATE_LIMIT = 200_000
+# v1.19 (the sibling firmware's auditor, F138): a block up to a tenth of a frame late still passed that band. Its reading
+# is long, so LIMIT went up in the block with the least time left; and the next block, on time, read a short frame and
+# left voices out. The sample clock's frame is always FRAME cycles, so a reading only says how late this block began:
+# it has until the next tick, FRAME - (reading - FRAME), and a block on time has a whole frame (TICK_SLACK for jitter)
+FRAME, TICK_SLACK = 666_667, 2_000
+TICK_LEFT = 2 * FRAME + TICK_SLACK
 
 
 def entry(p, chain=None) -> None:
@@ -133,6 +139,10 @@ def entry(p, chain=None) -> None:
     p.st(LIMIT, 8)
     p.jump("", keep)
     p.place(fine)
+    p.iconst(10, TICK_LEFT)
+    p.e("R9 = R10 - R9;", "v1.19: the time to the next tick,")
+    p.iconst(10, FRAME)
+    p.iop(9, 9, "MIN", 10)                     # a frame at most
     p.st(PERIOD, 9)
     p.lsh(8, 9, -1)                            # 1/2 + 1/16 + 1/32 + 1/128 = 0.6016
     p.lsh(10, 9, -4)

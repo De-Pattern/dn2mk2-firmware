@@ -2282,10 +2282,14 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
     clock with real start times, one block made HIT frames long at block 12. The guard must not raise LIMIT on the
     block after (a late frame is not a longer frame: PERIOD_MIN..PERIOD_MAX), and no frame may be lost. The control:
     the same build with the band as it was before v1.05 (300,000..3,000,000, patched into the PERC object) raises
-    LIMIT after the long block, as the audit measured."""
+    LIMIT after the long block, as the audit measured.
+    v1.19 (F138): a block of 1.08 frames, inside the band. The next block, 0.08 late, must get less than the one before
+    by the lateness (LIMIT at least 25,000 lower), and the one after it, on time, as much as before (within 2 %). The
+    control: the same build with TICK_LEFT so large that every block is given a whole frame, late or not."""
     import pathlib as _pl
     import tempfile as _tf
     import audit_late_guard as LG
+    from dnfw.perc import guard as _G
     import sharc_waverider_m3 as m3
     from dnfw.image import sharc_object
     work = _pl.Path(_tf.mkdtemp(dir=OUT))
@@ -2318,11 +2322,39 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
                           "lost": rows[-1]["lost"], "period_after": round(rows[at + 1]["period"], 3)}
             del init, img
             gc.collect()
+        for label in ("late", "late_control"):
+            if label == "late_control":
+                a, z = enc(_G.TICK_LEFT), enc(3_000_000)
+
+                def whole():
+                    o = dict(real())
+                    assert o["perc"].count(a) == 1, "TICK_LEFT is not in the PERC object once"
+                    o["perc"] = o["perc"].replace(a, z)
+                    return o
+                dsp.objects = whole
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                dsp.objects = real
+            init = init_on(snap, m2mach, img, warm=True)
+            init._cache = {}
+            rows = LG.run(init, LG.frames(sound, machines, 16), blocks, counts, 1.08, False)
+            at = LG.HIT_AT
+            got[label] = {"limits": [rows[k]["limit"] for k in range(at - 1, at + 4)],
+                          "late": [round(rows[k]["late"], 3) for k in range(at - 1, at + 4)], "lost": rows[-1]["lost"]}
+            del init, img
+            gc.collect()
     finally:
         undo()
     b, c = got["build"], got["control"]
+
+    def f138(g):
+        l0, l1, l2 = g["limits"][1:4]
+        return l1 <= l0 - 25_000 and abs(l2 - l0) <= 0.02 * l0
     checks = {f"one block of {hit} frames: LIMIT not raised after it, no frame lost": b["limit_after"] <= b["limit_at_hit"] and b["lost"] == 0,
-              "the control (the band before v1.05) raises LIMIT after the long block": c["limit_after"] > c["limit_at_hit"]}
+              "the control (the band before v1.05) raises LIMIT after the long block": c["limit_after"] > c["limit_at_hit"],
+              "a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138)": f138(got["late"]),
+              "the control (a whole frame, late or not) fails that": not f138(got["late_control"])}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
