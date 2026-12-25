@@ -34,8 +34,9 @@
   {
    "lo": "0x800587f8",
    "hi": "0x800588f8",
-   "name": "the stock FX function's mix-stage input (docs/plate-reverb.md): the plate writes the 64 samples in the stock reverb core's place",
+   "name": "the stock FX function's mix-stage input (docs/plate-reverb.md): the plate writes the 64 samples in the stock reverb core's place; fxrest.asm reads it to see whether the reverb has an input",
    "owners": [
+    "fxrest",
     "plate",
     "stock"
    ]
@@ -43,9 +44,10 @@
   {
    "lo": "0x2de000",
    "hi": "0x2de140",
-   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock); page_slip keeps SLIPS (+0x34, v1.06), which smp's GUARDW window reads",
+   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock); page_slip keeps SLIPS (+0x34, v1.06), which smp's GUARDW window reads; entry_mark.asm stamps MARK0 (+0x138) and its clock at the handler's start",
    "owners": [
     "block_count",
+    "entry_mark",
     "page_slip",
     "perc",
     "smp"
@@ -99,7 +101,7 @@
   },
   {
    "lo": "0x200a9000",
-   "hi": "0x200a9200",
+   "hi": "0x200a9100",
    "name": "the MAIN tap (sampler.machines.MAIN_TAP): the preview mix copies the main mix there, the recorder's MAIN source reads it",
    "owners": [
     "smp",
@@ -164,44 +166,6 @@
    ]
   },
   {
-   "lo": "0x2009bc00",
-   "hi": "0x2009bdf0",
-   "name": "the stereo line's words (sampler.stereo DATA_L2: ANY, the pass, VOICE, LADDR, EXPECT, STNEXT, STREF): the sample machines take and free slots, the wrappers run them, PERC's guard reads and writes the expected costs (audit trials X, S2)",
-   "owners": [
-    "perc",
-    "smp",
-    "stereo"
-   ]
-  },
-  {
-   "lo": "0x2009bc80",
-   "hi": "0x2009bd00",
-   "name": "the stereo line's PANTMP (sampler.stereo, DATA_L2 + 0x80): stock's pan stage (sw 0x1c9b0c, 0x1c9b2d) writes a stereo voice's own R side there, which is dropped; nothing of ours reads it (audit pass 20: listed so the memmap's 'stock inside our memory' check does not flag it)",
-   "owners": [
-    "stereo",
-    "stock"
-   ]
-  },
-  {
-   "lo": "0x2009c080",
-   "hi": "0x2009c480",
-   "name": "the stereo wrappers' PRE / RCOMB and RBLK: stock's stage writes R's state and block there when the wrapper points it at them; the sample machines render R's block into RBLK (the stereo line only)",
-   "owners": [
-    "smp",
-    "stereo",
-    "stock"
-   ]
-  },
-  {
-   "lo": "0x2009cb80",
-   "hi": "0x2009eb18",
-   "name": "the stereo slots' snapshots and states (SNAP_PRE, SNAP_POST, CPRE, RST, LPOST): the sample machines reset them when a slot is taken, the wrappers keep them (the stereo line only)",
-   "owners": [
-    "smp",
-    "stereo"
-   ]
-  },
-  {
    "lo": "0x804ace90",
    "hi": "0x804acf90",
    "name": "stock's two blocks before the track buffers: the stereo wrapper reads L's block there (the stereo line only)",
@@ -211,27 +175,197 @@
    ]
   },
   {
-   "lo": "0x2c050c",
-   "hi": "0x2c052c",
-   "name": "the frame source's machine words, page 0 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
-   "owners": [
-    "park",
-    "stock"
-   ]
-  },
-  {
-   "lo": "0x2c060c",
-   "hi": "0x2c062c",
-   "name": "the frame source's machine words, page 1 (R12 + 148 + 2t, the per-block routine copies the frame from R12; audit F48, trial AB): park.asm writes 4 (MIDI) into a parked stock voice's word before the copy, stock's unpack reads it",
-   "owners": [
-    "park",
-    "stock"
-   ]
-  },
-  {
    "lo": "0x2e0600",
    "hi": "0x2e06d0",
    "name": "the voice order's words in L1 (perc.program.ORD_DM, 2026-12-19, audit pass 19): KEYS, COSTS, ORDER, RANK_U, RANK_N, PERC_I, SMP_I; PERC's entry writes the keys and the order, PERC's and the sample machines' loops walk it with their own index words",
+   "owners": [
+    "perc",
+    "smp"
+   ]
+  },
+  {
+   "lo": "0x200a9100",
+   "hi": "0x200a9200",
+   "name": "the metronome's buffer (sampler.machines.CLICK_BUF, v1.17): click.asm hands it to stock's click player (sw 0x1ca84e) in the main mix's place; pvmix adds it to the mix after the MAIN tap and clears it",
+   "owners": [
+    "pvmix",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2e0700",
+   "hi": "0x2e0780",
+   "name": "the stereo line's words (sampler.stereo.HOT, in L1 since v1.17; DATA_L2 before): ANY, the slot being run, the pass, VOICE, DUP, MONO: the sample machines take and free slots, the wrappers run them, PERC reads ANY and VOICE",
+   "owners": [
+    "perc",
+    "smp",
+    "stereo"
+   ]
+  },
+  {
+   "lo": "0x2e0780",
+   "hi": "0x2e0800",
+   "name": "PANTMP (HOT + 0x80): stock's pan stage (sw 0x1c9b0c, 0x1c9b2d) writes a stereo voice's own R side there, which is dropped (audit pass 20)",
+   "owners": [
+    "stereo",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2e08a0",
+   "hi": "0x2e08f0",
+   "name": "EXPECT, EX_KEEP, STNEXT, STREF: PERC's guard writes what each stereo voice is expected to cost, the sample machines' guard reads it (audit trials X, S2)",
+   "owners": [
+    "perc",
+    "smp"
+   ]
+  },
+  {
+   "lo": "0x2e0b80",
+   "hi": "0x2e0c00",
+   "name": "RCOMB: R's comb buffer; the wrapper hands it to stock's comb stage for R's run",
+   "owners": [
+    "stereo",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2e0c40",
+   "hi": "0x2e0e40",
+   "name": "RBLK: R's block, 32 floats a slot: the sample machines render R into it, the wrappers hand it to stock's chain stages",
+   "owners": [
+    "smp",
+    "stereo",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2e1248",
+   "hi": "0x2e1258",
+   "name": "NEWK: a stage not run yet since the slot was given; the sample machines set it, the wrappers clear it",
+   "owners": [
+    "smp",
+    "stereo"
+   ]
+  },
+  {
+   "lo": "0x2e1340",
+   "hi": "0x2e13f0",
+   "name": "LADDR: [stage][slot], the voice's state for each stage: the sample machines write it as a slot is taken or freed, the wrappers and PERC's guard find a slot by it",
+   "owners": [
+    "perc",
+    "smp",
+    "stereo"
+   ]
+  },
+  {
+   "lo": "0x254a60",
+   "hi": "0x254aa0",
+   "name": "stock's table of each voice's block pointer (sampler.stereo.VOICE_BLOCK, perc.program.BUFFERS): the machines and park read it, the stereo wrapper points it at R's block for R's run and puts it back",
+   "owners": [
+    "park",
+    "perc",
+    "smp",
+    "stereo",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x25c520",
+   "hi": "0x25c540",
+   "name": "stock's copy of the last frame's machine words (0x25c48c + 148 + 2t): on the note that ends a park, park.asm gives the voice its machine back there; PERC and the sample machines read it",
+   "owners": [
+    "park",
+    "perc",
+    "smp",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2c2a64",
+   "hi": "0x2c2a84",
+   "name": "the frame's machine words, receive page 0 (0x2c29d0 + 148 + 2t; a unit's address since v1.17): park.asm writes 4 (MIDI) for a parked voice before stock copies the frame",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2c3a64",
+   "hi": "0x2c3a84",
+   "name": "the same, receive page 1 (0x2c39d0)",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2412b4",
+   "hi": "0x2412b8",
+   "name": "FM TONE's oscillator 0 phase, the first voice (voice + 0x14): park.asm steps it while the voice is parked, stock does otherwise (dsp.PARK_PHASE)",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x241338",
+   "hi": "0x24133c",
+   "name": "FM TONE's oscillator 1 phase, the first voice (voice + 0x98): park.asm steps it while the voice is parked, stock does otherwise (dsp.PARK_PHASE)",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x2413bc",
+   "hi": "0x2413c0",
+   "name": "FM TONE's oscillator 2 phase, the first voice (voice + 0x11c): park.asm steps it while the voice is parked, stock does otherwise (dsp.PARK_PHASE)",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x241440",
+   "hi": "0x241444",
+   "name": "FM TONE's oscillator 3 phase, the first voice (voice + 0x1a0): park.asm steps it while the voice is parked, stock does otherwise (dsp.PARK_PHASE)",
+   "owners": [
+    "park",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x25af68",
+   "hi": "0x25b768",
+   "name": "the send effects' inputs and outputs (chorus, delay, reverb): fxrest.asm reads them for silence and writes a resting effect's output as zeros, in the place of the stock effect that would have written it",
+   "owners": [
+    "fxrest",
+    "stock"
+   ]
+  },
+  {
+   "lo": "0x200b9004",
+   "hi": "0x200b9008",
+   "name": "PARK's GATE bits: park.asm keeps them, PERC's guard reads which stock voices are held",
+   "owners": [
+    "park",
+    "perc"
+   ]
+  },
+  {
+   "lo": "0x200b9700",
+   "hi": "0x200b9800",
+   "name": "fxrest's words: each effect's record and this frame's cost; PERC's guard (fx_expect) reads them and takes the frame's cost",
+   "owners": [
+    "fxrest",
+    "perc"
+   ]
+  },
+  {
+   "lo": "0x81216000",
+   "hi": "0x81216804",
+   "name": "PERC's tables in DDR (dsp.PERC_TABLES_DDR): PERC writes them once at power-on, the sample machines read some",
    "owners": [
     "perc",
     "smp"
