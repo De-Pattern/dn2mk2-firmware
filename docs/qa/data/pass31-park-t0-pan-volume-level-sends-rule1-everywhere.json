@@ -1,0 +1,292 @@
+[
+ {
+  "track": 0,
+  "case": "none",
+  "moves": [],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.005250667221844196,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.7737223390218382e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.5797841432815123e-33,
+   1.1641532182693481e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.002915472025051713,
+   0.002915472025051713
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "pan (89) hard left",
+  "moves": [
+   [
+    "param",
+    89,
+    0
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.0074255638755857944,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.254211249434586e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   2.2341519100125323e-33,
+   1.1641532182693481e-10,
+   9.313225746154785e-10,
+   6.984919309616089e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   9.313225746154785e-10,
+   6.984919309616089e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.004123099613934755,
+   0.0
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "pan (89) hard right",
+  "moves": [
+   [
+    "param",
+    89,
+    32512
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.0074255638755857944,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.254211249434586e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   2.2341519100125323e-33,
+   1.1641532182693481e-10,
+   9.313225746154785e-10,
+   6.984919309616089e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   9.313225746154785e-10,
+   6.984919309616089e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.0,
+   0.004123099613934755
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "volume (90)",
+  "moves": [
+   [
+    "param",
+    90,
+    8192
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.0004443539946805686,
+  "diff": 5.820766091346741e-11,
+  "rel": 1.309938958809428e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.3369410382736659e-34,
+   7.275957614183426e-12,
+   2.9103830456733704e-11,
+   2.9103830456733704e-11,
+   2.9103830456733704e-11,
+   5.820766091346741e-11,
+   2.9103830456733704e-11,
+   2.9103830456733704e-11
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.0002467308659106493,
+   0.0002467308659106493
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "slot 86",
+  "moves": [
+   [
+    "param",
+    86,
+    24576
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.005250667221844196,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.7737223390218382e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.5797841432815123e-33,
+   1.1641532182693481e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.002915472025051713,
+   0.002915472025051713
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "slot 87",
+  "moves": [
+   [
+    "param",
+    87,
+    24576
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.005250667221844196,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.7737223390218382e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.5797841432815123e-33,
+   1.1641532182693481e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.002915472025051713,
+   0.002915472025051713
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "slot 88",
+  "moves": [
+   [
+    "param",
+    88,
+    24576
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.005250667221844196,
+  "diff": 9.313225746154785e-10,
+  "rel": 1.7737223390218382e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.5797841432815123e-33,
+   1.1641532182693481e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10,
+   9.313225746154785e-10,
+   4.656612873077393e-10,
+   4.656612873077393e-10
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.002915472025051713,
+   0.002915472025051713
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ },
+ {
+  "track": 0,
+  "case": "header LEVEL",
+  "moves": [
+   [
+    "header",
+    116,
+    8192
+   ]
+  ],
+  "parked": [
+   19,
+   43
+  ],
+  "woken at the move": false,
+  "mix peak": 0.0005376683548092842,
+  "diff": 1.1641532182693481e-10,
+  "rel": 2.1651882761117375e-07,
+  "quiet blocks before SECOND, most different": 4.966933644701781e-21,
+  "per block from SECOND": [
+   1.617699024801064e-34,
+   1.4551915228366852e-11,
+   5.820766091346741e-11,
+   5.820766091346741e-11,
+   5.820766091346741e-11,
+   1.1641532182693481e-10,
+   5.820766091346741e-11,
+   2.9103830456733704e-11
+  ],
+  "voice 0 L peak, R peak at SECOND + 2": [
+   0.0002985443570651114,
+   0.0002985443570651114
+  ],
+  "voices with any sound from SECOND": [
+   0
+  ]
+ }
+]

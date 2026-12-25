@@ -3,9 +3,9 @@ the track's pan (89), volume (90), the FX sends (86..88) and the header's LEVEL 
 
 As scripts/audit_park_outside.py (FM TONE, PHASE RESET on, a note at 1, its release at OFF, the page counted as still from
 block 2, one thing moved at MOVE while parked and kept, the next note at SECOND), but each block's main mix is read where the
-master mix call takes it (dnfw.sampler.machines.MIX_BUF at dsp.PVMIX_SW: L 32 floats, then R 32), park.asm on and off.
-Reported per case: the parked blocks, whether the move woke the voice, and the next note's most different mix sample against
-the mix's peak, L and R together, from SECOND.
+engine call leaves it when it returns (dnfw.sampler.machines.MIX_BUF: L 32 floats, then R 32), park.asm on and off.
+Reported per case: the parked blocks, whether the move woke the voice, and the next note's most different sample of the sixteen voices' panned
+buffers (L and R) against their peak, from SECOND.
 
     DNFW_G12_WIDE=1 pypy scripts/audit_park_mix.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu \\
         [--track 0] [--cases pan,vol,sends,level] [--json out.json]
@@ -27,6 +27,7 @@ import audit_park_outside as PO                                   # noqa: E402
 from dnfw.sampler import machines as SM                           # noqa: E402
 
 STILL = dsp.PARK_STATE_L2 + 0x2C0
+PANNED = 0x257EE8                                                # each voice's stereo buffer after the pan stage (docs/stereo-assessment.md)
 MASK = dsp.PARK_STATE_L2 + 8
 
 
@@ -38,17 +39,19 @@ def run(init, fb, blocks, track, still_at=2):
     rows, state = [], init
     i7 = m2.word_reg(init, "I7")
     for b in range(blocks):
-        seen = {}
-
-        def at_mix(r):
-            seen["mix"] = [f32(m2.word(r.state, SM.MIX_BUF + 4 * k)) for k in range(64)]
         if b == still_at:
             m2.poke(state.state, STILL + 4 * track, 0)
         r = m4.unpack_call(state, fb(b), i7=i7)
-        res = fx.run(r, 8_000_000, m4.fixups({dsp.PVMIX_SW: at_mix}))
+        res = fx.run(r, 8_000_000, m4.fixups())
         if not (res[0] == "halt" and res[1].pc_sw == m4.UNPACK_RETURN):
             raise SystemExit(f"block {b}: the run stopped: {res[0]}")
-        rows.append({"b": b, "mask": m2.word(r.state, MASK) or 0, "mix": seen.get("mix")})
+        # the engine call (sw 0x1c2712, given R4 = MIX_BUF by the handler) leaves the block's main mix there when it returns;
+        # the driver's next call (0x1c9d3f, wr_pvmix's site) only copies it to the SPORT page, which this runner does not run
+        # (MIX_BUF reads 0.0 here: the runner does not model stock's FX and master path, which goes NaN and is cleared;
+        # docs/user-reports.md T3.) So each voice's stereo buffer after stock's pan stage (sw 0x1c9ae7..0x1c9b30:
+        # 0x257ee8 + 0x100 v, L 32 floats, R 32 at +0x80), which the sends and the main bus read: all sixteen voices
+        mix = [f32(m2.word(r.state, PANNED + 0x100 * v + 4 * k)) for v in range(16) for k in range(64)]
+        rows.append({"b": b, "mask": m2.word(r.state, MASK) or 0, "mix": mix})
         state = r
     return rows
 
@@ -106,8 +109,10 @@ def main() -> None:
                    "mix peak": loud, "diff": diff, "rel": diff / loud if loud else None,
                    "quiet blocks before SECOND, most different": max(dif(b) for b in range(a.move, a.second)),
                    "per block from SECOND": [dif(b) for b in range(a.second, min(a.blocks, a.second + 8))],
-                   "L peak, R peak at SECOND + 2": [max(abs(x) for x in no[a.second + 2]["mix"][:32]),
-                                                    max(abs(x) for x in no[a.second + 2]["mix"][32:])]}
+                   "voice 0 L peak, R peak at SECOND + 2": [max(abs(x) for x in no[a.second + 2]["mix"][:32]),
+                                                            max(abs(x) for x in no[a.second + 2]["mix"][32:64])],
+                   "voices with any sound from SECOND": sorted({i // 64 for b in range(a.second, a.blocks)
+                                                                for i, x in enumerate(no[b]["mix"]) if abs(x) > 1e-6})}
             out.append(row)
             print(json.dumps(row), flush=True)
             if a.json:

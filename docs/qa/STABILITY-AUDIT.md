@@ -4355,3 +4355,19 @@ Sixteen FM TONE voices, struck on block 1 and released on block 5 (`docs/qa/data
 - So the sum costs about **222 instructions a voice a block** now (116 with v1.17-t1's plain sum), for every FM TONE voice on a block with no trigger of its own, sounding or not. Sixteen such voices: 4,528 a block where v1.16 spent about 40; the worst block, the one where they park, is 9,061. Parked, the block falls from about 350,000 to 170,000 instructions, so the trade is still a good one by far. Park runs after MARK0, so the guard counts it.
 - F73's second word adds about 4 a voice (64 a block).
 - Still unmeasured (pass 29): what this time before stock's copy of the receive page costs against the SPI's phase. 9,061 is under 3 % of the 350,000-instruction block it precedes. Not a finding; worth knowing if a frame is ever seen torn on a unit.
+
+### Measured: pan, volume and LEVEL moved while parked reach the next note as on stock (rule 1 everywhere, track 0)
+
+Pass 30 could not say: the runner reads the track buffer, before pan and LEVEL. The main mix itself is not readable here either: MIX_BUF is 0.0 when the engine call returns, because the runner does not model stock's FX and master path (it goes NaN and is cleared; `docs/user-reports.md` T3). So `scripts/audit_park_mix.py` reads what stock's pan stage writes (sw `0x1c9ae7..0x1c9b30`): each voice's stereo buffer at `0x257ee8 + 0x100 v`, L then R, all sixteen voices, the buffers the sends and the main bus read. The same scene as above, the move at 28 while parked, the next note at 44 (`docs/qa/data/pass31-park-t0-pan-volume-level-sends-rule1-everywhere.json`):
+
+| moved at block 28, while parked | parked | woken | next note, panned buffers, parked against never parked | the move heard |
+|---|---|---|---|---|
+| nothing | 19..43 | no | 9.3e-10 of 0.0053 (1.8e-7) | L = R = 0.0029 |
+| pan (89) hard left | 19..43 | no | 1.3e-7 relative | L 0.0041, R 0 |
+| pan (89) hard right | 19..43 | no | 1.3e-7 relative | mirrored |
+| volume (90), `0x2000` | 19..43 | no | 1.3e-7 relative | peak 0.00044 |
+| header LEVEL (`116 + 2t`), `0x6400` to `0x2000` | 19..43 | no | 2.2e-7 relative | peak 0.00054 |
+| 86, 87, 88 | 19..43 | no | as the control | not in these buffers |
+
+- **So pan, the amp's volume and the track's LEVEL need no wake:** stock applies them after the voice on every block, parked or not, and the next note is panned and levelled exactly as without park. Not in the sum, rightly.
+- **Limit:** 86 to 88 change nothing in these buffers. If they are the sends, they act on the send bus, which this runner does not model, so their rows say nothing either way. One sound, track 0.
