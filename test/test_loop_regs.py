@@ -92,3 +92,22 @@ def test_the_real_program_moves_counts_and_keeps_its_stores():
     assert stats["moved"] >= 60
     posts = lambda t: [ln.split("//")[0].strip() for ln in t.splitlines() if "(I" in ln]     # noqa: E731
     assert posts(out) == posts(text)                                                 # every access through a pointer, in order
+
+
+def test_a_jump_into_the_loop_from_outside_refuses_it():                             # audit F71
+    body = "      R4 = DM(I5, M6);\n.GLOBAL wr_t_in.;\nwr_t_in.:\n      DM(I4, M6) = R4;"
+    assert go(body, CLEAN)[0] == 1
+    assert go(body, CLEAN, "      IF EQ JUMP 0x0;                   // -> wr_t_in.\n")[0] == 0
+
+
+def test_an_address_an_index_could_take_to_the_count_refuses_it():                   # audit F71
+    body = "      R4 = DM(I5, M6);\n      DM(I4, M6) = R4;"
+    assert go(body, CLEAN, "      I5 = 0x2dded4;\n")[0] == 0
+    assert go(body, CLEAN, "      I5 = 0x2ddee0;\n")[0] == 0
+    assert go(body, CLEAN, "      I5 = 0x2ddee4;\n")[0] == 1
+
+
+def test_a_count_that_is_not_a_constant_stays_in_memory():                           # audit F71: PASS would set the flags
+    body = "      R4 = DM(I5, M6);\n      DM(I4, M6) = R4;"
+    src = LOOP.format(body=body).replace("R0 = 0x20;", "R0 = R4 AND R0;")
+    assert counts(src + CLEAN) == src + CLEAN

@@ -23,6 +23,10 @@ _ABS = re.compile(r"^(IF \w+ )?JUMP 0x[0-9a-f]+;$")
 _IF = re.compile(r"^IF \w+ (.*)$")
 _CALL = re.compile(r"^I12 = 0x0;$")
 _MEM = re.compile(r"DM\((-?0x[0-9a-f]+)\)")
+_IMM = re.compile(r"= (0x[0-9a-f]+);$")
+# A count's word at an address the program loads, or in the four words after it, stays in memory: something may index it. No more
+# than that: the words are laid out one after another, and today a count stands 16 bytes after the start of a four-word array.
+REACH = 0x10
 _SPLIT = re.compile(r"\b(?:DM|MIN|MAX|COMP)\([^)]*\)")
 
 
@@ -143,6 +147,10 @@ def counts(text: str, stats: dict | None = None) -> str:
     real = [k for k in range(n) if ls[k].code and not ls[k].code.startswith(".")]
     where = {k: q for q, k in enumerate(real)}
     found = []
+    refused = {"entered": 0, "indexed": 0}
+    imms = sorted({int(m[1], 16) for ln in ls for m in [_IMM.search(ln.code)] if m and not ln.code.startswith("DM(")})
+    jumps = [(k, at[ln.target]) for k, ln in enumerate(ls) if ln.target in at]
+    jumps += [(k, at[ln.ret]) for k, ln in enumerate(ls) if ln.ret in at]
     for q in range(3, len(real)):
         k = real[q]
         ln = ls[k]
@@ -186,6 +194,15 @@ def counts(text: str, stats: dict | None = None) -> str:
             continue
         if sum(1 for ln in ls if ln.target == _LABEL.match(ls[top].code)[1]) != 1:
             continue
+        # audit F71: nothing outside the loop, and no routine it calls, may jump past its top (the count's register would not be set)
+        inside = [(top, end), *(subs[s] for s in seen)]
+        if any(top < t <= end and not any(lo <= k <= hi for lo, hi in inside) for k, t in jumps):
+            refused["entered"] += 1
+            continue
+        # and no address is loaded at the count's word or just before it (REACH): its other readers must all be in sight
+        if any(0 <= int(w, 16) - v < REACH for v in imms):
+            refused["indexed"] += 1
+            continue
         free = [r for r in range(15, -1, -1) if not (used | live[top] | after | extra[top]) >> r & 1]
         if not free:
             continue
@@ -197,8 +214,8 @@ def counts(text: str, stats: dict | None = None) -> str:
         if m and not extra[init]:
             new[const] = f"      R{r} = {m[1]};"
             drop.add(init)
-        else:
-            new[init] = f"      R{r} = PASS R0;"
+        else:                                            # (R0 not set by a constant just before: no program of ours has one; the
+            continue                                     # PASS that would copy it sets the flags, audit F71)
         new[b] = f"      R{r} = R{r} - 1;"
         drop |= {a, c}
         for k in range(min(const, init), end + 1):
@@ -208,5 +225,5 @@ def counts(text: str, stats: dict | None = None) -> str:
                 extra[k] |= 1 << r                       # (a routine called in the loop keeps off it too)
         done += 1
     if stats is not None:
-        stats.update(loops=len(found), moved=done)
+        stats.update(loops=len(found), moved=done, refused=refused)
     return "\n".join(new.get(k, raw[k]) for k in range(n) if k not in drop) + "\n"
