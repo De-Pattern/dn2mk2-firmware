@@ -10,7 +10,7 @@ Links: 1 H turns MUTE ON (the track's sound keeps it: fx_get FX_MUTE; the panel'
 2 the mask names track 3 (ms_mask); 3 muted, every voice playing track 3 has the frame's LEVEL and
 its three FX sends at 0, and the DSP's record +0x22c (the LEVEL it unpacked) 0; 4 the other voices'
 LEVEL as unmuted; 5 the track still plays: its voice's block after the chain (TRACK_BUFFERS, the
-TRK source FLEX records, docs/link-research.md B) as loud muted as unmuted (within 3 dB); 6 MUTE
+TRK source FLEX records, docs/link-research.md B) as loud muted as the unmuted notes either side of it (within 1.5 dB); 6 MUTE
 OFF gives LEVEL and the sends back.
 
 Negative control (--break nomute): H is not turned, MUTE stays OFF: fails at 1 (and 3).
@@ -222,11 +222,16 @@ def main() -> int:
         return x > 0 and abs(x - y) <= 0.03 * x
     link("4. the other voices' LEVEL as unmuted (within stock's own 3 % drift; none faded)",
          others and all(near(x, y) for _, x, y in others), f"{others[:4]}")
-    p_off, p_on = peak(off1), peak(on)
+    # 2026-12-24: the sound (WAVETONE) gets quieter from note to note by itself: 0.0041, 0.0038, 0.0033, muted 0.0031, then 0.0028
+    # with MUTE off again (v1.17-t1, five notes alike). The first note against the muted one, three later, is that drift
+    # (it read -3.3 dB); so the muted note is held to the unmuted ones on either side of it, and closer: 1.5 dB, not 3
+    p_was, p_on, p_next = peak(idle), peak(on), peak(stopped)
+    p_off = math.sqrt(p_was * p_next)
     db = 20 * math.log10(p_on / p_off) if p_off > 0 and p_on > 0 else None
-    rep["numbers"]["peaks"] = {"unmuted": p_off, "muted": p_on, "db": db}
-    link("5. track 3 still plays: its block after the chain (the TRK source) as loud muted (within 3 dB)",
-         p_off > 0.001 and db is not None and abs(db) <= 3.0, f"peak unmuted {p_off:.4f}, muted {p_on:.4f}")
+    rep["numbers"]["peaks"] = {"first": peak(off1), "before": p_was, "muted": p_on, "after": p_next, "last": peak(off2), "db": db}
+    link("5. track 3 still plays: its block after the chain (the TRK source) as loud muted as the unmuted notes before and after it "
+         "(within 1.5 dB of their mean)", p_was > 0.001 and p_next > 0.001 and db is not None and abs(db) <= 1.5,
+         f"peak before {p_was:.4f}, muted {p_on:.4f}, after {p_next:.4f}")
     back = [(g["voices"][v]["level"], g["voices"][v]["sends"]) for g in off2[-10:] for v in s_voices(g)]
     first = [(g["voices"][v]["level"], g["voices"][v]["sends"]) for g in off1[-10:] for v in s_voices(g)]
     link("6. MUTE OFF: LEVEL and the sends back (as before it was ON, within stock's drift)",
