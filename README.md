@@ -165,8 +165,8 @@ and no clicks at starts, ends and retriggers. The waveform shows the playhead.
 <table><tr><td><img src="docs/readme/sample-list.png" alt="the sample list" width="384"></td><td><img src="docs/readme/drive-browser.png" alt="the +DRIVE browser" width="384"></td></tr></table>
 
 **SLICE**: up to 64 slices from your WAV's cue points, a grid, or its hits. Its menu
-(**YES** on the page) edits slice points, creates a grid, or locks slices linearly or at
-random onto the track's trigs. The slice editor plays edits live, zooms to 128 frames and
+(**YES** on the page) edits slice points or creates a grid; on a GRID track it also locks
+slices onto the track's trigs, linearly or at random. The slice editor plays edits live, zooms to 128 frames and
 snaps to zero crossings. In KEYBOARD the [TRIG] keys play the slices.
 
 <table><tr><td><img src="docs/readme/slice-editor.png" alt="the slice editor" width="384"></td><td><img src="docs/readme/slice-menu.png" alt="SLICE menu" width="384"></td></tr></table>
