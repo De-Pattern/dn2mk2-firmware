@@ -4437,7 +4437,7 @@ The code, `guard.entry` on `1b699649`: a reading over `PERIOD_MAX` (733,000) jum
 - **Left as it is, on purpose:** under AM `tail_limit`'s cushion (P'/8) and its test on a TAIL reading (0.6875 P') shrink with the time left, by up to 41,667 at half a frame late. The end of a late block then moves X/8 nearer its tick than an on-time block's end. In this runner the floor P'/4 sets the late block's limit anyway. A cushion of the nominal P/8 would be the exact form (as the sibling's auditor says of `a2filters`); I do not propose it without a unit's reason.
 - **Applies to the sibling firmware:** it is the sibling's own F140 (report 74, trial BL); this is the same gap in this firmware's band, which is the same word.
 
-**Trial AM against the rest of the guard's steps** (the AM tree: `1b699649` with the two band constants and both patches above): `guard`, `lockout`, `pageslip` and `reserve` all PASS (184 s; `docs/qa/data/pass32-trial-AM-guard-pageslip-lockout-reserve.log`). `pageslip`'s skipped pass reads two frames, outside AM's band as it was outside v1.05's, and still counts `SLIPS`.
+**Trial AM against the rest of the guard's steps** (the AM tree: `1b699649` with the two band constants and both patches above): `guard`, `lockout`, `pageslip` and `reserve` all PASS (184 s; `docs/qa/data/pass32-trial-AM-guard-pageslip-lockout-reserve.log`); `scenes` PASSes all nine checks (1,143 s; F31, F34, F33, F36, F56, F40, F32, F51; `docs/qa/data/pass32-trial-AM-scenes.log`). `pageslip`'s skipped pass reads two frames, outside AM's band as it was outside v1.05's, and still counts `SLIPS`.
 
 ### Checked: F71 item 2 (`da4fc104`, its test `f44518a2`)
 
