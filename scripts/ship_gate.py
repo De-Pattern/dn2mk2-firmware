@@ -649,6 +649,11 @@ def main() -> int:
                               env={"PYTHONPATH": "src"})
                 gate("DSP hardware rules", rc == 0 and "PASS:" in out, out.strip().splitlines()[-1] if out.strip() else
                      "gate_hwrules.py printed nothing")
+                # 2026-12-24: every instruction of our DSP objects read by the emulator at the width the assembler gave it (two
+                # 16-bit adds in a row can read as one long instruction: the runner would then test other code than the chip runs)
+                rc, out = run("widths", [sys.executable, "scripts/check_widths.py", a.digikit_sharc], logs, env={"PYTHONPATH": "src"})
+                gate("DSP instruction widths", rc == 0 and "park.json" in out, "every object's instructions are read at the "
+                     "assembler's width" if rc == 0 else out.strip()[-600:])
             # v0.25: beside the ColdFire steps (its own core); v0.38: started after the unit
             # tests, its verdict looked at after each ColdFire step and taken at the end
             # v0.28: the step is scripts/gate_sharc.py's; its reuse record holds what the
