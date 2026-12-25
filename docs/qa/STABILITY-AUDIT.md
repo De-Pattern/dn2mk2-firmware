@@ -4439,6 +4439,18 @@ The code, `guard.entry` on `1b699649`: a reading over `PERIOD_MAX` (733,000) jum
 
 **Trial AM against the rest of the guard's steps** (the AM tree: `1b699649` with the two band constants and both patches above): `guard`, `lockout`, `pageslip` and `reserve` all PASS (184 s; `docs/qa/data/pass32-trial-AM-guard-pageslip-lockout-reserve.log`); `scenes` PASSes all nine checks (1,143 s; F31, F34, F33, F36, F56, F40, F32, F51; `docs/qa/data/pass32-trial-AM-scenes.log`). `pageslip`'s skipped pass reads two frames, outside AM's band as it was outside v1.05's, and still counts `SLIPS`.
 
+**A soak, as built against AM** (`audit_late_tick.py --soak 200 --seed 1`: the same scene for 200 blocks; on about one block in ten, chosen at random, the block is made long so that the next starts X late, X uniform 0..300,000; the same blocks and X for both; `docs/qa/data/pass32-soak-*-seed1.json`). "Past their tick" counts the blocks that were not made long:
+
+| | late starts | of them over 66,333 | blocks past their tick | overrun, total | worst | frames lost | voices left out |
+|---|---|---|---|---|---|---|---|
+| as built (`1b699649`) | 26 | 17 | 10 | 720,864 | 147,253 | 0 | 1,202 |
+| trial AM | 22 | 14 | 5 | 321,366 | 114,288 | 0 | 1,248 |
+
+- Both include block 0, the first block (LIMIT 0.6 P, nothing measured yet), which ends 114,288 past its tick in both. Without it: **9 blocks and 606,576 cycles past as built, 4 and 207,078 with AM**, worst 147,253 against 64,180.
+- **Block 1 is F44's own case.** It starts 114,288 late, so as built it gets LATE_LIMIT (200,000), ends 20,509 past, and block 2 keeps 200,000. With AM it gets the time left (138,594) and ends 69,941 early.
+- Where as built runs two blocks past in a row (block 112, 288,897 late: +147,253, then +6,324), AM runs one (+64,180, then 78,681 early).
+- **The price:** 46 voice-blocks more left out over 200 blocks (3.8 %), all on late blocks, which have less time.
+
 ### Checked: F71 item 2 (`da4fc104`, its test `f44518a2`)
 
 `REACH` is now 32 bytes, either side (`abs(word - address) <= 0x20`), where pass 31 found 16 bytes, one way. The commit gives its reason for not going as wide as the text's longest offsets: at 64 bytes, loops nothing indexes are refused, and those offsets are from a voice's or a slot's own words, which no count lies near (pass 31 traced the same bases). Accepted. **Both programs regenerate byte for byte on `1b699649`** (`gen_perc_asm.py`, 29,318 instructions; `gen_smp_asm.py`, 6,888), so the wider reach refuses no loop that was moved. The test holds both edges. Closed.
