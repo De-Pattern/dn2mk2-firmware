@@ -1098,7 +1098,7 @@ class Chain:
         """R13 P on entry: LIMIT at most P - TAIL - P/32 - the slots' cost (at least P/8), and STREF: how many of the slots
         there is no time for, at SLOT_NEEDS each. Clobbers R8..R12"""
         from ..sampler import stereo as ST
-        from .guard import MARK as G_MARK, MARK0 as G_MARK0
+        from .guard import FRAME, MARK as G_MARK, MARK0 as G_MARK0
         p.ld(8, tail)
         p.iop(8, 13, "-", 8)
         p.lsh(10, 13, -5)
@@ -1116,6 +1116,11 @@ class Chain:
         # audit pass 15 (F47): our entry as it is this block, not 20,000. Every voice that last played a stock machine
         # puts 12,620 cycles before it, so it is 20,000 to 222,000 on a unit. And room for the drums, which give way
         # to the samples: without it the slots took all there was and a TRX-BD beside four stereo voices never ran
+        # audit pass 32 (F76): a slot is promised for a whole note, so from a whole frame, not from what is left of a late
+        # block's (R13 since v1.19's TICK_LEFT): a stereo note struck on one late block stayed mono until its next trig
+        p.ld(8, tail)
+        p.iconst(10, FRAME - (FRAME >> 5))
+        p.iop(10, 10, "-", 8)
         p.ld(9, G_MARK)
         p.ld(8, G_MARK0)
         p.iop(9, 9, "-", 8)

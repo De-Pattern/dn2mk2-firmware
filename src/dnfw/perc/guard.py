@@ -103,7 +103,10 @@ AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
 # block's own length, and LIMIT went UP just when it should go down (one 1.5-frame block took LIMIT from
 # 198,315 to 490,074 and made two more blocks run over). The frame does not vary (1 GHz / 1,500 = 666,667):
 # a reading outside 0.9..1.1 of it is a late frame, not a new frame length, and the last LIMIT stands (gkeep)
-PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
+# v1.19 (audit pass 32, F75, trial AM): 0.5..1.5 of it. TICK_LEFT turns a longer reading into less time, never more, so a
+# block up to half a frame late is given what is left of its frame, and the on-time one after it a whole frame. Past 1.5
+# (a pass stock skipped reads 2) the last LIMIT stands, at most LATE_LIMIT, as before
+PERIOD_MIN, PERIOD_MAX = 333_334, 1_000_000
 # audit trial L (F44): a frame over PERIOD_MAX is not measured, so while every block runs that late the last LIMIT
 # stands; if that is LIMIT_DEFAULT (nothing measured yet) it stands for good and every block is late. A late frame
 # holds LIMIT to about what a measured one gives at most
