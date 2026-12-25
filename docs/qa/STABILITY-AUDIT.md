@@ -4256,4 +4256,5 @@ So the wait does what it says for the two settings F70 measured gliding at about
 - **Taken and checked:** F68 (trial AL, line for line), F70 (the still-page rule; the 192-block wait measured for 26 and 50).
 - **Accepted, in hand:** F69 (after this build), F67 and F61 (with F69), F57, F53, F49. The pair is RIFT's F128/F132, with the build session.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
-- **Not run this pass:** the odd track's edges and pair (running as the pass ends; the code reads right for both parities); pan and LEVEL at the main mix.
+- **The odd track, measured** (track 1, rule 1 everywhere, `pass30-park-track1-edges-pair-rule1-everywhere.json`): parameters 25 and 65 each wake the voice at the move (parked 19..27), the next note to the control. The pair 26/50 stays parked, 1.7e-4, as on track 0. So both parities' edge words are summed right.
+- **Not run this pass:** pan and LEVEL at the main mix.
