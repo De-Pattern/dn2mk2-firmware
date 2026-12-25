@@ -25,7 +25,7 @@ from __future__ import annotations
 from . import core as K
 from .core import inp, s, ss, w, ws
 from .gnd import out_loop, pitch_word
-from ..perc.dsl import Prog
+from ..perc.dsl import Prog, s32
 
 ONE_M = 1.0 - 2.0 ** -24                 # the largest float below 1
 MAGIC = 1.5 * 2.0 ** 23                  # x + MAGIC - MAGIC: x rounded to an integer, ties even
@@ -163,10 +163,22 @@ def hp(p: Prog, st: int, ke: int, kd: int, half: float | None) -> None:
 # does, by up to a turn), the oscillator is chaotic: one LSB apart, it is a different sound
 # within a few hundred samples. So the pair is computed exactly, as the firmware does.
 M24 = 0xFFFFFF
+# v1.18 (the budget): the same exact products from the core's 32 x 32 multiplier (SSF the high word, SSI the low one), as the P-I
+# machines take them (pi_bd._mac_body), instead of four float products of 12-bit halves: xprod 26 instructions -> 5, xfloor
+# 18 -> 3. A coefficient is then one word, itself (the halves' second word is neither written nor read). INTMUL = False (or
+# EXACT) is the old code.
+INTMUL = True
+
+
+def _int() -> bool:
+    return INTMUL and not EXACT
 
 
 def split(p: Prog, a: int, h: int, lo: int) -> None:
-    """Fh = Ra >> 12, Flo = Ra & 4095 (floats; Ra >= 0). Clobbers R12."""
+    """Fh = Ra >> 12, Flo = Ra & 4095 (floats; Ra >= 0). Clobbers R12. INTMUL: Rh = Ra, Rlo left alone."""
+    if _int():
+        p.ipass(h, a)
+        return
     p.lsh(h, a, -12)
     p.iconst(12, 4095)
     p.iop(lo, a, "AND", 12)
@@ -179,8 +191,21 @@ def split_w(p: Prog, k: int, kh: int) -> None:
     """S[kh], S[kh + 1] = the halves of W[k] (an integer >= 0). Clobbers R1-R3, R12."""
     w(p, 1, k)
     split(p, 1, 2, 3)
-    ss(p, kh, 2)
-    ss(p, kh + 1, 3)
+    ss2(p, kh, 2, 3)
+
+
+def ss2(p: Prog, k: int, h: int, lo: int) -> None:
+    """a coefficient's word(s) from split() into S[k] (, S[k + 1])"""
+    ss(p, k, h)
+    if not _int():
+        ss(p, k + 1, lo)
+
+
+def ld2(p: Prog, h: int, lo: int, k: int, ix: int = 3) -> None:
+    """.. and back"""
+    ld(p, h, k, ix)
+    if not _int():
+        ld(p, lo, k + 1, ix)
 
 
 # v0.72 (the engine rewrite, owner 2026-11-23: lighter, the sound kept): the 56300's 48-bit
@@ -195,6 +220,14 @@ EXACT = False
 def xfloor(p: Prog, d: int, e: int, ch: int, cl: int, sh: int) -> None:
     """Rd = floor(Re C / 2^sh), exactly: Re a signed 24-bit integer, C = Fch 2^12 + Fcl
     (0 <= C < 2^24, halves as floats), 12 < sh <= 24. Clobbers R1-R3, R12, R13."""
+    if _int():
+        assert 12 < sh <= 24
+        if p.run:
+            assert -(1 << 24) <= s32(p.r[e]) < 1 << 24 and 0 <= s32(p.r[ch]) < 1 << 24, "efm xfloor: a word past 24 bits"
+        p.lsh(1, ch, 7)
+        p.lsh(2, e, 24 - sh)
+        p.mul_ssf(d, 1, 2)                     # floor(C 2^7 x Re 2^(24 - sh) / 2^31)
+        return
     p.ash(1, e, -12)
     p.iconst(12, 4095)
     p.iop(2, e, "AND", 12)
@@ -219,6 +252,17 @@ def xprod(p: Prog, ah: int, al: int, b: int, sh: int) -> None:
     """R9:R10 = floor(A Rb / 2^sh) as (high, low 24 bits), exactly: A = Fah 2^12 + Fal
     (0 <= A < 2^24), Rb a signed 24-bit integer, 0 <= sh <= 12. With A = 2a, sh = 0 this is
     the 56300's accumulator after mpy(a, b): A1 = R9, A0 = R10. Clobbers R1-R3, R12."""
+    if _int():
+        assert 0 <= sh <= 7 and 9 not in (ah, b)
+        if p.run:
+            assert -(1 << 24) <= s32(p.r[b]) < 1 << 24 and 0 <= s32(p.r[ah]) < 1 << 24, "efm xprod: a word past 24 bits"
+        p.lsh(1, ah, 7 - sh)
+        p.mul_ssf(9, 1, b)                     # floor(A Rb / 2^(24 + sh))
+        p.mul_ssi(10, ah, b)                   # the product's low 32 bits hold the next 24 (sh + 24 < 32)
+        p.lsh(10, 10, -sh)
+        p.iconst(12, M24)
+        p.iop(10, 10, "AND", 12)
+        return
     p.ash(1, b, -12)
     p.iconst(12, 4095)
     p.iop(2, b, "AND", 12)
@@ -256,6 +300,13 @@ def xround(p: Prog, d: int, ah: int, al: int, b: int) -> None:
     """Rd = hi(rnd(mpy(a, Rb))) exactly, a >= 0 given as the halves of A = 2a (Fah 2^12 +
     Fal), Rb a signed 24-bit integer: round(A Rb / 2^24), a tie to even. d may be b.
     Clobbers R1-R3, R12, R13."""
+    if _int():
+        p.float0(1, ah)                            # A (a whole word: a float holds it exactly)
+        p.float0(2, b)
+        p.fop(1, 1, "*", 2)
+        p.iconst(12, -24)
+        p.fix_by(d, 1, 12)
+        return
     if not EXACT:
         p.fconst(12, 4096.0)
         p.fop(1, ah, "*", 12)
@@ -390,17 +441,14 @@ def pair(p: Prog, L: K.Layout, o: dict, ix: int = 3) -> None:
     rebase(p, L, ix)
     if "ramp" in o:
         ld(p, 7, o["ramp"], ix)
-        ld(p, 5, o["Ph"], ix)
-        ld(p, 6, o["Ph"] + 1, ix)
+        ld2(p, 5, 6, o["Ph"], ix)
         xfloor(p, 8, 7, 5, 6, 20)
         ld(p, 11, o["P"], ix)
         p.iop(8, 11, "+", 8)                   # f
-        ld(p, 5, o["rdec"], ix)
-        ld(p, 6, o["rdec"] + 1, ix)
+        ld2(p, 5, 6, o["rdec"], ix)
         xfloor(p, 7, 7, 5, 6, 23)
         st(p, o["ramp"], 7, ix)
-        ld(p, 5, o["mfrq"], ix)
-        ld(p, 6, o["mfrq"] + 1, ix)
+        ld2(p, 5, 6, o["mfrq"], ix)
         xprod(p, 5, 6, 8, 4)                   # inc_m = mpy(f, MFRQ) >> 5
         st(p, o["incm"], 9, ix)
         st(p, o["incm"] + 1, 10, ix)
@@ -408,8 +456,7 @@ def pair(p: Prog, L: K.Layout, o: dict, ix: int = 3) -> None:
         split(p, 11, 14, 15)
     else:
         ld(p, 8, o["P"], ix)
-        ld(p, 14, o["f2"], ix)
-        ld(p, 15, o["f2"] + 1, ix)
+        ld2(p, 14, 15, o["f2"], ix)
     # the modulator
     index2(p, o["phm"], o.get("fbm"), ix)
     ld(p, 9, o["incm"], ix)
@@ -418,8 +465,7 @@ def pair(p: Prog, L: K.Layout, o: dict, ix: int = 3) -> None:
     sine_i(p, L, 7, 4, 2)                      # mo
     rebase(p, L, ix)
     if "fbm" in o:
-        ld(p, 5, o["mfb"], ix)
-        ld(p, 6, o["mfb"] + 1, ix)
+        ld2(p, 5, 6, o["mfb"], ix)
         xprod(p, 5, 6, 7, 7)
         st(p, o["fbm"], 9, ix)
         st(p, o["fbm"] + 1, 10, ix)
@@ -432,8 +478,7 @@ def pair(p: Prog, L: K.Layout, o: dict, ix: int = 3) -> None:
             menv_dec(p, o, ix)
     # the carrier: inc_c = (mpy(mf, MOD) << 3 + f) >> 8, mf = hi(rnd(mpy(msig, f)))
     xround(p, 7, 14, 15, 7)
-    ld(p, 5, o["mod"], ix)
-    ld(p, 6, o["mod"] + 1, ix)
+    ld2(p, 5, 6, o["mod"], ix)
     xprod(p, 5, 6, 7, 4)
     p.iconst(12, 255)
     p.iop(3, 8, "AND", 12)
@@ -446,8 +491,7 @@ def pair(p: Prog, L: K.Layout, o: dict, ix: int = 3) -> None:
     sine_i(p, L, 7, 4, 2)                      # co
     if "fbc" in o:
         rebase(p, L, ix)
-        ld(p, 5, o["cfb"], ix)
-        ld(p, 6, o["cfb"] + 1, ix)
+        ld2(p, 5, 6, o["cfb"], ix)
         xprod(p, 5, 6, 7, 7)
         st(p, o["fbc"], 9, ix)
         st(p, o["fbc"] + 1, 10, ix)
@@ -466,8 +510,7 @@ def pair_at(p: Prog, L: K.Layout, name: str, o: dict, base: int) -> None:
 def menv_dec(p: Prog, o: dict, ix: int = 3) -> None:
     """menv = hi(mpy(MDEC, menv)). Clobbers R1-R3, R5, R6, R11-R13."""
     ld(p, 11, o["menv"], ix)
-    ld(p, 5, o["mdec"], ix)
-    ld(p, 6, o["mdec"] + 1, ix)
+    ld2(p, 5, 6, o["mdec"], ix)
     xfloor(p, 11, 11, 5, 6, 23)
     st(p, o["menv"], 11, ix)
 
@@ -476,8 +519,7 @@ def edec(p: Prog, k: int, kd: int) -> None:
     """The integer envelope S[k] = hi(mpy(C, S[k])), C's halves at S[kd]. Clobbers R1-R3,
     R5, R6, R11-R13."""
     s(p, 11, k)
-    s(p, 5, kd)
-    s(p, 6, kd + 1)
+    ld2(p, 5, 6, kd)
     xfloor(p, 11, 11, 5, 6, 23)
     ss(p, k, 11)
 
@@ -494,8 +536,7 @@ def pair_fixed(p: Prog, o: dict, kp: int, kmf: int, base: int = 0) -> None:
     ss(p, base + o["incm"] + 1, 10)
     p.lsh(1, 8, 1)
     split(p, 1, 2, 3)
-    ss(p, base + o["f2"], 2)
-    ss(p, base + o["f2"] + 1, 3)
+    ss2(p, base + o["f2"], 2, 3)
 
 
 def phase_set(p: Prog, k: int, r: int) -> None:
@@ -588,8 +629,7 @@ def bd_block(p: Prog) -> None:
     w(p, 1, 1)
     ss(p, o["P"], 1)
     split(p, 1, 2, 3)
-    ss(p, o["Ph"], 2)
-    ss(p, o["Ph"] + 1, 3)
+    ss2(p, o["Ph"], 2, 3)
     split_w(p, 8, o["rdec"])
     split_w(p, 3, o["mfrq"])
     split_w(p, 6, o["mfb"])
