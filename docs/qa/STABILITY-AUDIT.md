@@ -4341,3 +4341,17 @@ So F72's two words and the sibling's pair now wake the voice, and its next note 
 
 `link.c slot_range` returns "nothing to load" for the slot being saved (`sstate && k == s_slot`), so neither its frames nor its entry are loaded over the DSP's take. The control (`smp_save_skip` 0) fails as it should, and the take's 256 sectors are all saved with it on.
 - **A question, not a finding:** `slot_range` is asked once, as a slot starts. A load already part way through slot k when its save begins goes on with k's old entry. That writes over the take only if k's old sample lay where the take is placed. Can `smp_rec_place` give the take room that the same slot's old sample still holds? If it can, the loader should also stop a slot under way when that slot's save begins.
+
+### Measured: park.asm's own time with the new sum (default rules; `scripts/audit_park_cost.py`, now with `--still-at`)
+
+Sixteen FM TONE voices, struck on block 1 and released on block 5 (`docs/qa/data/pass31-park-cost-*.txt`):
+
+| tree | trigger blocks | every other block, all sixteen summed | all sixteen read before they park (`--still-at 6`) | sixteen parked |
+|---|---|---|---|---|
+| v1.17-t1 (`52d6ba5f`, the page's plain sum) | 976 | 2,840 | | |
+| `stab/v118` (`55a7a6fe`'s sum) | 976 | **4,528** | **8,175 to 9,061** | 4,968 |
+| pass 29 (`stab/v117` before F70: no sum) | | 976 to 1,480 | up to 5,632 | |
+
+- So the sum costs about **222 instructions a voice a block** now (116 with v1.17-t1's plain sum), for every FM TONE voice on a block with no trigger of its own, sounding or not. Sixteen such voices: 4,528 a block where v1.16 spent about 40; the worst block, the one where they park, is 9,061. Parked, the block falls from about 350,000 to 170,000 instructions, so the trade is still a good one by far. Park runs after MARK0, so the guard counts it.
+- F73's second word adds about 4 a voice (64 a block).
+- Still unmeasured (pass 29): what this time before stock's copy of the receive page costs against the SPI's phase. 9,061 is under 3 % of the 350,000-instruction block it precedes. Not a finding; worth knowing if a frame is ever seen torn on a unit.

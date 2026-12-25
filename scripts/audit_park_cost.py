@@ -2,7 +2,7 @@
 the receive page (sw 0x1ca020) and stock's copy of it (in sw 0x1c2712), with sixteen FM TONE voices: all struck on block 1,
 released on block 5 (release knob 2), then quiet, so every voice is read while it may park, then parked.
 
-    pypy scripts/audit_park_cost.py [--blocks 30]
+    pypy scripts/audit_park_cost.py [--blocks 30] [--still-at 6]
 """
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ S = dsp.PARK_STATE_L2
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--blocks", type=int, default=30)
+    ap.add_argument("--still-at", type=int, default=-1, help="(pass 31) at this block every voice's page counts as still for "
+                    "PARK_STILL blocks, so the sixteen are read and parked within the run")
     a = ap.parse_args()
     image = R.ROOT / "00_Resources/00_Firmware/Digitone_II_OS1.11_dist.zip"
     digikit = R.ROOT.parent / "digikit-wt-sharcemu"
@@ -50,6 +52,9 @@ def main() -> None:
         worst = 0
         for b in range(a.blocks):
             m4.PARK_LAST.clear()
+            if b == a.still_at:
+                for t in range(16):
+                    m2.poke(state.state, S + 0x2C0 + 4 * t, 0)      # STILL (since F70)
             r = m4.unpack_call(state, fb(b), i7=i7)
             n = m4.PARK_LAST.get("instructions", 0)
             res = fx.run(r, 8_000_000, m4.fixups())

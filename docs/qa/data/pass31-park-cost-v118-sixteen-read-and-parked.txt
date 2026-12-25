@@ -1,0 +1,25 @@
+block 0: park.asm 4614 instructions; parked 0 voices; the block 370689
+block 1: park.asm 976 instructions; parked 0 voices; the block 350947
+block 2: park.asm 4528 instructions; parked 0 voices; the block 360822
+block 3: park.asm 4528 instructions; parked 0 voices; the block 351928
+block 4: park.asm 4528 instructions; parked 0 voices; the block 352185
+block 5: park.asm 976 instructions; parked 0 voices; the block 350016
+block 6: park.asm 8175 instructions; parked 0 voices; the block 351744
+block 7: park.asm 8175 instructions; parked 0 voices; the block 349888
+block 8: park.asm 8175 instructions; parked 0 voices; the block 349888
+block 9: park.asm 8175 instructions; parked 0 voices; the block 349889
+block 10: park.asm 8175 instructions; parked 0 voices; the block 349888
+block 11: park.asm 8175 instructions; parked 0 voices; the block 349888
+block 12: park.asm 8655 instructions; parked 0 voices; the block 349984
+block 13: park.asm 9061 instructions; parked 15 voices; the block 349984
+block 14: park.asm 5183 instructions; parked 15 voices; the block 183684
+block 15: park.asm 5183 instructions; parked 15 voices; the block 183683
+block 16: park.asm 5183 instructions; parked 15 voices; the block 183683
+block 17: park.asm 5183 instructions; parked 15 voices; the block 181243
+block 18: park.asm 5200 instructions; parked 15 voices; the block 181243
+block 19: park.asm 5226 instructions; parked 16 voices; the block 181244
+block 20: park.asm 4968 instructions; parked 16 voices; the block 170130
+block 21: park.asm 4968 instructions; parked 16 voices; the block 170130
+block 22: park.asm 4968 instructions; parked 16 voices; the block 170130
+block 23: park.asm 4968 instructions; parked 16 voices; the block 170130
+worst park.asm block: 9061 instructions
