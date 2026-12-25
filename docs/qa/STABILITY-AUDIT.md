@@ -4294,3 +4294,30 @@ Four sums on the same pages (random whole values, `coarse << 8`; both parities, 
 - **So `55a7a6fe` does what F72 asked**: MASTER TUNE and the NOTE word now always move the sum, and the sibling firmware's exchanges are all but closed.
 - **Why "both" still misses.** The plain sum shifted up by 8 keeps only the low 8 bits of a high-half slot's change, and nothing at all of a whole-value change there: `k·0x100 << 16 << 8` is `k·2^32`. So for whole values the plain sum covers the low-half slots only. And adding the two sums into one word lets one cancel the other, so a single setting can now leave it standing, which neither sum alone ever allowed. (Those single values have fine part `0x80` on whole-value pages, so a whole-value knob cannot reach them; a fine one can.)
 - **Kept as two words, the same two sums miss nothing tried.** The plain sum alone sees every change but equal and opposite ones in the same half; the turned sum puts those on different bits.
+
+### Checked on the runner: F72 and the sibling's pair are closed; the new sum's misses are real (`stab/v118`, rule 1 everywhere, track 1)
+
+`scripts/audit_park_outside.py` (now with `multi:` for several settings on one block), track 1 (an odd track: the page starts in a word's low half), step park's FM TONE sound, PHASE RESET on, parked from block 19, the move at block 28 and kept, the next note at 44 (`docs/qa/data/pass31-park-t1-f72-pair-blind-rule1-everywhere.json`):
+
+| moved at block 28, while parked | parked | next note, parked against never parked |
+|---|---|---|
+| nothing (control) | 19..43 | 3.7e-9 of 0.027 (1.4e-7) |
+| 26 up `0x1000`, 50 down `0x1000` (pass 30: not woken, -76 dB) | 19..27: **woken at the move** | 1.1e-33 |
+| 26 up `0x1000`, 52 down `0x1000` | 19..27: woken | 1.1e-33 |
+| MASTER TUNE 440.0 to 432.0 (F72: not woken, -54 dB) | 19..27: **woken** | 1.1e-33 |
+| the NOTE word `0x3c00` to `0x6000`, no trigger bit (F72: not woken, -44 dB) | 19..27: **woken** | 1.1e-33 |
+| slot 50 `0x4000` to **`0x4080`** (the one value the model gives for this page) | 19..43: **not woken** | **1.6e-4 of 0.026 (6.0e-3, -44 dB)**, from the block after the strike, then 2.4e-5, 3.3e-5 |
+| slot 50 `0x4000` to `0x4100` (control) | 19..27: woken | 1.1e-33 |
+| Ratio C (26) `0x0300` to `0x1400` and slot 57 `0x4000` to **`0x3f00`** (one step down), same block (one of seven such pairs the model gives) | 19..43: **not woken** | **4.7e-4 of 0.045 (1.1e-2, -39 dB)**, then 5.8e-5, 7.9e-5 |
+| the same with 57 to `0x3e00` (control) | 19..27: woken | 1.1e-33 |
+
+So F72's two words and the sibling's pair now wake the voice, and its next note is the control's exactly. And the model's misses happen on the runner as the model says: each one leaves the voice parked through the change, and its next note slides from the old setting.
+
+### F73. PARK's new sum can be left standing by one fine-valued setting, or by two settings moved on one block; the same two sums kept as two words miss none of the cases tried (nit; `stab/park-swap` `55a7a6fe`, in `stab/v118`; not in v1.17-t1)
+
+- **Evidence:** the sweep table and the runner rows above.
+- **Why:** the plain sum shifted up by 8 drops the top 8 bits of every high-half slot's change, and all of a whole-value one (`k·0x100 << 24` is `k·2^32`). And with the two sums added into one word, one can cancel the other. Before `55a7a6fe`, no single setting could leave the sum standing; now one value of one slot a page can (slot 49 on even tracks, slot 50 on odd, where the turned sum turns a high-half slot 8 times, onto the plain sum's own bits).
+- **When, on a unit:** while an FM TONE voice is parked (silent for 128 ms or more): a knob with fine steps landing on that one value; or two settings changing on the same block (5.3 ms... in fact one 0.67 ms block): two knobs at once, a MIDI pair, or a sound replaced by a near copy. For two arbitrary whole values that is about 1 in 5,600; for two one-step moves about 1 in 90,000, and about 1 in 140 on odd tracks' 26 and 57. A setting that keeps moving is caught on its next block, so only a jump matters.
+- **What it does:** F70's effect: the next note slides from the old setting, about -40 dB at its start. No harm.
+- **Suggested:** keep the plain sum unshifted in a second word per voice, and wake when either word differs. That is 16 words of state and about four instructions a voice (a load, a compare and a store; the shift and add go). It missed nothing in any row above. Park's own map at `55a7a6fe` has 16 words between `SAVE`'s end (`S + 0xbf`) and `PST` (`S + 0x100`) that nothing references, on the newest twelve `stab/*` branches either (`S` = `PARK_STATE_L2`); the memory-map step should confirm. Or keep `55a7a6fe` as it is: what it misses is rare and harmless.
+- **Applies to the sibling firmware:** yes, if it adds its F132 plain sum into the turned one as `55a7a6fe` does.
