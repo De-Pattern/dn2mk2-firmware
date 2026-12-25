@@ -37,7 +37,7 @@ projects, presets and kits.
 > **Not made or supported by Elektron.** This is unofficial firmware. You flash it at your
 > own risk. Back up your +Drive first, every time.
 
-**Contents:** [What's in it](#whats-in-it) ([sample machines](#the-digitakt-iis-sample-machines) · [FLEX](#flex-the-live-buffer) · [PERC](#perc-the-machinedrum) · [Monomachine](#the-monomachine) · [sequencer and performance](#sequencer-and-performance)) · [Install](#install) ·
+**Contents:** [Everything it adds over stock](#everything-it-adds-over-stock) · [What's in it](#whats-in-it) ([sample machines](#the-digitakt-iis-sample-machines) · [FLEX](#flex-the-live-buffer) · [PERC](#perc-the-machinedrum) · [Monomachine](#the-monomachine) · [sequencer and performance](#sequencer-and-performance)) · [Install](#install) ·
 [Going back, and recovery](#going-back-and-recovery) · [Compatibility](#compatibility) ·
 [Known limitations](#known-limitations) · [How it's made and tested](#how-its-made-and-tested) ·
 [Versions](#versions) · [Credits](#credits) · [Licence](#licence)
@@ -46,6 +46,88 @@ projects, presets and kits.
 <p align="center">
   <img src="docs/dn2mk2logo.png" alt="logo" width="760">
 </p>
+
+
+## Everything it adds over stock
+
+The stock machines, sequencer, projects and presets are all still there, except for the few changes at the
+end of this list. *(TEST build)* marks what is only in the newest test build. How it compares with RIFT, the
+second firmware: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patcher.html#features).
+
+**Machines**
+
+| | machine | what it is |
+|---|---|---|
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/perc.png" width="46" height="32" alt=""> | **PERC** | The Machinedrum: 34 of its TRX, EFM, GND and P-I machines in one, with its track effects. TYPE can be p-locked, so every step can be a different drum. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/sid.png" width="46" height="32" alt=""> | **SID 6581** | The Monomachine's SID, now polyphonic. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/wave.png" width="46" height="32" alt=""> | **DPRO WAVE** | The Monomachine's DigiPRO wavetables, polyphonic. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/ddrw.png" width="46" height="32" alt=""> | **DPRO DDRW** | Two DigiPRO waves mixed, with a glide between waves of up to about 2 seconds and bit reduction on each. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/dens.png" width="46" height="32" alt=""> | **DPRO DENS** | Four stacked DigiPRO pitches with chorus. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/vo-6.png" width="46" height="32" alt=""> | **VO-6** | The Monomachine's speech and formant voice: vowels and consonants. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/stat.png" width="46" height="32" alt=""> | **FM+ STAT** | The Monomachine's two-operator FM, with fixed ratios and feedback. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/par.png" width="46" height="32" alt=""> | **FM+ PAR** | Three operators side by side, each with its own envelope. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/dyn.png" width="46" height="32" alt=""> | **FM+ DYN** | Two operators with continuous ratios and an envelope on the frequency. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/dt2.png" width="46" height="32" alt=""> | **WERP** | The Digitakt II's WERP: a loop cut into segments and replayed in time. |
+
+**Only in this firmware**
+
+- **PERFORM macros**: Eight macros, after the Analog Four MKII. Each moves up to five parameters on any tracks, on top of their LFOs and p-locks. [MOD] + [FX]
+- **Four sample banks**: 508 sample slots a project (A to D). RIFT has one bank.
+- **AUTO-PREVIEW**: Samples play as you move through the browser.
+- **DSP LIMIT**: MACHINE SEL refuses a machine that would take the kit past what the DSP can run, instead of letting notes drop.
+- **DSP load meter**: Hold [FUNC] on a PERC or Monomachine page.
+- **Stereo samples** *(TEST build)*: On every sample machine.
+- **USB MULTI** *(TEST build)*: Every track, the main mix, the send effects and the inputs as 42 USB audio channels, with no driver and no Overbridge. Not yet confirmed on a real unit: turn your speakers down first.
+
+**Sampling**
+
+- **The Digitakt II's sample machines**: ONESHOT, STRETCH, REPITCH, GRID and SLICE, with its own sample engine.
+- **A +Drive sample library**: Up to 16,384 samples in folders, folders inside folders. Rename, move, preview and delete on the instrument.
+- **400 MB of project RAM**: Each project has its own list of samples, loaded when you open it.
+- **Your own samples over USB**: Send WAV, AIFF, FLAC, MP3 and more from the browser page or the Transmit app for Windows.
+- **Project sample backup**: Save a project's samples to a .zip with their names, folders and slices, and put them back.
+- **P-lock and LFO the sample**: SAMP and SLCE take p-locks and LFOs, so a track can step through your samples.
+
+**Slicing**
+
+- **Up to 64 slices**: From the WAV's cue points, a grid, or detected hits.
+- **A slice editor**: Edits play live, with zero-crossing snap, split and zoom.
+- **Slices on the keys**: The [TRIG] keys play slices in KEYBOARD mode.
+- **ALLOCATE SLICE**: Locks slices onto the track's trigs, in order or at random.
+
+**Recording**
+
+- **A sample recorder**: Records the inputs, the main mix or any track, with a threshold, input monitoring, trim, name and assign. [FUNC] + [UNISON]
+- **FLEX live buffers**: Eight buffers, after the Octatrack. Recorder trigs on the sequencer record a track, the inputs or the mix while the pattern plays.
+- **Takes in every sample machine**: Any sample machine can play a FLEX buffer: slice it, stretch it, reverse it.
+- **MUTE SRC**: Takes the source track out of the mix while its take plays.
+
+**Sequencer**
+
+- **Parameter slides**: P-locks that glide to their value, for a set length or until the next trig. TRIG page 2
+- **Direct Jump**: A new pattern starts at once, from the same position. Hold [PTN], then [YES]
+- **The arpeggiator on MIDI tracks**: Its notes go out over MIDI.
+- **Arp offsets in key**: Offsets count steps of the scale, not semitones.
+- **In-key transpose**: Move a track by steps of its scale. [KEYBOARD] + [FUNC] + [+] / [-]
+
+**Keys and tuning**
+
+- **Microtuning**: 11 factory tunings and 8 of your own, on or off for each track.
+- **Keyboard HOLD**: A sustain pedal for every track; held notes latch. [PTN] + [KEYBOARD]
+
+**Sound and system**
+
+- **A stereo plate reverb**: On the stock REVERB page, in place of the stock reverb.
+- **A DSP guard**: When there is more to play than time to play it, a voice sits out for a moment instead of the audio breaking up.
+- **Its own start-up animation**: So you always know which firmware you are on.
+- **ERASE MOD DATA**: Clears everything the firmware keeps on the +Drive, before going back to stock.
+
+**What changes from stock**
+
+- Both are built on **OS 1.11**, so OS 1.12's main-output routing (Outbox 8) isn't there.
+- The plate **replaces** the stock reverb: every project's reverb sounds different.
+- **[PTN] + [KEYBOARD]** is HOLD and **[FUNC] + [UNISON]** opens the recorder, in place of what stock does with them.
+- Tracks on the added machines need this firmware: stock can't play them.
 
 
 ## What's in it
