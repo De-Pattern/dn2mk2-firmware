@@ -4371,3 +4371,14 @@ Pass 30 could not say: the runner reads the track buffer, before pan and LEVEL. 
 
 - **So pan, the amp's volume and the track's LEVEL need no wake:** stock applies them after the voice on every block, parked or not, and the next note is panned and levelled exactly as without park. Not in the sum, rightly.
 - **Limit:** 86 to 88 change nothing in these buffers. If they are the sends, they act on the send bus, which this runner does not model, so their rows say nothing either way. One sound, track 0.
+
+### Where the findings stand
+
+- **New this pass:** F73 (nit: the new sum's own misses; two words miss none tried).
+- **Waiting for a decision:** F73, F55 (held until AD). Two; the limit is eight.
+- **Taken and checked:** F72 (code and runner, PHASE RESET on and off), F71 (programs unchanged; item 2 a nit), the sibling's F128 pair (woken on the runner).
+- **Accepted, in hand:** F69 (after this build: rule 1 everywhere), F67 and F61 (with F69), F57, F53, F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Questions for the build session:** a MIDI write kept out by CONTROL ALL's 100 ms window; a load part way through a slot when that slot's save begins.
+- **Not measurable on this runner:** the sends and the master at a parked voice's next note (no FX path).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-31-f72-closed-f73-sum-misses-two-words-f71-checked-2026-12-24.md`.
