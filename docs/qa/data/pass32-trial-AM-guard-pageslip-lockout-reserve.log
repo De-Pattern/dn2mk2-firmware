@@ -1,0 +1,43 @@
+
+step 3g: the frame-time guard
+  PASS  the guard reads the clock twice a voice (before, after)
+  PASS  control: with the clock still, no voice is skipped and every voice is bit-exact
+  PASS  fed past the limit: track 1's first block left out fades from its last sample to 0, exactly
+  PASS  ... then silent (its buffer all zeros)
+  PASS  ... its voice state kept as it was (not run)
+  PASS  ... the skips counted, one a block
+  PASS  ... and track 0, and track 1 before it, bit-exact to the model
+  PASS  v0.91: left out every other block: each left-out block a fade from the block before, exactly
+  PASS  v0.91: ... the voice runs between them (blocks 4 and 6 sound)
+  PASS  v0.94: ... back after each left-out block it fades in over that block, exactly
+  PASS  v0.94: ... while a block after one it ran is the model's own, untouched (block 2)
+  PASS  v0.91: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)
+  PASS  v0.29: newest first: with time for one voice a block, the newest note plays and the older are skipped
+  PASS  v0.32: a measured stock tail of 300,000 cycles sets LIMIT = P - tail - P/8 (below 0.6 P)
+  PASS  v0.32: ... no reading (the idle task did not run) leaves 0.6 P, as before
+  PASS  v0.32: ... a reading past 0.7 P is not taken: 0.6 P
+
+step 3l: a changed machine is not locked out by ringing samples (audit F29)
+{"build": {"1": [24, 12], "2": [24, 12], "3": [24, 12], "4": [24, 12]}, "heavy": {"1": [24, 12], "2": [24, 12], "3": [24, 12], "4": [24, 12]}}
+  PASS  six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after
+  PASS  a heavy machine (TRX-CY): every track runs within 8 blocks and one block in six after (v1.06: never)
+
+step 4p: a skipped block flips the output page too (audit F28)
+  PASS  stock's own loop slips where the audit found it (the control)
+  PASS  the build never slips (8 scenes)
+  PASS  one skipped pass flips the page word and counts SLIPS
+
+step 3q: the sample voices' reserve against PERC's time (v0.91)
+    reserve 4: {'ok': True, 'reserve': 100000, 'limit': 400000, 'limit_perc': 300000, 'want': 100000}
+    reserve 8: {'ok': True, 'reserve': 200000, 'limit': 400000, 'limit_perc': 200000, 'want': 200000}
+    reserve 12: {'ok': True, 'reserve': 300000, 'limit': 400000, 'limit_perc': 100000, 'want': 300000}
+    reserve cheap: {'ok': True, 'reserve': 48000, 'limit': 400000, 'limit_perc': 352000, 'want': 48000}
+  PASS  4 ONESHOT voices ringing at 20,000: RESERVE 100,000 (x 1.25 each, capped), LIMIT_PERC = LIMIT - it
+  PASS  8 ONESHOT voices ringing at 20,000: RESERVE 200,000 (x 1.25 each, capped), LIMIT_PERC = LIMIT - it
+  PASS  12 ONESHOT voices ringing at 20,000: RESERVE 300,000 (x 1.25 each, capped), LIMIT_PERC = LIMIT - it
+  PASS  4 cheap voices ringing: each at SMP_IDLE_FLOOR
+
+WAVs:
+
+  PASS  (184 s; report: out/waverider/m5_report.json)
+EXIT 0
