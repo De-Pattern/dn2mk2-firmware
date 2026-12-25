@@ -104,6 +104,10 @@ def main() -> None:
     ap.add_argument("--late-limit", type=int, default=0, help="LATE_LIMIT patched (stands in for a frame whose own LIMIT is higher)")
     ap.add_argument("--blocks", type=int, default=20)
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--soak", type=int, default=0, help="a soak of N blocks: a block made long at random (RATE), the next X late, X uniform to MAX")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--rate", type=float, default=0.1)
+    ap.add_argument("--max", type=int, default=300_000)
     a = ap.parse_args()
     dk = m1.Digikit(a.digikit)
     fx.bind(str(a.digikit / "tools"))
@@ -143,6 +147,24 @@ def main() -> None:
         with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
             snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
             fb = LG.frames(sound, machines, 16)
+            if a.soak:
+                import random
+                rng = random.Random(a.seed)
+                lates = {b: rng.randrange(0, a.max) for b in range(4, a.soak - 1) if rng.random() < a.rate}
+                init = R.init_on(snap, mach, img, warm=True)
+                init._cache = {}
+                rows = run(init, fb, a.soak, counts, lates, a.tail)
+                own = [r for r in rows if r["b"] not in lates]      # the long blocks themselves are the injected lateness
+                over = [r["past"] for r in own if r["past"] > 0]
+                summary = {"blocks": a.soak, "seed": a.seed, "made_long": len(lates), "late_starts": sum(1 for r in rows if r["late"] > 2_000),
+                           "late_over_66333": sum(1 for r in rows if r["late"] > 66_333),
+                           "own_blocks_past_tick": len(over), "overrun_total": sum(over), "overrun_max": max(over, default=0),
+                           "lost": rows[-1]["lost"], "left_out": rows[-1]["skips"] - rows[3]["skips"]}
+                print(json.dumps(summary))
+                out["soak"] = {"summary": summary, "lates": lates, "rows": rows}
+                if a.json:
+                    a.json.write_text(json.dumps(out, indent=1))
+                return
             for x in [0] + [int(v) for v in a.lates.split(",")]:
                 init = R.init_on(snap, mach, img, warm=True)
                 init._cache = {}

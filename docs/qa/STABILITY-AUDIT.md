@@ -4454,3 +4454,12 @@ The answer to pass 31's question is yes: `smp_rec_place` could give a new take t
 - `smp_rec_place` keeps the chunk in flight (`L_SEND`/`L_VERIFY`) clear, and offers its end as a place.
 
 `L_READ` reads and stages its chunk in the same call that checks `range_held` (`image_read`, then `L_SEND`), so no chunk can slip between the check and the send. A take starts only after the user has emptied the slot. By then the loader's next `L_READ` has normally dropped the range, long before the take's own entry exists (it is written when the take is saved, and `is_saving` keeps it out while it saves). Right as read. Scene `link16 dropload` and its control are in the gate. Read, not run.
+
+### F76. The stereo line's slot promise, which lasts a whole note, is now judged on one block's time left: a stereo note struck on a late block can be mixed to mono for its whole length (nit; `stab/v119`; read, not measured)
+
+- **The code:** `perc/program.py Chain.limit`, run from `tail_limit` with R13 = P. Since `1b699649`, P there is the time left. `R10 = P - TAILX - P/32` is what our voices, our entry and the slots have. `STREF` counts the slots (at `SLOT_NEEDS`, 46,000 each, after `MARK - MARK0 + DRUM_ROOM`) that do not fit in it. A stereo note with no slot yet is promised one only if `STNEXT + STREF < SLOTS`. Otherwise it is `EX_MIX_*`: L and R mixed in one, **until its next note** (`perc/program.py` 1175..1195).
+- **So:** on a block X late, `R10` is about 0.97 X smaller, which is one slot more refused at X up to 66,333 (as built) and up to seven, all four slots, under trial AM. A stereo note struck on that one block then plays mono for its whole length, though every block after it is on time with room for its slot. Before `1b699649` the error went the other way: a late block's longer reading promised slots the block did not have, and the guard then had to catch them.
+- **Using the time left is right for LIMIT, which is this block's.** The promise is for every block of the note.
+- **Suggested:** take `STREF`'s `R10` from the nominal frame (`FRAME`, a constant) and keep `LIMIT`'s from R13: about three instructions in `Chain.limit`. More worth it if trial AM is taken, since AM widens the band.
+- **Not measured:** the runner's stereo scenes do not start blocks late, and building one is more than this pass had room for. A note struck exactly on a late block is rare; the cost is a stereo sample heard mono until its next trig.
+- **Applies to the sibling firmware:** only where a promise that outlives the block is judged from TICK_LEFT's time left.
