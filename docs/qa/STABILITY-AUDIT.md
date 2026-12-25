@@ -4216,6 +4216,30 @@ So, for both programs as they are, the liveness is sound on every count above: I
 | the track's NOTE word (header `2 + 2t`, `0x3c00` to `0x6000`), no trigger bit | 19..43: not woken | **3.0e-4 of 0.046 (6.4e-3, -44 dB)** | the strike block alone; 2e-7 the next, then the control |
 | MASTER TUNE to `0x6000` (an extreme value) | 19..43: not woken | 2.1e-6 of 0.046 (4.6e-5, -87 dB) | 2.1e-6, then 3.7e-7 falling about 5 % a block |
 
-  So two inputs of the voice's pitch lie outside the page, the frame's NOTE word for the track and MASTER TUNE, and the sum watches neither. MASTER TUNE at a real setting (432 Hz), with PHASE RESET on and off, is running. Off matters most, because the kept phases step at the rate measured at the park.
+  So two inputs of the voice's pitch lie outside the page, the frame's NOTE word for the track and MASTER TUNE, and the sum watches neither. At a real setting, MASTER TUNE misses clearly: F72 below.
 - **The pair** is RIFT's F128, found first there and handed to the build session today with a fix (`31775e6c`, the rotated sum), and since F132 a still better sum (rotated plus plain shifted up 8). This run confirms only that `stab/v117` has the plain sum's gap, nothing new.
 - **Limits.** The table above is under the default rules, which misread SRR (below): a clean row there is backed by RIFT's same sweep, and every row that differed was run again under rule 1. Pan (89) and the track's LEVEL (header 116) are applied after the track buffer the runner reads, in the mix, so their rows say nothing either way. Volume (90) is read by the amp setup (`docs/waverider-feasibility.md`), so its row does count. One value a word, one sound, one track.
+
+### Checked: the 192-block wait is long enough for the page's two quickest-heard settings (rule 1 everywhere)
+
+Step `park`'s "moved before the park" case moves slot 26 at block 10 of a 48-block run. With the wait, the voice then never parks in it, so the step shows that a move keeps a voice from parking, not that 192 blocks is enough. So, the same sound with the move at block 3 and the next note at 216 (`docs/qa/data/pass30-park-192-block-wait-rule1-everywhere.json`):
+
+| moved at block 3 | parked | next note, parked against never parked |
+|---|---|---|
+| nothing | 19..215 | 3.7e-9 of 0.027 (1.4e-7) |
+| 26 (`0x300` to `0x6000`) | **203..215** (3 + 192 + 8) | 7.5e-9 of 0.045 (1.7e-7) |
+| 50 (`0x4000` to `0x2000`) | **203..215** | 7.5e-9 of 0.020 (3.8e-7) |
+
+So the wait does what it says for the two settings F70 measured gliding at about 5 % a block, to the control's level. A setting stock smooths more slowly than that would need a longer wait; none of the page's 37 showed one in pass 29, but only six of them changed the init sound at all.
+
+### F72. PARK's sum does not watch the voice's pitch from outside its page: MASTER TUNE, and the track's NOTE word, reach a parked FM TONE voice's next note late (low; `stab/v117`, in v1.17-t1 if it ships as gated; measured under rule 1 everywhere)
+
+- **Evidence** (`scripts/audit_park_outside.py`, rule 1 everywhere, step park's sound, PHASE RESET on, parked from block 19, the move at 28 and kept, the next note at 44):
+  - **MASTER TUNE 440.0 to 432.0** (frame word `0xa58`, 4400 to 4320): not woken. Next note 9.6e-5 of 0.048 (2.0e-3, **-54 dB**) on the strike block, then 2.0e-5 (-68 dB) falling about 5 % a block: a glide into tune over some 50 blocks (35 ms). The same figure, to the digit, under the default rules (`pass30-park-master-tune-432-rule1-everywhere.json`).
+  - **The track's NOTE word** (header `2 + 2t`) changed with no trigger bit: not woken. Next note **-44 dB** on its strike block alone (above).
+- **Why:** both feed FM TONE's pitch, which stock smooths on a silent voice as it does the page. A parked voice takes them only at the note.
+- **When, on a unit:** MASTER TUNE turned while an FM TONE voice has been silent for 128 ms or more: every such voice's next note glides into tune. The NOTE word changes with a trigger in every case I know (a trig, a trigless lock), and a trigger wakes the voice. So that row matters only if the ColdFire ever moves the word without one; a bend or slide carried in its fine part would.
+- **What it does:** a short glide at the start of the next note, about -54 dB of it for a 32-cent retune. No harm.
+- **Suggested:** add both words to each voice's sum: `0xa58` (one word for every voice) and the track's NOTE half word at `2 + 2t`. That is about six instructions a voice. Add MASTER TUNE moved while parked to step `park` as well.
+- **PHASE RESET off** (the kept phases step at the rate measured at the park, so a retune while parked should leave them off too): RESULT_PHRT0
+- **Applies to the sibling:** yes, if its sum covers the page alone (it is the same loop).
