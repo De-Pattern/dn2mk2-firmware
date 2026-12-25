@@ -4247,3 +4247,13 @@ So the wait does what it says for the two settings F70 measured gliding at about
   - The control with PHASE RESET off: 1.1e-8.
   - It is the operators' phases, so the note is not broken. But with PHASE RESET off, a parked voice's start phases are what park.asm promises to keep as stock's ("for a voice whose pitch stood still"), and a retune breaks that silently. Both words in the sum wake the voice on the change, and stock's own stepping takes over from there.
 - **Applies to the sibling:** yes, if its sum covers the page alone (it is the same loop).
+
+### Where the findings stand
+
+- **New this pass:** F71 (nit, latent: three things `regs.py` takes on trust) and F72 (low: PARK's sum does not watch MASTER TUNE or the track's NOTE word). Evidence for F69: the default rules misread stock's SRR on track 0.
+- **Answered:** `regs.py`'s liveness (sound for both programs as they are); a word outside the page that FM TONE smooths while silent (none in the track's slot; outside it, F72).
+- **Waiting for a decision:** F71, F72, F55 (held until AD). Three; the limit is eight.
+- **Taken and checked:** F68 (trial AL, line for line), F70 (the still-page rule; the 192-block wait measured for 26 and 50).
+- **Accepted, in hand:** F69 (after this build), F67 and F61 (with F69), F57, F53, F49. The pair is RIFT's F128/F132, with the build session.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry.
+- **Not run this pass:** the odd track's edges and pair (running as the pass ends; the code reads right for both parities); pan and LEVEL at the main mix.
