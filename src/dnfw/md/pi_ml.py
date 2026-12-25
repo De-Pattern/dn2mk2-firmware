@@ -143,6 +143,17 @@ def xmul(p: Prog, sh: int = 23, two: bool = False, rne: bool = False) -> None:
     p.call(name, lambda: _xmul_body(p, sh, two, rne))
 
 
+def mulw(p: Prog, d: int, a: int, b: int, sh: int = 23, t: int = 14, u: int = 15) -> None:
+    """v1.18 (the budget): Rd = floor(Ra Rb / 2^SH), three instructions: the fixed-point multiplier keeps floor(x y / 2^31), and
+    x y is shifted up by the 31 - SH bits left over, six in Ra (|Ra| < 2^25), the rest in Rb. xmul's words where its R3 is 0.
+    Clobbers Rt, Ru."""
+    if p.run:
+        assert abs(s32(p.r[a])) < 1 << 25 and abs(s32(p.r[b])) < 1 << (6 + sh - 23 + 23), "mulw: a word too large"
+    p.lsh(t, a, 6)
+    p.lsh(u, b, 25 - sh)
+    p.mul_ssf(d, t, u)
+
+
 def clamp(p: Prog, r: int, lo: int = MINW, hi: int = MAXW) -> None:
     """Rr = the 56300 limiter on an integer word. Clobbers R12."""
     p.iconst(12, hi)
@@ -182,8 +193,8 @@ class PIML:
     INIT_FIRST = True
     PNAMES = ("PTCH", "DEC", "HARD", "TENS", "-", "-", "-", "-")
     PI, PF, TENV, LP, AMP, XI, XF, FE, LPF, H0, CS, E8, CC, AW = range(14)
-    RES = 16                       # 8 x (a, x1), floats
-    COEF = 32                      # 8 x (k2, k1, g), floats
+    MODE = 16                      # 8 x (a, x1, k2, k1, g), floats: a and x1 in 24-bit words' units (v1.18), the rest as they multiply
+    STEP = 5
     LPB = 56                       # 32 floats
 
     @staticmethod
@@ -242,8 +253,9 @@ class PIML:
         p.iconst(0, 0)
         ws(p, 3, 0)                                     # HARD = 0 (the firmware's quirk)
         ss(p, M.LP, 0)
-        for k in range(16):
-            ss(p, M.RES + k, 0)
+        for k in range(8):
+            ss(p, M.MODE + M.STEP * k, 0)
+            ss(p, M.MODE + M.STEP * k + 1, 0)
 
     @staticmethod
     def trig(p: Prog, L: K.Layout) -> None:
@@ -258,202 +270,222 @@ class PIML:
 
     @staticmethod
     def render(p: Prog, L: K.Layout) -> None:
+        """v1.18 (the budget): the same words as v1.17's (scripts/md_identity.py), from one copy of the eight modes' code, the floored
+        products on the core's multiplier (mulw) and the modes in 24-bit words' units: no scaling to and from Q23 in the loops."""
         M, C = PIML, L.C
         T = L.T["PIML_T"]
         # -- the block's increment and frequency scale (TENS's envelope) ------------------
-        p.iconst(3, 0)
         s(p, 7, M.TENV)
         w(p, 4, 6)
-        p.ipass(5, 7)
-        xmul(p)                                         # env *= W6
+        mulw(p, 2, 4, 7)                                # env *= W6
         ss(p, M.TENV, 2)
         w(p, 4, 5)
-        p.ipass(5, 7)
-        xmul(p)
+        mulw(p, 2, 4, 7)
         p.iconst(12, 0x400000)
         p.iop(5, 12, "+", 2)
         clamp(p, 5)                                     # y0 = 0.5 + W5 env
         w(p, 4, 1)
-        xmul(p, 20)                                     # X = W1 y0 >> 20 (48-bit increment)
-        p.lsh(0, 2, -24)
-        ss(p, M.XI, 0)
+        mulw(p, 2, 4, 5, 20)                            # X = W1 y0 >> 20 (48-bit increment)
+        p.lsh(9, 2, -24)                                # its word (R9)
         p.iconst(12, 0xFFFFFF)
-        p.iop(0, 2, "AND", 12)
-        ss(p, M.XF, 0)
+        p.iop(8, 2, "AND", 12)                          # its fraction (R8)
         p.lsh(0, 2, -2)
         clamp(p, 0)
         ss(p, M.FE, 0)                                  # Y:$FE
         # -- the excitation: read, HARD, lowpass ------------------------------------------
-        p.iconst(0, 0)
-        ss(p, M.LPF, 0)
+        # R0 the pointer's fraction, R1 its word, R2 the lowpass's word S, R3 its fraction F / 8 (F starts a block at 0 and its low
+        # three bits never change), R6 HARD x 8, R7 the count, R8 and R9 the increment
         p.ld(0, C["mdb"])
         p.iconst(12, 4 * (K.S0 + M.LPB))
         p.iop(0, 12, "+", 0)
         p.seti(5, 0)
+        s(p, 0, M.PF)
+        s(p, 1, M.PI)
+        s(p, 2, M.LP)
+        p.iconst(3, 0)
+        w(p, 6, 3)
+        p.lsh(6, 6, 3)
 
-        def sample():
-            s(p, 9, M.PF)
-            s(p, 10, M.XF)
-            p.iop(9, 9, "+", 10)
-            p.lsh(10, 9, -24)                           # the carry
+        def sample(first: bool):
+            p.iop(10, 8, "+", 0)
+            p.lsh(11, 10, -24)                          # the carry
+            p.iop(11, 11, "+", 9)
+            p.iop(1, 11, "+", 1)
             p.iconst(12, 0xFFFFFF)
-            p.iop(9, 9, "AND", 12)
-            ss(p, M.PF, 9)
-            s(p, 11, M.PI)
-            s(p, 13, M.XI)
-            p.iop(11, 11, "+", 13)
-            p.iop(11, 11, "+", 10)
-            ss(p, M.PI, 11)
-            p.lsh(11, 11, 2)
+            p.iop(0, 10, "AND", 12)                     # f
+            p.lsh(13, 1, 2)
             p.iconst(12, T)
-            p.iop(11, 12, "+", 11)
-            p.seti(1, 11)
-            p.ldi(6, 0, 1)
-            p.ldi(7, 1, 1)
-            to_word(p, 6, 6)                            # T0
-            to_word(p, 7, 7)                            # T1
-            p.iop(4, 7, "-", 6)                         # T1 - T0
-            p.ipass(5, 9)                               # f
-            p.iconst(12, 0)
-            p.iop(3, 12, "-", 6)                        # - T0
-            xmul(p)
-            p.lsh(6, 6, 1)
-            p.ipass(8, 2)
-            p.iop(4, 8, "+", 6)                         # V = 2 T0 + (D f - T0) >> 23
-            clamp(p, 4)
-            w(p, 5, 3)
-            p.iconst(3, 0)
-            xmul(p, 22)                                 # H = sat(2 mpy(V, HARD))
-            clamp(p, 2)
-            p.ld(0, C["n2"])
-            p.iconst(12, 32)
-            p.if_(0, "EQ", 12, lambda: ss(p, M.H0, 2), kind="i")
+            p.iop(13, 12, "+", 13)
+            p.seti(1, 13)
+            p.iconst(12, 23)
+            p.ldi(4, 0, 1)
+            p.ldi(5, 1, 1)
+            p.fix_by(4, 4, 12)                          # T0 (the table holds whole words)
+            p.fix_by(5, 5, 12)                          # T1
+            p.iop(13, 5, "-", 4)                        # D = T1 - T0
+            p.mul_ssi(10, 13, 0)
+            p.iconst(12, 0x7FFFFF)
+            p.iop(10, 10, "AND", 12)                    # D f's low bits
+            mulw(p, 13, 13, 0)                          # and floor(D f / 2^23)
+            p.iop(10, 10, "-", 4)
+            p.ash(10, 10, -23)
+            p.iop(13, 13, "+", 10)
+            p.iop(13, 13, "+", 4)
+            p.iop(13, 13, "+", 4)                       # V = 2 T0 + (D f - T0) >> 23
+            clamp(p, 13)
+            p.lsh(13, 13, 6)
+            p.mul_ssf(13, 13, 6)                        # H = sat(V HARD >> 22)
+            clamp(p, 13)
+            if first:
+                ss(p, M.H0, 13)
             # the lowpass, exactly: A = S 2^24 + F; A += 2 Y8 (H - S)
-            s(p, 13, M.LP)
-            p.iconst(12, -23)
-            p.float_(4, 13, 12)
+            p.float0(4, 2)
             p.stpost(5, 4)                              # the output: S before the sample
-            p.iop(8, 2, "-", 13)                        # D
-            p.lsh(9, 8, 4)
-            p.lsh(10, 8, 2)
-            p.iop(9, 9, "+", 10)
-            p.iop(9, 9, "+", 8)                         # 21 D
-            s(p, 10, M.LPF)
-            p.iconst(12, 7)
-            p.iop(14, 10, "AND", 12)                    # Fl
-            p.lsh(10, 10, -3)                           # Fh
-            p.iop(11, 10, "-", 9)                       # t = Fh - 21 D
-            p.ash(13, 11, -21)
-            p.iop(13, 13, "+", 2)
-            ss(p, M.LP, 13)                             # S = H + (t >> 21)
+            p.iop(10, 13, "-", 2)
+            p.iconst(12, 21)
+            p.mul_ssi(10, 10, 12)
+            p.iop(11, 3, "-", 10)                       # t = F / 8 - 21 (H - S)
+            p.ash(10, 11, -21)
+            p.iop(2, 13, "+", 10)                       # S = H + (t >> 21)
             p.iconst(12, 0x1FFFFF)
-            p.iop(11, 11, "AND", 12)
-            p.lsh(11, 11, 3)
-            p.iop(11, 11, "OR", 14)
-            ss(p, M.LPF, 11)
-        p.loop(C["n2"], 32, sample)
-        s(p, 0, M.PI)                                   # the stored pointer stops at $1449C9
-        p.iconst(12, EXC_END)
-
-        def stop():
-            p.iconst(0, EXC_END)
-            ss(p, M.PI, 0)
-            p.iconst(0, 0)
-            ss(p, M.PF, 0)
-        p.if_(0, "GE", 12, stop, kind="i")
+            p.iop(3, 11, "AND", 12)
+        sample(True)
+        p.loop_r(7, 31, lambda: sample(False))
+        ss(p, M.LP, 2)
+        p.iconst(12, EXC_END)                           # the stored pointer stops at $1449C9
+        p.if_(1, "GE", 12, lambda: (p.iconst(1, EXC_END), p.iconst(0, 0)), kind="i")
+        ss(p, M.PI, 1)
+        ss(p, M.PF, 0)
 
         # -- the modes' coefficients ------------------------------------------------------
-        def tword(d, k):
-            p.ld(d, T + 4 * k)
-            to_word(p, d, d)
-        for i in range(8):
-            p.iconst(3, 0)
-            tword(4, i)
-            s(p, 5, M.FE)
-            xmul(p)                                     # w = T38 fe
-            p.ipass(5, 2)
+        # I5 the tables (T38, and T40 and T48 8 and 16 words on), I2 the mode. In R0, R1, R3: the frequency, DEC and HARD x 4
+        p.iconst(0, T)
+        p.seti(5, 0)
+        p.ld(0, C["mdb"])
+        p.iconst(12, 4 * (K.S0 + M.MODE))
+        p.iop(0, 12, "+", 0)
+        ss(p, M.CS, 0)
+        s(p, 0, M.FE)
+        p.lsh(0, 0, 2)
+        w(p, 1, 4)
+        p.lsh(1, 1, 2)
+        w(p, 3, 7)
+        p.lsh(3, 3, 2)
+
+        def coef():
+            s(p, 8, M.CS)
+            p.seti(2, 8)
+            p.iconst(12, 4 * M.STEP)
+            p.iop(8, 8, "+", 12)
+            ss(p, M.CS, 8)
+            p.iconst(13, 0x7FFFFF)                      # the products' low bits
+            p.ldpost(4, 5)
+            p.ldi(5, 7, 5)
+            p.ldi(6, 15, 5)
+            p.iconst(12, 29)                            # a whole word x 64
+            p.fix_by(4, 4, 12)
+            p.fix_by(5, 5, 12)
+            p.fix_by(6, 6, 12)
+            p.mul_ssf(4, 4, 0)                          # w = T38 fe
+            p.mul_ssf(5, 5, 1)                          # e0 = T40 DEC
+            p.mul_ssf(6, 6, 3)                          # e8 = T48 HARD
+            # cs = 1 - w^2 + w^4 / 6
             p.iconst(12, 0)
-            p.iop(4, 12, "-", 2)
-            p.ipass(6, 4)                               # -w
-            p.ipass(7, 5)                               # w
-            xmul(p)                                     # y1 = floor(-w^2)
-            p.ipass(4, 2)
-            p.iconst(5, 0x155555)
-            xmul(p)                                     # y1b = y1 / 6
-            p.ipass(5, 4)
-            p.ipass(4, 2)
-            xmul(p, two=True)                           # y1b y1 - w^2
+            p.iop(8, 12, "-", 4)                        # -w
+            p.mul_ssi(9, 8, 4)
+            p.iop(9, 9, "AND", 13)                      # -w^2's low bits
+            mulw(p, 10, 8, 4)                           # y1 = floor(-w^2)
+            p.lsh(14, 10, 6)
+            p.iconst(15, 0x155555 << 2)
+            p.mul_ssf(11, 14, 15)                       # y1b = y1 / 6
+            p.mul_ssi(8, 11, 10)
+            p.iop(8, 8, "AND", 13)
+            p.iop(8, 8, "+", 9)
+            p.lsh(8, 8, -23)
+            mulw(p, 11, 11, 10)
+            p.iop(8, 8, "+", 11)
+            p.iop(8, 8, "+", 10)                        # y1b y1 - w^2
             p.iconst(12, MAXW)
-            p.iop(2, 12, "+", 2)
-            clamp(p, 2)
-            ss(p, M.CS, 2)                              # cs: 1 - w^2 + w^4 / 6
-            tword(4, 16 + i)
-            w(p, 5, 7)
-            xmul(p)
-            ss(p, M.E8, 2)                              # e8 = T48 HARD
-            tword(4, 8 + i)
-            w(p, 5, 4)
-            xmul(p)                                     # e0 = T40 DEC
-            p.ipass(4, 2)
-            p.iconst(5, Y9)
-            xmul(p)                                     # the curve's index
-            clamp(p, 2, 0, 511)
-            K.table_f(p, L, 4, "PI_CURVE_142949", 2)
-            to_word(p, 4, 4)
-            ss(p, M.CC, 4)                              # c
-            s(p, 5, M.CS)
-            xmul(p, 22)
-            p.iconst(12, -0x800000)
-            p.iop(2, 12, "+", 2)
-            clamp(p, 2)
-            p.iconst(12, -23)
-            p.float_(0, 2, 12)
-            ss(p, M.COEF + 3 * i + 1, 0)                # k1 = 2 c cs - 1
-            s(p, 4, M.CC)
+            p.iop(8, 8, "+", 12)
+            clamp(p, 8)                                 # cs
+            # c, from the decay's curve
+            p.lsh(14, 5, 6)
+            p.iconst(15, Y9 << 2)
+            p.mul_ssf(5, 14, 15)
+            clamp(p, 5, 0, 511)
+            p.lsh(12, 5, 2)
+            p.iconst(14, L.T["PI_CURVE_142949"])
+            p.iop(14, 14, "+", 12)
+            p.seti(1, 14)
+            p.ldi(5, 0, 1)
+            p.iconst(12, 23)
+            p.fix_by(5, 5, 12)                          # c
+            # k1 = 2 c cs - 1, k2 = -c^2, g = 2 e8 (2 c cs - 1 - c^2)
+            p.lsh(8, 8, 1)
+            p.mul_ssi(9, 5, 8)
+            p.iop(9, 9, "AND", 13)                      # 2 c cs's low bits
+            mulw(p, 10, 5, 8)                           # and its word
             p.iconst(12, 0)
-            p.iop(6, 12, "-", 4)
-            p.ipass(7, 4)
-            p.ipass(5, 4)
-            p.ipass(4, 6)
-            xmul(p)
-            clamp(p, 2)
+            p.iop(8, 12, "-", 5)
+            p.mul_ssi(11, 8, 5)
+            p.iop(11, 11, "AND", 13)
+            mulw(p, 8, 8, 5)                            # -c^2's
+            p.iop(9, 9, "+", 11)
+            p.lsh(9, 9, -23)
+            p.iop(9, 9, "+", 10)
+            p.iop(9, 9, "+", 8)
+            p.iconst(12, MINW)
+            p.iop(9, 9, "+", 12)
+            p.iop(10, 10, "+", 12)
+            clamp(p, 9)
+            clamp(p, 10)
+            clamp(p, 8)
+            mulw(p, 9, 6, 9, 22)
+            clamp(p, 9)
             p.iconst(12, -23)
-            p.float_(0, 2, 12)
-            ss(p, M.COEF + 3 * i, 0)                    # k2 = -c^2
-            s(p, 4, M.CC)
-            s(p, 5, M.CS)
-            p.lsh(5, 5, 1)
-            xmul(p, two=True)                           # 2 c cs - c^2
-            p.iconst(12, -0x800000)
-            p.iop(2, 12, "+", 2)
-            clamp(p, 2)
-            p.ipass(5, 2)
-            s(p, 4, M.E8)
-            xmul(p, 22)
-            clamp(p, 2)
-            p.iconst(12, -23)
-            p.float_(0, 2, 12)
-            ss(p, M.COEF + 3 * i + 2, 0)                # g = 2 e8 (2 c cs - 1 - c^2)
+            p.float_(8, 8, 12)
+            p.float_(10, 10, 12)
+            p.float_(9, 9, 12)
+            p.sti(2, 2, 8)                              # k2
+            p.sti(3, 2, 10)                             # k1
+            p.sti(4, 2, 9)                              # g
+        p.loop_r(7, 8, coef)
 
         # -- the sum: the excitation's first sample, then each mode on top ---------------
         p.ld(0, C["mdb"])
         p.iconst(12, 4 * K.OUT0)
         p.iop(0, 12, "+", 0)
-        p.seti(5, 0)
+        p.seti(2, 0)
         s(p, 1, M.H0)
-        p.iconst(12, -23)
-        p.float_(1, 1, 12)
-        p.stpost(5, 1)
+        p.float0(1, 1)
+        p.stpost(2, 1)
         p.fconst(1, 0.0)
-        p.loop(C["n2"], 31, lambda: p.stpost(5, 1))
-        for i in range(8):
-            s(p, 5, M.COEF + 3 * i)
-            s(p, 6, M.COEF + 3 * i + 1)
-            s(p, 7, M.COEF + 3 * i + 2)
-            s(p, 8, M.RES + 2 * i)                      # a (48-bit, a float)
-            s(p, 9, M.RES + 2 * i + 1)                  # x1: the word before
-            floor23(p, 10, 8, 13, 14)                   # xw: a's word (stored limited)
-            K.sat(p, 10)
+        p.loop_r(7, 31, lambda: p.stpost(2, 1))
+        p.ld(0, C["mdb"])
+        p.iconst(12, 4 * (K.S0 + M.MODE))
+        p.iop(0, 12, "+", 0)
+        p.seti(1, 0)
+        p.fconst(7, 1.0)
+        p.fconst(14, float(MAXW))
+        p.fconst(15, float(MINW))
+
+        def one(u: int, v: int):
+            """a sample: Fu the sum's word two samples ago, Fv the last one's; the new one in Fu"""
+            p.par(("fop", 12, u, "*", 4), ("ldpost", 2, 5))
+            p.par(("fop", 12, v, "*", 5), ("fop", 8, 8, "+", 12), ("ldpost", 9, 2))
+            p.par(("fop", 12, 2, "*", 6), ("fop", 8, 8, "+", 12))
+            p.fop(8, 8, "+", 12)
+            p.trunc(11, 8)
+            p.float0(10, 11)
+            p.if_fop(10, "GT", 8, 10, 10, "-", 7)       # the word, floored, before the limiter
+            p.fop(9, 9, "+", 10)
+            p.fop(9, 9, "MIN", 14)
+            p.fop(9, 9, "MAX", 15)
+            p.sti(-1, 2, 9)
+            p.fop(u, 10, "MIN", 14)                     # and through it
+            p.fop(u, u, "MAX", 15)
+
+        def mode():
             p.ld(0, C["mdb"])
             p.iconst(12, 4 * (K.S0 + M.LPB))
             p.iop(1, 12, "+", 0)
@@ -461,38 +493,28 @@ class PIML:
             p.iconst(12, 4 * K.OUT0)
             p.iop(1, 12, "+", 0)
             p.seti(2, 1)
-
-            K.sat_bounds(p, 15, 3)
-
-            def mode():
-                p.ldpost(11, 5)
-                p.fop(13, 9, "*", 5)
-                p.fop(8, 8, "+", 13)
-                p.fop(13, 10, "*", 6)
-                p.fop(8, 8, "+", 13)
-                p.fop(13, 11, "*", 7)
-                p.fop(8, 8, "+", 13)
-                p.fpass(9, 10)
-                floor23(p, 10, 8, 13, 14)                # a's word, before the limiter
-                p.ldi(14, 0, 2)
-                p.fop(14, 14, "+", 10)
-                K.sat_r(p, 14, 15, 3)
-                p.stpost(2, 14)
-                K.sat_r(p, 10, 15, 3)                   # x1 takes it through the limiter
-            p.loop(C["n2"], 32, mode)
+            p.ldpost(8, 1)                              # a
+            p.ldpost(0, 1)                              # x1, the word before
+            p.ldpost(4, 1)
+            p.ldpost(5, 1)
+            p.ldpost(6, 1)
+            p.trunc(11, 8)
+            p.float0(10, 11)
+            p.if_fop(10, "GT", 8, 10, 10, "-", 7)
+            p.fop(1, 10, "MIN", 14)                     # a's word (stored limited)
+            p.fop(1, 1, "MAX", 15)
+            p.loop_r(3, 16, lambda: (one(0, 1), one(1, 0)))
             # stored as the firmware stores it: A1 through the limiter, A0 as it is
-            floor23(p, 11, 8, 13, 14)
-            p.fop(13, 8, "-", 11)                       # A0
-            K.sat(p, 11)
-            p.fop(8, 11, "+", 13)
-            ss(p, M.RES + 2 * i, 8)
-            ss(p, M.RES + 2 * i + 1, 9)
+            p.fop(8, 8, "-", 10)
+            p.fop(8, 1, "+", 8)
+            p.sti(-5, 1, 8)
+            p.sti(-4, 1, 0)
+        p.loop(C["n2"], 8, mode)
 
         # -- the amplitude: floor(env / 2), env *= W2 a block -------------------------------
         s(p, 5, M.AMP)
         w(p, 4, 2)
-        p.iconst(3, 0)
-        xmul(p)
+        mulw(p, 2, 4, 5)
         ss(p, M.AMP, 2)
         p.lsh(5, 5, -1)
         p.iconst(12, -23)
@@ -501,13 +523,18 @@ class PIML:
         p.iconst(12, 4 * K.OUT0)
         p.iop(1, 12, "+", 0)
         p.seti(2, 1)
+        p.fconst(4, 2.0 ** -23)
+        p.fconst(7, 1.0)
 
         def out():
             p.ldi(6, 0, 2)
             p.fop(6, 6, "*", 5)
-            floor23(p, 6, 6, 13, 14)
+            p.trunc(11, 6)
+            p.float0(10, 11)
+            p.if_fop(10, "GT", 6, 10, 10, "-", 7)
+            p.fop(6, 10, "*", 4)
             p.stpost(2, 6)
-        p.loop(C["n2"], 32, out)
+        p.loop_r(3, 32, out)
 
 
 MACHINES = (PIML,)
