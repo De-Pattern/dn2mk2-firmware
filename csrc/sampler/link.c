@@ -102,6 +102,9 @@ _Static_assert(SMP_MIRROR_BYTES >= 0x10000u + 3u * 0x10000u, "the stages fit in 
 #define TDM_RX(h) ((volatile u32 *)(0x4E6DF100u + ((u32)(h) << 11)))
 
 #define PROTO 11                                /* v0.97: GUARDW (37); v0.83: PEEK (36); v0.82: the names' ends (34), the folders' (35); v0.79: MOVE (32), MOVE FOLDER (33); v0.40: FOLDER IN (30), TREE (31): folders in folders; v0.35: DROP (26); v0.31: the library (16..23); v0.22: 400 MB, the recordings' area a hole */
+#if PROTO >= 12 && PROTO < 100                   /* a patch page tells this firmware from the sibling by this number: 12..99 are the sibling's */
+#error "PROTO: the next number after 11 is 100 or higher"
+#endif
 #define BLK_READ  ((int (*)(u32, u32, void *))0x4012C59Au)          /* (sector, bytes, buf) -> 0 ok */
 #define BLK_WRITE ((int (*)(u32, u32, const void *))0x4012C780u)
 #define BLK_READY (*(volatile u32 *)0x4461B68Cu)                    /* the device is up */
