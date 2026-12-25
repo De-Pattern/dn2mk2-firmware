@@ -3,7 +3,7 @@
 The rule sums frame parameters 25..65 of a voice's track slot every block; a parked voice whose sum moves is woken, and
 one whose sum moved is not parked for dsp.PARK_STILL blocks. Asked (reply to passes 28-29): is there a word outside 25..65
 that FM TONE smooths while silent? So, as step park's moved-setting case does it (FM TONE, PHASE RESET on, a note at 1,
-its release at OFF, the page counted as still from block 2, the next note at SECOND), one thing moved at block MOVE while
+its release at OFF, the page counted as still from block 2, the next note at SECOND), one thing (or, with multi:, several) moved at block MOVE while
 the voice is parked, and kept:
 
 - each parameter of the slot outside the page (66..92, 95..99: filter, amp, FX pages);
@@ -117,6 +117,9 @@ def main() -> None:
         if w.startswith("set:"):                                 # one parameter to a given value, e.g. set:96=0x2000
             x, v = w[4:].split("=")
             cases.append((f"slot {x} to {v}", [("param", int(x), int(v, 0))]))
+        if w.startswith("multi:"):                               # (pass 31) several parameters set on the same block, e.g. multi:26=0x1400+57=0x3f00
+            mv = [(int(x), int(v, 0)) for x, v in (y.split("=") for y in w[6:].split("+"))]
+            cases.append(("slots " + ", ".join(f"{x} to {v:#x}" for x, v in mv), [("param", x, v) for x, v in mv]))
         if w.startswith("page:"):                                # page parameters, each moved alone (e.g. page:26,50)
             cases += [(f"page {x}", [("param", int(x), away(val(int(x))))]) for x in w[5:].split("+")]
     if "outside" in want:

@@ -1,0 +1,181 @@
+{
+ "plain": {
+  "one setting, any of 65,536 values": {
+   "missed": 0,
+   "of": 10747740,
+   "rate": 0.0
+  },
+  "MASTER TUNE, 380.0 to 500.0 Hz": {
+   "missed": 4800,
+   "of": 4800,
+   "rate": 1.0
+  },
+  "NOTE word, every whole note": {
+   "missed": 508,
+   "of": 508,
+   "rate": 1.0
+  },
+  "two settings moved on one block, whole values": {
+   "missed": 139904,
+   "of": 53736240,
+   "rate": 0.0026035316203738856
+  },
+  "two settings exchanged, whole values": {
+   "missed": 26009600,
+   "of": 53319680,
+   "rate": 0.4878048780487805
+  },
+  "worst two-moved pairs (missed of 16,383 per trial, 2 trials)": {
+   "even 36,48": 251,
+   "even 26,56": 250,
+   "odd 32,38": 248,
+   "even 50,60": 246,
+   "odd 42,50": 246,
+   "odd 38,46": 245,
+   "odd 54,65": 245,
+   "even 27,29": 243
+  }
+ },
+ "turned": {
+  "one setting, any of 65,536 values": {
+   "missed": 0,
+   "of": 10747740,
+   "rate": 0.0
+  },
+  "MASTER TUNE, 380.0 to 500.0 Hz": {
+   "missed": 4800,
+   "of": 4800,
+   "rate": 1.0
+  },
+  "NOTE word, every whole note": {
+   "missed": 508,
+   "of": 508,
+   "rate": 1.0
+  },
+  "two settings moved on one block, whole values": {
+   "missed": 24389,
+   "of": 53736240,
+   "rate": 0.0004538650266561263
+  },
+  "two settings exchanged, whole values": {
+   "missed": 226416,
+   "of": 53319680,
+   "rate": 0.004246387075091223
+  },
+  "worst two-moved pairs (missed of 16,383 per trial, 2 trials)": {
+   "odd 30,61": 222,
+   "even 27,58": 199,
+   "even 25,57": 178,
+   "even 29,60": 164,
+   "odd 32,63": 163,
+   "even 33,64": 162,
+   "odd 26,57": 154,
+   "even 28,61": 147
+  }
+ },
+ "both": {
+  "one setting, any of 65,536 values": {
+   "missed": 4,
+   "of": 10747740,
+   "rate": 3.7217126577308344e-07
+  },
+  "MASTER TUNE, 380.0 to 500.0 Hz": {
+   "missed": 0,
+   "of": 4800,
+   "rate": 0.0
+  },
+  "NOTE word, every whole note": {
+   "missed": 0,
+   "of": 508,
+   "rate": 0.0
+  },
+  "two settings moved on one block, whole values": {
+   "missed": 9409,
+   "of": 53736240,
+   "rate": 0.00017509598736346272
+  },
+  "two settings exchanged, whole values": {
+   "missed": 36,
+   "of": 53319680,
+   "rate": 6.751728442481275e-07
+  },
+  "worst two-moved pairs (missed of 16,383 per trial, 2 trials)": {
+   "even 27,29": 126,
+   "even 46,50": 126,
+   "odd 36,38": 126,
+   "odd 47,51": 126,
+   "odd 52,54": 126,
+   "odd 58,60": 126,
+   "odd 64,65": 126,
+   "odd 26,28": 120
+  },
+  "3 settings moved together, whole values": {
+   "missed": 9,
+   "of": 400000,
+   "rate": 2.25e-05
+  },
+  "4 settings moved together, whole values": {
+   "missed": 1,
+   "of": 400000,
+   "rate": 2.5e-06
+  },
+  "6 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  },
+  "41 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  }
+ },
+ "pair": {
+  "one setting, any of 65,536 values": {
+   "missed": 0,
+   "of": 10747740,
+   "rate": 0.0
+  },
+  "MASTER TUNE, 380.0 to 500.0 Hz": {
+   "missed": 0,
+   "of": 4800,
+   "rate": 0.0
+  },
+  "NOTE word, every whole note": {
+   "missed": 0,
+   "of": 508,
+   "rate": 0.0
+  },
+  "two settings moved on one block, whole values": {
+   "missed": 0,
+   "of": 53736240,
+   "rate": 0.0
+  },
+  "two settings exchanged, whole values": {
+   "missed": 0,
+   "of": 53319680,
+   "rate": 0.0
+  },
+  "worst two-moved pairs (missed of 16,383 per trial, 2 trials)": {},
+  "3 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  },
+  "4 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  },
+  "6 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  },
+  "41 settings moved together, whole values": {
+   "missed": 0,
+   "of": 400000,
+   "rate": 0.0
+  }
+ }
+}

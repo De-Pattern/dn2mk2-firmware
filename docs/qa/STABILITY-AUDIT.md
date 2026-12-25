@@ -4258,3 +4258,39 @@ So the wait does what it says for the two settings F70 measured gliding at about
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry.
 - **The odd track, measured** (track 1, rule 1 everywhere, `pass30-park-track1-edges-pair-rule1-everywhere.json`): parameters 25 and 65 each wake the voice at the move (parked 19..27), the next note to the control. The pair 26/50 stays parked, 1.7e-4, as on track 0. So both parities' edge words are summed right.
 - **Not run this pass:** pan and LEVEL at the main mix.
+
+## Pass 31, 2026-12-24, 22:47 (`stab/v118` `0d3ac60d` read: F72 taken in `55a7a6fe` and read line by line; park.asm's sum modelled and the model held to park.asm on the runner, word for word; the new sum swept for what it misses, F73; F71 taken in `01740cb1` and checked, the programs unchanged; CONTROL ALL `a276c623` and the save-while-loading fix `0d3ac60d` read)
+
+Read on `stab/v118` `0d3ac60d` (from `stab/park-swap` `55a7a6fe`, `stab/ctrlall` `a276c623`, `stab/gate-reuse`, and `01740cb1` F71). The reply to pass 30 (`REPLY-dn2mk2-to-rift-and-auditor-control-all-and-pass-30`, `...-park-sum-widths`): F71, F72 and PSUM's zeroing accepted; the sibling firmware's F132 taken (turned sum plus the plain sum shifted up by 8).
+
+### Checked: F72 in `55a7a6fe` (`scripts/gen_park_asm.py`, `park.asm`), read line by line
+
+- **MASTER TUNE's place.** Frame byte `0xa58` (2648) is a multiple of 4, so the word there holds it in its low half; the code takes `AND 0xffff`. The same place as `frame.MASTER_TUNE` and PERC's `MASTER_TUNE_WORD`.
+- **The NOTE word's place.** Header byte `2 + 2t`. For t odd that byte is a word boundary: the word's low half, shifted up 16. For t even it is the high half of the word at `2t`, kept with `AND 0xffff0000`. Both right. For t = 0 the half dropped is the frame's word 0, not a track's.
+- **Registers.** The sum now uses R1, R3, R5, R6, R10 and I4. R3 held "the last machine that is parked" (0) before the sum and is compared again at `wr_pa_awake`; it is set back to `PARK_TYPES` right after the sum. R1 is set again (`R1 = R13 AND R0`) before its next read. R7, the parity, is only tested. So the wake and clear paths see what they saw before.
+- **`PSUM`** is now zeroed with the rest (pass 30's nit).
+- **Even tracks:** MASTER TUNE and slot 25 share the low half, so R3 is doubled before slot 25 joins the turned sum. In the plain sum they share bits, which does not matter (it is there for pairs in different halves).
+- **The adds are written operand first**, which the assembler gives 32 bits; `check_widths.py` now holds every object to the assembler's widths in the gate.
+
+### Checked: the model is park.asm, word for word (runner)
+
+`scripts/audit_psum.py` is the sum in Python, as the docstring above `wr_pa_voice` lays it out. Two readings of it, one by slot and one by the 32-bit words park.asm loads, agree on 800 random frames over all 16 tracks. Then on the runner (`stab/v118`, default rules): tracks 0, 1, 6 and 15 on FM TONE, every page word, MASTER TUNE and the NOTE words random from block 2 (whole values every third block), 30 blocks. **park.asm's `PSUM` word is the model's on every block and every track** (`docs/qa/data/pass31-psum-model-vs-runner.json`). So what the model misses, park.asm misses.
+
+### The new sum swept (the model; `audit_psum.py sweep`, `docs/qa/data/pass31-psum-sweep.json`)
+
+Four sums on the same pages (random whole values, `coarse << 8`; both parities, two pages each): **plain** (v1.17-t1: the page, plain), **turned** (`2ca6a8b9`: the page, turned a bit a word), **both** (`55a7a6fe`: MASTER TUNE and NOTE in, turned + plain << 8, one word), and **pair** (the same two sums as `55a7a6fe`, kept as two words and each compared).
+
+| what changes on one block | plain | turned | both (`55a7a6fe`) | pair |
+|---|---|---|---|---|
+| one setting, to any of its 65,536 values | 0 | 0 | **4 of 10.7 M** (one value of slot 49 on even tracks, one of slot 50 on odd, a page) | 0 |
+| MASTER TUNE, 380.0 to 500.0 Hz | all | all | 0 | 0 |
+| the NOTE word, every whole note | all | all | 0 | 0 |
+| two settings moved, whole values (all 820 pairs x 16,383) | 2.6e-3 | 4.5e-4 | **1.8e-4** (up to 126 of 16,383 on some pairs) | 0 |
+| two settings exchanged, whole values | 0.49 | 4.2e-3 | 6.8e-7 | 0 |
+| two settings, one whole step each, either way (2,000 pages a parity) | | 4.1e-3 | **1.1e-5** (most on odd 26,57: about 0.7 % of pages) | 0 |
+| 3 settings moved together, whole values (400,000) | | | 2.3e-5 | 0 |
+| 4 / 6 / 41 settings moved together | | | 2.5e-6 / 0 / 0 | 0 / 0 / 0 |
+
+- **So `55a7a6fe` does what F72 asked**: MASTER TUNE and the NOTE word now always move the sum, and the sibling firmware's exchanges are all but closed.
+- **Why "both" still misses.** The plain sum shifted up by 8 keeps only the low 8 bits of a high-half slot's change, and nothing at all of a whole-value change there: `k·0x100 << 16 << 8` is `k·2^32`. So for whole values the plain sum covers the low-half slots only. And adding the two sums into one word lets one cancel the other, so a single setting can now leave it standing, which neither sum alone ever allowed. (Those single values have fine part `0x80` on whole-value pages, so a whole-value knob cannot reach them; a fine one can.)
+- **Kept as two words, the same two sums miss nothing tried.** The plain sum alone sees every change but equal and opposite ones in the same half; the turned sum puts those on different bits.
