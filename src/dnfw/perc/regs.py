@@ -24,9 +24,10 @@ _IF = re.compile(r"^IF \w+ (.*)$")
 _CALL = re.compile(r"^I12 = 0x0;$")
 _MEM = re.compile(r"DM\((-?0x[0-9a-f]+)\)")
 _IMM = re.compile(r"= (0x[0-9a-f]+);$")
-# A count's word at an address the program loads, or in the four words after it, stays in memory: something may index it. No more
-# than that: the words are laid out one after another, and today a count stands 16 bytes after the start of a four-word array.
-REACH = 0x10
+# A count's word within REACH bytes of an address the program loads, on either side, stays in memory: something may index it.
+# (The words are laid out one after another: at 64 bytes loops nothing indexes are refused. The programs' longer offsets are from
+# a voice's or a slot's own words, which no count lies near: the stability audit, F71.)
+REACH = 0x20
 _SPLIT = re.compile(r"\b(?:DM|MIN|MAX|COMP)\([^)]*\)")
 
 
@@ -255,8 +256,8 @@ def counts(text: str, stats: dict | None = None) -> str:
         if any(top < t <= end and not any(lo <= k <= hi for lo, hi in inside) for k, t in jumps):
             refused["entered"] += 1
             continue
-        # and no address is loaded at the count's word or just before it (REACH): its other readers must all be in sight
-        if any(0 <= int(w, 16) - v < REACH for v in imms):
+        # and no address is loaded within REACH of the count's word: its other readers must all be in sight
+        if any(abs(int(w, 16) - v) <= REACH for v in imms):
             refused["indexed"] += 1
             continue
         free = [r for r in range(15, -1, -1) if not (used | live[top] | after | extra[top]) >> r & 1]
