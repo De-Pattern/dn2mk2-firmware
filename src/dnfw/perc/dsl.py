@@ -233,6 +233,12 @@ class Prog:
             self.setF(d, f32(float(s32(self.r[a])) * 2.0 ** s32(self.r[s])))
 
     # -- integer ------------------------------------------------------------------------
+    def float0(self, d: int, a: int, note: str = "") -> None:
+        """v1.18: Fd = float(Ra), with no scale: float_ by a register that holds 0, without the register"""
+        self.e(f"F{d} = FLOAT R{a};", note)
+        if self.run:
+            self.setF(d, f32(float(s32(self.r[a]))))
+
     def iop(self, d: int, a: int, op: str, b: int, note: str = "") -> None:
         if op == "+":
             assert 8 <= a <= 15, "integer adds take R8..R15 first (docs/waverider-m5-dsp.md, G5)"
@@ -566,5 +572,6 @@ class Prog:
         if self.fast and PAIR:
             from .pair import pair              # 2026-12-23: a compute and a memory move in one cycle, where nothing can tell
             from .regs import counts            # and a loop's count in a register the program leaves free there
-            t = pair(counts(t))
+            from .regs import floats            # v1.18: plain conversions, and no constant that nothing reads
+            t = pair(counts(floats(t)))
         return t

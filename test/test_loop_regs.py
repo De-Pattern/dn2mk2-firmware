@@ -111,3 +111,27 @@ def test_a_count_that_is_not_a_constant_stays_in_memory():                      
     body = "      R4 = DM(I5, M6);\n      DM(I4, M6) = R4;"
     src = LOOP.format(body=body).replace("R0 = 0x20;", "R0 = R4 AND R0;")
     assert counts(src + CLEAN) == src + CLEAN
+
+
+def test_a_conversion_by_zero_is_a_plain_one_and_its_zero_goes():                     # v1.18
+    from dnfw.perc.regs import floats
+    st = {}
+    out = floats("      R12 = 0x0;\n      F4 = FLOAT R2 BY R12;\n      DM(0x2ddee0) = R4;\n" + CLEAN, st)
+    assert "      F4 = FLOAT R2;" in out and "R12 = 0x0;" not in out and st["floats"] == 1
+
+
+def test_a_zero_read_later_stays_and_an_unknown_scale_stays():                        # v1.18: the controls
+    from dnfw.perc.regs import floats
+    out = floats("      R12 = 0x0;\n      F4 = FLOAT R2 BY R12;\n      DM(0x2ddee0) = R12;\n      DM(0x2ddee4) = R4;\n" + CLEAN)
+    assert "R12 = 0x0;" in out and "F4 = FLOAT R2;" in out
+    out = floats("      R12 = 0x0;\n.GLOBAL wr_a.;\nwr_a.:\n      F4 = FLOAT R2 BY R12;\n      DM(0x2ddee0) = R4;\n" + CLEAN)
+    assert "BY R12" in out and "R12 = 0x0;" in out              # (something may jump to the label with another R12)
+    out = floats("      R12 = 0x0;\n      R12 = R3 AND R5;\n      F4 = FLOAT R2 BY R12;\n      DM(0x2ddee0) = R4;\n" + CLEAN)
+    assert "BY R12" in out
+
+
+def test_a_placeholder_for_stocks_instruction_stays():                                # v1.18
+    from dnfw.perc.regs import floats
+    src = "      R0 = 0x5a5a0001;                  // placeholder: the stock instruction\n" + CLEAN
+    assert "0x5a5a0001" in floats(src)
+    assert "0x5a5a0001" not in floats(src.replace("placeholder: the stock instruction", "a constant"))

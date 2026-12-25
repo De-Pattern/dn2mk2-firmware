@@ -22,7 +22,7 @@ _MOVES = [(re.compile(rf"^{_R} = DM\(I(\d+), M6\)$"), "load+"), (re.compile(rf"^
           (re.compile(rf"^{_R} = DM\(({_N}), I(\d+)\)$"), "load"), (re.compile(rf"^DM\(({_N}), I(\d+)\) = {_R}$"), "store"),
           (re.compile(rf"^{_R} = DM\(({_N})\)$"), "loadabs"), (re.compile(rf"^DM\(({_N})\) = {_R}$"), "storeabs")]
 _COMPUTES = [re.compile(x) for x in (
-    rf"^{_R} = {_R} (?:\+|-|\*|AND|OR|XOR) {_R}(?: \(SS[IF]\))?$", rf"^{_R} = {_R} [+-] 1$", rf"^{_R} = (?:PASS|TRUNC) {_R}$",
+    rf"^{_R} = {_R} (?:\+|-|\*|AND|OR|XOR) {_R}(?: \(SS[IF]\))?$", rf"^{_R} = {_R} [+-] 1$", rf"^{_R} = (?:PASS|TRUNC|FLOAT) {_R}$",
     rf"^{_R} = (?:FLOAT|FIX) {_R} BY {_R}$", rf"^{_R} = [LA]SHIFT {_R} BY {_R}$", rf"^{_R} = (?:MIN|MAX)\({_R}, {_R}\)$")]
 _SHIFT_N = re.compile(rf"^{_R} = [LA]SHIFT {_R} BY {_N}$")
 _COMP = re.compile(rf"^COMP\({_R}, {_R}\)$")

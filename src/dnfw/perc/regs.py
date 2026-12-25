@@ -82,12 +82,8 @@ def _read(ln: _Line) -> None:
                 ln.mem_r = a[1]
 
 
-def counts(text: str, stats: dict | None = None) -> str:
-    """TEXT with the counts it can move in registers; the same program"""
-    raw = text.splitlines()
-    ls = [_Line(x) for x in raw]
-    for ln in ls:
-        _read(ln)
+def _flow(ls: list[_Line]):
+    """what is live before each line, over the whole program -> (live, succ, at, subs, bit, every)"""
     n, at = len(ls), {}
     for k, ln in enumerate(ls):
         m = _LABEL.match(ln.code)
@@ -143,6 +139,66 @@ def counts(text: str, stats: dict | None = None) -> str:
             v = use[k] | out & ~df[k]
             if v != live[k]:
                 live[k], changed = v, True
+    return live, succ, at, subs, bit, every
+
+
+_ZERO = re.compile(r"^R(\d+) = 0x0;$")
+_SETS = re.compile(r"^R(\d+) = -?0x[0-9a-f]+;$")
+_BY = re.compile(r"^(F\d+ = FLOAT R\d+) BY R(\d+);$")
+
+
+def floats(text: str, stats: dict | None = None) -> str:
+    """v1.18 (the budget): an integer made a float with a scale of 2^0 (`Fd = FLOAT Rs BY Rz`, Rz 0) is `Fd = FLOAT Rs`, and a
+    register set to a constant that nothing reads is not set. The scale is known only in a straight line from where the
+    register was set to 0; what is read is proved by the liveness above. The same values, so the same program. A line whose note
+    says "placeholder" stays: stock's own instruction is put in its place when the image is built (dsp.pvmix_object)."""
+    raw = text.splitlines()
+    ls = [_Line(x) for x in raw]
+    zero: set[int] = set()
+    made = 0
+    for k, ln in enumerate(ls):
+        _read(ln)
+        if _LABEL.match(ln.code) or not ln.known or ln.ret is not None:
+            zero.clear()
+            continue
+        m = _BY.match(ln.code)
+        if m and int(m[2]) in zero:
+            raw[k] = f"      {m[1]};" + (f"   // {ln.note}" if ln.note else "")
+            made += 1
+        for r in list(zero):
+            if ln.df >> r & 1 or (_IF.match(ln.code) and ln.regs >> r & 1):
+                zero.discard(r)
+        m = _ZERO.match(ln.code)
+        if m:
+            zero.add(int(m[1]))
+    gone = 0
+    while True:                                          # (a constant dropped can leave none other unread: one turn is enough, two prove it)
+        ls = [_Line(x) for x in raw]
+        for ln in ls:
+            _read(ln)
+        live, succ, *_ = _flow(ls)
+        dead = set()
+        for k, ln in enumerate(ls):
+            m = _SETS.match(ln.code)
+            if m and "placeholder" not in ln.note and succ[k] and not any(live[q] >> int(m[1]) & 1 for q in succ[k]):
+                dead.add(k)
+        if not dead:
+            break
+        gone += len(dead)
+        raw = [x for k, x in enumerate(raw) if k not in dead]
+    if stats is not None:
+        stats.update(floats=made, constants=gone)
+    return "\n".join(raw) + "\n"
+
+
+def counts(text: str, stats: dict | None = None) -> str:
+    """TEXT with the counts it can move in registers; the same program"""
+    raw = text.splitlines()
+    ls = [_Line(x) for x in raw]
+    for ln in ls:
+        _read(ln)
+    n = len(ls)
+    live, succ, at, subs, bit, every = _flow(ls)
     # the loops: label L; ...; R0 = DM(c); R0 = R0 - 1; DM(c) = R0; IF NE JUMP L; before L: DM(c) = R0 (after R0 = N, or R0 known)
     real = [k for k in range(n) if ls[k].code and not ls[k].code.startswith(".")]
     where = {k: q for q, k in enumerate(real)}

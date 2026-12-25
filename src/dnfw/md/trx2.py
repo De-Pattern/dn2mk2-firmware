@@ -519,6 +519,92 @@ def _res2f_body(p: Prog) -> None:
     p.ipass(4, 9)
 
 
+PAIRED = True                                # v1.18: the pairs below; False (or EXACT, or COEF_WHOLE off) is the old code
+
+
+def _limits(p: Prog) -> None:
+    """what the sections below hold: R8, R13 the word's limits, F12 2^-22"""
+    p.iconst(8, 0x7FFFFF)
+    p.iconst(13, -0x800000)
+    p.fconst(12, 2.0 ** -22)
+
+
+def _hp1_sec(p: Prog, b: int, x: int, y: int) -> None:
+    """_hp1f_body at I1 + B, whole coefficients: Rx the input (kept) -> Ry. Clobbers R4..R7."""
+    p.ldi(5, b, 1)
+    p.ldi(4, b + 4, 1)
+    p.float0(6, 4)
+    p.fop(5, 5, "*", 6)                      # cb y[-2]
+    p.ldi(7, b + 2, 1)
+    p.ldi(4, b + 5, 1)
+    p.sti(b + 4, 1, 4)
+    p.float0(6, 4)
+    p.fop(7, 7, "*", 6)                      # g y[-1]
+    p.fop(5, 5, "+", 7)
+    p.fop(5, 5, "*", 12)
+    p.trunc(y, 5)
+    p.ldi(5, b + 6, 1)
+    p.iop(y, y, "+", 5)                      # + u[-2]
+    p.ldi(5, b + 7, 1)
+    p.iop(y, y, "-", 5)
+    p.iop(y, y, "-", 5)                      # - 2 u[-1]
+    p.iop(y, y, "+", x)                      # + u
+    p.sti(b + 6, 1, 5)
+    p.sti(b + 7, 1, x)
+    p.iop(y, y, "MIN", 8)
+    p.iop(y, y, "MAX", 13)
+    p.sti(b + 5, 1, y)
+
+
+def _res2_sec(p: Prog, b: int, x: int, y: int) -> None:
+    """_res2f_body at I1 + B: Rx the input -> Ry (may be Rx). Clobbers R3..R7."""
+    p.float0(3, x)
+    p.ldi(5, b, 1)
+    p.ldi(4, b + 6, 1)
+    p.float0(6, 4)
+    p.fop(5, 5, "*", 6)                      # c1 y[-2]
+    p.ldi(7, b + 2, 1)
+    p.ldi(4, b + 7, 1)
+    p.sti(b + 6, 1, 4)
+    p.float0(6, 4)
+    p.fop(7, 7, "*", 6)                      # g y[-1]
+    p.fop(5, 5, "+", 7)
+    p.ldi(7, b + 4, 1)
+    p.fop(7, 7, "*", 3)                      # c0 x
+    p.fop(5, 5, "+", 7)
+    p.fop(5, 5, "*", 12)
+    p.trunc(y, 5)
+    p.iop(y, y, "MIN", 8)
+    p.iop(y, y, "MAX", 13)
+    p.sti(b + 7, 1, y)
+
+
+def _hpcf_body(p: Prog) -> None:
+    """hpc in one routine (v1.18, the budget): two hp1f, then the two-sample delay. The same operations on the same values as
+    the calls it replaces; it clobbers what they did (R3..R9, R12, R13)"""
+    _limits(p)
+    p.ipass(3, 4)
+    _hp1_sec(p, 0, 3, 9)
+    p.ipass(3, 9)                            # (an integer add's first operand is one of R8..R15: G5)
+    _hp1_sec(p, HP1_N, 3, 9)
+    p.ldi(4, 2 * HP1_N, 1)
+    p.ldi(6, 2 * HP1_N + 1, 1)
+    p.sti(2 * HP1_N, 1, 6)
+    p.sti(2 * HP1_N + 1, 1, 9)
+
+
+def _res4f_body(p: Prog) -> None:
+    """res4 in one routine (v1.18): two res2f"""
+    _limits(p)
+    _res2_sec(p, 0, 4, 9)
+    _res2_sec(p, RES2_N, 9, 9)
+    p.ipass(4, 9)
+
+
+def _paired(exact: bool) -> bool:
+    return PAIRED and COEF_WHOLE and not (EXACT or exact)
+
+
 HP1_N, RES2_N = 8, 8
 HPC_N, RES4_N = 2 * HP1_N + 2, 2 * RES2_N
 
@@ -567,6 +653,10 @@ def delay2(p: Prog, off: int) -> None:
 def hpc(p: Prog, off: int, exact: bool = False) -> None:
     """The high-pass cascade (md_models.hp_cascade) at state words OFF..: hp1, hp1, then
     the two-sample delay. R4 in, R4 out."""
+    if _paired(exact):
+        at(p, off)
+        p.call("trx_hpcf", lambda: _hpcf_body(p))
+        return
     hp1(p, off, exact)
     hp1(p, off + HP1_N, exact)
     delay2(p, off + 2 * HP1_N)
@@ -574,6 +664,10 @@ def hpc(p: Prog, off: int, exact: bool = False) -> None:
 
 def res4(p: Prog, off: int, exact: bool = False) -> None:
     """Two res2 (md_models.resonator4) at state words OFF.."""
+    if _paired(exact):
+        at(p, off)
+        p.call("trx_res4f", lambda: _res4f_body(p))
+        return
     res2(p, off, exact)
     res2(p, off + RES2_N, exact)
 

@@ -1344,7 +1344,59 @@ class EFMCY:
             p.iop(13, 12, "+", 13)
             p.st(L.C["b"], 13)
 
-        def one():
+        def op_k(k):
+            """v1.18 (the budget): operator K, written out for each: its words straight from the slot, what the four share in
+            registers (F8 the mod envelope, F9 MOD, F10 FB, R14 the sum, R15 0x7FFF, F0 2^23, R6 -24): the same operations
+            on the same values as OP's, without its address, its count and its state reads"""
+            def sine_w(idx):                       # R7 = SINE[Ridx] as a word (sine_i)
+                K.table_f(p, L, 4, "sine", idx, 12)
+                p.fop(7, 4, "*", 0)
+                p.trunc(7, 7)
+
+            def xr7(a):                            # R7 = round(Fa x R7) (xround_w)
+                p.iconst(12, 0)
+                p.float_(2, 7, 12)
+                p.fop(1, a, "*", 2)
+                p.fix_by(7, 1, 6)
+            p.ldi(11, K.S0 + o["mph"] + k, 3)      # the modulator's offset
+            p.ldi(3, 6 + k, 3)
+            p.iop(13, 11, "+", 3)
+            p.iop(13, 13, "AND", 15)
+            p.sti(K.S0 + o["mph"] + k, 3, 13)
+            sine_w(11)
+            xr7(9)                                 # round(MOD * sine)
+            xr7(8)                                 # * the mod env (rounded)
+            p.ldi(11, K.S0 + o["fb"] + k, 3)
+            p.iop(7, 11, "+", 7)                   # b = fb + mod
+            p.ldi(11, K.S0 + o["cph"] + k, 3)
+            p.iop(2, 11, "+", 7)
+            p.iop(2, 2, "AND", 15)
+            p.ldi(3, 1 + k, 3)
+            p.iop(13, 11, "+", 3)                  # phase + inc
+            p.sti(K.S0 + o["cph"] + k, 3, 13)
+            sine_w(2)
+            p.iop(14, 14, "+", 7)
+            xr7(10)                                # fb = round(FB * sine)
+            p.sti(K.S0 + o["fb"] + k, 3, 7)
+
+        def four():
+            """the four operators -> R7 their sum"""
+            s(p, 11, o["menv"])
+            p.lsh(11, 11, 1)
+            ifloat(p, 8, 11)
+            s(p, 9, o["w10"])
+            s(p, 10, o["w12"])
+            p.iconst(14, 0)
+            p.iconst(15, 0x7FFF)
+            p.fconst(0, 2.0 ** 23)
+            p.iconst(6, -24)
+            for k in range(4):
+                op_k(k)
+            p.ipass(4, 14)
+            edec(p, o["menv"], o["mdec"])
+            p.ipass(7, 4)
+
+        def ops():
             zero(p, o["sum"])
             p.ld(13, L.C["mdb"])
             p.st(L.C["b"], 13)
@@ -1360,6 +1412,9 @@ class EFMCY:
             p.loop(L.C["n2"], 4, op)
             edec(p, o["menv"], o["mdec"])
             s(p, 7, o["sum"])
+
+        def one():
+            four() if whole else ops()
             p.ash(7, 7, -2)                    # the mix
             s(p, 11, o["amp"])
             p.lsh(11, 11, 1)

@@ -158,6 +158,25 @@ def sat_bounds(p: Prog, top: int, bot: int) -> None:
         p.fconst(bot, -1.0)
 
 
+def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32) -> None:
+    """v1.18 (the budget): one mode over N samples, added into the output, for PI-BD's, PI-SD's and PI-RS's resonators. Each
+    sample: s = sat(a); a = a + u c1 + s c2 + x c3, in that order; u = s; y = sat(y + a). a F8, u F0, c1..c3 F4..F6, the bounds
+    F13 and F14 (sat_bounds); x read from I(XI), y read and written back through I(YI), both stepping; R(COUNT) the count.
+    Clobbers F2, F9, F12. The registers are the ones the multiplier and the adder may use in one cycle: 11 cycles a sample
+    where the loops took 18 and 15; the same operations on the same values in the same order."""
+    def one():
+        p.par(("fop", 12, 0, "*", 4), ("ldpost", 2, xi))                       # u c1; x
+        p.fop(0, 8, "MIN", 13)
+        p.fop(0, 0, "MAX", 14)                                                 # s, and the next sample's u
+        p.par(("fop", 12, 0, "*", 5), ("fop", 8, 8, "+", 12), ("ldpost", 9, yi))
+        p.par(("fop", 12, 2, "*", 6), ("fop", 8, 8, "+", 12))
+        p.fop(8, 8, "+", 12)
+        p.fop(9, 9, "+", 8)
+        sat_r(p, 9, 13, 14)
+        p.sti(-1, yi, 9)
+    p.loop_r(count, n, one)
+
+
 def sat_r(p: Prog, x: int, top: int, bot: int, t: int = 12) -> None:
     """sat() with the bounds in Ftop, Fbot (sat_bounds). Leaves Rt alone."""
     if not SAT_R:
