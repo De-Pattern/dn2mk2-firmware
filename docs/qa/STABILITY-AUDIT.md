@@ -4475,3 +4475,13 @@ The answer to pass 31's question is yes: `smp_rec_place` could give a new take t
 - **Suggested:** take `STREF`'s `R10` from the nominal frame (`FRAME`, a constant) and keep `LIMIT`'s from R13: about three instructions in `Chain.limit`. More worth it if trial AM is taken, since AM widens the band.
 - **Not measured:** the runner's stereo scenes do not start blocks late, and building one is more than this pass had room for. A note struck exactly on a late block is rare; the cost is a stereo sample heard mono until its next trig.
 - **Applies to the sibling firmware:** only where a promise that outlives the block is judged from TICK_LEFT's time left.
+
+### Where the findings stand
+
+- **New this pass:** F74 (the gate's `lateguard` fails on `1b699649`: its F30 control; a working control tried), F75 (low: the band's edges keep TICK_LEFT from blocks more than 66,333 late; trial AM, 0 bytes, with its gate case), F76 (nit: the stereo slot promise judged on one late block).
+- **Waiting for a decision:** F74, F75, F76, F73, F55 (held until AD). Five; the limit is eight.
+- **Taken and checked this pass:** F71 item 2 (closed); the sibling's F138 as TICK_LEFT (right inside the band); pass 31's two questions answered by `01269e79` and `b3bfc590`.
+- **Does not apply here:** the sibling's F139 (nothing reads PERIOD).
+- **Accepted, in hand:** F69 (rule 1 everywhere, after v1.18-t1's gate), F67 and F61 (with F69), F57, F53, F49.
+- **Deferred:** F38 to January; F44 until its clamp counts from our entry (trial AM leaves that clamp only for a skipped pass and blocks over half a frame late).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-32-lateguard-fails-on-v119-f74-band-edge-f75-trial-AM-2026-12-25.md`.
