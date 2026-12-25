@@ -4450,6 +4450,7 @@ The code, `guard.entry` on `1b699649`: a reading over `PERIOD_MAX` (733,000) jum
 - **Block 1 is F44's own case.** It starts 114,288 late, so as built it gets LATE_LIMIT (200,000), ends 20,509 past, and block 2 keeps 200,000. With AM it gets the time left (138,594) and ends 69,941 early.
 - Where as built runs two blocks past in a row (block 112, 288,897 late: +147,253, then +6,324), AM runs one (+64,180, then 78,681 early).
 - **The price:** 46 voice-blocks more left out over 200 blocks (3.8 %), all on late blocks, which have less time.
+- **With smaller lateness** (`--seed 2 --rate 0.15 --max 120000`: 29 blocks made long, X up to 120,000): as built, only blocks 0 and 1 end past their tick (the start-up above: +114,288, +20,509); AM, only block 0. Voices left out 1,224 against 1,245 (1.7 %). This runner's frame has 110,000 to 126,000 to spare on time (the send effects' time is held for but they cost less here), so a block up to 120,000 late given the whole frame still fits. On a unit with less to spare the edge moves down. (`...-seed2-max120000.json`)
 
 ### Checked: F71 item 2 (`da4fc104`, its test `f44518a2`)
 
