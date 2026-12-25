@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.17-t1 (TEST) | 2026-12-25 | TEST build: **stereo samples and USB MULTI on v1.16**, and lighter PERC, Monomachine and sample voices. v1.16 stays the latest release | `builds/test/v1.17-t1-STEREOUSB/` | yes |
 | v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
 | v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
 | v1.06 | 2026-12-16 | **OwnCost** (each machine's worst-case DSP cost is built in as a first guess and each track keeps its own record, so no dropouts on a changed machine's first notes and no heavy machine locked out beside ringing samples) | `builds/v1.06-OWNCOST/` | yes |
@@ -148,6 +149,42 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.17-t1 — STEREO + USB MULTI (TEST build)
+
+File `DN2mod_v1.17-t1_STEREOUSB_OS1.11.syx`, sha256 `0d6ae7bd14ab1d8d6c469bfaa678c43e969d1ad0214a10baa04a038398335ea9`.
+Gate: CLEARED TO FLASH 2026-12-25 07:21 ET. Source: branch `stab/v117`, `d8c6b0ea` (the build's own code is `47b1730d`'s; the
+commit after it is the reviewed memory map). Built on v1.16 VOWELS: go back to v1.16 if anything goes wrong. Emulators only; no
+unit has run it.
+
+**Adds**
+
+- **stereo samples** on every sample machine. a stereo voice now costs the DSP about half of what it did in the last stereo test build
+- **USB MULTI**: every track and the inputs over plain USB audio, no driver and no Overbridge. a wrong address that garbled channels 1-12 and 33-34 is corrected. we need you to tell us if the squeal from v0.84-t8 is gone on every channel
+- **more machines playing together.** PERC, Monomachine and sample voices are lighter, with the same sound: the DSP now plans about 30 % less time for them than in v1.16. sample voices and the send effects cost almost nothing while silent
+- a stereo sample loaded from +DRIVE no longer loses its second half when you switch project and come back
+- the metronome is no longer recorded into takes, and no longer starts a THRES recording
+- quiet FM TONE voices now rest until their next note. this was meant to work since v1.12 but never switched on, so it is new on your Digitone
+
+**Tests**
+
+1. load a stereo sample (import page: "keep stereo") on ONESHOT, 4 tracks at once, with drums on top: both sides on every track, no 8-bit sound, no dropouts
+2. the same with your busiest kit: tell us which tracks cut out, if any, and which machines they are
+3. turn your speakers down first. USB CONFIG to USB MULTI, record all channels into your DAW for a few minutes: tracks 1-16 are on USB 1-32, the main mix on 33-34, delay/reverb/chorus on 35-40, the inputs on 41-42. tell us which channels are right and which squeal, if any, and whether it is macOS, Windows, iPad or Linux
+4. save your project first. with the computer connected, change USB CONFIG from USB MULTI to USB AUDIO, then change the audio device in your DAW: does the Digitone freeze?
+5. stock FM TONE: play a note after 10 seconds of silence, turn a knob or let an LFO move a setting between notes, hold long notes, use parameter locks without a trig: it should sound like v1.16
+6. save a project with stereo samples, switch to another project and back, then power off and on: the samples still play, in stereo
+7. metronome on, record MAIN: no click in the take
+
+**Known issues**
+
+- nobody has run this on a real Digitone yet
+- v0.84-t8 could freeze when changing USB CONFIG or the DAW's audio device. we have not found the cause, so it may still happen
+- CONTROL ALL ([TRK] held while turning a knob) works as usual between tracks on the same machine. turned from one of the mod's machine pages, it can move the wrong knob, or set an odd value, on tracks that use a different machine. until that's fixed, use it from the mod's pages only when the other tracks are on the same machine, or pick which tracks it reaches in SETUP. choosing the machine again on a changed track puts its settings back to their defaults. v1.16 most likely does it too
+- a take you record while a project's samples are still loading can be saved with silence at its end. unloading a slot during that time and recording right away can also spoil the take. until the next build, give a project a moment to load before you record
+- this is a 1.11 build
+- DPRO-DENS costs half as much again on D notes; VO-6 costs more above C7
+- everything listed for v1.16
 
 ## v1.10 — OWED (sample notes under heavy load)
 
