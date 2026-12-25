@@ -4382,3 +4382,26 @@ Pass 30 could not say: the runner reads the track buffer, before pan and LEVEL. 
 - **Questions for the build session:** a MIDI write kept out by CONTROL ALL's 100 ms window; a load part way through a slot when that slot's save begins.
 - **Not measurable on this runner:** the sends and the master at a parked voice's next note (no FX path).
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-31-f72-closed-f73-sum-misses-two-words-f71-checked-2026-12-24.md`.
+
+## Pass 32, 2026-12-25, 16:47 (`stab/v119` `1b699649` read and run: v1.19-t1's TICK_LEFT, the sibling's F138, is right inside the band, but its gate step `lateguard` FAILs on its own build: the F30 case's control can no longer raise LIMIT, F74; a block more than 66,333 cycles late is outside the band and keeps the whole frame's limit, the sibling's F140 here too, F75, with trial AM (0 bytes); the sibling's F139 does not apply (nothing here reads PERIOD); F71 item 2 (`da4fc104`) checked, both programs regenerate byte for byte; CONTROL ALL `01269e79` and the dropped load `b3bfc590` read)
+
+Read and run on `stab/v119` `1b699649` (1.19-t1; parent `f44518a2` on `stab/v118`). No reply to pass 31 yet: F73 and F55 wait for a decision. The build session's reply to the sibling (`REPLY-dn2mk2-to-rift-sample-machines-split-late-block-link-number-2026-12-25`) says the `lateguard` scene had not run on this commit; it is the first thing run here.
+
+### Checked: TICK_LEFT (`1b699649`, `src/dnfw/perc/guard.py entry`, `perc.asm` 4325..4345), read
+
+- **The code is the sibling's trial BK.** Inside the band (`PERIOD_MIN..PERIOD_MAX`, 600,000..733,000), `R9 = 1,335,334 - reading; R9 = MIN(R9, 666,667)`, then `PERIOD`, the 0.6016 limit and `tail_limit` as before. Four instructions, 10 bytes in the listing (`perc.asm` 29,318 instructions). The constants are right: `0x146026` = 2 x 666,667 + 2,000, `0xa2c2b` = 666,667. `perc.asm`, `smp.asm` regenerate from the source byte for byte (`gen_perc_asm.py`, `gen_smp_asm.py`).
+- **The sibling's F139 does not apply here.** Its fault was a second reader that takes `PERIOD` as the frame's length (`if_crowded`). Here nothing reads `PERIOD` (`GUARD + 0x10`): not the DSP text (the one store at `perc.asm` 4343; no other object names `0x2de010`), not the ColdFire, not `dn2diag.py`; only my own `audit_late_guard.py` prints it. Everything after the store takes the time left from `R9`/`R13`: the limit, `tail_limit` (the cushion `P/8`, the floor `P/4`, the 0.6875 P test on a TAIL reading) and the stereo line's `Chain.limit` (`P/32`, its floor `P/8`, and `STREF`, the slots there is no time for). Measuring all of these from the time left is right for the limit and `STREF`; the cushion and TAIL's test are discussed under F75.
+- **What TICK_LEFT cannot know** (as the sibling's auditor says of BK): a second late block in a row reads about P and is treated as on time; and a reading outside the band never reaches it (F75).
+
+### Run: the gate's own `lateguard` step on `1b699649` FAILs (`docs/qa/data/pass32-lateguard-step-v119-1b699649.log`)
+
+`sharc_waverider_m5.py --steps lateguard` (default rules, the `_g13` snapshot), 168 s:
+
+| check | result | numbers |
+|---|---|---|
+| one block of 1.6 frames: LIMIT not raised after it, no frame lost | PASS | 179,875 at it, 179,875 after, 0 lost |
+| **the control (the band before v1.05) raises LIMIT after the long block** | **FAIL** | 179,875 at it, **67,166 after** (PERIOD 0.403 P) |
+| a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138) | PASS | 179,875, **153,833**, 179,826 |
+| the control (a whole frame, late or not) fails that | PASS | 179,875, 179,951, 179,827 |
+
+So the step, and the gate, fail on the build it was written for. That is F74 below; nothing is wrong with the guard itself.
