@@ -201,6 +201,7 @@ TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_gate_
          "test/test_gran_live.py", "test/test_perc_live.py", "test/test_sampler.py",
          "test/test_sources.py", "test/test_md_ui.py", "test/test_patcher.py",
          "test/test_sampler_relatch.py", "test/test_pools.py",
+         "test/test_gate_out_reuse.py",                     # v1.18: a step that writes a file its command names is reused, and its control
          "test/test_gate_cache_foreign.py",                 # v0.48: the cache's cross-worktree guard and its control
          "test/test_slides.py",
          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
@@ -512,14 +513,17 @@ def main() -> int:
         # sharc_waverider_m5.py among them) was never traced: an edit to it reused the old pass. The marker in
         # the key retires every record made without them
         key = [gate_cache.norm_cmd(c, work) for c in cmds] + [["inputs: argv scripts (v0.91)"]]
-        argv_files = {}
-        for c in cmds:
-            for x in (c if isinstance(c, (list, tuple)) else [c]):
-                if isinstance(x, (str, pathlib.Path)) and str(x).endswith((".py", ".json")):
-                    f = pathlib.Path(x)
-                    f = (f if f.is_absolute() else ROOT / f).resolve()
-                    if f.is_file() and f.is_relative_to(ROOT) and not f.is_relative_to(pathlib.Path(work).resolve()):
-                        argv_files[str(f)] = "f:" + hashlib.sha256(f.read_bytes()).hexdigest()
+        def argv_hashes():
+            out = {}
+            for c in cmds:
+                for x in (c if isinstance(c, (list, tuple)) else [c]):
+                    if isinstance(x, (str, pathlib.Path)) and str(x).endswith((".py", ".json")):
+                        f = pathlib.Path(x)
+                        f = (f if f.is_absolute() else ROOT / f).resolve()
+                        if f.is_file() and f.is_relative_to(ROOT) and not f.is_relative_to(pathlib.Path(work).resolve()):
+                            out[str(f)] = "f:" + hashlib.sha256(f.read_bytes()).hexdigest()
+            return out
+        argv_files = argv_hashes()
         rec = gate_cache.lookup(ROOT, name, key, work)
         if rec and any(rec["inputs"].get(k) != v for k, v in argv_files.items()):
             rec = None                          # (a record that holds a script but not as it is now)
@@ -544,7 +548,16 @@ def main() -> int:
                                "differ between a full and an --only run; import it in the setup")
             ins = gate_cache.inputs(tdir, work, logs)
             ins.update(own_inputs(own))
-            ins.update(argv_files)
+            # v1.18: a file a command names is hashed again AFTER the step: the runner's --out record is both
+            # named and written by it, so the hash (or absence) from before the step made the next lookup
+            # miss, and every DSP part's first pass was run twice. A file the step did not write but that
+            # changed under it is no pass to keep
+            after = argv_hashes()
+            outs = {str((ROOT / c[i + 1]).resolve()) for c in cmds if isinstance(c, (list, tuple))
+                    for i, x in enumerate(c[:-1]) if x == "--out"}
+            if any(after.get(k) != v for k, v in argv_files.items() if k not in outs):
+                return ok, detail               # (the pass stands; its record is not kept)
+            ins.update(after)
             gate_cache.store(ROOT, name, key, ins, detail, sha)
         return ok, detail
 
