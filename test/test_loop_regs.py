@@ -102,9 +102,11 @@ def test_a_jump_into_the_loop_from_outside_refuses_it():                        
 
 def test_an_address_an_index_could_take_to_the_count_refuses_it():                   # audit F71
     body = "      R4 = DM(I5, M6);\n      DM(I4, M6) = R4;"
-    assert go(body, CLEAN, "      I5 = 0x2dded4;\n")[0] == 0
-    assert go(body, CLEAN, "      I5 = 0x2ddee0;\n")[0] == 0
-    assert go(body, CLEAN, "      I5 = 0x2ddee4;\n")[0] == 1
+    # the count's word is 0x2ddee0: a loaded address within 32 bytes of it, on either side, refuses the loop (v1.18)
+    for at in (0x2ddec0, 0x2dded4, 0x2ddee0, 0x2ddee4, 0x2ddf00):
+        assert go(body, CLEAN, f"      I5 = {at:#x};\n")[0] == 0, hex(at)
+    for at in (0x2ddebc, 0x2ddf04):                                                      # the first words past it, either side
+        assert go(body, CLEAN, f"      I5 = {at:#x};\n")[0] == 1, hex(at)
 
 
 def test_a_count_that_is_not_a_constant_stays_in_memory():                           # audit F71: PASS would set the flags
