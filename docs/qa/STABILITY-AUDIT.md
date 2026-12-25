@@ -4311,6 +4311,8 @@ Four sums on the same pages (random whole values, `coarse << 8`; both parities, 
 | Ratio C (26) `0x0300` to `0x1400` and slot 57 `0x4000` to **`0x3f00`** (one step down), same block (one of seven such pairs the model gives) | 19..43: **not woken** | **4.7e-4 of 0.045 (1.1e-2, -39 dB)**, then 5.8e-5, 7.9e-5 |
 | the same with 57 to `0x3e00` (control) | 19..27: woken | 1.1e-33 |
 
+**With PHASE RESET off** (track 0, rule 1 everywhere, read to block 55; `docs/qa/data/pass31-park-t0-f72-phase-reset-off-rule1-everywhere.json`), where pass 30 had the whole next note off by -10 dB (MASTER TUNE) and by more than the note (the NOTE word): both now wake the voice at the move (parked 19..27), and the next note is the control's on every block to 55 (1.2e-33; the control itself 1.1e-8).
+
 So F72's two words and the sibling's pair now wake the voice, and its next note is the control's exactly. And the model's misses happen on the runner as the model says: each one leaves the voice parked through the change, and its next note slides from the old setting.
 
 ### F73. PARK's new sum can be left standing by one fine-valued setting, or by two settings moved on one block; the same two sums kept as two words miss none of the cases tried (nit; `stab/park-swap` `55a7a6fe`, in `stab/v118`; not in v1.17-t1)
