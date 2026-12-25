@@ -199,11 +199,93 @@ def scenario_values(m, a, last):
                                             and not SOUND_AT <= i < SOUND_AT + SOUND_BYTES]}   # kit 0's track 1: MACHINE SEL's
 
 
+def scenario_ctrlall(m, a, last):
+    """2026-12-24 (RIFT's find: FM TONE's ERR on tracks nobody had touched): CONTROL ALL from a page of ours. Tracks 1 and 2 hold
+    a machine of ours (--machine; --stock: WAVETONE), the others FM TONE; [TRK] held, each knob of the page up turned; then every
+    track's settings read in the live kit. Track 2 follows track 1 on every knob; a track whose machine is not the active one's keeps
+    its machine's own settings (slots 25..65). Then the same from an FM TONE track, ours behind it; then the control: the guard off
+    (ca_on 0), and the same turn reaches ours."""
+    from emulib.panel import Panel          # noqa: PLC0415
+    panel = Panel(m, png_dir=a.png_dir or "out/ctrlall-screens")
+    panel.settle(20_000_000)
+    app = guest(m, APP)
+    for t in range(16):
+        guest(m, COMMIT, app + 0xF4, t, (1 if a.stock else a.machine) if t < 2 else 0, 1, 1)
+        panel.settle(3_000_000)
+    panel.settle(20_000_000)
+    try:
+        panel.screen("page")
+    except Exception:                                     # noqa: BLE001
+        pass
+    kit = struct.unpack(">I", m.read(0x800052A0, 4))[0]
+    sound = lambda t: m.read(kit + 52 + 1163 * t, 0xE0)                                  # noqa: E731
+    words = lambda b: [struct.unpack_from(">H", b, 20 + 2 * k)[0] for k in range(101)]   # noqa: E731
+    types = [sound(t)[0xDE] for t in range(16)]
+    TRK, TRIG = divmod(16 - 1, 8), lambda t: divmod(25 + t - 2, 8)                       # noqa: E731
+    sym = json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
+    rows, floor, was = {}, {}, [words(sound(t)) for t in range(16)]
+
+    def turn(tag, enc, held, d, act):
+        """knob ENC turned 40 detents D's way, with [TRK] held or not; ACT the active track's index -> what moved, by track"""
+        nonlocal was
+        if held:
+            m.pc = panel.panelin.press(m.m, panel.profile, *TRK)
+            panel.settle(2_000_000)
+        for _ in range(40):                               # past the knob's rest guard (emu_fine_swap)
+            m.pc = panel.panelin.encoder(m.m, panel.profile, enc, d)
+            panel.settle(200_000)
+        if held:
+            m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
+        panel.settle(5_000_000)
+        now = [words(sound(t)) for t in range(16)]
+        rows[tag] = {t + 1: [(k, x, y) for k, (x, y) in enumerate(zip(was[t], now[t])) if x != y] for t in range(16) if now[t] != was[t]}
+        floor[tag] = all(was[1][k] == 0 for k, x, y in rows[tag].get(act + 1, []))       # a value at 0 has nowhere to go down to
+        was = now
+    for held in (False, True):
+        for enc in range(8):
+            turn(f"{'TRK + ' if held else ''}{'ABCDEFGH'[enc]}", enc, held, -1 if held else 1, 0)
+    try:
+        panel.screen("ctrlall")
+    except Exception as e:                                # noqa: BLE001 (the picture is only for reading)
+        rows["screen"] = str(e)
+    page = {k: v for k, v in rows.items() if k.startswith("TRK")}
+    other = lambda v, act: [t for t in v if types[t - 1] != types[act] and any(25 <= c[0] <= 65 for c in v[t])]     # noqa: E731
+    reached = sorted({t for v in page.values() for t in other(v, 0)})
+    follows = [k for k, v in page.items() if 1 in v and 2 in v]
+    # (a page of ours has knobs that do nothing, or sit at their end already: at least five must move track 1, and track 2 must then
+    # follow, or stand at 0)
+    ours = [k for k, v in page.items() if 1 in v]
+    ok = (types == [types[0]] * 2 + [0] * 14 and len(ours) >= 5 and len(follows) >= 3
+          and all(k in follows or floor[k] for k in ours) and not reached)
+    back, ctl = [], []
+    if not a.stock:                                       # FM TONE's track 3 active, ours behind it: ours keep theirs, FM TONE's follow
+        m.pc = panel.panelin.press(m.m, panel.profile, *TRK)
+        panel.settle(1_000_000)
+        panel.tap(TRIG(3), after=1_000_000)
+        m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
+        panel.settle(5_000_000)
+        ok = ok and m.read(0x42431A6C, 1)[0] == 2
+        for enc in (4, 5):
+            turn(f"track 3, TRK + {'ABCDEFGH'[enc]}", enc, True, 1, 2)
+        fm = [v for k, v in rows.items() if k.startswith("track 3")]
+        back = sorted({t for v in fm for t in other(v, 2)})
+        ok = ok and not back and all(3 in v and 4 in v for v in fm)
+        if "ca_on" in sym:                                # (a build without the guard: no control, and the step fails)
+            m.write(sym["ca_on"], struct.pack(">I", 0))   # the control: the guard off, the same turn reaches ours
+            turn("control, TRK + E", 4, True, 1, 2)
+            ctl = other(rows["control, TRK + E"], 2)
+        ok = ok and bool(ctl)
+    for k, v in rows.items():
+        print("  ", k, v)
+    return {"types": types, "rows": rows, "reached": reached, "follows": follows, "reached from FM TONE": back, "control reaches": ctl, "ok": ok}
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--build", required=True, help="a directory with the build's section_3_MAIN_OS.bin")
     p.add_argument("--snapshot", required=True)
-    p.add_argument("--scenario", default="roundtrip", choices=("roundtrip", "type", "values"))
+    p.add_argument("--scenario", default="roundtrip", choices=("roundtrip", "type", "values", "ctrlall"))
+    p.add_argument("--machine", type=int, default=5, help="ctrlall: tracks 1 and 2's machine (5 PERC)")
     p.add_argument("--stock", action="store_true", help="install nothing: the control")
     p.add_argument("--types-last", type=int, default=None, help="the build's last type (default: dnfw's)")
     p.add_argument("--json", default=None)
@@ -257,9 +339,9 @@ def main() -> int:
         return m.read(IMAGE + off, n)
 
     res: dict = {"scenario": a.scenario, "stock": a.stock, "types_last": last}
-    if a.scenario in ("type", "values"):
+    if a.scenario in ("type", "values", "ctrlall"):
         try:
-            res.update((scenario_type if a.scenario == "type" else scenario_values)(m, a, last))
+            res.update({"type": scenario_type, "values": scenario_values, "ctrlall": scenario_ctrlall}[a.scenario](m, a, last))
         except UcError as exc:
             faults.append(f"UcError {exc}")
             res["ok"] = False
