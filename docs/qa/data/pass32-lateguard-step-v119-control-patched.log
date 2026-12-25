@@ -1,0 +1,12 @@
+
+step 3d: a late block does not raise the guard's limit (audit F30)
+{"build": {"limit_at_hit": 179875, "limit_after": 179875, "lost": 0, "period_after": 1.0}, "control": {"limit_at_hit": 267375, "limit_after": 617450, "lost": 0, "period_after": 1.75}, "late": {"limits": [179798, 179875, 153833, 179826, 179901], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0}, "late_control": {"limits": [179798, 179875, 179951, 179827, 179904], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0}}
+  PASS  one block of 1.6 frames: LIMIT not raised after it, no frame lost
+  PASS  the control (the guard before v1.05: the old band, the reading as the length) raises LIMIT after the long block
+  PASS  a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138)
+  PASS  the control (a whole frame, late or not) fails that
+
+WAVs:
+
+  PASS  (142 s; report: out/waverider/m5_report.json)
+EXIT 0

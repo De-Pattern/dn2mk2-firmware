@@ -1,0 +1,37 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 63a2854b..8642ce1f 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -2297,7 +2297,13 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+     def enc(v):
+         return sharc_object.load_bytes(m3._selas_line(f"R10 = {v:#x};", work)[0])
+     real = dsp.objects
+-    swap = {enc(600_000): enc(300_000), enc(733_000): enc(3_000_000)}
++    # the control: the guard as before v1.05, the band 300,000..3,000,000 AND a PERIOD that grows with the reading (v1.19's
++    # TICK_LEFT gives less time for any longer reading, so the old band alone can no longer raise LIMIT): R9 = reading + 100,000,
++    # not held to a frame. Each swap is the same length (selas gives "R9 = R10 - R9" and "R9 = R10 + R9" 4 bytes)
++    ins = lambda line: sharc_object.load_bytes(m3._selas_line(line, work)[0])     # noqa: E731
++    swap = {enc(600_000): enc(300_000), enc(733_000): enc(3_000_000), enc(_G.FRAME): enc(3_000_000),
++            enc(_G.TICK_LEFT): enc(100_000), ins("R9 = R10 - R9;"): ins("R9 = R10 + R9;")}
++    assert all(len(x) == len(y) for x, y in swap.items()), "a control swap changes an instruction's length"
+     counts, undo = _count_memory()
+     got = {}
+     try:
+@@ -2306,7 +2312,7 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+                 def patched():
+                     o = dict(real())
+                     for a, b in swap.items():
+-                        assert o["perc"].count(a) == 1, "the band's constants are not in the PERC object once each"
++                        assert o["perc"].count(a) == 1, "the band's constants and TICK_LEFT's subtraction are not in the PERC object once each"
+                         o["perc"] = o["perc"].replace(a, b)
+                     return o
+                 dsp.objects = patched
+@@ -2352,7 +2358,7 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+         l0, l1, l2 = g["limits"][1:4]
+         return l1 <= l0 - 25_000 and abs(l2 - l0) <= 0.02 * l0
+     checks = {f"one block of {hit} frames: LIMIT not raised after it, no frame lost": b["limit_after"] <= b["limit_at_hit"] and b["lost"] == 0,
+-              "the control (the band before v1.05) raises LIMIT after the long block": c["limit_after"] > c["limit_at_hit"],
++              "the control (the guard before v1.05: the old band, the reading as the length) raises LIMIT after the long block": c["limit_after"] > c["limit_at_hit"],
+               "a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138)": f138(got["late"]),
+               "the control (a whole frame, late or not) fails that": not f138(got["late_control"])}
+     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
