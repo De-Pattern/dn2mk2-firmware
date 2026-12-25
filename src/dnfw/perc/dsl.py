@@ -285,6 +285,18 @@ class Prog:
         if self.run and COND[cond](self._cmp(a, b, kind)):
             self.setR(d, self.r[d] + 1)
 
+    def if_fop(self, a: int, cond: str, b: int, d: int, x: int, op: str, y: int) -> None:
+        """v1.18: if (Fa COND Fb) Fd = Fx OP Fy, one conditional instruction after the compare: no jump"""
+        self.e(f"COMP(F{a}, F{b});")
+        take = COND[cond](self._cmp(a, b, "f")) if self.run else False
+        self.e(f"IF {cond} F{d} = F{x} {op} F{y};")
+        if take:
+            fx, fy = self.F(x), self.F(y)
+            if math.isnan(fx) or math.isnan(fy):
+                self.r[d] = 0xFFFFFFFF                      # as fop: the core's result for a NaN input
+            else:
+                self.setF(d, f32(fx + fy if op == "+" else fx - fy))
+
     def _step_down(self, reg: int, one: int) -> None:
         """a loop's count, one less: Rreg = Rreg - 1 when FAST; else Rone = 1, Rreg = Rreg - Rone"""
         if self.fast:
@@ -499,6 +511,22 @@ class Prog:
             return
         body()
         self._step_down(counter, one)
+        self.jump("NE", top)
+
+    def again(self, left: int, body) -> None:
+        """v1.18: do body() while R(LEFT) is not 0: BODY takes from it what it has done, 1 or more a turn, never past 0."""
+        top = self.label("again")
+        self.place(top)
+        if self.run:
+            while True:
+                before = s32(self.r[left])
+                body()
+                assert 0 <= s32(self.r[left]) < before, f"again: R{left} went from {before} to {s32(self.r[left])}"
+                if self.r[left] == 0:
+                    break
+            return
+        body()
+        self.ipass(left, left)
         self.jump("NE", top)
 
     # -- leaf subroutines ---------------------------------------------------------------

@@ -234,6 +234,8 @@ def _half(p: Prog, L: C.Layout) -> None:
                 # count): the same operations in the same order, so the same words, bit for bit
                 # (scripts/mnm_identity.py). R0 the count, R1 TOP, R5 -31 (q23's shift), R7 w,
                 # R8 i0, R9 msk, R10 cb, R11 fb, R13 x1, R14 X49, R15 X48; R12 the scratch.
+                D.need(p, L)
+                p.ipass(3, 15)
                 p.ld(8, W["i0"])
                 p.ld(9, W["msk"])
                 p.ld(10, W["cb"])
@@ -251,18 +253,10 @@ def _half(p: Prog, L: C.Layout) -> None:
                     p.fop(x, x, "MAX", 12)
 
                 def one():
-                    p.iop(2, 8, "AND", 9)
-                    p.iconst(12, 1)
-                    p.iop(8, 8, "+", 12)
-                    p.lsh(2, 2, 2)
-                    p.iop(3, 10, "+", 2)
-                    p.seti(1, 3)
-                    p.ldi(4, 0, 1)
+                    p.ldpost(4, 1)
                     p.lsh(4, 4, 8)
                     p.float_(4, 4, 5)               # the new wave (D.q23)
-                    p.iop(3, 11, "+", 2)
-                    p.seti(1, 3)
-                    p.ldi(6, 0, 1)
+                    p.ldpost(6, 2)
                     p.lsh(6, 6, 8)
                     p.float_(6, 6, 5)               # the previous one
                     p.fpass(2, 7)
@@ -288,7 +282,8 @@ def _half(p: Prog, L: C.Layout) -> None:
                     p.fop(4, 4, "*", 15)
                     sat(4)
                     p.stpost(5, 4)
-                p.loop_r(0, D.NBUF, one)
+                p.ipass(0, 3)                       # only the samples interp reads (D.need, as DENS since 2026-12-23)
+                D.runs(p, 0, 8, 9, 3, 2, ((1, 10, 2), (2, 11, 2)), one)        # v1.18: pointers that step
                 p.st(W["i0"], 8)
                 p.st(W["w"], 7)
                 p.st(W["j"], 0)

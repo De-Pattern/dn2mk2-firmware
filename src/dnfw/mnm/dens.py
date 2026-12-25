@@ -197,8 +197,7 @@ def render(p: Prog, L: C.Layout) -> None:
     p.ld(13, W["w"])
     p.ld(14, W["y1"])
     D.need(p, L)                                # R15: how many of them this half reads (2026-12-23), not always 37
-    # v1.14 (budget): the loop's constants in registers too (1 R0, -31 R1, 0xFF R5): 4 instructions a sample less
-    p.iconst(0, 1)
+    # v1.14 (budget): the loop's constants in registers too (-31 R1, 0xFF R5)
     p.iconst(1, -31)
     p.iconst(5, 0xFF)
 
@@ -210,19 +209,11 @@ def render(p: Prog, L: C.Layout) -> None:
             assert -1.0 <= p.F(4) <= C.TOP, "dens: a sample outside the limiter's range"
 
     def one():
-        p.iop(2, 8, "AND", 9)
-        p.iop(8, 8, "+", 0)
-        p.lsh(3, 2, 2)
-        p.iop(3, 10, "+", 3)
-        p.seti(1, 3)
-        p.ldi(4, 0, 1)
+        p.ldpost(4, 1)
         p.lsh(4, 4, 8)
         p.float_(4, 4, 1)                       # this level's word (D.q23)
-        p.lsh(3, 2, 3)
-        p.iop(3, 11, "+", 3)
-        p.seti(1, 3)
-        p.ldi(6, 0, 1)                          # (its low byte: the shift by 24 drops the rest)
-        p.ldi(7, 1, 1)
+        p.ldpost(6, 2)                          # (its low byte: the shift by 24 drops the rest)
+        p.ldpost(7, 2)
         p.iop(7, 7, "AND", 5)
         p.lsh(6, 6, 24)
         p.lsh(7, 7, 16)
@@ -236,18 +227,14 @@ def render(p: Prog, L: C.Layout) -> None:
     def alone():
         """2026-12-23 (the budget): y1 = 0, no crossfade (15/16 of each octave, and the top level): the partner's two DDR
         words are not read. Its share was +-0 added to a word that is never -0: the same words, bit for bit"""
-        p.iop(2, 8, "AND", 9)
-        p.iop(8, 8, "+", 0)
-        p.lsh(3, 2, 2)
-        p.iop(3, 10, "+", 3)
-        p.seti(1, 3)
-        p.ldi(4, 0, 1)
+        p.ldpost(4, 1)
         p.lsh(4, 4, 8)
         p.float_(4, 4, 1)
         p.fop(4, 4, "*", 13)
         inside()
         p.stpost(5, 4)
-    p.ifz(14, "EQ", lambda: p.loop_r(15, None, alone), lambda: p.loop_r(15, None, one))
+    p.ifz(14, "EQ", lambda: D.runs(p, 15, 8, 9, 3, 2, ((1, 10, 2),), alone),        # (v1.18: pointers that step, D.runs)
+          lambda: D.runs(p, 15, 8, 9, 3, 2, ((1, 10, 2), (2, 11, 3)), one))
     p.st(W["i0"], 8)
     p.iconst(1, L.MIX)
     p.st(W["out"], 1)

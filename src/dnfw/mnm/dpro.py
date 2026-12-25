@@ -168,36 +168,58 @@ def need(p: Prog, L: C.Layout) -> None:
     p.iop(15, 2, "MIN", 12)
 
 
+def runs(p: Prog, left: int, i0: int, msk: int, n: int, t: int, waves, sample) -> None:
+    """v1.18 (the budget): SAMPLE() once for each of the R(LEFT) samples from index R(I0), its wave words read by pointers that step,
+    not by an address worked out each time. The wave is a ring of R(MSK) + 1 words, so the samples come in runs, each to the
+    ring's end at most: at a run's start each pointer is set (WAVES: (I register, R base, log2 bytes an index)). The words and
+    their order are the ones read before. R(N) counts a run; R(T) and R12 are clobbered between runs; SAMPLE keeps I0, MSK, N,
+    LEFT and the bases; I0 ends past the last sample, as it did."""
+    def run():
+        p.iop(t, i0, "AND", msk)                # the run's first index
+        p.iop(n, msk, "-", t)
+        p.inc(n)
+        p.iop(n, n, "MIN", left)                # to the ring's end, or all that is left
+        p.iop(i0, i0, "+", n)
+        p.iop(left, left, "-", n)
+        for i, base, sh in waves:
+            p.lsh(12, t, sh)
+            p.iop(12, base, "+", 12)
+            p.seti(i, 12)
+        p.loop_r(n, None, sample)
+    p.again(left, run)
+
+
 # -- interp -------------------------------------------------------------------------------
 def _interp_fast(p: Prog, L: C.Layout) -> None:
     """2026-12-23 (budget): _interp with its words in L1, the taps overlapped: a multiply, an add and a load in one cycle,
     three cycles a tap (seven instructions before). The same operations on the same values in the same order, so the same
-    words. Long-lived: R2 P, R3 il, R6 g, R7 the count, R10 m, R11 0, R14 32.0, R15 1.0; I5 the output."""
+    words. Long-lived: R2 P, R3 il, R6 g, R7 the count, R10 BUF, R11 0, R14 32.0, R15 1.0; I5 the output.
+    v1.18: no jump inside the loop: the wrap is a conditional subtract, and the first oscillator (m = 0: nothing to add to) has
+    a loop of its own."""
     W = L.W
     p.ld(2, W["fr"])
     p.ld(3, W["il"])
     p.ld(6, W["g"])
-    p.ld(10, W["m"])
     p.ld(0, W["out"])
     p.seti(5, 0)
+    p.iconst(10, L.BUF)
     p.iconst(11, 0)
     p.fconst(14, 32.0)
     p.fconst(15, 1.0)
 
-    def one():
+    def one(add):
         p.trunc(0, 2)                           # the buffer index
         p.float_(1, 0, 11)
         p.fop(1, 2, "-", 1)
         p.fconst(12, 0.5)
         p.fop(1, 1, "+", 12)
-        p.if_(1, "GE", 15, lambda: p.fop(1, 1, "-", 15))
+        p.if_fop(1, "GE", 15, 1, 1, "-", 15)
         p.fop(1, 1, "*", 14)
         p.trunc(5, 1)                           # the phase, 0..31
         p.float_(8, 5, 11)
         p.fop(4, 1, "-", 8)                     # the residual
         p.lsh(0, 0, 2)
-        p.iconst(12, L.BUF)
-        p.iop(0, 12, "+", 0)
+        p.iop(0, 10, "+", 0)
         p.seti(1, 0)
         p.lsh(8, 5, 4)
         p.lsh(9, 5, 2)
@@ -221,9 +243,12 @@ def _interp_fast(p: Prog, L: C.Layout) -> None:
         p.par(("fop", 8, 8, "+", 13))
         C.sat(p, 8)
         p.fop(8, 8, "*", 6)
-        p.ifz(10, "NE", lambda: (p.ldi(9, 0, 5), p.fop(8, 8, "+", 9)))
+        if add:
+            p.ldi(9, 0, 5)
+            p.fop(8, 8, "+", 9)
         p.par(("fop", 2, 2, "+", 3), ("stpost", 5, 8))
-    p.loop_r(7, N2, one)
+    p.ld(0, W["m"])
+    p.ifz(0, "NE", lambda: p.loop_r(7, N2, lambda: one(True)), lambda: p.loop_r(7, N2, lambda: one(False)))
     p.st(W["P"], 2)
     p.ld(0, W["out"])
     p.iconst(12, 4 * N2)
