@@ -152,7 +152,7 @@ def _mul_body(p: Prog) -> None:
 
 
 def mul(p: Prog) -> None:
-    p.call("vo6_mul", lambda: _mul_body(p))
+    _mul_body(p)                               # (v1.18: in line, not a call)
 
 
 mulq = mulqs = mul

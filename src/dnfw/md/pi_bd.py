@@ -110,7 +110,7 @@ def _mac(p: Prog, a: int, b: int, neg: bool = False) -> None:
     else:
         p.fpass(0, a)
     p.fpass(2, b)
-    p.call("pibd_mac", lambda: _mac_body(p))
+    _mac_body(p)                               # (v1.18: in line, not a call)
 
 
 def _floor(p: Prog, d: int, sh: int) -> None:

@@ -301,12 +301,31 @@ _EXACT_HERE = False                          # v0.72: True while TRX-CP's code i
 XMUL = True
 
 
+# v1.18 (the budget): the three products in line, exactly the Machinedrum's floor and not within one LSB of it: x y shifted up by the
+# 31 - k bits the multiplier drops, eight in R5. Three or four instructions where a call, a float product and a return took fourteen.
+INLINE = True
+
+
+def _wmul_in(p: Prog, k: int) -> None:
+    if p.run:
+        assert all(-(1 << 23) <= s32(p.r[r]) < (1 << 23) for r in (5, 6)), "wmul: not 24-bit words"
+    p.lsh(5, 5, 8)
+    if k < 23:
+        p.lsh(6, 6, 23 - k)
+    p.mul_ssf(4, 5, 6)
+    if k == 23:
+        p.iconst(12, 0x7FFFFF)
+        p.iop(4, 4, "MIN", 12)
+
+
 def wmul(p: Prog) -> None:
     """R4 = sat(mpy(R5, R6)) (float, within an LSB; exactly in TRX-CP). Clobbers R3-R10,
     R12-R15, I1."""
-    if _EXACT_HERE and not WMUL_EXACT:
+    if _EXACT_HERE and not WMUL_EXACT and not INLINE:
         p.call("trx_wmul_x", lambda: _wmul_body(p, 23, False, True))
         return
+    if INLINE:
+        return _wmul_in(p, 23)
     p.call("trx_wmul", lambda: _wmul_body(p))
 
 
@@ -317,11 +336,15 @@ def wmulr(p: Prog) -> None:
 
 def wmul4(p: Prog) -> None:
     """R4 = floor(4 mpy(R5, R6)) as a word (no limiter), exactly."""
+    if INLINE:
+        return _wmul_in(p, 21)
     p.call("trx_wmul21", lambda: _wmul_body(p, 21))
 
 
 def wmul2(p: Prog) -> None:
     """R4 = floor(2 mpy(R5, R6)) as a word (no limiter), exactly."""
+    if INLINE:
+        return _wmul_in(p, 22)
     p.call("trx_wmul22", lambda: _wmul_body(p, 22))
 
 
@@ -623,22 +646,31 @@ def at(p: Prog, off: int) -> None:
     p.seti(1, 13)
 
 
+def _here(p: Prog, name: str, body) -> None:
+    """v1.18: a filter's code where it is used, not a call: the call, its return and their two jumps cost as much as half a filter,
+    two to four times a sample. INLINE False: the calls"""
+    if INLINE:
+        body()
+    else:
+        p.call(name, body)
+
+
 def hp1(p: Prog, off: int, exact: bool = False) -> None:
     """R4 = one word through the hp1 at state words OFF.. (R11 the state base). EXACT: the
     56300's arithmetic whatever the module's EXACT says (v0.51: TRX-CP's)."""
     at(p, off)
     if EXACT or exact:
-        p.call("trx_hp1", lambda: _hp1_body(p))
+        _here(p, "trx_hp1", lambda: _hp1_body(p))
     else:
-        p.call("trx_hp1f", lambda: _hp1f_body(p))
+        _here(p, "trx_hp1f", lambda: _hp1f_body(p))
 
 
 def res2(p: Prog, off: int, exact: bool = False) -> None:
     at(p, off)
     if EXACT or exact:
-        p.call("trx_res2", lambda: _res2_body(p))
+        _here(p, "trx_res2", lambda: _res2_body(p))
     else:
-        p.call("trx_res2f", lambda: _res2f_body(p))
+        _here(p, "trx_res2f", lambda: _res2f_body(p))
 
 
 def delay2(p: Prog, off: int) -> None:
@@ -655,7 +687,7 @@ def hpc(p: Prog, off: int, exact: bool = False) -> None:
     the two-sample delay. R4 in, R4 out."""
     if _paired(exact):
         at(p, off)
-        p.call("trx_hpcf", lambda: _hpcf_body(p))
+        _here(p, "trx_hpcf", lambda: _hpcf_body(p))
         return
     hp1(p, off, exact)
     hp1(p, off + HP1_N, exact)
@@ -666,7 +698,7 @@ def res4(p: Prog, off: int, exact: bool = False) -> None:
     """Two res2 (md_models.resonator4) at state words OFF.."""
     if _paired(exact):
         at(p, off)
-        p.call("trx_res4f", lambda: _res4f_body(p))
+        _here(p, "trx_res4f", lambda: _res4f_body(p))
         return
     res2(p, off, exact)
     res2(p, off + RES2_N, exact)

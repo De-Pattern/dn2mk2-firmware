@@ -305,13 +305,32 @@ def md_sine_words() -> list[int]:
     return [s24(v) for v in out]
 
 
+MPY_INT = True
+
+
 def mpy_floor(p: Prog, d: int, a: int, b: int) -> None:
     """Fd = the 56300's product of two Q23 words through the limiter, exactly:
     floor(A B / 2^23) / 2^23 for the words A = Fa 2^23, B = Fb 2^23 (Fa, Fb >= 0, exact Q23
     values). Where a product feeds back on itself block after block (an envelope), the
     56300's truncation is what sets how fast it falls, and a float product does not
     truncate; this does, with 12-bit halves whose partial products a float holds exactly.
-    Clobbers R0-R3, R12-R15 (d, a, b not among them)."""
+    Clobbers R0-R3, R12-R15 (d, a, b not among them).
+
+    v1.18 (the budget), MPY_INT: (A 2^6)(B 2^2) on the fixed-point multiplier, which keeps floor(x y / 2^31): the same word in
+    seven instructions, in line, where the partial products took 28 and a call."""
+    if MPY_INT:
+        if p.run:
+            wa, wb = p.F(a) * 2.0 ** 23, p.F(b) * 2.0 ** 23
+            assert 0 <= wa < 1 << 25 and wa == int(wa) and 0 <= wb < 1 << 29 and wb == int(wb), "mpy_floor: not whole words"
+        p.iconst(12, 29)
+        p.fix_by(13, a, 12)
+        p.iconst(12, 25)
+        p.fix_by(14, b, 12)
+        p.mul_ssf(13, 13, 14)
+        p.iconst(12, -23)
+        p.float_(d, 13, 12)
+        return
+
     def split(x, hi, lo):
         p.fconst(12, 2.0 ** 23)
         p.fop(hi, x, "*", 12)
@@ -346,7 +365,7 @@ def mpyf_any(p: Prog, d: int, a: int, b: int) -> None:
     """Fd = mpy_floor(Fa, Fb) through trx1.mpyf's one shared copy (F9 = floor(F10 F11)),
     or inline inside another subroutine (v0.24: the DSP's 1 MiB upload buffer). Clobbers
     R0-R3, R9-R15, I12."""
-    if p.in_sub:
+    if MPY_INT or p.in_sub:
         mpy_floor(p, d, a, b)
         return
     assert b != 10

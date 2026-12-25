@@ -263,7 +263,7 @@ def _prod_body(p: Prog) -> None:
 def _prod(p: Prog) -> None:
     """(R6, R7) = the 56300's product of the words R4, R5 (signed, |x| <= 2^23): 2 R4 R5
     = R6 2^24 + R7, R7 in 0..2^24, exactly. Clobbers R0-R3, R8, R12-R15."""
-    p.call("pisd_prod", lambda: _prod_body(p))
+    _prod_body(p)                              # (v1.18: in line: eight instructions, less than its call and return)
 
 
 class _PI:

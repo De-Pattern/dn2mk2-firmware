@@ -137,10 +137,9 @@ def _xmul_body(p: Prog, sh: int, two: bool, rne: bool) -> None:
 
 
 def xmul(p: Prog, sh: int = 23, two: bool = False, rne: bool = False) -> None:
-    """R2 = _xmul_body(...) through one shared copy (a leaf subroutine). Clobbers R0, R1,
+    """R2 = _xmul_body(...) in line (a leaf subroutine). Clobbers R0, R1,
     R2, R8-R15, I12; keeps R3-R7."""
-    name = f"pi_x{sh}{'d' if two else ''}{'r' if rne else ''}"
-    p.call(name, lambda: _xmul_body(p, sh, two, rne))
+    _xmul_body(p, sh, two, rne)                 # (v1.18: in line)
 
 
 def mulw(p: Prog, d: int, a: int, b: int, sh: int = 23, t: int = 14, u: int = 15) -> None:
