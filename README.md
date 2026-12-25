@@ -51,8 +51,8 @@ projects, presets and kits.
 ## Everything it adds over stock
 
 The stock machines, sequencer, projects and presets are all still there, except for the few changes at the
-end of this list. *(TEST build)* marks what is only in the newest test build. How it compares with RIFT, the
-second firmware: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patcher.html#features).
+end of this list. *(TEST build)* marks what is only in the newest test build. The same list, with the machines'
+icons: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patcher.html#features).
 
 **Machines**
 
@@ -71,10 +71,10 @@ second firmware: [the patcher's Features section](https://de-pattern.github.io/d
 
 **Only in this firmware**
 
+- **The Monomachine in chords**: The original plays one note a track. Here all eight of its machines are polyphonic, on pages drawn like the Monomachine's, with its moving controls.
 - **PERFORM macros**: Eight macros, after the Analog Four MKII. Each moves up to five parameters on any tracks, on top of their LFOs and p-locks. [MOD] + [FX]
-- **Four sample banks**: 508 sample slots a project (A to D). RIFT has one bank.
+- **Four sample banks**: 508 sample slots a project (A to D).
 - **AUTO-PREVIEW**: Samples play as you move through the browser.
-- **DSP LIMIT**: MACHINE SEL refuses a machine that would take the kit past what the DSP can run, instead of letting notes drop.
 - **DSP load meter**: Hold [FUNC] on a PERC or Monomachine page.
 - **Stereo samples** *(TEST build)*: On every sample machine.
 - **USB MULTI** *(TEST build)*: Every track, the main mix, the send effects and the inputs as 42 USB audio channels, with no driver and no Overbridge. Not yet confirmed on a real unit: turn your speakers down first.
@@ -93,11 +93,11 @@ second firmware: [the patcher's Features section](https://de-pattern.github.io/d
 - **Up to 64 slices**: From the WAV's cue points, a grid, or detected hits.
 - **A slice editor**: Edits play live, with zero-crossing snap, split and zoom.
 - **Slices on the keys**: The [TRIG] keys play slices in KEYBOARD mode.
-- **ALLOCATE SLICE**: Locks slices onto the track's trigs, in order or at random.
+- **ALLOCATE SLICE**: On a GRID track: locks slices onto its trigs, in order or at random.
 
 **Recording**
 
-- **A sample recorder**: Records the inputs, the main mix or any track, with a threshold, input monitoring, trim, name and assign. [FUNC] + [UNISON]
+- **A sample recorder**: Records the inputs, the main mix or any track, with a threshold, input monitoring, trim, name and assign. Each take is copied to the +Drive too. [FUNC] + [UNISON], the key that opens VOICE SETUP
 - **FLEX live buffers**: Eight buffers, after the Octatrack. Recorder trigs on the sequencer record a track, the inputs or the mix while the pattern plays.
 - **Takes in every sample machine**: Any sample machine can play a FLEX buffer: slice it, stretch it, reverse it.
 - **MUTE SRC**: Takes the source track out of the mix while its take plays.
@@ -105,7 +105,7 @@ second firmware: [the patcher's Features section](https://de-pattern.github.io/d
 **Sequencer**
 
 - **Parameter slides**: P-locks that glide to their value, for a set length or until the next trig. TRIG page 2
-- **Direct Jump**: A new pattern starts at once, from the same position. Hold [PTN], then [YES]
+- **Direct Jump**: The pattern you cue takes over on the next step and carries on from the same position. Hold [PTN], then [YES]
 - **The arpeggiator on MIDI tracks**: Its notes go out over MIDI.
 - **Arp offsets in key**: Offsets count steps of the scale, not semitones.
 - **In-key transpose**: Move a track by steps of its scale. [KEYBOARD] + [FUNC] + [+] / [-]
@@ -124,10 +124,12 @@ second firmware: [the patcher's Features section](https://de-pattern.github.io/d
 
 **What changes from stock**
 
-- Both are built on **OS 1.11**, so OS 1.12's main-output routing (Outbox 8) isn't there.
+- Built on **OS 1.11**, so OS 1.12's main-output routing (Outbox 8) isn't there.
 - The plate **replaces** the stock reverb: every project's reverb sounds different.
 - **[PTN] + [KEYBOARD]** is HOLD and **[FUNC] + [UNISON]** opens the recorder, in place of what stock does with them.
 - Tracks on the added machines need this firmware: stock can't play them.
+- PERC, SLICE and the Monomachine machines start on one voice, to leave DSP time for the other tracks. Raise VOICES in VOICE SETUP for chords.
+- The added machines need more DSP time than the stock ones, so MACHINE SEL won't add one that takes the kit past the limit (DSP LIMIT).
 
 
 ## What's in it
@@ -169,7 +171,7 @@ snaps to zero crossings. In KEYBOARD the [TRIG] keys play the slices.
 
 <table><tr><td><img src="docs/readme/slice-editor.png" alt="the slice editor" width="384"></td><td><img src="docs/readme/slice-menu.png" alt="SLICE menu" width="384"></td></tr></table>
 
-**The recorder** ([FUNC] + [VOICE]): record IN, MAIN or any track, with the DT2's TRIM,
+**The recorder** ([FUNC] + [UNISON], the key that opens VOICE SETUP): record IN, MAIN or any track, with the DT2's TRIM,
 NAME and ASSIGN steps and input monitoring. Recordings are kept across power cycles and
 copied to the +Drive.
 
