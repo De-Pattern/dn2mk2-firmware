@@ -1123,10 +1123,22 @@ static void slot_done(void)
 }
 
 /* slot K's frames as the next range (then its entry) -> 0: nothing to load */
+/* v1.18 (found by the sibling firmware, 2026-12-21): smp_save_recording writes the take's entry as the save starts. A load still
+ * walking the slots then loaded that slot from the +Drive, where the take is not yet written, and those bytes went over the DSP's
+ * take while the save was still reading it back: the take's end saved as silence. The slot being saved is the DSP's own already:
+ * the loader leaves it. smp_save_skip 0: as before (the gate's control) */
+int smp_save_skip __attribute__((section(".data"))) = 1;
+u32 smp_save_skipped __attribute__((section(".data"))) = 0;            /* the gate reads it */
+static int is_saving(u32 k);
+
 static int slot_range(u32 k)
 {
     if (!g_ok((int)k))
         return 0;
+    if (smp_save_skip && is_saving(k)) {
+        smp_save_skipped++;
+        return 0;
+    }
     const u8 *e = ENTRY(k);
     u32 addr = le32(e), fr = le32(e + 4), fmt = e[12];
     if (addr < SMP_POOL_DDR + DATA_OFFSET || fr == 0)
@@ -1622,6 +1634,7 @@ extern int rec_dest_taken;                      /* the slot the last recording w
 int smp_saved __attribute__((section(".data"))) = 0;      /* 1 saved, -1 failed, 0 neither */
 static int sstate __attribute__((section(".data"))) = 0;
 static u32 s_slot __attribute__((section(".data"))) = 0;
+static int is_saving(u32 k) { return sstate && k == s_slot; }
 static u32 s_off __attribute__((section(".data"))) = 0;  /* bytes, in the pool */
 static u32 s_end __attribute__((section(".data"))) = 0;
 static u32 s_n __attribute__((section(".data"))) = 0;    /* this window's words */
