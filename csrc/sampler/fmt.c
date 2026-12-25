@@ -239,31 +239,15 @@ static int func_kind(u8 *s, int slot, u32 id)
 
 /* from the setter's write (hooks.S, smp_quant_hook): S = the sound, SLOT, VALUE the
  * value about to be written (coarse << 8 | fine), ID its record -> the value to write */
-/* 2026-12-24 (RIFT's find and fix; there FM TONE's ERR on tracks nobody had touched): CONTROL ALL ([TRK] held, a knob turned)
- * from a page of ours wrote that page's raw slot and range into every track, whatever its machine; brushing a knob while [TRK] is
- * held to change tracks was enough. A machine's own settings (slots 25..65) are not written to a kit track with another machine,
- * where either machine is ours. The same machine's tracks still follow, and so do the filter, the amp and the FX; stock machines
- * among themselves are as stock. Only a write that comes from a knob just turned: a MIDI write that arrives while [TRK] is held
- * goes through. ca_on 0: as before (the gate's control) */
-#define K_TRK 16u
-#define CA_KIT (*(volatile u32 *)0x800052A0u)
-#define CA_ACTIVE (*(volatile u8 *)0x42431A6Cu)
-#define CA_KEY_HELD ((int (*)(u32))0x4011F7E4u)     /* (code) -> 1 while held, from the key matrix */
-u32 ca_kept __attribute__((section(".data"))) = 0;  /* writes kept from another machine's track (the gate reads it) */
-int ca_on __attribute__((section(".data"))) = 1;
-static int ctrl_all_other(const u8 *s, int slot)
+/* 2026-12-25: CONTROL ALL turns the same knob on every track (pages.py wr_page), each held to its record's range; but STRT, LEN and
+ * LOOP's records have the ACTIVE machine's range (smp_fine below), 127.99 from a machine without the fine controls, and a track
+ * that has them stops at 120.00 */
+int smp_fine_mask(int kind);
+#define POS_RANGE 0x7800
+static int pos_held(const u8 *s, u32 id, int value)
 {
-    u32 t = CA_ACTIVE;
-    if (slot < 25 || slot > 65 || t > 15u || !CA_KIT || !ca_on)
-        return 0;
-    if (!smp_knob_d || *(volatile u32 *)0x4058E8D4u - smp_knob_at > KNOB_FRESH)
-        return 0;
-    const u8 *act = (const u8 *)(CA_KIT + 52u + 1163u * t);
-    int d = (int)((u32)s - (CA_KIT + 52u));
-    if (s == act || d < 0 || d > 15 * 1163 || d % 1163)     /* the active one, or not one of the kit's sixteen */
-        return 0;
-    int a = (signed char)act[SOUND_TYPE], b = (signed char)s[SOUND_TYPE];
-    return a != b && (a > 4 || b > 4) && CA_KEY_HELD(K_TRK);
+    int bit = id == SMP_STRT_ID ? 1 : id == SMP_LEN_ID ? 2 : id == SMP_LOOP_ID ? 4 : 0;
+    return bit && value > POS_RANGE && (smp_fine_mask((signed char)s[SOUND_TYPE] - 4) & bit) ? POS_RANGE : value;
 }
 
 int smp_samp_direct __attribute__((section(".data"))) = 0;   /* v0.55: smp_set_samp's own write */
@@ -276,10 +260,7 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
             return smp_samp_direct & 0xFFFF;
         return smp_samp_direct > 0 ? smp_samp_direct << 8 : value;
     }
-    if (ctrl_all_other(s, slot)) {
-        ca_kept++;
-        return *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
-    }
+    value = pos_held(s, id, value);
     int fk = func_kind(s, slot, id);
     int old0 = *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
     if (fk == F_NONE)
@@ -601,7 +582,6 @@ void smp_formats(int kind)
  * two-decimal formatter (0x400e2ef6, generic); otherwise the stock words go back, so
  * WaveTone, GRID and SLICE see exactly what they had. To pull this out: drop the call above
  * (the records are never touched) and ctl_pos in dnfw.sampler.program (back to ctl). */
-#define POS_RANGE 0x7800
 #define FINE_REF 36u                            /* FREQ: stock's fine unipolar control */
 #define REC_W(id) ((int *)(0x401F7F94u + 60u * (id)))
 #define ENTRY_TYPE(id) ((u32 *)(0x4243325Cu + 68u * (id) + 4u))   /* the value type, 4 words */

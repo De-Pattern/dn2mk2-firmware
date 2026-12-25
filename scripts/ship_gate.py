@@ -265,7 +265,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("drivenav", "+DRIVE keys and long names (ColdFire)"),
        ("jump", "DIRECT JUMP (ColdFire)"),
        ("mirror", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)"),
-       ("ctrlall", "CONTROL ALL from a page of ours: tracks with another machine keep their settings (ColdFire)"),
+       ("ctrlall", "CONTROL ALL from a page of ours: every track moves its own machine's setting under that knob (ColdFire)"),
        ("slides", "parameter slides (ColdFire)"),
        ("flexcore", "FLEX on the ColdFire: recorder trigs, ARM, the panel, an older BOUNCE track's trigs (ColdFire)"),
        ("rectext", "RECORDER text inside its places, every state and R.LEN value (ColdFire)"),
@@ -2987,9 +2987,9 @@ def main() -> int:
         later("mirror", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)", "the working project's mirror: every machine type through SAVE and LOAD (ColdFire)",
               [*mcmds, sorted(EMU_ENV.items())], mirror_body)
 
-        # 2026-12-24 (RIFT's find): [TRK] held and a knob turned on a page of ours wrote its slot and range into every other machine's
-        # track (fmt.c ctrl_all_other). Tracks 1 and 2 on ONESHOT, then on PERC, the rest FM TONE: track 2 follows, no FM TONE track
-        # moves; from an FM TONE track ours keep theirs; with the guard off (ca_on 0) they do not
+        # 2026-12-25 (owner: CONTROL ALL is a feature): from a page of ours the same knob moves on every track, by its own machine's
+        # setting and range, as stock's does (pages.py wr_page, wr_ca_from). From ONESHOT, then PERC, then an FM TONE track; with
+        # the lookup as it was a wrong setting moves
         ca_cmds = [[a.venv, "-u", "scripts/emu_mirror.py", "--build", bdir, "--snapshot", snap, "--scenario", "ctrlall",
                     "--machine", str(k), "--png-dir", work / f"ctrlall{k}"] for k in (8, 5)]
 
@@ -2998,10 +2998,10 @@ def main() -> int:
                 rc, out = run(f"ctrlall {k}", cmd, logs, env=EMU_ENV, trace=tdir)
                 if rc != 0:
                     return False, f"machine {k}: " + out[-900:]
-            return True, ("[TRK] held, each page-1 knob of ONESHOT and of PERC turned: the other track on that machine follows, the 14 FM TONE "
-                          "tracks keep every machine setting; from an FM TONE track ours keep theirs; with the guard off they don't")
-        later("ctrlall", "CONTROL ALL from a page of ours: tracks with another machine keep their settings (ColdFire)",
-              "CONTROL ALL from a page of ours: tracks with another machine keep their settings (ColdFire)",
+            return True, ("[TRK] held, each page-1 knob of ONESHOT, of PERC and of FM TONE turned both ways: every track moves its own machine's "
+                          "setting under that knob, in its range, and nothing else; with the old lookup a wrong one moves")
+        later("ctrlall", "CONTROL ALL from a page of ours: every track moves its own machine's setting under that knob (ColdFire)",
+              "CONTROL ALL from a page of ours: every track moves its own machine's setting under that knob (ColdFire)",
               [*ca_cmds, sorted(EMU_ENV.items())], ca_body)
 
         # 6s. parameter slides (docs/slides.md, scripts/emu_slides.py): on the ColdFire, a trig's

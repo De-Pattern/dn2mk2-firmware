@@ -339,7 +339,8 @@ def smp_named(name: str) -> dict[int, tuple[str, str]]:
 
 
 LABELS_OUT = ("is_wr", "wr_count", "wr_page", "wr_label", "wr_icons", "wr_grid", "wr_id9",
-              "wr_cell_tail", "labels", "descriptors")
+              "wr_cell_tail", "labels", "descriptors", "wr_ca_from")
+CTRL_ALL_RET = 0x40064ED4         # after 0x40064e76's `jsr 0x400c24ee`: a CONTROL ALL turn's knob, looked up on track %fp@(12)
 # every stock page cell's widget is drawn by 0x4006448a; its one exit
 CELL_EXIT = 0x400646CA            # movem.l %sp@,%d2-%d7/%a2-%fp ; lea %sp@(80),%sp ; rts
 CELL_EXIT_STOCK = "4cd77cfc4fef00504e75"
@@ -626,6 +627,7 @@ is_wr:
     move.l  %d1,%sp@-
     moveq   #0,%d1
     move.b  {ACTIVE_TRACK:#010x},%d1
+iw_sound:
     mulu.w  #{SOUND_STRIDE},%d1
     movea.l {KIT_POINTER:#010x},%a0
     adda.l  %d1,%a0
@@ -639,6 +641,15 @@ is_wr:
 1:  move.l  %sp@+,%d1
     movea.l %sp@+,%a0
     rts
+| the same for the track CONTROL ALL is writing: the caller's own argument (its frame, %fp@(12)); not 0..15: the active one's
+is_wr_of:
+    moveq   #15,%d0
+    cmp.l   %fp@(12),%d0
+    bcs.s   is_wr
+    move.l  %a0,%sp@-
+    move.l  %d1,%sp@-
+    move.l  %fp@(12),%d1
+    bra.s   iw_sound
 
 | -- 0x400c24d2 pages(type), from its first instruction by jsr. The stack: our return
 | into the reader, the caller's return, the type. A Waverider track: 2, straight back
@@ -675,8 +686,18 @@ wr_count:
 | stack: our return, the saved d2, the caller's return, the type, the page. A Waverider
 | track: our descriptor n (0..1) or the stock empty page, and back to the caller with d2
 | restored. Otherwise M5's canon_page.
+| 2026-12-25 (owner: CONTROL ALL is a feature, and stock moves the same KNOB on every track): the view's "what is this knob on track
+| t" (0x40064e76, its call here returns to {CTRL_ALL_RET:#010x}) is answered for track t's machine. It got the active track's page, so
+| ONESHOT's E moved FM TONE's B, and its A took FM TONE's slot 25 outside its range. wr_ca_from 0: as before (the gate's control)
 wr_page:
+    move.l  %sp@(8),%d0
+    cmp.l   wr_ca_from,%d0
+    beq.s   wp_track
     bsr.w   is_wr
+    bra.s   wp_kind
+wp_track:
+    bsr.w   is_wr_of
+wp_kind:
     tst.l   %d0
     beq.w   3f
     subq.l  #1,%d0
@@ -848,6 +869,8 @@ labels:
     .long 0
 mnm_label_tables:
 {mtables}
+wr_ca_from:
+    .long {CTRL_ALL_RET:#010x}
 descriptors:
 {page_data}
 mnm_descriptors:

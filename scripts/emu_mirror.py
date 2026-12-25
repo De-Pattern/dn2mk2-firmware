@@ -200,84 +200,98 @@ def scenario_values(m, a, last):
 
 
 def scenario_ctrlall(m, a, last):
-    """2026-12-24 (RIFT's find: FM TONE's ERR on tracks nobody had touched): CONTROL ALL from a page of ours. Tracks 1 and 2 hold
-    a machine of ours (--machine; --stock: WAVETONE), the others FM TONE; [TRK] held, each knob of the page up turned; then every
-    track's settings read in the live kit. Track 2 follows track 1 on every knob; a track whose machine is not the active one's keeps
-    its machine's own settings (slots 25..65). Then the same from an FM TONE track, ours behind it; then the control: the guard off
-    (ca_on 0), and the same turn reaches ours."""
+    """2026-12-25 (owner: CONTROL ALL is a feature; stock moves the same KNOB on every track, whatever its machine). Tracks 1 and 2
+    hold a machine of ours (--machine), 3..13 FM TONE, 14 WAVETONE, 15 another of ours, 16 a Monomachine machine (--stock: WAVETONE on
+    1 and 2, FM TONE elsewhere). [TRK] held, each knob of page 1 turned down, then up, from track 1; then from track 3 (FM TONE). On
+    every track only the setting ITS machine has under that knob may move, the way the knob went, inside its record's range; and
+    every FM TONE track that has room must move. The control: the lookup as it was (wr_ca_from 0), and a wrong setting moves."""
     from emulib.panel import Panel          # noqa: PLC0415
     panel = Panel(m, png_dir=a.png_dir or "out/ctrlall-screens")
     panel.settle(20_000_000)
     app = guest(m, APP)
+    want = [1, 1] + [0] * 14 if a.stock else [a.machine] * 2 + [0] * 11 + [1, 5 if a.machine != 5 else 8, 6]
     for t in range(16):
-        guest(m, COMMIT, app + 0xF4, t, (1 if a.stock else a.machine) if t < 2 else 0, 1, 1)
+        guest(m, COMMIT, app + 0xF4, t, want[t], 1, 1)
         panel.settle(3_000_000)
     panel.settle(20_000_000)
-    try:
-        panel.screen("page")
-    except Exception:                                     # noqa: BLE001
-        pass
     kit = struct.unpack(">I", m.read(0x800052A0, 4))[0]
     sound = lambda t: m.read(kit + 52 + 1163 * t, 0xE0)                                  # noqa: E731
-    words = lambda b: [struct.unpack_from(">H", b, 20 + 2 * k)[0] for k in range(101)]   # noqa: E731
+    words = lambda t: [struct.unpack_from(">H", sound(t), 20 + 2 * k)[0] for k in range(101)]   # noqa: E731
     types = [sound(t)[0xDE] for t in range(16)]
-    TRK, TRIG = divmod(16 - 1, 8), lambda t: divmod(25 + t - 2, 8)                       # noqa: E731
-    sym = json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
-    rows, floor, was = {}, {}, [words(sound(t)) for t in range(16)]
+    u32 = lambda at, n=1: struct.unpack(f">{n}I", m.read(at, 4 * n))                     # noqa: E731
 
-    def turn(tag, enc, held, d, act):
-        """knob ENC turned 40 detents D's way, with [TRK] held or not; ACT the active track's index -> what moved, by track"""
+    def ids(ty):
+        """page 1's eight record ids of machine type TY: stock's own table, or ours"""
+        if ty <= 4:
+            return u32(u32(0x42432AD4 + 16 * ty + 4)[0] + 8, 8)
+        from dnfw.waverider import pages    # noqa: PLC0415
+        n = ty - 8
+        return pages.PAGES[0] if ty == 5 else pages.SMP_PAGES[n] if 0 <= n < 6 else pages.MNM_PAGE
+    rec = lambda i: struct.unpack(">5i", m.read(0x401F7F94 + 60 * i, 20))                 # noqa: E731  (page, slot, low, high, default)
+    TRK, TRIG = divmod(16 - 1, 8), lambda t: divmod(25 + t - 2, 8)                       # noqa: E731
+    sym = {} if a.stock else json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
+    rows, wrong, moved = {}, [], 0
+    was = [words(t) for t in range(16)]
+
+    def turn(tag, enc, d, act):
+        """[TRK] held, knob ENC turned 40 detents D's way on track ACT + 1 -> the faults, and how many FM TONE tracks moved"""
         nonlocal was
-        if held:
-            m.pc = panel.panelin.press(m.m, panel.profile, *TRK)
-            panel.settle(2_000_000)
+        m.pc = panel.panelin.press(m.m, panel.profile, *TRK)
+        panel.settle(2_000_000)
         for _ in range(40):                               # past the knob's rest guard (emu_fine_swap)
             m.pc = panel.panelin.encoder(m.m, panel.profile, enc, d)
             panel.settle(200_000)
-        if held:
-            m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
+        panel.settle(8_000_000)
+        m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
         panel.settle(5_000_000)
-        now = [words(sound(t)) for t in range(16)]
+        now, bad, fm = [words(t) for t in range(16)], [], 0
         rows[tag] = {t + 1: [(k, x, y) for k, (x, y) in enumerate(zip(was[t], now[t])) if x != y] for t in range(16) if now[t] != was[t]}
-        floor[tag] = all(was[1][k] == 0 for k, x, y in rows[tag].get(act + 1, []))       # a value at 0 has nowhere to go down to
+        on = ids(types[act])[enc]                         # 0: no knob there, nothing to spread
+        for t in range(16):
+            i = ids(types[t])[enc] if on else 0
+            _p, slot, lo, hi, _d = rec(i) if i else (0, -1, 0, 0, 0)
+            for k, x, y in rows[tag].get(t + 1, []):
+                if k != slot or (y - x) * d < 0 or (types[t] <= 4 and not lo <= y <= hi):
+                    bad.append((tag, t + 1, k, x, y, "its knob is slot", slot))
+            if i and types[t] == 0:
+                room = was[t][slot] > lo if d < 0 else was[t][slot] < hi
+                fm += now[t][slot] != was[t][slot]
+                if rows[tag] and room and now[t][slot] == was[t][slot]:     # (a turn that moved no track at all, the active
+                    # one included, was not taken by the UI: stock drops one too; counted below)
+                    bad.append((tag, t + 1, slot, was[t][slot], "did not follow"))
         was = now
-    for held in (False, True):
+        return bad, fm
+    for d in (-1, 1):
         for enc in range(8):
-            turn(f"{'TRK + ' if held else ''}{'ABCDEFGH'[enc]}", enc, held, -1 if held else 1, 0)
+            bad, fm = turn(f"TRK + {'ABCDEFGH'[enc]} {'down' if d < 0 else 'up'}", enc, d, 0)
+            wrong += bad
+            moved += fm > 0
+    m.pc = panel.panelin.press(m.m, panel.profile, *TRK)  # FM TONE's track 3 active, ours behind it
+    panel.settle(1_000_000)
+    panel.tap(TRIG(3), after=1_000_000)
+    m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
+    panel.settle(5_000_000)
+    ok = types == want and moved >= 5 and m.read(0x42431A6C, 1)[0] == 2
+    ours = 0
+    for enc in range(8):
+        bad, _ = turn(f"track 3, TRK + {'ABCDEFGH'[enc]}", enc, 1, 2)
+        wrong += bad
+        ours += 1 in rows[f"track 3, TRK + {'ABCDEFGH'[enc]}"]
+    taken = sum(1 for k, v in rows.items() if k.startswith("track 3") and v)
+    ok = ok and not wrong and ours >= 3 and taken >= 5
+    ctl = []
+    if not a.stock:                                       # the control: the active track's page for every track, as it was
+        m.write(sym["wr_ca_from"], struct.pack(">I", 0))
+        m.flush()
+        ctl, _ = turn("control, track 3, TRK + E", 4, -1, 2)
+        ok = ok and bool(ctl)
     try:
         panel.screen("ctrlall")
     except Exception as e:                                # noqa: BLE001 (the picture is only for reading)
         rows["screen"] = str(e)
-    page = {k: v for k, v in rows.items() if k.startswith("TRK")}
-    other = lambda v, act: [t for t in v if types[t - 1] != types[act] and any(25 <= c[0] <= 65 for c in v[t])]     # noqa: E731
-    reached = sorted({t for v in page.values() for t in other(v, 0)})
-    follows = [k for k, v in page.items() if 1 in v and 2 in v]
-    # (a page of ours has knobs that do nothing, or sit at their end already: at least five must move track 1, and track 2 must then
-    # follow, or stand at 0)
-    ours = [k for k, v in page.items() if 1 in v]
-    ok = (types == [types[0]] * 2 + [0] * 14 and len(ours) >= 5 and len(follows) >= 3
-          and all(k in follows or floor[k] for k in ours) and not reached)
-    back, ctl = [], []
-    if not a.stock:                                       # FM TONE's track 3 active, ours behind it: ours keep theirs, FM TONE's follow
-        m.pc = panel.panelin.press(m.m, panel.profile, *TRK)
-        panel.settle(1_000_000)
-        panel.tap(TRIG(3), after=1_000_000)
-        m.pc = panel.panelin.release(m.m, panel.profile, *TRK)
-        panel.settle(5_000_000)
-        ok = ok and m.read(0x42431A6C, 1)[0] == 2
-        for enc in (4, 5):
-            turn(f"track 3, TRK + {'ABCDEFGH'[enc]}", enc, True, 1, 2)
-        fm = [v for k, v in rows.items() if k.startswith("track 3")]
-        back = sorted({t for v in fm for t in other(v, 2)})
-        ok = ok and not back and all(3 in v and 4 in v for v in fm)
-        if "ca_on" in sym:                                # (a build without the guard: no control, and the step fails)
-            m.write(sym["ca_on"], struct.pack(">I", 0))   # the control: the guard off, the same turn reaches ours
-            turn("control, TRK + E", 4, True, 1, 2)
-            ctl = other(rows["control, TRK + E"], 2)
-        ok = ok and bool(ctl)
     for k, v in rows.items():
         print("  ", k, v)
-    return {"types": types, "rows": rows, "reached": reached, "follows": follows, "reached from FM TONE": back, "control reaches": ctl, "ok": ok}
+    return {"types": types, "wrong": wrong, "knobs FM TONE followed": moved, "knobs ours followed": ours, "control": ctl[:4], "ok": ok}
 
 
 def main() -> int:
