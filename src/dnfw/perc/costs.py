@@ -25,14 +25,16 @@ import struct
 # VO-6 is its cost at note 108 (C8): it pays 2,500 a vocal pulse, 17,890 at note 60 and 32,765 at note 120. Its true worst here would refuse
 # ordinary notes for a pitch nobody plays; above C8 the first note is expected up to 15,000 short, once (guard.RECS keeps what a slot
 # has cost), inside the P/8 (83,333) the limit keeps clear before the frame's end (guard.tail_limit). Until v1.16: 30,577 against 53,895 at note 120.
+# 2026-12-25 (v1.18): all of them again, the same way, after the products on the core's multiplier, the machines with no calls in their
+# sample loops and PI-ML in words: sum 630,519 -> 554,073. DENS at note 50 and VO-6 at note 108 as above (32,294 at 120).
 HEAVIEST = {
-    "TRX-BD": 6182, "TRX-B2": 9124, "TRX-SD": 10262, "TRX-XT": 6299, "TRX-CP": 15412, "TRX-RS": 10039,
-    "TRX-CB": 11691, "TRX-CH": 15555, "TRX-OH": 15605, "TRX-CY": 21099, "TRX-MA": 15412, "TRX-CL": 8538,
-    "TRX-XC": 6326, "TRX-S2": 16714, "EFM-BD": 15328, "EFM-SD": 16220, "EFM-XT": 16999, "EFM-CP": 17597,
-    "EFM-RS": 19501, "EFM-CB": 19920, "EFM-HH": 15586, "EFM-CY": 21163, "GND-SN": 6125, "GND-NS": 5598,
-    "GND-IM": 5385, "PI-BD": 18934, "PI-SD": 21873, "PI-MT": 20988, "PI-ML": 18750, "PI-MA": 11067,
-    "PI-RS": 21527, "PI-RC": 18613, "PI-CC": 19883, "PI-HH": 18336, "SID 6581": 11111, "DPRO-WAVE": 16280,
-    "DPRO-DDRW": 15714, "DPRO-DENS": 23708, "VO-6": 25199, "FM+STAT": 11684, "FM+PAR": 17393, "FM+DYN": 11779,
+    "TRX-BD": 6145, "TRX-B2": 8753, "TRX-SD": 9998, "TRX-XT": 6197, "TRX-CP": 14516, "TRX-RS": 9714, "TRX-CB": 9889,
+    "TRX-CH": 14144, "TRX-OH": 14192, "TRX-CY": 17577, "TRX-MA": 12790, "TRX-CL": 8403, "TRX-XC": 6224, "TRX-S2": 13066,
+    "EFM-BD": 9998, "EFM-SD": 13044, "EFM-XT": 11478, "EFM-CP": 11583, "EFM-RS": 15287, "EFM-CB": 14540, "EFM-HH": 12378,
+    "EFM-CY": 15958, "GND-SN": 6083, "GND-NS": 5593, "GND-IM": 5370, "PI-BD": 17512, "PI-SD": 19750, "PI-MT": 19365,
+    "PI-ML": 12335, "PI-MA": 10482, "PI-RS": 19404, "PI-RC": 18219, "PI-CC": 19291, "PI-HH": 17826, "SID 6581": 11107,
+    "DPRO-WAVE": 16273, "DPRO-DDRW": 13374, "DPRO-DENS": 20936, "VO-6": 24737, "FM+STAT": 11618, "FM+PAR": 17215,
+    "FM+DYN": 11709,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
 MNM_BASE = 128               # 128 + frame type: a Monomachine machine
