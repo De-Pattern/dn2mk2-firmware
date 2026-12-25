@@ -29,7 +29,9 @@ is not a stock engine. The unpark leaves the frame alone: that block's unpack se
 
 Its page must stand still (audit F70, 2026-12-24). Stock takes a silent voice's settings on every block and smooths them; a
 parked voice's unpack sees MIDI, so a knob, an LFO or a new kit's value reached the next note as a glide from the old one. So the
-sum of the voice's page (frame slots 25..65, 41 half words) is taken every block: when it differs from the last block's, the
+sum of the voice's page (frame slots 25..65, 41 half words), of its NOTE word and of MASTER TUNE (audit F72: stock smooths both
+into a silent voice's pitch) is taken every block, turned by a bit a word, plus the plain sum shifted up by 8 (F128, F132: no two
+settings that trade values leave it standing): when it differs from the last block's, the
 voice must be still for dsp.PARK_STILL blocks before it may be parked, and a parked one is woken on that very block, as a
 trigger wakes it. A voice whose page always moves (an LFO on it) is never parked: it costs what it does on stock.
 
@@ -106,7 +108,7 @@ def emit() -> str:
     a("      COMP(R0, R1);")
     jmp("IF EQ", "wr_pa_ready")
     a("      R0 = 0x0;")
-    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)), *(STILL + 4 * t for t in range(16)),
+    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)), *(PSUM + 4 * t for t in range(16)), *(STILL + 4 * t for t in range(16)),
               *((PST + 4 * t for t in range(16)) if dsp.PARK_PHASE else ())):
         a(f"      DM({w:#x}) = R0;")
     a(f"      DM({MAG:#x}) = R1;")
@@ -177,32 +179,80 @@ def emit() -> str:
     a("      R10 = LSHIFT R5 BY -1;")
     a("      R6 = R6 + R10;                   // 146t")
     a("      R6 = R6 + R12;")
+    # The adds here are written with the other operand first: the assembler then gives them 32 bits. Written R5 = R5 + R6 they
+    # take 16, and the emulator can read two such in a row as one instruction (scripts/check_widths.py).
+    # two words outside the page that stock smooths into a silent voice's pitch (audit F72): MASTER TUNE, one for every voice
+    # (the low half of its word), and the track's NOTE word, header 2 + 2t: t odd the low half of the word there, t even the
+    # high half of the word before. The sum starts from them, the note in the high half.
+    a(f"      R5 = {0xA58:#x};")
+    a("      R5 = R5 + R12;")
+    a("      I4 = R5;")
+    a("      R3 = DM(0, I4);                  // MASTER TUNE")
+    a("      R5 = 0xffff;")
+    a("      R3 = R3 AND R5;")
+    a("      R5 = R8;")
+    a(f"      R10 = {AGE:#x};")
+    a("      R5 = R5 - R10;                   // 4t")
+    a("      R5 = LSHIFT R5 BY -1;")
+    a("      R5 = R5 + R12;")
+    a("      R7 = PASS R7;")
+    jmp("IF EQ", "wr_ps_neven")
+    a("      R10 = 0x2;")
+    a("      R5 = R10 + R5;")
+    a("      I4 = R5;")
+    a("      R1 = DM(0, I4);")
+    a("      R1 = LSHIFT R1 BY 16;")
+    jmp("", "wr_ps_note")
+    lab("wr_ps_neven")
+    a("      I4 = R5;")
+    a("      R1 = DM(0, I4);")
+    a("      R5 = 0xffff0000;")
+    a("      R1 = R1 AND R5;")
+    lab("wr_ps_note")
+    a("      R3 = R3 OR R1;                   // the plain sum")
     a("      R7 = PASS R7;")
     jmp("IF EQ", "wr_ps_even")
     a(f"      R5 = {218:#x};")
     a("      R6 = R6 + R5;")
     a("      I4 = R6;")
-    a("      R5 = 0x0;")
+    a("      R5 = R3;                         // the turned sum")
     jmp("", "wr_ps_words")
     lab("wr_ps_even")
     a(f"      R5 = {216:#x};")
     a("      R6 = R6 + R5;")
     a("      I4 = R6;")
+    a("      R10 = R3 + R3;                   // turned once before slot 25, which shares MASTER TUNE's half")
     a("      R5 = DM(I4, M6);")
     a("      R5 = LSHIFT R5 BY -16;")
+    a("      R3 = R5 + R3;")
+    a("      R5 = R10 + R5;")
     lab("wr_ps_words")
     a("      R10 = 0x14;")
     lab("wr_ps_word")
+    # the running sum turned by one bit before each word (the sibling's F128): a plain sum is blind to two settings an even number
+    # of slots apart that trade values on one block. ROT is not used: the emulator and selas each refuse one of its forms.
+    a("      R1 = LSHIFT R5 BY -31;")
+    a("      R5 = LSHIFT R5 BY 1;")
+    a("      R5 = R1 + R5;")
     a("      R6 = DM(I4, M6);")
-    a("      R5 = R5 + R6;")
+    a("      R5 = R6 + R5;")
+    a("      R3 = R6 + R3;")
     a("      R10 = R10 - 1;")
     jmp("IF NE", "wr_ps_word")
     a("      R7 = PASS R7;")
     jmp("IF EQ", "wr_ps_summed")
+    a("      R1 = LSHIFT R5 BY -31;")
+    a("      R5 = LSHIFT R5 BY 1;")
+    a("      R5 = R1 + R5;")
     a("      R6 = DM(0, I4);")
     a("      R6 = LSHIFT R6 BY 16;")
-    a("      R5 = R5 + R6;")
+    a("      R5 = R6 + R5;")
+    a("      R3 = R6 + R3;")
     lab("wr_ps_summed")
+    # and the plain sum shifted up by 8 (the sibling's F132): after twenty turns nine pairs of slots stand on the same bit again
+    a("      R10 = LSHIFT R3 BY 8;")
+    a("      R5 = R10 + R5;")
+    a(f"      R3 = {dsp.PARK_TYPES:#x};                        // the last machine that is parked, again")
     a(f"      R6 = {PSUM - AGE:#x};")
     a("      R6 = R6 + R8;")
     a("      I4 = R6;")
