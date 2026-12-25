@@ -4239,7 +4239,11 @@ So the wait does what it says for the two settings F70 measured gliding at about
   - **The track's NOTE word** (header `2 + 2t`) changed with no trigger bit: not woken. Next note **-44 dB** on its strike block alone (above).
 - **Why:** both feed FM TONE's pitch, which stock smooths on a silent voice as it does the page. A parked voice takes them only at the note.
 - **When, on a unit:** MASTER TUNE turned while an FM TONE voice has been silent for 128 ms or more: every such voice's next note glides into tune. The NOTE word changes with a trigger in every case I know (a trig, a trigless lock), and a trigger wakes the voice. So that row matters only if the ColdFire ever moves the word without one; a bend or slide carried in its fine part would.
-- **What it does:** a short glide at the start of the next note, about -54 dB of it for a 32-cent retune. No harm.
+- **What it does:** with PHASE RESET on, a short glide at the start of the next note, about -54 dB of it for a 32-cent retune. With it off, the next note's operator phases differ from stock's for the whole note (-10 dB as a difference of samples). No harm either way.
 - **Suggested:** add both words to each voice's sum: `0xa58` (one word for every voice) and the track's NOTE half word at `2 + 2t`. That is about six instructions a voice. Add MASTER TUNE moved while parked to step `park` as well.
-- **PHASE RESET off** (the kept phases step at the rate measured at the park, so a retune while parked should leave them off too): RESULT_PHRT0
+- **With PHASE RESET off it is not a glide but the whole note** (`pass30-park-master-tune-note-phase-reset-off-rule1-everywhere.json`). The kept phases go on stepping at the rate measured at the park, so after a pitch change they are no longer where stock's are:
+  - MASTER TUNE 440 to 432 while parked: the next note is off by **1.4e-2 of 0.046 (0.31, -10 dB)**, on every block read (4.5e-3, 6.4e-3, then 7e-3 to 1.4e-2).
+  - The NOTE word moved with no trigger: off by **7.7e-2 of 0.046** (more than the note), on every block.
+  - The control with PHASE RESET off: 1.1e-8.
+  - It is the operators' phases, so the note is not broken. But with PHASE RESET off, a parked voice's start phases are what park.asm promises to keep as stock's ("for a voice whose pitch stood still"), and a retune breaks that silently. Both words in the sum wake the voice on the change, and stock's own stepping takes over from there.
 - **Applies to the sibling:** yes, if its sum covers the page alone (it is the same loop).
