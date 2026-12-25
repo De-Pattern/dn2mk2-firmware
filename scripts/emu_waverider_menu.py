@@ -1926,6 +1926,57 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                      and (scenario == "savemax" or (out["loading_at_save"] and out["skipped"] > skipped0)))
         if scenario == "saverace0":              # the control passes when the old loader spoils the take, as it did
             out["ok"] = bool(zero) and out["loading_at_save"] and out["skipped"] == skipped0
+    elif scenario in ("dropload", "dropload0"):                 # (dropload0: smp_drop_on off, the control: it must fail)
+        # 2026-12-25 (the stability auditor's question): a recording's slot emptied while its frames still load, and a take
+        # recorded at once into the room it left (link.c range_held). The rest of the old sample must not go over the take
+        import math as _m
+        off_on = scenario == "dropload"
+        nf = 262144                              # 5.5 s: eight of the loader's chunks
+        img = bytearray(SL.pool_bytes([[0.5] * 64], base, [1.0], [SM.FMT_I16], ["OLD"]))
+        struct.pack_into("<II", img, 8, base + SM.REC_OFFSET, nf)
+        img += bytes((-len(img)) % 512)
+        a_, b_ = 1, 0
+        for x in bytes(img[:SM.DATA_OFFSET]):
+            a_ = (a_ + x) & 0xFFFFFFFF
+            b_ = (b_ + a_) & 0xFFFFFFFF
+        magic, nbytes, ck = 0x444E3251, len(img), (b_ << 16 ^ a_) & 0xFFFFFFFF
+        disk[STORE_SECTOR] = struct.pack(">5I", magic, 2, nbytes, ck, (~magic ^ nbytes ^ ck) & 0xFFFFFFFF).ljust(512, b"\0")
+        for k in range(len(img) // 512):
+            disk[STORE_SECTOR + 1 + k] = bytes(img[512 * k:512 * k + 512])
+        old_w, take_w = 0x11111111, 0x22222222
+        for k in range(2 * nf // 512):
+            disk[STORE_SECTOR + 1 + SM.REC_OFFSET // 512 + k] = struct.pack("<I", old_w) * 128
+        status_out()
+        machine.write(syms["smp_drop_on"], struct.pack(">I", 1 if off_on else 0))
+        at = SM.REC_OFFSET // 4
+        for _ in range(6000):                    # into the third chunk or so
+            period()
+            call("smp_boot")
+            if pool.get(at + 2 * 16384 + 100) == old_w:
+                break
+        out["loading_at_drop"] = long("smp_lstate") in (1, 2, 3)
+        call("smp_discard", 0)
+        room = syms["smp_dropped"]               # (a long of ours to hold ROOM: its count is read as a change from here)
+        call("smp_rec_place", 42, room)
+        place, got_room = returned_d0() & 0xFFFFFFFF, long("smp_dropped")
+        machine.write(room, struct.pack(">I", 0))
+        n_take = 6 * 16384                       # words: past the loader's chunk, over the old sample's end
+        t0 = at + place // 4
+        for k in range(n_take):
+            pool[t0 + k] = take_w
+        for k_ in range(20000):
+            period()
+            call("smp_boot")
+            if long("smp_lstate") in (0, 4):
+                break
+        spoiled = sum(1 for k in range(n_take) if pool.get(t0 + k) != take_w)
+        out.update(place=place, room=got_room, spoiled=spoiled, dropped=long("smp_dropped"), lstate=long("smp_lstate"), waited=k_)
+        machine.write(syms["smp_drop_on"], struct.pack(">I", 1))
+        if off_on:
+            out["ok"] = (out["loading_at_drop"] and spoiled == 0 and out["dropped"] == 1 and out["lstate"] == 4
+                         and got_room >= 4 * n_take and place % 512 == 0)
+        else:                                    # the control passes when the old loader spoils the take, as it did
+            out["ok"] = out["loading_at_drop"] and spoiled > 0 and out["dropped"] == 0
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check

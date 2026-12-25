@@ -923,6 +923,8 @@ def main() -> int:
                 scen += ("norm",)              # v0.41: takes normalised to full scale (last: it leaves takes in the pool)
             if "smp_save_skip" in lay:
                 scen += ("savemax", "saverace", "saverace0")   # v1.18: a save that ends the area; one begun while a load still runs
+            if "smp_drop_on" in lay:
+                scen += ("dropload", "dropload0")   # v1.18: a slot emptied while it loads, a take in its room
             # v0.31: "dead" (every packet lost: the RAM check's four seconds, then seven tries
             # three seconds apart before the loader stops) takes about an hour in the emulator
             # on its own, so it is a step of its own, cached on its own: the gate's run fits
