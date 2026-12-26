@@ -511,8 +511,13 @@ def start(p: Prog, L: Layout) -> None:
                 p.iconst(12, 1)
                 p.iop(13, 13, "MAX", 12)     # 1..32767 steps (0 would divide by it)
                 p.iop(13, 13, "OR", 11)      # the mark back (tempo() masks the steps to 0x7FFF)
-                p.fconst(7, 1.0)
                 p.iconst(8, SM.FMT_I16)
+                if SM.STEREO:                # a stereo take (the mark is read from the entry again: R13 has lost it)
+                    p.ldi(7, 2, 1)
+                    p.iconst(12, SM.BUF_STEREO)
+                    p.iop(7, 7, "AND", 12)
+                    p.ifz(7, "NE", lambda: p.iconst(8, SM.FMT_I16S))
+                p.fconst(7, 1.0)
             p.if_(4, "GE", 12, buf_entry, pool_entry, kind="i")
             vs(p, "base", 5)
             vs(p, "frames", 6)
@@ -2535,8 +2540,26 @@ def recorder(p: Prog, L: Layout) -> None:
         p.ld(4, cmd + 12)                     # channel: 0 L+R, 1 L, 2 R (bits 0..1; v0.22: the
         p.iconst(12, 3)                       # recording's place in bits 8..23)
         p.iop(4, 4, "AND", 12)
-        p.iconst(12, 2)
+        p.iconst(12, SM.CHAN_MAX)
         p.iop(4, 4, "MIN", 12)
+        if SM.STEREO:
+            # a take (armed or running) keeps the kind it began as: its entry's format and its room were made for it, and
+            # a CHAN turned to or from STEREO under it (MONITOR) would write 4 bytes a frame into room for 2
+            p.ld(6, C["rst"])
+            p.ld(7, cmd + 4)
+
+            def under_way():
+                p.ld(8, C["rchan"])
+                p.iconst(12, SM.CHAN_STEREO)
+                p.iconst(9, 0)
+                p.if_(8, "EQ", 12, lambda: p.iconst(9, 1), kind="i")
+                p.if_(4, "EQ", 12, lambda: (p.iconst(13, 1), p.iop(9, 9, "+", 13)), kind="i")
+                p.iconst(12, 1)
+                p.if_(9, "EQ", 12, lambda: p.ipass(4, 8), kind="i")      # one of the two is stereo, not both: as it was
+            p.iconst(12, 0)
+            p.iconst(13, 3)
+            p.if_(6, "GT", 12, lambda: p.if_(6, "LT", 13, lambda: (
+                p.iconst(12, SM.CMD_MONITOR), p.if_(7, "EQ", 12, under_way, kind="i")), kind="i"), kind="i")
         p.st(C["rchan"], 4)
         p.ld(4, cmd + 16)                     # the threshold, 0..32767 for a peak 0..1
         tofloat(p, 5, 4, 1.0 / 32767.0)
@@ -2616,6 +2639,10 @@ def recorder(p: Prog, L: Layout) -> None:
                 p.ipass(13, 6)
                 p.iop(7, 12, "-", 13)         # the room left, bytes
                 p.lsh(7, 7, -1)               # .. as int16 frames
+                if SM.STEREO:                 # a stereo take: 4 bytes a frame
+                    p.ld(8, C["rchan"])
+                    p.iconst(12, SM.CHAN_STEREO)
+                    p.if_(8, "EQ", 12, lambda: p.lsh(7, 7, -1), kind="i")
                 p.ld(4, cmd + 20)
                 p.iconst(12, 0x00FFFFFF)
                 p.iop(8, 4, "AND", 12)        # frames: 32 .. the room, the DT2's 66 s at most
@@ -2647,6 +2674,10 @@ def recorder(p: Prog, L: Layout) -> None:
                     p.fconst(7, 1.0)
                     p.sti(2, 1, 7)            # rate 1
                     p.iconst(7, SM.FMT_I16)
+                    if SM.STEREO:
+                        p.ld(8, C["rchan"])
+                        p.iconst(12, SM.CHAN_STEREO)
+                        p.if_(8, "EQ", 12, lambda: p.iconst(7, SM.FMT_I16S), kind="i")
                     p.sti(3, 1, 7)
 
                 def buf_dest():
@@ -2676,6 +2707,10 @@ def recorder(p: Prog, L: Layout) -> None:
                     p.ld(8, C["rsrc"])        # 0 IN, 1 MAIN, 2 + t a track
                     p.iconst(12, 2)
                     p.if_(8, "LT", 12, main_take, kind="i")
+                    if SM.STEREO:
+                        p.ld(8, C["rchan"])
+                        p.iconst(12, SM.CHAN_STEREO)
+                        p.if_(8, "EQ", 12, lambda: (p.iconst(12, SM.BUF_STEREO), p.iop(7, 7, "OR", 12)), kind="i")
                     p.sti(2, 1, 7)
                 p.if_(5, "GE", 12, buf_dest, pool_dest, kind="i")
                 p.iconst(7, 0)
@@ -3042,7 +3077,29 @@ def recorder(p: Prog, L: Layout) -> None:
         p.fop(6, 6, "MAX", 3)
         p.fop(5, 5, "MAX", 6)
         p.stpost(4, 3)                        # staged as floats
-    p.loop_r(2, 32, frame, one=12)
+
+    def both():                               # CHAN STEREO: the same factors and limits, each side on its own
+        for _ in range(2):
+            p.ldpost(3, 1 + _)
+            p.fop(3, 3, "*", 13)
+            p.fop(3, 3, "*", 14)
+            p.fop(3, 3, "*", 7)
+            p.fconst(12, 0.999969)
+            p.fop(3, 3, "MIN", 12)
+            p.fconst(12, -1.0)
+            p.fop(3, 3, "MAX", 12)
+            p.fconst(12, 0.0)
+            p.fop(6, 12, "-", 3)
+            p.fop(6, 6, "MAX", 3)
+            p.fop(5, 5, "MAX", 6)
+            p.stpost(4, 3)
+    mono_block = lambda: p.loop_r(2, 32, frame, one=12)   # noqa: E731
+    if SM.STEREO:
+        p.ld(8, C["rchan"])
+        p.iconst(12, SM.CHAN_STEREO)
+        p.if_(8, "EQ", 12, lambda: p.loop_r(2, 32, both, one=12), mono_block, kind="i")
+    else:
+        mono_block()
     p.st(C["rpk"], 5)
 
     p.ld(1, C["rst"])
@@ -3110,6 +3167,10 @@ def recorder(p: Prog, L: Layout) -> None:
     def record():                             # 32 frames as int16, two a word
         p.ld(5, C["rpos"])
         p.lsh(5, 5, 1)
+        if SM.STEREO:                         # stereo: a frame a word (L low, R high), so 32 of the same words
+            p.ld(8, C["rchan"])
+            p.iconst(12, SM.CHAN_STEREO)
+            p.if_(8, "EQ", 12, lambda: p.lsh(5, 5, 1), kind="i")
         p.ld(6, C["rbase"])
         p.ipass(12, 6)
         p.iop(5, 12, "+", 5)
@@ -3140,6 +3201,10 @@ def recorder(p: Prog, L: Layout) -> None:
             p.iop(6, 12, "+", 6)
             p.st(C["x"], 6)
         p.loop(C["n"], 16, pair)
+        if SM.STEREO:                         # (one copy of the loop's shape, run again for the other half)
+            p.ld(8, C["rchan"])
+            p.iconst(12, SM.CHAN_STEREO)
+            p.if_(8, "EQ", 12, lambda: p.loop(C["n"], 16, pair), kind="i")
         p.ld(5, C["rpos"])
         p.iconst(12, 32)
         p.iop(5, 12, "+", 5)
@@ -4636,8 +4701,26 @@ def note_is_stereo(p: Prog, L: Layout) -> None:
         p.iop(1, 1, "AND", 12)
         p.iconst(12, SM.FMT_I16S)
         p.if_(1, "EQ", 12, lambda: p.iconst(0, 1), kind="i")
-    p.iconst(12, SM.BUF_SLOT0)                # (a buffer half has no entry: int16 mono)
-    p.ifz(4, "GE", lambda: p.if_(4, "LT", 12, entry, kind="i"))
+    def buffer():                             # a FLEX take: stereo by its own mark (start's buf_entry reads the same word)
+        p.iconst(12, -SM.BUF_SLOT0)
+        p.iop(4, 12, "+", 4)
+        p.iconst(12, SM.BUF_HALVES)
+
+        def half():
+            p.lsh(1, 4, 3)
+            p.lsh(4, 4, 2)
+            p.ipass(12, 1)
+            p.iop(4, 12, "+", 4)              # x 12
+            p.iconst(12, L.pool + SM.BUF_DIR)
+            p.iop(4, 12, "+", 4)
+            p.seti(1, 4)
+            p.ldi(1, 2, 1)
+            p.iconst(12, SM.BUF_STEREO)
+            p.iop(1, 1, "AND", 12)
+            p.ifz(1, "NE", lambda: p.iconst(0, 1))
+        p.if_(4, "LT", 12, half, kind="i")
+    p.iconst(12, SM.BUF_SLOT0)
+    p.ifz(4, "GE", lambda: p.if_(4, "LT", 12, entry, buffer, kind="i"))
 
 
 def _free(p: Prog) -> None:
