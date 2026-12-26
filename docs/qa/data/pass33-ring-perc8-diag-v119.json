@@ -1,0 +1,778 @@
+{
+ "band": "as built",
+ "stereo_tracks": 4,
+ "cases": {
+  "0": [
+   {
+    "b": 0,
+    "late": 0,
+    "took": 715356,
+    "past": 48689,
+    "period": 666667,
+    "limit": 401040,
+    "limit_perc": 401040,
+    "tail": 0,
+    "skips": 0,
+    "ours_end": 317564,
+    "lost": 0,
+    "stref": 0,
+    "stnext": 0,
+    "any": 0,
+    "tailx": 0,
+    "tail_w": 0,
+    "entry": 20148,
+    "struck": 0,
+    "blocks": 1,
+    "reserve": 0,
+    "limit_perc_w": 401040,
+    "ours_end_w": 317564,
+    "slot_voices": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "expect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "cost": [
+     1708,
+     1709,
+     1708,
+     1710
+    ],
+    "on": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pos": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "at_smp": 306686
+   },
+   {
+    "b": 1,
+    "late": 48689,
+    "took": 431806,
+    "past": -186172,
+    "period": 619978,
+    "limit": 154994,
+    "limit_perc": 154994,
+    "tail": 200500,
+    "skips": 0,
+    "ours_end": 62608,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 0,
+    "any": 0,
+    "tailx": 397744,
+    "tail_w": 200500,
+    "entry": 17761,
+    "struck": 0,
+    "blocks": 2,
+    "reserve": 0,
+    "limit_perc_w": 154994,
+    "ours_end_w": 62608,
+    "slot_voices": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "expect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "cost": [
+     1708,
+     1709,
+     1709,
+     1709
+    ],
+    "on": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pos": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "at_smp": 51729
+   },
+   {
+    "b": 2,
+    "late": 0,
+    "took": 542114,
+    "past": -124553,
+    "period": 666667,
+    "limit": 182986,
+    "limit_perc": 182986,
+    "tail": 203130,
+    "skips": 4,
+    "ours_end": 174399,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 0,
+    "any": 0,
+    "tailx": 400348,
+    "tail_w": 203130,
+    "entry": 21625,
+    "struck": 15,
+    "blocks": 3,
+    "reserve": 0,
+    "limit_perc_w": 182986,
+    "ours_end_w": 174399,
+    "slot_voices": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "expect": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "cost": [
+     1281,
+     1282,
+     1282,
+     1282
+    ],
+    "on": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "pos": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "at_smp": 168639
+   },
+   {
+    "b": 3,
+    "late": 0,
+    "took": 508362,
+    "past": -158305,
+    "period": 666667,
+    "limit": 183062,
+    "limit_perc": 45766,
+    "tail": 203081,
+    "skips": 12,
+    "ours_end": 97430,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 400272,
+    "tail_w": 203081,
+    "entry": 17701,
+    "struck": 0,
+    "blocks": 4,
+    "reserve": 154443,
+    "limit_perc_w": 45766,
+    "ours_end_w": 97430,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     24000,
+     43481,
+     43481,
+     43481
+    ],
+    "cost": [
+     17674,
+     14139,
+     14137,
+     14137
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     8,
+     8,
+     8,
+     8
+    ],
+    "at_smp": 33194
+   },
+   {
+    "b": 4,
+    "late": 0,
+    "took": 580249,
+    "past": -86418,
+    "period": 666667,
+    "limit": 183137,
+    "limit_perc": 119297,
+    "tail": 203032,
+    "skips": 15,
+    "ours_end": 171247,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 400197,
+    "tail_w": 203032,
+    "entry": 19621,
+    "struck": 0,
+    "blocks": 5,
+    "reserve": 63840,
+    "limit_perc_w": 119297,
+    "ours_end_w": 171247,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17284,
+     13167,
+     13166,
+     13167
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     16,
+     16,
+     16,
+     16
+    ],
+    "at_smp": 110054
+   },
+   {
+    "b": 5,
+    "late": 0,
+    "took": 583588,
+    "past": -83079,
+    "period": 666667,
+    "limit": 183211,
+    "limit_perc": 122881,
+    "tail": 202983,
+    "skips": 18,
+    "ours_end": 172451,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 400123,
+    "tail_w": 202983,
+    "entry": 17845,
+    "struck": 8,
+    "blocks": 6,
+    "reserve": 60330,
+    "limit_perc_w": 122881,
+    "ours_end_w": 172451,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17283,
+     13198,
+     13195,
+     9876
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     24,
+     24,
+     24,
+     16
+    ],
+    "at_smp": 123935
+   },
+   {
+    "b": 6,
+    "late": 0,
+    "took": 580664,
+    "past": -86003,
+    "period": 666667,
+    "limit": 183287,
+    "limit_perc": 124883,
+    "tail": 202934,
+    "skips": 21,
+    "ours_end": 171823,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 400047,
+    "tail_w": 202934,
+    "entry": 21653,
+    "struck": 8,
+    "blocks": 7,
+    "reserve": 58404,
+    "limit_perc_w": 124883,
+    "ours_end_w": 171823,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17283,
+     13184,
+     13181,
+     13197
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     32,
+     32,
+     32,
+     24
+    ],
+    "at_smp": 110569
+   },
+   {
+    "b": 7,
+    "late": 0,
+    "took": 588337,
+    "past": -78330,
+    "period": 666667,
+    "limit": 183361,
+    "limit_perc": 122965,
+    "tail": 202885,
+    "skips": 23,
+    "ours_end": 180543,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399973,
+    "tail_w": 202885,
+    "entry": 17589,
+    "struck": 8,
+    "blocks": 8,
+    "reserve": 60396,
+    "limit_perc_w": 122965,
+    "ours_end_w": 180543,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17349,
+     13285,
+     13284,
+     13183
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     40,
+     40,
+     40,
+     32
+    ],
+    "at_smp": 119033
+   },
+   {
+    "b": 8,
+    "late": 0,
+    "took": 587754,
+    "past": -78913,
+    "period": 666667,
+    "limit": 183436,
+    "limit_perc": 122768,
+    "tail": 202836,
+    "skips": 25,
+    "ours_end": 179823,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399898,
+    "tail_w": 202836,
+    "entry": 17589,
+    "struck": 8,
+    "blocks": 9,
+    "reserve": 60668,
+    "limit_perc_w": 122768,
+    "ours_end_w": 179823,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17402,
+     13377,
+     13376,
+     13285
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "pos": [
+     48,
+     48,
+     48,
+     40
+    ],
+    "at_smp": 117976
+   },
+   {
+    "b": 9,
+    "late": 0,
+    "took": 583069,
+    "past": -83598,
+    "period": 666667,
+    "limit": 183512,
+    "limit_perc": 122483,
+    "tail": 202787,
+    "skips": 28,
+    "ours_end": 172772,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399822,
+    "tail_w": 202787,
+    "entry": 17845,
+    "struck": 8,
+    "blocks": 10,
+    "reserve": 61029,
+    "limit_perc_w": 122483,
+    "ours_end_w": 172772,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     12000
+    ],
+    "cost": [
+     17411,
+     13402,
+     13399,
+     9964
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "pos": [
+     56,
+     56,
+     56,
+     40
+    ],
+    "at_smp": 123713
+   },
+   {
+    "b": 10,
+    "late": 0,
+    "took": 582332,
+    "past": -84335,
+    "period": 666667,
+    "limit": 183587,
+    "limit_perc": 136613,
+    "tail": 202738,
+    "skips": 31,
+    "ours_end": 173615,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399747,
+    "tail_w": 202738,
+    "entry": 21653,
+    "struck": 8,
+    "blocks": 11,
+    "reserve": 46974,
+    "limit_perc_w": 136613,
+    "ours_end_w": 173615,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     0
+    ],
+    "cost": [
+     17412,
+     13383,
+     13382,
+     7473
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "pos": [
+     64,
+     64,
+     64,
+     40
+    ],
+    "at_smp": 124619
+   },
+   {
+    "b": 11,
+    "late": 0,
+    "took": 590011,
+    "past": -76656,
+    "period": 666667,
+    "limit": 183661,
+    "limit_perc": 136724,
+    "tail": 202689,
+    "skips": 33,
+    "ours_end": 181381,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399673,
+    "tail_w": 202689,
+    "entry": 17589,
+    "struck": 8,
+    "blocks": 12,
+    "reserve": 46937,
+    "limit_perc_w": 136724,
+    "ours_end_w": 181381,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     0
+    ],
+    "cost": [
+     17396,
+     13307,
+     13305,
+     5605
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "pos": [
+     72,
+     72,
+     72,
+     40
+    ],
+    "at_smp": 132553
+   },
+   {
+    "b": 12,
+    "late": 0,
+    "took": 590678,
+    "past": -75989,
+    "period": 666667,
+    "limit": 183737,
+    "limit_perc": 136980,
+    "tail": 202640,
+    "skips": 35,
+    "ours_end": 181528,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 3,
+    "tailx": 399597,
+    "tail_w": 202640,
+    "entry": 17589,
+    "struck": 8,
+    "blocks": 13,
+    "reserve": 46757,
+    "limit_perc_w": 136980,
+    "ours_end_w": 181528,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     0
+    ],
+    "cost": [
+     17308,
+     13277,
+     13275,
+     4204
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "pos": [
+     80,
+     80,
+     80,
+     40
+    ],
+    "at_smp": 132848
+   },
+   {
+    "b": 13,
+    "late": 0,
+    "took": 571927,
+    "past": -94740,
+    "period": 666667,
+    "limit": 183812,
+    "limit_perc": 137213,
+    "tail": 202591,
+    "skips": 37,
+    "ours_end": 174917,
+    "lost": 0,
+    "stref": 1,
+    "stnext": 3,
+    "any": 2,
+    "tailx": 399522,
+    "tail_w": 202591,
+    "entry": 17845,
+    "struck": 8,
+    "blocks": 14,
+    "reserve": 46599,
+    "limit_perc_w": 137213,
+    "ours_end_w": 174917,
+    "slot_voices": [
+     1,
+     2,
+     3,
+     0
+    ],
+    "expect": [
+     12000,
+     12000,
+     12000,
+     0
+    ],
+    "cost": [
+     17283,
+     13190,
+     13187,
+     3293
+    ],
+    "on": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "pos": [
+     88,
+     88,
+     88,
+     40
+    ],
+    "at_smp": 123590
+   }
+  ]
+ }
+}

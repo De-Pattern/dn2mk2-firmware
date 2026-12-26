@@ -52,22 +52,22 @@ def stereo_slot(state) -> None:
     m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
 
 
-def frames(sound, machines, nst: int, strike_at: int):
+def frames(sound, machines, nst: int, strike_at: int, loop: bool = False, mono: bool = False, nperc: int = 12):
     one = SM.TYPE_OF["ONESHOT"]
-    sw = R.smp_words({SM.SAMP_REC: 5})
+    sw = R.smp_words({SM.SAMP_REC: 4 if mono else 5, **({SM.PLAY_REC: 64} if loop else {})})
     perc = EC.perc("TRX-CY")
 
     def fb(b):
         hit = b % 4 == 1
         f = R.base_frame(sound, machines, t0=one, overrides=sw, trigger=b == strike_at)
         for t in range(1, 16):
-            typ, w = (one, sw) if t < nst else EC.words_of(perc)
+            typ, w = (one, sw) if t < nst else (EC.words_of(perc) if t < nst + nperc else (4, {}))
             f.header(FR.MACHINE, t, typ)
             f.sound(t, machines.get(typ, {}) if typ in machines else {})
             for slot, x in w.items():
                 f.param(t, slot, x)
             f.header(FR.NOTE, t, EC.NOTES[t % 4] if t >= nst else 0x3C00)
-            if (t < nst and b == strike_at) or (t >= nst and hit):
+            if (t < nst and b == strike_at) or (nst <= t < nst + nperc and hit):
                 f.trigger(t)
         return f.to_bytes()
     return fb
@@ -79,7 +79,8 @@ def words(st, nst) -> dict:
         return m2.word(st, a) or 0
     from dnfw.waverider import fxrest as FX
     return {"stref": w(ST.STREF), "stnext": w(ST.STNEXT), "any": w(ST.ANY), "tailx": w(FX.TAILX), "tail_w": w(G.TAIL),
-            "entry": (w(G.MARK) - w(G.MARK0)) & 0xFFFFFFFF,
+            "entry": (w(G.MARK) - w(G.MARK0)) & 0xFFFFFFFF, "struck": w(G.STRUCK), "blocks": w(G.BLOCKS),
+            "reserve": w(G.RESERVE), "limit_perc_w": w(G.LIMIT_PERC), "ours_end_w": (w(G.OURS_END) - w(G.MARK0)) & 0xFFFFFFFF,
             "slot_voices": [w(ST.VOICE + 4 * k) for k in range(ST.SLOTS)],
             "expect": [w(ST.EXPECT + 4 * t) for t in range(nst)],
             "cost": [w(G.COST_SMP + 4 * t) for t in range(nst)],
@@ -97,6 +98,11 @@ def main() -> None:
     ap.add_argument("--tail", type=int, default=0)
     ap.add_argument("--blocks", type=int, default=20)
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--struck-at", type=int, default=0, help="the block the sample notes are struck (default HIT_AT + 1, the late one)")
+    ap.add_argument("--loop", action="store_true", help="PLAY 64: the notes loop, so they ring through the late blocks")
+    ap.add_argument("--mono", action="store_true", help="the pool's fourth slot (mono) in place of the stereo fifth")
+    ap.add_argument("--perc", type=int, default=12, help="TRX-CY tracks after the sample tracks (the rest: no machine of ours)")
+    ap.add_argument("--also", default="", help="more blocks made long, B:X,... (B's next block starts X late), the same in every case")
     a = ap.parse_args()
     dk = m1.Digikit(a.digikit)
     fx.bind(str(a.digikit / "tools"))
@@ -127,18 +133,34 @@ def main() -> None:
     finally:
         dsp.objects = real
     counts, undo = R._count_memory()
+    at_smp = []                                          # cycles into the block as the sample machines begin (dsp.SMP_SW)
+    real_fixups = R.fixups
+
+    def fixups(hooks=None):
+        h = dict(hooks or {})
+        prev = h.get(dsp.SMP_SW)
+
+        def smp(r):
+            if prev:
+                prev(r)
+            at_smp.append(int(getattr(r, "steps_n", 0) + EC.MEM_SCALE * (4 * counts["L2"] + 10 * counts["DDR"])))
+        h[dsp.SMP_SW] = smp
+        return real_fixups(h)
+    R.fixups = fixups
     out = {"band": a.band or "as built", "stereo_tracks": a.stereo, "cases": {}}
-    strike = LG.HIT_AT + 1
+    strike = a.struck_at or LG.HIT_AT + 1
+    also = {int(b): int(x) for b, x in (y.split(":") for y in a.also.split(",") if y)}
     real_call = m4.unpack_call
     try:
         with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
             snap, mach = R.snapshot_path(dk, stock, pathlib.Path(tmp))
-            fb = frames(sound, machines, a.stereo, strike)
+            fb = frames(sound, machines, a.stereo, strike, a.loop, a.mono, a.perc)
             for x in [int(v) for v in a.lates.split(",")]:
                 init = R.init_on(snap, mach, img, warm=True)
                 init._cache = {}
                 stereo_slot(init.state)
                 seen, last = [], []
+                at_smp.clear()
 
                 def call(state, frame, i7=None):
                     if last:
@@ -148,19 +170,24 @@ def main() -> None:
                     return r
                 m4.unpack_call = call
                 try:
-                    rows = LT.run(init, fb, a.blocks, counts, {LG.HIT_AT: x} if x else {}, a.tail)
+                    rows = LT.run(init, fb, a.blocks, counts, {**also, **({LG.HIT_AT: x} if x else {})}, a.tail)
                 finally:
                     m4.unpack_call = real_call
                 seen.append(words(last[0].state, a.stereo))
                 for row, wd in zip(rows, seen):
                     row.update(wd)
+                for row, c in zip(rows, at_smp):
+                    row["at_smp"] = c
                 out["cases"][x] = rows
-                print(f"== band {out['band']}: block {strike} starts {x} late; {a.stereo} stereo notes struck on it")
-                prev = rows[strike - 2]["skips"]
-                for r in rows[strike - 1:strike + 5]:
+                print(f"== band {out['band']}: block {LG.HIT_AT + 1} starts {x} late (and {also or 'no other'}); {a.stereo} "
+                      f"{'mono' if a.mono else 'stereo'}{' looping' if a.loop else ''} notes struck on block {strike}")
+                first = min([strike, LG.HIT_AT + 1, *[b + 1 for b in also]])
+                last = max([strike, LG.HIT_AT + 1, *[b + 1 for b in also]])
+                prev = rows[first - 2]["skips"]
+                for r in rows[first - 1:min(len(rows), last + 5)]:
                     prom = "".join("P" if e & 1 else ("m" if e else ".") for e in r["expect"])
                     print(f"  b{r['b']:3d} late {r['late']:8d} LIMIT {r['limit']:7d} STREF {r['stref']} ANY {r['any']} voices {r['slot_voices']} "
-                          f"promise {prom} TAILX {r['tailx']} entry {r['entry']} cost {r['cost']} on {r['on']} past tick {r['past']:+8d} left out {r['skips'] - prev:2d} lost {r['lost']}")
+                          f"promise {prom} TAILX {r['tailx']} entry {r['entry']} RES {r['reserve']} LPERC {r['limit_perc_w']} smp@ {r.get('at_smp')} end {r['ours_end_w']} STRUCK {r['struck'] & 0xF:04b} cost {r['cost']} on {r['on']} past tick {r['past']:+8d} left out {r['skips'] - prev:2d} lost {r['lost']}")
                     prev = r["skips"]
                 sys.stdout.flush()
                 del init, seen, last

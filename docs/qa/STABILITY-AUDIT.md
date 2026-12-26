@@ -4535,3 +4535,51 @@ Two more runs in `step_lateguard`, on the scene above with block 13 0.15 of a fr
 ### Checked: the sibling's F141 does not apply
 
 Its F141 is about its `LOCK_ORDER` (`f87e61bb`), a lock class in the steal order's sort key. Nothing in this firmware has one: `LOCK_ORDER`, `LASTBITS` and any lock class are absent from `stab/v119` and `main` (`src`, `csrc`, `scripts`). (The sibling's auditor asked, in its standing ask 1, whether this firmware has a lock order of its own: it does not.)
+
+### Run: the pass-32 soak on the build's own tree (`audit_late_tick.py --soak 200 --seed 1` on `27d39fec`)
+
+5 of the blocks not made long end past their tick (4 without block 0's start-up), 321,397 cycles in all, worst 114,294, 0 frames lost, 1,248 voice-blocks left out. Trial AM's tree in pass 32: 5, 321,366, 114,288, 0, 1,248. The same to 31 cycles (F76's 14 bytes; no stereo note in this scene). (`docs/qa/data/pass33-soak-v119-27d39fec-seed1.json`.) Pass 32's "if AM is taken, run `lateguard` and the soak on the build's own tree": done, both as measured on the trial.
+
+### F77. A ringing stereo-format sample voice has about 2,000 cycles between its share of RESERVE and its admission. The sample part's own time is not in RESERVE. So when PERC fills its limit, the last ringing stereo voice is left out, and two such blocks in 64 end its note, on time (sound, low; on `27d39fec` and on v1.19-t1 `1b699649`; older than v1.19; measured; no trial yet)
+
+Found while measuring F76 with notes that ring (`audit_late_stereo.py --struck-at 3 --loop --perc N`, with new levers). Tracks 1 to 4 ONESHOT on the stereo sample, PLAY 64 (looping), struck once at block 3: three get slots, track 1 is mixed (STREF 1). Tracks 5 to 4 + N are TRX-CY, struck every 4 blocks; the rest have no machine of ours. Every block is on time.
+
+| TRX-CY tracks | PERC voices left out a block | looping stereo notes ended (of 4) |
+|---|---|---|
+| 0 | 0 | none in 26 blocks |
+| 4 | 0 | none in 26 blocks |
+| 8 | 2 to 3 | track 4's at block 9 (6 blocks after its strike) |
+| 12 | 6 to 7 | tracks 4, 3, 2 at blocks 6, 12 and 19 (v1.19-t1: track 4 at block 12) |
+| 8, the four notes mono (pool slot 4, 6,700 a voice) | 1 to 2 | none, and none left out |
+
+(`docs/qa/data/pass33-ring-perc{0,4,8}-v119.json`, `...-ring-v119-27d39fec.json` (12), `...-ring-v119t1-1b699649.json`, `...-ring-perc8-mono-diag-v119.json`.) Each note is left out once (STRUCK's bit, the cost word easing by a quarter), runs a few blocks, is left out again before the 64-block forgive, and `STOP` ends it.
+
+**Where the time goes** (8 TRX-CY, block 5, the block track 4 takes its first strike; `...-ring-perc8-diag-v119.json`, a hook at the sample machines' entry):
+- LIMIT 183,211; RESERVE 60,330 (18,364 for the mixed voice, 14,023 for each stereo one: `EX_KEEP`, cost × 17/16); LIMIT_PERC 122,881.
+- PERC ends, and the sample part begins, at 123,935: 1,054 past LIMIT_PERC.
+- The first three sample voices take 48,516. Their cost words add to 43,677: the sample part's entry and each voice's guard and wrappers are 4,839 more, which RESERVE does not hold.
+- At track 4's turn 10,760 are left to LIMIT. Its admission asks for `EXPECT`: max(13,200 - `EX_SLACK` 8,000, `SMP_IDLE_FLOOR` 12,000) = 12,000. So it is left out by 1,240. Our voices end at 172,451, 10,760 under LIMIT, with the voice silent.
+
+**Why mono is not hit, and stereo is:**
+- A ringing mono voice's share is max(cost × 1.25, 12,000): 12,000 for a 6,700 voice. That is 5,300 of room each, which covers the overheads.
+- A ringing stereo-format voice's share is cost × 17/16, about 800 over its cost. Its admission floor of 12,000 sits only about 2,000 under that share.
+- `EX_SLACK` was meant to let a ringing stereo voice end up to 8,000 past LIMIT. For any voice under 20,000 the 12,000 floor takes that slack away. The stereo voices here cost 13,200; the mixed one 17,300.
+- The PERC voices left out are the guard's order. A sample note ended is not: v0.49's "PERC gives way first" is what RESERVE is for.
+
+**On a unit:** it needs PERC to be over-subscribed (its voices left out) beside two or more ringing stereo-format notes. This scene makes that with a TRX-CY struck every 4 blocks, which is far faster than music. The same holds whenever ringing drums fill LIMIT_PERC. A unit's larger stock tail makes LIMIT, and so LIMIT_PERC, smaller than this runner's. What a player hears is a long stereo sample (a pad, a loop) stopping while the drums are busy. Not a unit risk.
+
+**Suggested (not built, not run):** put the sample part's own time in RESERVE.
+- Either give a ringing stereo-format voice the mono rule's share, max(cost × 1.25, 12,000) in place of × 17/16 (about 2,500 more each at these costs).
+- Or add a fixed term for each sounding sample voice, about 1,600 measured here, plus the sample part's entry.
+- Either way the time comes out of PERC's limit, which is the order the guard promises.
+- A gate case: this scene at 8 TRX-CY (no stereo note may end in 26 blocks), with the control the share as now.
+
+**Applies to the sibling firmware:** only if its sample voices are reserved by a rule like `EX_KEEP` with a floor under their admission; I have not checked its sampler.
+
+### Noted, not a finding: the runner's start-up under the two bands
+
+Block 0 always ends about 118,000 past its tick (LIMIT 0.6 P, nothing measured yet), so block 1 reads about 785,000:
+- **Under AM** that reading is inside the band. Block 1 measures, and learns block 0's large tail as TAIL's first peak (`TAILX` about 400,000 from then on).
+- **Under v1.05's band** blocks 1 and 2 are outside it. The first reading taken is block 3's (`TAILX` about 373,000), and STREF is 0 until then, so a stereo note struck at block 3 is promised all four slots.
+
+So the two trees' first 3,000 blocks (TAIL eases 1/4096 a block) differ for a reason that is only the runner's start-up. Compare trees from block 4 on, or after a quiet start. A unit runs the guard from boot.
