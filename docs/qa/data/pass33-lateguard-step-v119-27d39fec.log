@@ -1,0 +1,17 @@
+
+step 3d: a late block does not raise the guard's limit (audit F30)
+{"build": {"limit_at_hit": 179874, "limit_after": 179874, "lost": 0, "period_after": 1.0}, "control": {"limit_at_hit": 267375, "limit_after": 617451, "lost": 0, "period_after": 1.75}, "late": {"limits": [179799, 179874, 153833, 179828, 179904], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.08, -0.118, -0.185, -0.184]}, "late_control": {"limits": [179799, 179874, 179950, 179828, 179903], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.08, -0.094, -0.183, -0.185]}, "late20": {"limits": [179799, 179874, 133833, 179827, 179902], "late": [0.0, 0.0, 0.2, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.2, -0.044, -0.163, -0.188]}, "late20_control": {"limits": [179799, 179874, 179874, 179874, 180002], "late": [0.0, 0.0, 0.2, 0.029, 0.0], "lost": 0, "past": [-0.19, 0.2, 0.029, -0.159, -0.184]}}
+  PASS  one block of 1.6 frames: LIMIT not raised after it, no frame lost
+  PASS  the control (the guard before v1.05: the old band, the reading as the length) raises LIMIT after the long block
+  PASS  a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138)
+  PASS  the control (a whole frame, late or not) fails that
+  PASS  a block 0.2 of a frame late (outside v1.05's band) has that much less and ends before its tick; the next as before (F75)
+  PASS  the control (v1.05's band, 600,000..733,000) fails that
+
+WAVs:
+
+  PASS  (158 s; report: out/waverider/m5_report.json)
+
+real	2m39.937s
+user	2m36.278s
+sys	0m3.498s

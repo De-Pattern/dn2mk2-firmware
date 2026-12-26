@@ -1,0 +1,42 @@
+== band 333334,1000000: block 13 starts 0 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick  -113057 left out  6 lost 0
+  b 13 late        0 LIMIT  182613 STREF 1 ANY 3 voices [1, 2, 3, 0] promise mPPP cost [17683, 14157, 14155, 14155] on [1, 1, 1, 1] past tick  -153113 left out 11 lost 0
+  b 14 late        0 LIMIT  182688 STREF 1 ANY 3 voices [1, 2, 3, 0] promise mmmm cost [17292, 13186, 13183, 13185] on [1, 1, 1, 1] past tick   -80014 left out  4 lost 0
+  b 15 late        0 LIMIT  182762 STREF 1 ANY 3 voices [1, 2, 3, 0] promise mmmm cost [17292, 13215, 13214, 13215] on [1, 1, 1, 1] past tick   -80138 left out  7 lost 0
+  b 16 late        0 LIMIT  182838 STREF 1 ANY 3 voices [1, 2, 3, 0] promise mmmm cost [17292, 13201, 13200, 9912] on [1, 1, 1, 1] past tick   -82042 left out  7 lost 0
+  b 17 late        0 LIMIT  182912 STREF 1 ANY 3 voices [1, 2, 3, 0] promise mmmm cost [17358, 13304, 13301, 7434] on [1, 1, 1, 0] past tick  -106247 left out  6 lost 0
+== band 333334,1000000: block 13 starts 50000 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick   +50000 left out  6 lost 0
+  b 13 late    50000 LIMIT  154666 STREF 2 ANY 2 voices [2, 3, 0, 0] promise mmPP cost [17683, 17683, 14157, 14155] on [1, 1, 1, 1] past tick  -115236 left out 12 lost 0
+  b 14 late        0 LIMIT  182687 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17290, 17291, 13180, 13182] on [1, 1, 1, 1] past tick   -86793 left out  3 lost 0
+  b 15 late        0 LIMIT  182763 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17290, 17291, 13210, 13212] on [1, 1, 1, 1] past tick   -89066 left out  7 lost 0
+  b 16 late        0 LIMIT  182837 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17290, 17291, 13196, 13198] on [1, 1, 1, 1] past tick   -95193 left out  7 lost 0
+  b 17 late        0 LIMIT  182912 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17356, 17356, 13298, 13301] on [1, 1, 1, 1] past tick  -121093 left out  7 lost 0
+== band 333334,1000000: block 13 starts 100000 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick  +100000 left out  6 lost 0
+  b 13 late   100000 LIMIT  142166 STREF 3 ANY 1 voices [3, 0, 0, 0] promise mmmP cost [17683, 17683, 17684, 14157] on [1, 1, 1, 1] past tick   -74751 left out 12 lost 0
+  b 14 late        0 LIMIT  182688 STREF 1 ANY 1 voices [3, 0, 0, 0] promise mmmm cost [17286, 17288, 17287, 13179] on [1, 1, 1, 1] past tick  -111049 left out  4 lost 0
+  b 15 late        0 LIMIT  182762 STREF 1 ANY 1 voices [3, 0, 0, 0] promise mmmm cost [17287, 17288, 17286, 9885] on [1, 1, 1, 1] past tick  -110431 left out  8 lost 0
+  b 16 late        0 LIMIT  182838 STREF 1 ANY 1 voices [3, 0, 0, 0] promise mmmm cost [17287, 17288, 17287, 13209] on [1, 1, 1, 1] past tick  -104105 left out  7 lost 0
+  b 17 late        0 LIMIT  182913 STREF 1 ANY 1 voices [3, 0, 0, 0] promise mmmm cost [17353, 17353, 17352, 13196] on [1, 1, 1, 1] past tick  -130006 left out  7 lost 0
+== band 333334,1000000: block 13 starts 133333 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick  +133333 left out  6 lost 0
+  b 13 late   133333 LIMIT  133833 STREF 4 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17683, 17683, 17684, 17684] on [1, 1, 1, 1] past tick   -52588 left out 12 lost 0
+  b 14 late        0 LIMIT  179876 STREF 2 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17283, 17285, 17284, 17285] on [1, 1, 1, 1] past tick  -121810 left out  4 lost 0
+  b 15 late        0 LIMIT  179952 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17283, 17284, 17284, 17285] on [1, 1, 1, 1] past tick  -124645 left out  8 lost 0
+  b 16 late        0 LIMIT  180029 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17284, 17285, 17284, 17284] on [1, 1, 1, 1] past tick  -112661 left out  7 lost 0
+  b 17 late        0 LIMIT  180104 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17350, 17350, 17349, 17351] on [1, 1, 1, 1] past tick  -140439 left out  7 lost 0
+== band 333334,1000000: block 13 starts 200000 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick  +200000 left out  6 lost 0
+  b 13 late   200000 LIMIT  117166 STREF 4 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17683, 17683, 17684, 17684] on [1, 1, 1, 1] past tick   +14079 left out 12 lost 0
+  b 14 late    14079 LIMIT  179876 STREF 2 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17283, 17285, 17284, 17285] on [1, 1, 1, 1] past tick  -107731 left out  4 lost 0
+  b 15 late        0 LIMIT  179952 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17283, 17284, 17284, 17285] on [1, 1, 1, 1] past tick  -124645 left out  8 lost 0
+  b 16 late        0 LIMIT  180029 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17284, 17285, 17284, 17284] on [1, 1, 1, 1] past tick  -112661 left out  7 lost 0
+  b 17 late        0 LIMIT  180104 STREF 1 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17350, 17350, 17349, 17351] on [1, 1, 1, 1] past tick  -140439 left out  7 lost 0
+== band 333334,1000000: block 13 starts 300000 late; 4 stereo notes struck on it
+  b 12 late        0 LIMIT  182538 STREF 1 ANY 0 voices [0, 0, 0, 0] promise .... cost [306, 306, 305, 74] on [0, 0, 0, 0] past tick  +300000 left out  6 lost 0
+  b 13 late   300000 LIMIT   92166 STREF 4 ANY 0 voices [0, 0, 0, 0] promise mmmm cost [17683, 17683, 229, 56] on [1, 1, 0, 0] past tick   +79707 left out 14 lost 0
+  b 14 late    79707 LIMIT  179876 STREF 2 ANY 2 voices [2, 3, 0, 0] promise mmPP cost [17290, 17290, 14156, 14156] on [1, 1, 1, 1] past tick   -76090 left out 10 lost 0
+  b 15 late        0 LIMIT  179951 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17289, 17290, 13181, 13182] on [1, 1, 1, 1] past tick   -99657 left out  5 lost 0
+  b 16 late        0 LIMIT  180028 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17289, 17291, 13211, 13212] on [1, 1, 1, 1] past tick   -88758 left out  7 lost 0
+  b 17 late        0 LIMIT  180103 STREF 1 ANY 2 voices [2, 3, 0, 0] promise mmmm cost [17356, 17357, 13196, 13198] on [1, 1, 1, 1] past tick  -121107 left out  7 lost 0

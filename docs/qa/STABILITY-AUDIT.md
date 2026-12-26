@@ -4486,3 +4486,52 @@ The answer to pass 31's question is yes: `smp_rec_place` could give a new take t
 - **Accepted, in hand:** F69 (rule 1 everywhere, after v1.18-t1's gate), F67 and F61 (with F69), F57, F53, F49.
 - **Deferred:** F38 to January; F44 until its clamp counts from our entry (trial AM leaves that clamp only for a skipped pass and blocks over half a frame late).
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-32-lateguard-fails-on-v119-f74-band-edge-f75-trial-AM-2026-12-25.md`.
+
+## Pass 33, 2026-12-25, 22:47 (`stab/v119` `2811e54a` and `27d39fec` checked: F74, F75 (trial AM) and F76 are in as decided; `lateguard` PASSes 6 of 6 here; perc.asm and smp.asm regenerate byte for byte; F76 measured for the first time: a stereo note struck on a late block now gets its slot as on time, where the code before it played up to all four mono for their whole length; a gate case for it, with a control, PASSes 8 of 8 on a copy of the step; the PROTO guard read; the sibling's F141 does not apply)
+
+Read and run on `stab/v119` `27d39fec` (parent `2811e54a`, then `1b699649`). New since pass 32: the reply `REPLY-dn2mk2-to-stability-auditor-pass-32-2026-12-25` (F74, F75 and F76 taken; F138's threshold nit taken as 20,000; F73 and F55 still held; a scene for F76 wanted, "yours or mine, not urgent"); `2811e54a` (the three fixes); `27d39fec` (the PROTO guard); on main only notices. No firing message. v1.18-t1's full gate is still in its runs (the build session's worklog, run 7). Nothing built for a unit.
+
+### Checked: `2811e54a` (F74, F75, F76) and `27d39fec`, read and regenerated
+
+- **F75 (trial AM):** `PERIOD_MIN, PERIOD_MAX = 333_334, 1_000_000`, `perc.asm` 4326 and 4329 (`0x51616`, `0xf4240`). AM exactly.
+- **F76:** `Chain.limit` now loads `TAILX` and sets `R10 = FRAME - FRAME/32 - TAILX` (`perc.asm`: `R8 = DM(0x200b9720); R10 = 0x9daca; R10 = R10 - R8;`, 645,834 = 666,667 - 20,833) before the `STREF` count. `LIMIT` and the slots' share of it (`in_use`, its floor P/8) still take R13, the time left. As suggested. The object grows 14 bytes (133,008 to 133,022).
+- **F74:** the control is pass 32's five same-length swaps, with the lengths asserted and each pattern asserted once in the object. The F138 threshold is 20,000 (pass 32's nit: the floor P'/4 makes the 0.08 block 26,042 lower; margin 6,042).
+- **Regenerated on `27d39fec`:** `gen_perc_asm.py` (29,321 instructions, 133,022 bytes) and `gen_smp_asm.py` (6,888) both write the committed texts byte for byte.
+- **`27d39fec`:** `#if PROTO >= 12 && PROTO < 100 #error`, before the HELLO reply that sends `PROTO` as a 16-bit word. A preprocessor guard only (same bytes); right. The comment says "the sibling", no name.
+
+### Run: the gate's `lateguard` on `27d39fec`: PASS, 6 of 6 (`docs/qa/data/pass33-lateguard-step-v119-27d39fec.log`, 160 s)
+
+The build session's numbers, to the cycle: the 1.6-frame block 179,874 → 179,874, 0 lost; the F30 control 267,375 → 617,451; F138 179,874 → 153,833 → 179,828, its control 179,950; the 0.2 block (F75) ends 0.044 before its tick, the band control past it. **F74 and F75 closed.**
+
+### Measured: F76, a stereo note struck on a late block (`scripts/audit_late_stereo.py`, new)
+
+The scene: tracks 1 to 4 ONESHOT on the pool's fifth slot, a stereo sample (`audit_guard_scenes.stereo_slot`'s BEAT, the right side a quarter later), all four struck on block 13 only; tracks 5 to 16 TRX-CY struck every 4 blocks (block 13 among them). `audit_late_tick.py`'s clock: block 12 is made long, so block 13 starts X late. Default rules, the `_g13` snapshot. **The build:** `27d39fec` as it is. **The control:** `1b699649` with AM's two band constants swapped in (pass 32's AM tree), which is the build less F76's three instructions. In this runner, on time, `STREF` is 1: three slots fit (`R10` 245,000 against our entry, about 18,000, + DRUM_ROOM + 3 × 46,000), so three notes are promised and the fourth (track 1) is mixed, in both trees.
+
+| X (block 13 late) | build: notes promised a slot on block 13, then what sounds | build: block 13 past its tick | control: promised, then | control: past its tick |
+|---|---|---|---|---|
+| 0 | 3; three stereo from block 13 | -153,106 | 3; the same | -153,113 |
+| 50,000 | 3; three stereo | -105,691 | **2** (STREF 2): one more mono for its whole note | -115,236 |
+| 100,000 | 3; three stereo | -55,691 | **1** (STREF 3) | -74,751 |
+| 133,333 | 3; three stereo | -22,358 | **0** (STREF 4): all four mono, every block after | -52,588 |
+| 200,000 | 3; two start on block 13, the third is left out there (LIMIT 117,166, the floor P'/4) and starts on block 14, stereo | **+17,589** | **0**: all four start mono on block 13 | **+14,079** |
+| 300,000 | 3, all three left out (LIMIT 92,166); block 14 judges them again with STREF 2: two stereo, one mixed | **+62,537** | 0: two start mono, two left out; block 14 promises those two | **+79,707** |
+
+(`docs/qa/data/pass33-late-stereo-v119-27d39fec.*`, `...-control-1b699649-band-AM.*`.) Every block after block 13 ends before its tick in both trees; no frame lost.
+
+- **F76's fix does what it says.** Up to a fifth of a frame late, a stereo note struck on a late block is promised its slot exactly as on time, and the late block still ends in time (it ends 10,000 to 30,000 later than the control's, which renders mixed voices instead of stereo strikes). The code before it already played one note mono at 50,000 late and all four at 133,333, for their whole length.
+- **Past that, the cost moves, it does not grow.** At 200,000 late the build ends 3,510 cycles further past its tick than the control and plays one note one block (0.67 ms) late in stereo, where the control plays all four on time in mono. At 300,000 late the build ends 17,170 cycles earlier than the control (it starts three promised notes on the next block rather than two mixed ones on this), and both end with two stereo and two mono.
+- **Why block 14 says STREF 2 at 300,000:** our entry on the block after a strike is 25,689 (17,561 otherwise, in every case) and `TAILX` reads 403,459 there against 400,648 on time (block 13's tail had no slots to take out). So the third slot misses by 1,314 cycles: this scene sits within about 3,000 of that slot's edge. A runner margin, not a fault: the note the late block could not start is judged again by the next block's own `STREF`, as designed.
+- **F76 closed.**
+
+### A gate case for F76, as asked ("yours or mine"): `docs/qa/data/pass33-lateguard-f76-case.patch`
+
+Two more runs in `step_lateguard`, on the scene above with block 13 0.15 of a frame late (100,000):
+
+- **The check:** `STREF` on the late block equals the on-time block's before it, `SLOTS - STREF` notes (at least one) are promised (`EXPECT` bit 0), the block ends before its tick and no frame is lost.
+- **The control:** the promise judged on the time left again. `R10 = 0x9daca; R10 = R10 - R8;` (8 bytes) becomes `R10 = PASS R13; R10 = R10 - R8; NOP; NOP;` (8 bytes), so `R10 = P - TAILX` with R13 the time left. That is P/32 kinder than the code before `2811e54a`, so it refuses no more than that code did. selas gives `R10 = R10 - R8` 2 bytes and `R10 = R13 - R8` 4, hence the NOPs. The patch asserts the lengths and that the pattern is in the object once.
+- **On a copy of `27d39fec` with the patch: PASS, 8 of 8, 227 s** (69 s more; `...-lateguard-step-v119-with-f76-case.log`). The build: `STREF` 1, 1, 1, three promised, ends 0.084 before its tick. The control: `STREF` 1, **3**, 1, one promised.
+- It applies cleanly to `27d39fec`. Take it, change it, or leave it: it is offered, not required.
+
+### Checked: the sibling's F141 does not apply
+
+Its F141 is about its `LOCK_ORDER` (`f87e61bb`), a lock class in the steal order's sort key. Nothing in this firmware has one: `LOCK_ORDER`, `LASTBITS` and any lock class are absent from `stab/v119` and `main` (`src`, `csrc`, `scripts`). (The sibling's auditor asked, in its standing ask 1, whether this firmware has a lock order of its own: it does not.)

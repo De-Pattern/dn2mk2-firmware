@@ -1,0 +1,112 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 78fba676..60115eb4 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -2287,7 +2287,12 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+     by the lateness (LIMIT at least 20,000 lower), and the one after it, on time, as much as before (within 2 %). The
+     control: the same build with TICK_LEFT so large that every block is given a whole frame, late or not.
+     Audit trial AM (F75): a block of 1.2 frames, outside v1.05's band (600,000..733,000). The next block, 0.2 late, must
+-    get at least 20,000 less and end before its tick; the one after, on time, as much as before. The control: that band."""
++    get at least 20,000 less and end before its tick; the one after, on time, as much as before. The control: that band.
++    Audit pass 33 (F76): four stereo ONESHOT notes (the pool's fifth slot, a stereo sample) struck on a block 0.15 of a frame
++    late, TRX-CY on the other twelve tracks. The slots refused (STREF) on it must be the on-time block's before it, as many
++    notes promised a slot as SLOTS - STREF (at least one), and the block must end before its tick. The control: STREF from the
++    time left again (R10 = P - TAILX, R13 the time left, for FRAME - FRAME/32 - TAILX: a same-length swap of two instructions,
++    P/32 kinder than before 2811e54a) refuses more on the late block."""
+     import pathlib as _pl
+     import tempfile as _tf
+     import audit_late_guard as LG
+@@ -2363,6 +2368,77 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+                           "past": [round(rows[k]["late"] + rows[k]["took"] - 1, 3) for k in range(at - 1, at + 4)]}
+             del init, img
+             gc.collect()
++        # audit pass 33 (F76): a stereo note struck on a late block is promised its slot from a whole frame, as on time
++        EC_ = LG.EC
++        one, ssw, trx = SM.TYPE_OF["ONESHOT"], smp_words({SM.SAMP_REC: 5}), EC_.perc("TRX-CY")
++        st_at = LG.HIT_AT + 1
++
++        def st_frames(b):
++            f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=b == st_at)
++            for t in range(1, 16):
++                typ, w = (one, ssw) if t < 4 else EC_.words_of(trx)
++                f.header(FR.MACHINE, t, typ)
++                f.sound(t, machines.get(typ, {}) if typ in machines else {})
++                for slot, x in w.items():
++                    f.param(t, slot, x)
++                f.header(FR.NOTE, t, 0x3C00 if t < 4 else EC_.NOTES[t % 4])
++                if (t < 4 and b == st_at) or (t >= 4 and b % 4 == 1):
++                    f.trigger(t)
++            return f.to_bytes()
++
++        def stereo_pool(state):          # the pool's fifth slot: BEAT on the left, the same a quarter later on the right
++            pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
++            at_ = dsp.SMP_POOL_DDR + 0x100000
++            for k, x in enumerate(pcm):
++                m2.poke(state, at_ + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
++            rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
++            for k, w in enumerate((at_, len(pcm), rate, SM.FMT_I16S)):
++                m2.poke(state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
++            m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
++        keep = enc(_G.FRAME - (_G.FRAME >> 5))
++        # (selas gives "R10 = R10 - R8" 2 bytes but "R10 = R13 - R8" 4: R10 = PASS R13, R10 = R10 - R8 and two NOPs fill the 8)
++        st_swap = (keep + ins("R10 = R10 - R8;"), ins("R10 = PASS R13;") + ins("R10 = R10 - R8;") + ins("NOP;") + ins("NOP;"))
++        assert len(st_swap[0]) == len(st_swap[1]), "the F76 control changes an instruction's length"
++        real_call = m4.unpack_call
++        for label in ("stlate", "stlate_control"):
++            if label == "stlate_control":
++                def time_left():
++                    o = dict(real())
++                    assert o["perc"].count(st_swap[0]) == 1, "the stereo promise's R10 is not in the PERC object once"
++                    o["perc"] = o["perc"].replace(*st_swap)
++                    return o
++                dsp.objects = time_left
++            try:
++                img = Image(dk, dsp.section7(stock))
++            finally:
++                dsp.objects = real
++            init = init_on(snap, m2mach, img, warm=True)
++            init._cache = {}
++            stereo_pool(init.state)
++            seen, last = [], []
++
++            def words(st):
++                return {"stref": m2.word(st, ST.STREF) or 0, "any": m2.word(st, ST.ANY) or 0,
++                        "promised": sum((m2.word(st, ST.EXPECT + 4 * t) or 0) & 1 for t in range(4))}
++
++            def call(state, frame, i7=None):
++                if last:
++                    seen.append(words(getattr(state, "state", state)))
++                r_ = real_call(state, frame, i7=i7)
++                last[:] = [r_]
++                return r_
++            m4.unpack_call = call
++            try:
++                rows = LG.run(init, st_frames, blocks, counts, 1.15, False)
++            finally:
++                m4.unpack_call = real_call
++            seen.append(words(last[0].state))
++            at = LG.HIT_AT
++            got[label] = {"stref": [seen[k]["stref"] for k in (at, at + 1, at + 2)], "promised": seen[at + 1]["promised"],
++                          "any": [seen[k]["any"] for k in (at, at + 1, at + 2)], "late": round(rows[at + 1]["late"], 3),
++                          "past": round(rows[at + 1]["late"] + rows[at + 1]["took"] - 1, 3), "lost": rows[-1]["lost"]}
++            del init, img, seen, last
++            gc.collect()
+     finally:
+         undo()
+     b, c = got["build"], got["control"]
+@@ -2377,6 +2453,15 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
+               "a block 0.2 of a frame late (outside v1.05's band) has that much less and ends before its tick; the next as before (F75)":
+                   f138(got["late20"]) and got["late20"]["past"][2] < 0,
+               "the control (v1.05's band, 600,000..733,000) fails that": not (f138(got["late20_control"]) and got["late20_control"]["past"][2] < 0)}
++
++    def f76(g):
++        s0, s1, _ = g["stref"]
++        return s1 == s0 and g["promised"] == ST.SLOTS - s1 >= 1
++    sl = got["stlate"]
++    checks["four stereo notes struck on a block 0.15 of a frame late: as many promised a slot as on time, and it ends before its tick (F76)"] = \
++        f76(sl) and sl["past"] < 0 and sl["lost"] == 0
++    checks["the control (the promise judged on the time left, as before 2811e54a) refuses more"] = \
++        got["stlate_control"]["stref"][1] > got["stlate_control"]["stref"][0]
+     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
+ 
+ 
