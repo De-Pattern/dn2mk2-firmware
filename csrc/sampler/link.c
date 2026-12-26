@@ -684,7 +684,7 @@ static void banks_read(void)
     for (u32 k = 0; k < POOL_SLOTS; k++) {
         if (!is_recording(k))
             continue;
-        u32 a = le32(DIR + 8u + 16u * k) - SMP_POOL_DDR, z = a + le32(DIR + 12u + 16u * k) * 2u;
+        u32 a = le32(DIR + 8u + 16u * k) - SMP_POOL_DDR, z = a + le32(DIR + 12u + 16u * k) * FRAME_BYTES(DIR[20u + 16u * k]);
         if (a < TABLE_AREA && z > BANK_AREA)
             smp_bank_blocked = 1;
     }
@@ -1725,7 +1725,7 @@ int smp_area_ok(void)
     for (u32 k = 0; k < POOL_SLOTS; k++) {
         if (!is_recording(k))
             continue;
-        u32 a = le32(ENTRY(k)) - SMP_POOL_DDR, b = a + le32(ENTRY(k) + 4) * 2u;
+        u32 a = le32(ENTRY(k)) - SMP_POOL_DDR, b = a + le32(ENTRY(k) + 4) * FRAME_BYTES(ENTRY(k)[12]);
         if (b > SLICE_AREA && a < SLICE_AREA + SLAREA_BYTES)
             return 0;
     }
@@ -1776,7 +1776,7 @@ u32 smp_rec_place(int dest, u32 *room)
             if (c == dest || !is_recording((u32)c))
                 continue;
             const u8 *e = ENTRY(c);
-            s = (le32(e) - SMP_POOL_DDR - REC_OFFSET + le32(e + 4) * 2u + 511u) & ~511u;
+            s = (le32(e) - SMP_POOL_DDR - REC_OFFSET + le32(e + 4) * FRAME_BYTES(e[12]) + 511u) & ~511u;
         }
         if (s >= REC_BYTES)
             continue;
@@ -1786,7 +1786,7 @@ u32 smp_rec_place(int dest, u32 *room)
             if (k == dest || !is_recording((u32)k))
                 continue;
             const u8 *e = ENTRY(k);
-            u32 a = le32(e) - SMP_POOL_DDR - REC_OFFSET, b = a + le32(e + 4) * 2u;
+            u32 a = le32(e) - SMP_POOL_DDR - REC_OFFSET, b = a + le32(e + 4) * FRAME_BYTES(e[12]);
             if (a <= s && s < b)
                 inside = 1;
             if (a >= s && a < next)
@@ -2478,7 +2478,7 @@ static void edits_poll(void)
         for (u32 k = 0; k < POOL_SLOTS; k++) {          /* the image runs to its last recording */
             if (!is_recording(k))
                 continue;
-            u32 a = le32(ENTRY(k)) - SMP_POOL_DDR + le32(ENTRY(k) + 4) * 2u;
+            u32 a = le32(ENTRY(k)) - SMP_POOL_DDR + le32(ENTRY(k) + 4) * FRAME_BYTES(ENTRY(k)[12]);
             if (a > bytes)
                 bytes = a;
         }
@@ -3604,9 +3604,9 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
             if (!is_recording(k))
                 continue;
             const u8 *e = ENTRY(k);
-            u32 a = le32(e), f = le32(e + 4);
-            if (a - SMP_POOL_DDR + f * 2u > bytes)
-                bytes = a - SMP_POOL_DDR + f * 2u;
+            u32 a = le32(e), f = le32(e + 4) * FRAME_BYTES(e[12]);
+            if (a - SMP_POOL_DDR + f > bytes)
+                bytes = a - SMP_POOL_DDR + f;
         }
         bytes = (bytes + 511u) & ~511u;
         if (bytes > POOL_BYTES)
