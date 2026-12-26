@@ -4703,7 +4703,7 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
   - F31: at VO-6's turn there is about 93,000 of PERC's limit left (LIMIT_PERC about 111,000, our entry 17,600). That is more than even v1.05's FLOOR (60,000), the expectation v1.06 never fitted. So the expectation rule F31 was written for could come back and the VO-6 would still run.
   - F34, F33 and F36 judge whether samples are ended, and no sample voice is ever left out, the first step towards being ended.
   - F32 judges PERC blocks lost at a machine change, and none is left out at all.
-- **Why:** the scenes were set (v1.07 to v1.10) when a ringing ONESHOT voice cost about 20,000 cycles. It costs about 6,800 now (pass 34's overhead table), so six samples reserve 72,000 where they reserved 150,000 (the cap). The negative controls are those old builds, run once (2026-12-15), with their own old, dearer sample machines. They show that the old code failed the old scene, not that today's scene can still fail.
+- **Why:** the scenes were set (v1.07 to v1.10) when a ringing ONESHOT voice cost about 20,000 cycles. It costs about 6,800 now (pass 34's overhead table), so six samples reserve 72,000 (LIMIT_PERC about 111,000 here) where they reserved 150,000, capped at 3/4 of LIMIT (about 137,000). The negative controls are those old builds, run once (2026-12-15), with their own old, dearer sample machines. They show that the old code failed the old scene, not that today's scene can still fail.
 - **The checks that do bite:** F51's three cases have a liveness condition (`bool(owed)`: a note was owed, or the case "tests nothing", as its 2026-12-23 note says). F56 checks that the loader really ran. Those two are the pattern to follow.
 - **On a unit:** nothing is wrong today. The guard's choices in these scenes are simply not exercised by the gate. A later change to the strike, owed, forgive or expectation rules would be checked only by `lateguard`, `reserve`, `guard` (its unit cases) and the new F77 case.
 
@@ -4713,3 +4713,13 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 3. **Controls in the gate where they are cheap**, as `lateguard`'s same-length swaps: F40's owed bit not set (the build's note then lost), F33's forgive.
 
 **Applies to the sibling firmware:** wherever its guard scenes were set when its samples cost more than they do now.
+
+### Run: `scenes` on trial AN (PASS, 9 of 9, 1,155 s; `docs/qa/data/pass34-trial-AN-scenes.log`), against the same DSP as built (pass 32's tree, the same in these scenes, which have no stereo note)
+
+| case | PERC voice-blocks left out, as built | on AN | sample voice-blocks left out (both) |
+|---|---|---|---|
+| F33: eight loops beside four TRX-CH (4 x 52 blocks) | 3 | **21** | 0 |
+| F36: the loader beside eight samples and four TRX-CH (4 x 227) | 3 | **58** | 0 |
+| F31, F34, F32, F36 with six, F40 | 0 | 0 | 0 |
+
+Every check passes on AN. But these are mono kits, which F77 does not touch: AN's term (4,000 + 250 a voice: 6,000 with eight samples) comes out of PERC's limit wherever samples sound. With eight mono samples and the loader at work, PERC loses 58 voice-blocks in 908 (6 %) where it lost 3. Trial AO leaves these scenes exactly as built. That weighs for AO, or for AN's terms only where a stereo-format voice rings.
