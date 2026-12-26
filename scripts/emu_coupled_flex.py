@@ -28,7 +28,7 @@ of each parameter (docs/ROADMAP.md item 11). Run raw, link 7 fails (measured 202
 Negative controls (--break), each measured 2026-11-11: notrig (no [TRIG 1]: fails at 1b),
 nosamp (track 1's voices' SAMP zeroed in the frame: fails at 6, silence), wrongbuf (the SAMP word
 one buffer on: fails at 6, silence: the next buffer is empty), v0.51 noclear (NO for CLEAR's
-YES: fails at 9b).
+YES: fails at 9b); v1.20 stalekit, still to be measured (the voice's sound pointer put back after the machine change: link 5).
 
 v0.51, link 4d: FLEX REC's settings (the track's own, in its sound) changed while a take runs leave
 that take as it started. Links 9a..9c: CLEAR BUF n? (FUNC + NO on REC SETUP): NO keeps the take, YES empties the
@@ -64,6 +64,7 @@ FLEX = 17
 T = 1                                    # the FLEX track (not 0: the voice table reads 0 for an idle voice)
 SLOT_RLEN, SLOT_SAMP, SLOT_SRC = 40, 43, 38
 SLOT_TRACK = 0x80005308
+VOICE_SOUND = 0x800052A8                  # the sound a voice last copied its kit words from (0: copy at its next note)
 KB_ON = A(0x42431A9C)                       # KEYBOARD's state (1 on; measured on stock, 2026-11-10)
 
 
@@ -113,7 +114,7 @@ def main() -> int:
     p.add_argument("--layout", default=str(HERE.parent / "src/dnfw/mods/waverider_code.json"))
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
-    p.add_argument("--break", dest="brk", default=None, choices=("notrig", "nosamp", "wrongbuf", "noclear", "poolsamp", "nohold"))
+    p.add_argument("--break", dest="brk", default=None, choices=("notrig", "nosamp", "wrongbuf", "noclear", "poolsamp", "nohold", "stalekit"))
     p.add_argument("--pool", action="store_true",
                    help="v0.55: after the take (links 0..4), a ONESHOT track on SAMP B1 plays it (links P1..P3)")
     p.add_argument("--restart", action="store_true",
@@ -164,7 +165,30 @@ def main() -> int:
     kit = c.long(KIT)
     snd = kit + 52 + STRIDE * T
     owner = c.call(A(0x4018A97A))[0]
+    # v1.20 (the sibling firmware's kit-write fault, 2026-12-26): track 1 plays a note on its stock
+    # machine first, so its voice holds that sound's kit words; stock's machine change must make the
+    # next note copy the kit again (it clears the voice's sound pointer), or the first FLEX note, BUF
+    # never touched, plays another buffer (link 5). The control, --break stalekit, puts the pointer back
+    if not a.pool and not a.restart:
+        held(16, True); tap(24 + T + 1); held(16, False)
+        kb = c.read(KB_ON, 1)[0]
+        if not kb:
+            tap(18)
+        held(33, True, 6)
+        own = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
+        ptr0 = {v: c.long(VOICE_SOUND + 4 * v) for v in range(16) if own[v] == T}
+        held(33, False, 6)
+        if not kb:
+            tap(18)
+        link("0a. v1.20: track 1 played a note on its stock machine (a voice holds its kit)",
+             any(ptr0.values()), f"voices {sorted(ptr0)}")
     c.call(lay["smp_machine_commit"], owner + 0xF4, T, FLEX, 1, 1)
+    if not a.pool and not a.restart:
+        ptr1 = {v: c.long(VOICE_SOUND + 4 * v) for v in ptr0}
+        rep["numbers"]["voice_sound"] = {"before": ptr0, "after": ptr1}
+        if a.brk == "stalekit":
+            for v, x in ptr0.items():
+                c.poke(VOICE_SOUND + 4 * v, struct.pack(">I", x))
     rep["setup"].append(("track 1 FLEX", "direct: smp_machine_commit (the UI's commit path)"))
     if a.pool:                                                   # v0.55: track 2 ONESHOT, from the start
         c.call(lay["smp_machine_commit"], owner + 0xF4, 2, 8, 1, 1)
@@ -213,9 +237,8 @@ def main() -> int:
     if a.restart:
         return restart(c, lay, rep, link, finish, tap, table, SM, D)
 
-    # v0.50 (impbox: "BUF can't be set"): knob C turns BUF, four detents a buffer, through the knob's
-    # own path (the sound's slot 35 at sound + 20 + 2 x 35, where rt_buf_of reads it); back to 01
-    # for the take. Knob G is GAIN, a dB a detent; back to 0
+    # v0.50: knob G is GAIN, a dB a detent; back to 0. (v1.20: knob C, BUF, is turned after the first
+    # note, link 1e below: turned before it, its push would hide a voice still on the old kit word)
     def turn(enc, delta, n):
         for _ in range(n):
             c.machine.pc = P.encoder(c.machine.m, c.panel.profile, enc, delta)
@@ -223,12 +246,6 @@ def main() -> int:
 
     def bufword():
         return struct.unpack(">H", c.read(snd + 20 + 2 * 35, 2))[0] >> 8
-    turn(2, 1, 4)
-    b_up, w_up = c.call(lay["rt_buf_of"], T)[0], bufword()
-    turn(2, -1, 4)
-    b_back = c.call(lay["rt_buf_of"], T)[0]
-    link("1e. v0.50: knob C turns BUF (01 -> 02 in four detents, the sound's slot 35 with it; back to 01)",
-         b_up == 1 and w_up != 0 and b_back == 0, f"rt_buf_of {b_up} (slot 35 {w_up}), back {b_back}")
     turn(6, 1, 3)
     g_up = c.long(lay["rec_gain"])
     turn(6, -1, 3)
@@ -420,6 +437,14 @@ def main() -> int:
     # 01?; NO leaves the take; FUNC + NO, YES empties buffer 1: the voice's SAMP goes OFF and a
     # note on the track plays nothing from it
     held(17, True); held(49, True); held(49, False); held(17, False)   # FUNC + VOICE: FLEX REC
+    # v0.50 (impbox: "BUF can't be set"): knob C turns BUF, four detents a buffer, through the knob's
+    # own path (the sound's slot 35 at sound + 20 + 2 x 35, where rt_buf_of reads it); back to 01
+    turn(2, 1, 4)
+    b_up, w_up = c.call(lay["rt_buf_of"], T)[0], bufword()
+    turn(2, -1, 4)
+    b_back = c.call(lay["rt_buf_of"], T)[0]
+    link("1e. v0.50: knob C turns BUF (01 -> 02 in four detents, the sound's slot 35 with it; back to 01)",
+         b_up == 1 and w_up != 0 and b_back == 0, f"rt_buf_of {b_up} (slot 35 {w_up}), back {b_back}")
     tap(15)                                                      # RIGHT: REC SETUP
     rb0 = c.long(lay["rt_rbytes"])
     held(17, True); tap(12); held(17, False)                     # FUNC + NO
