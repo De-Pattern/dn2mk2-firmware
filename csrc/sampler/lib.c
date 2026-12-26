@@ -23,6 +23,13 @@
  * header. A record's tag (byte 31) names a parent 0..63 as 0x80 | parent (v0.40), 64..127 as
  * 0xC0 | (parent - 64) (an older build reads that as a top-level folder: nothing is lost).
  *
+ * v1.20 (the owner, 2026-12-26; a user at 128): 250 folders. Nothing stored before moves or changes. Records 128..249 lie
+ * right after 64..127's, LIB_H2_AT: a header ('DN2G', version, count, its check), then eight sectors. A record whose parent is
+ * past 127 has the tag parent - 127 (1..122, no 0x80: an older build reads a top-level folder). A sample in a folder past 127
+ * has +13 = 0 (INCOMING) and the folder in +14, which older builds write as 0 and carry along unread: they show it in
+ * INCOMING, in use, so nothing of theirs is written over it (with the folder in +13 it would read as free there). +14 counts
+ * only while +13 is 0 and its folder has a name: a block that can't be read leaves its samples in INCOMING, never hidden.
+ *
  * An entry: +0 its first sector (0: free), +4 frames, +8 rate (the pool's float ratio),
  * +12 format (the pool's), +13 folder, +14 flags, +16 a check of its frames (adler-32),
  * +20 its sectors, +24 its name (36), +60 a check of bytes 0..59. An entry whose check
@@ -77,15 +84,21 @@ typedef unsigned char u8;
 #define LIB_X_MAGIC 0x444E3258u                                     /* 'DN2X' */
 _Static_assert(LIB_X_AT >= 0x6E0300u && LIB_X_IDX + LIB_X_SECTORS <= 0x6FF000u,
                "the extension: between the per-project lists and the settings sector");
-#define LIB_FOLDERS 128                                             /* v0.43 (64 before; smp_page.c's SMP_LIB_FOLDERS) */
+#define LIB_FOLDERS 250                                             /* v1.20 (128 since v0.43, 64 before; smp_page.c's SMP_LIB_FOLDERS); 0xFF is "the top" on the link */
+#define LIB_FOLDERS_MID 128                                         /* .. to here in LIB_HI_AT's block, the rest in LIB_H2_AT's */
 #define LIB_FOLDERS_LO 64                                           /* in the library's headers */
 #define LIB_FOLDER_BYTES 32u
 #define LIB_FOLDER_SECTORS (LIB_FOLDERS_LO * LIB_FOLDER_BYTES / 512u)   /* 4 */
 #define LIB_HI_AT 0x6FF800u                                         /* v0.43: folders 64..127's header */
 #define LIB_HI_REC (LIB_HI_AT + 1u)                                 /*   and their four sectors */
-#define LIB_HI_SECTORS ((LIB_FOLDERS - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES / 512u)
+#define LIB_HI_SECTORS ((LIB_FOLDERS_MID - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES / 512u)
+#define LIB_H2_AT (LIB_HI_REC + LIB_HI_SECTORS)                     /* v1.20: folders 128..'s header, 0x6FF805 */
+#define LIB_H2_REC (LIB_H2_AT + 1u)
+#define LIB_H2_SECTORS 8u                                           /*   and their eight sectors (room for 128..255) */
+#define LIB_H2_MAGIC 0x444E3247u                                    /* 'DN2G' */
 #define LIB_HI_MAGIC 0x444E3246u                                    /* 'DN2F' */
-_Static_assert(LIB_HI_AT > 0x6FF000u && LIB_HI_REC + LIB_HI_SECTORS <= LIB_SECTOR_C, "between the settings sector and the library");
+_Static_assert(LIB_HI_AT > 0x6FF000u && LIB_H2_REC + LIB_H2_SECTORS <= LIB_SECTOR_C, "between the settings sector and the library");
+_Static_assert(LIB_HI_SECTORS == 4u && LIB_FOLDERS > LIB_FOLDERS_MID && LIB_FOLDERS <= 254, "64..127 as every build since v0.43 keeps them; an index fits a byte, 0xFF apart");
 #define LIB_INDEX (LIB_SECTOR + 1u)
 #define LIB_FOLDER_AT (LIB_INDEX + LIB_INDEX_SECTORS)
 #define LIB_DATA (LIB_FOLDER_AT + LIB_FOLDER_SECTORS)
@@ -109,7 +122,7 @@ _Static_assert(0x300000u + (LIB_CAP - LIB_CAP_LO) * LIB_ENTRY <= 0x3E0000u
                && 0x3E8000u + LIB_CAP * 8u <= SMP_MIRROR_BYTES, "the extension's RAM inside the mirror");
 #define LSTAGE ((u8 *)(LIB_RAM + 0x24000u))                         /* 64 KB */
 #define LCHUNK 0x10000u
-_Static_assert(0x200u + LIB_CAP_LO * LIB_ENTRY + LIB_FOLDERS * LIB_FOLDER_BYTES <= 0x24000u, "the index fits before the stage");
+_Static_assert(0x200u + LIB_CAP_LO * LIB_ENTRY + 256u * LIB_FOLDER_BYTES <= 0x24000u, "the index fits before the stage");
 _Static_assert(0x100000u + 0x24000u + 0x10000u <= 0x500000u, "inside the mirror's 5 MB");
 
 int smp_lib_state __attribute__((section(".data"))) = 0;   /* 0 not read, 1 none (no superblock), 2 ready, -1 the device refused */
@@ -133,8 +146,8 @@ static int lib_in(u32 sector, u32 bytes)
 {
     u32 n = bytes / 512u;
     if (BLK_READY && !(bytes & 511u) && bytes && BLK_SECTORS > LIB_DATA && sector >= LIB_HI_AT
-        && sector + n <= LIB_HI_REC + LIB_HI_SECTORS)
-        return 1;                               /* v0.43: folders 64..127 */
+        && sector + n <= LIB_H2_REC + LIB_H2_SECTORS)
+        return 1;                               /* v0.43: folders 64..127; v1.20: 128.. */
     if (BLK_READY && !(bytes & 511u) && bytes && BLK_SECTORS > LIB_DATA && sector >= LIB_X_AT
         && sector + n <= LIB_X_IDX + LIB_X_SECTORS)
         return 1;                               /* v0.45: entries 2,048..16,383 */
@@ -169,7 +182,30 @@ static u32 entry_check(const u8 *e) { return adler(e, 60, 1u) ^ 0x4C494245u; }
 _Static_assert(0x7D400u + LIB_CAP / 8u <= 0x7E000u, "the library's used bits lie below LOAD TO PROJECT's queue");
 static u16 fold_n[LIB_FOLDERS] __attribute__((section(".data")));   /* samples in each folder */
 /* v0.40: each folder's parent as the browser takes it (-1: the top), and its depth (1: top) */
-signed char smp_lib_fpar[LIB_FOLDERS] __attribute__((section(".data")));
+short smp_lib_fpar[LIB_FOLDERS] __attribute__((section(".data")));
+
+/* v1.20: the folder entry E is in, and set */
+static u32 efold(const u8 *e)
+{
+    u32 f = e[14];
+    return e[13] ? e[13] : f >= LIB_FOLDERS_MID && f < LIB_FOLDERS && FNAMED(f) ? f : 0u;
+}
+static void efold_set(u8 *e, u32 f)
+{
+    e[13] = (u8)(f < LIB_FOLDERS_MID ? f : 0u);
+    e[14] = (u8)(f < LIB_FOLDERS_MID ? 0u : f);
+}
+/* the parent a record's tag names, or -1; and the tag for parent P */
+static int tag_parent(u32 t)
+{
+    if (t & 0x80u)
+        return (int)((t & 0x3Fu) + ((t & 0xC0u) == 0xC0u ? 64u : 0u));   /* v0.43: 0xC0 | p - 64 */
+    return t && t + 127u < LIB_FOLDERS ? (int)(t + 127u) : -1;           /* v1.20 */
+}
+static u8 parent_tag(u32 p)
+{
+    return (u8)(p < LIB_FOLDERS_LO ? 0x80u | p : p < LIB_FOLDERS_MID ? 0xC0u | (p - LIB_FOLDERS_LO) : p - 127u);
+}
 static u8 fold_dep[LIB_FOLDERS] __attribute__((section(".data")));
 
 /* v0.40: the tree, worked out from the folder records whenever they or the index change.
@@ -184,9 +220,9 @@ static void folder_tree(void)
         if (FTAG(f) && FOLD[LIB_FOLDER_BYTES * (u32)f + LIB_FOLDER_BYTES - 2u])    /* torn record) */
             FTAG(f) = 0;                        /* so every name ends inside its record */
     for (int f = 0; f < LIB_FOLDERS; f++) {
-        u32 t = FTAG(f), p = (t & 0x3Fu) + ((t & 0xC0u) == 0xC0u ? 64u : 0u);   /* v0.43: 0xC0 | p - 64 */
-        smp_lib_fpar[f] = (signed char)((t & 0x80u) && FNAMED(f) && p != (u32)f && FNAMED(p)
-                                        && !FOLD[LIB_FOLDER_BYTES * (u32)f + LIB_FOLDER_BYTES - 2u] ? (int)p : -1);
+        int p = tag_parent(FTAG(f));
+        smp_lib_fpar[f] = (short)(p >= 0 && FNAMED(f) && p != f && FNAMED(p)
+                                  && !FOLD[LIB_FOLDER_BYTES * (u32)f + LIB_FOLDER_BYTES - 2u] ? p : -1);
     }
     for (int f = 0; f < LIB_FOLDERS; f++) {
         int p = smp_lib_fpar[f], d = 1;
@@ -211,7 +247,7 @@ static void used_set(int k)
 {
     const u8 *e = E(k);
     u32 b = 1u << (k & 31);
-    if (lget(e) >= LIB_DATA && lget(e + 60) == entry_check(e) && e[13] < LIB_FOLDERS)
+    if (lget(e) >= LIB_DATA && lget(e + 60) == entry_check(e) && e[13] < LIB_FOLDERS_MID)
         used_bits[k >> 5] |= b;
     else
         used_bits[k >> 5] &= ~b;
@@ -230,7 +266,7 @@ static void used_all(void)
         fold_n[f] = 0;
     for (int k = 0; k < LIB_CAP; k++)
         if ((used_bits[k >> 5] >> (k & 31)) & 1u)
-            fold_n[E(k)[13]]++;
+            fold_n[efold(E(k))]++;
     folder_tree();
 }
 
@@ -250,17 +286,46 @@ static void hi_read(void)
 {
     u8 *hi = FOLD + LIB_FOLDERS_LO * LIB_FOLDER_BYTES;
     smp_lib_hi = 0;
-    for (u32 k = 0; k < (LIB_FOLDERS - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES; k++)
+    for (u32 k = 0; k < (LIB_FOLDERS_MID - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES; k++)
         hi[k] = 0;
     if (lib_rd(LIB_HI_AT, 512u, hi_sec) != 0 || hi_sec[0] != LIB_HI_MAGIC || hi_sec[1] != 1u
-        || hi_sec[2] != LIB_FOLDERS || hi_sec[3] != hi_check())
+        || hi_sec[2] != LIB_FOLDERS_MID || hi_sec[3] != hi_check())
         return;                                 /* none there (a library before v0.43) */
     if (lib_rd(LIB_HI_REC, LIB_HI_SECTORS * 512u, hi) != 0) {
-        for (u32 k = 0; k < (LIB_FOLDERS - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES; k++)
+        for (u32 k = 0; k < (LIB_FOLDERS_MID - LIB_FOLDERS_LO) * LIB_FOLDER_BYTES; k++)
             hi[k] = 0;
         return;
     }
     smp_lib_hi = 1;
+}
+
+/* v1.20: folders 128..249 (LIB_H2_AT), as 64..127 are */
+int smp_lib_h2 __attribute__((section(".data"))) = 0;        /* 1: the header checks (records read) */
+static u32 h2_check(void) { return ~hi_sec[0] ^ hi_sec[1] ^ hi_sec[2] ^ 0x5CC53AA3u; }
+
+static void h2_read(void)
+{
+    u8 *hi = FOLD + LIB_FOLDERS_MID * LIB_FOLDER_BYTES;
+    smp_lib_h2 = lib_rd(LIB_H2_AT, 512u, hi_sec) == 0 && hi_sec[0] == LIB_H2_MAGIC && hi_sec[1] == 1u
+                 && hi_sec[2] == LIB_FOLDERS && hi_sec[3] == h2_check() && lib_rd(LIB_H2_REC, LIB_H2_SECTORS * 512u, hi) == 0;
+    for (u32 k = smp_lib_h2 ? (LIB_FOLDERS - LIB_FOLDERS_MID) * LIB_FOLDER_BYTES : 0u; k < LIB_H2_SECTORS * 512u; k++)
+        hi[k] = 0;                              /* none there (a library before v1.20) */
+}
+
+static int h2_format(void)                      /* the records, then the header that makes them count */
+{
+    if (lib_wr(LIB_H2_REC, LIB_H2_SECTORS * 512u, FOLD + LIB_FOLDERS_MID * LIB_FOLDER_BYTES) != 0)
+        return -1;
+    for (int k = 0; k < 128; k++)
+        hi_sec[k] = 0;
+    hi_sec[0] = LIB_H2_MAGIC;
+    hi_sec[1] = 1u;
+    hi_sec[2] = LIB_FOLDERS;
+    hi_sec[3] = h2_check();
+    if (lib_wr(LIB_H2_AT, 512u, hi_sec) != 0)
+        return -1;
+    smp_lib_h2 = 1;
+    return 0;
 }
 
 /* the records (all four sectors, as they are in RAM), then the header that makes them count */
@@ -272,7 +337,7 @@ static int hi_format(void)
         hi_sec[k] = 0;
     hi_sec[0] = LIB_HI_MAGIC;
     hi_sec[1] = 1u;
-    hi_sec[2] = LIB_FOLDERS;
+    hi_sec[2] = LIB_FOLDERS_MID;
     hi_sec[3] = hi_check();
     if (lib_wr(LIB_HI_AT, 512u, hi_sec) != 0)
         return -1;
@@ -366,6 +431,7 @@ void smp_lib_boot(void)
         return;
     }
     hi_read();
+    h2_read();
     x_read();
     used_all();
     smp_lib_state = 2;
@@ -382,7 +448,7 @@ static void folder_set_in(int f, const char *name, int parent)
     for (; k < LIB_FOLDER_BYTES; k++)
         d[k] = 0;
     if (parent >= 0 && name[0])                 /* v0.43: a parent past 63, 0xC0 | (it - 64) */
-        d[LIB_FOLDER_BYTES - 1] = (u8)(parent < LIB_FOLDERS_LO ? 0x80u | (u32)parent : 0xC0u | ((u32)parent - LIB_FOLDERS_LO));
+        d[LIB_FOLDER_BYTES - 1] = parent_tag((u32)parent);
 }
 
 static void folder_set(int f, const char *name) { folder_set_in(f, name, -1); }
@@ -394,6 +460,8 @@ static int folder_write(int f)
     u32 s = (u32)f / (512u / LIB_FOLDER_BYTES);
     if (f < LIB_FOLDERS_LO)
         return lib_wr(LIB_FOLDER_AT + s, 512u, FOLD + 512u * s);
+    if (f >= LIB_FOLDERS_MID)                   /* v1.20: past 127, in its own block the same way */
+        return smp_lib_h2 ? lib_wr(LIB_H2_REC + (s - LIB_FOLDER_SECTORS - LIB_HI_SECTORS), 512u, FOLD + 512u * s) : h2_format();
     if (!smp_lib_hi)                            /* v0.43: the first folder past 63: all four, the header */
         return hi_format();
     return lib_wr(LIB_HI_REC + (s - LIB_FOLDER_SECTORS), 512u, FOLD + 512u * s);
@@ -408,7 +476,7 @@ static int lib_format(void)
         IDX[k] = 0;
     for (u32 k = 0; k < (LIB_CAP - LIB_CAP_LO) * LIB_ENTRY; k++)
         IDXH[k] = 0;                            /* (the extension: made with its first entry) */
-    for (u32 k = 0; k < LIB_FOLDERS * LIB_FOLDER_BYTES; k++)
+    for (u32 k = 0; k < 256u * LIB_FOLDER_BYTES; k++)
         FOLD[k] = 0;
     folder_set(0, "INCOMING");
     folder_set(1, "RECORDED");
@@ -416,7 +484,7 @@ static int lib_format(void)
         x_sec[k] = 0;                           /* v0.45: an older library's extension, if any, no longer counts */
     smp_lib_x = 0;
     if (lib_wr(LIB_INDEX, LIB_INDEX_SECTORS * 512u, IDX) != 0
-        || lib_wr(LIB_FOLDER_AT, LIB_FOLDER_SECTORS * 512u, FOLD) != 0 || hi_format() != 0
+        || lib_wr(LIB_FOLDER_AT, LIB_FOLDER_SECTORS * 512u, FOLD) != 0 || hi_format() != 0 || h2_format() != 0
         || lib_wr(LIB_X_AT, 512u, x_sec) != 0 || sb_write() != 0)
         return -1;
     used_all();
@@ -439,7 +507,7 @@ const char *smp_lib_folder_name(int f)
     return (const char *)(FOLD + LIB_FOLDER_BYTES * (u32)f);
 }
 
-int smp_lib_folder_of(int k) { return smp_lib_used(k) ? E(k)[13] : -1; }
+int smp_lib_folder_of(int k) { return smp_lib_used(k) ? (int)efold(E(k)) : -1; }
 const char *smp_lib_name(int k) { return smp_lib_used(k) ? (const char *)(E(k) + 24) : ""; }
 u32 smp_lib_frames(int k) { return smp_lib_used(k) ? lget(E(k) + 4) : 0; }
 
@@ -515,7 +583,7 @@ static int w_begin(u32 frames, u32 fmt, u32 folder, u32 rate, const u8 *name, u3
     lput(w_entry + 4, frames);
     lput(w_entry + 8, rate);
     w_entry[12] = (u8)fmt;
-    w_entry[13] = (u8)folder;
+    efold_set(w_entry, folder);
     lput(w_entry + 20, sectors);
     for (u32 c = 0; c < LIB_NAME - 1 && c < nlen && name[c]; c++)
         w_entry[24 + c] = name[c];
@@ -612,7 +680,7 @@ static int folder_find_in(int parent, const u8 *name, int make)
     if (!make || empty < 0 || !name[0] || (parent >= 0 && fold_dep[parent] >= LIB_DEPTH))
         return -1;
     for (int g = 0; g < LIB_FOLDERS; g++)
-        if (g != empty && FNAMED(g) && (FTAG(g) & 0xC0u) == 0x80u && (FTAG(g) & 0x3Fu) == (u32)empty) {
+        if (g != empty && FNAMED(g) && tag_parent(FTAG(g)) == empty) {
             FTAG(g) = 0;
             if (folder_write(g) != 0)
                 return -1;
@@ -770,7 +838,7 @@ u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
             int used = k < LIB_CAP && smp_lib_used((int)k);
             rp[r++] = (u8)k; rp[r++] = (u8)(k >> 8);
             put32(rp + r, used ? lget(E(k) + 4) : 0); r += 4;
-            rp[r++] = used ? E(k)[13] : 0xFF;
+            rp[r++] = used ? (u8)efold(E(k)) : 0xFF;
             for (u32 c = 0; c < 24; c++)
                 rp[r++] = used ? E(k)[24 + c] : 0;
         }
@@ -850,9 +918,9 @@ int smp_lib_move(int k, int f)
     if (!smp_lib_used(k) || f < 0 || f >= LIB_FOLDERS || !FOLD[LIB_FOLDER_BYTES * (u32)f])
         return -1;
     u8 *e = E(k);
-    if (e[13] == (u8)f)
+    if (efold(e) == (u32)f && (f || !e[14]))
         return 0;
-    e[13] = (u8)f;
+    efold_set(e, (u32)f);
     lput(e + 60, entry_check(e));
     used_all();
     return index_sector_write(k);
