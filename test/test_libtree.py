@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def table(recs):
-    t = bytearray(64 * 32)
+    t = bytearray(LT.FOLDERS * 32)
     for f, r in recs.items():
         t[32 * f:32 * f + 32] = r
     return bytes(t)
