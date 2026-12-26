@@ -334,7 +334,7 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
          * own steps. v0.65 (docs/banks.md): one run of rows, OFF, A001..A127, B001.., C.., D..,
          * then the FLEX buffers (smp_page.c smp_row_step: banks not in use skipped); the word
          * written carries the row's bank in its low byte */
-        extern int smp_word_row(unsigned int w), smp_row_step(int r, int d);
+        extern int smp_word_row(unsigned int w), smp_row_turn(int r, int n);
         extern unsigned int smp_row_word(int r);
         int old = *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
         /* v1.20: the steps stock made of the counts (samp_knob below), not the counts themselves */
@@ -343,7 +343,7 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         if (old >= 0x7F00 || !n)                /* (stock holds its value to 127: the FLEX buffers are past it) */
             n = (old >= 0x7F00);
         if (smp_knob_d < 0) n = -n;
-        return n ? (int)smp_row_word(smp_row_step(smp_word_row((unsigned int)old), n)) : old;
+        return n ? (int)smp_row_word(smp_row_turn(smp_word_row((unsigned int)old), n)) : old;
     }
     /* (v0.65: any other write -- a MIDI CC, a sound or kit loaded -- is written as it comes: a CC
      * names a slot of bank A, as before; a loaded sound keeps the bank it was saved with) */

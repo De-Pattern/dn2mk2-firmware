@@ -834,6 +834,42 @@ int smp_row_step(int r, int d)                  /* D rows on from R, past the ba
     }
     return r;
 }
+/* v1.20: the list is one bank's at a time (the knob stops at a bank's ends, as the DT2's, 0x400184ea), with the eight
+ * FLEX buffers after the bank's 127 whichever bank it is (the owner, 2026-12-26). A place in it: 0 OFF (bank A's
+ * alone), 1..127 the slots, 128..135 the buffers. FUNC + UP / DOWN goes from bank to bank, RIGHT to the buffers and
+ * LEFT back (rec.c). lst_bank: the bank the buffers are shown after, the last one SAMP was in */
+#define WIN_FLEX 128
+#define WIN_LAST (WIN_FLEX + 7)
+static int lst_bank __attribute__((section(".data"))) = 0;
+static int win_place(int r)
+{
+    if (r >= ROW_FLEX) {
+        if (!smp_bank_live(lst_bank))
+            lst_bank = 0;
+        return WIN_FLEX + r - ROW_FLEX;
+    }
+    lst_bank = r <= 0 ? 0 : (r - ROW_BANK0) / 127;
+    return r <= 0 ? 0 : (r - ROW_BANK0) % 127 + 1;
+}
+static int win_row(int w)                       /* after win_place, which sets the bank */
+{
+    return w >= WIN_FLEX ? ROW_FLEX + w - WIN_FLEX : w <= 0 ? 0 : ROW_BANK0 + 127 * lst_bank + w - 1;
+}
+int smp_row_turn(int r, int n)
+{
+    int w = win_place(r) + n, lo = lst_bank ? 1 : 0;
+    return win_row(w < lo ? lo : w > WIN_LAST ? WIN_LAST : w);
+}
+int smp_row_bank(int r, int d)                  /* the next bank (D 1 or -1), the same slot; from a buffer, that bank's first */
+{
+    int w = win_place(r), b = lst_bank + d;
+    while (b >= 0 && b < 4 && !smp_bank_live(b))
+        b += d;
+    if (b < 0 || b > 3)
+        return r;
+    lst_bank = b;
+    return win_row(w >= WIN_FLEX || w < 1 ? 1 : w);
+}
 #define samp_row(w) smp_word_row((u32)(w))
 #define row_samp(r) smp_row_word(r)
 
@@ -1097,10 +1133,12 @@ void smp_list_draw(void *c)
     LABEL(c, x0 + 51, 47, "%s", bk);
     box(c, x0 + 45, 45, x0 + 57, 53, 0);
     /* five slots around the chosen one, it outlined */
+    int w0 = win_place(slot), wlo = lst_bank ? 1 : 0;
     for (int r = 0; r < 5; r++) {
-        int k = slot - 2 + r, y = 36 - 9 * r;
-        if (k < 0 || k >= LIST_ROWS)
+        int w = w0 - 2 + r, y = 36 - 9 * r;
+        if (w < wlo || w > WIN_LAST)
             continue;
+        int k = win_row(w);
         char ln[64], nm[19], num[4];
         slot_name(k, ln, 63);
         fit_name(ln, LIST_W, k == slot ? mq_off(LIST_KEY(row_samp(slot))) : -1, nm);   /* v0.39 */
@@ -1116,7 +1154,7 @@ void smp_list_draw(void *c)
         if (k == slot)
             box(c, x0 + 1, y - 2, x1 - 4, y + 7, 0);
     }
-    scrollbar(c, x1 - 1, 1, 43, slot, LIST_ROWS);
+    scrollbar(c, x1 - 1, 1, 43, w0, WIN_LAST + 1);
 }
 
 /* -- v0.25: the folder browser (ASSIGN SAMPLE), FUNC + YES in the list, as the DT2's +Drive

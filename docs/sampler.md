@@ -874,7 +874,9 @@ Now `fmt.c samp_knob` puts the DT2's type in SAMP's entry while a sample machine
 the DT2's: the second is 1, as our sample number is in the word's high byte (the low byte is the bank).
 
 Measured in the ColdFire emulator (`scripts/emu_samp_knob.py`, gate step `sampknob`): 40 slow counts move 3 samples (v1.19: 28).
-At 127 the knob waits twelve counts, then goes on. Not run on a unit; how many counts one felt click sends is not known.
+Not run on a unit; how many counts one felt click sends is not known.
 
-Not taken from the DT2: its knob also stops at the end of a bank (127, or the first slot), except in two states not
-fully read (`0x400184ea`). Here it goes on to the next bank and the FLEX buffers, which have no other knob.
+Its knob also stops at the end of the bank it is in (`0x400184ea`: 127, or the first slot, but for two states not fully
+read). Ours stays in its bank too, and the eight FLEX buffers follow that bank's 127, whichever bank it is, for the knob and
+the list's UP / DOWN alike (the owner, 2026-12-26). FUNC + UP / DOWN jumps a bank; RIGHT in the list goes straight to the
+FLEX buffers, LEFT back to the sample it left (`smp_page.c smp_row_turn`, `smp_row_bank`). The buffers are ours, not the DT2's.

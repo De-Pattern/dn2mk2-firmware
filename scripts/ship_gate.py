@@ -2574,11 +2574,12 @@ def main() -> int:
                 q += [f"call:{memcpy:#x}:{lay['smp_knob_at']:#x}:{clock:#x}:4"] if fresh else \
                      [f"poke:{lay['smp_knob_at']:#x}:80000000"]
                 return q + [f"call:{lay['smp_quant']:#x}:sound0:43:{value:#x}:{srec}"]
-            pcases = [("127, a detent right: B1", (8, 0x7F00, 1, True, 0x8000), b1 << 8),
+            pcases = [("127, right: B1", (8, 0x7F00, 1, True, 0x8000), b1 << 8),
                       ("B1, right: B2", (8, b1 << 8, 1, True, (b1 + 1) << 8), b2 << 8),
                       ("B1, left: 127", (8, b1 << 8, -1, True, (b1 - 1) << 8), 0x7F00),
                       ("B8, right: held", (8, b8 << 8, 1, True, (b8 + 1) << 8), b8 << 8),
-                      ("STRETCH 127, right: B1", (10, 0x7F00, 1, True, 0x8000), b1 << 8),
+                      ("STRETCH B1, right: B2", (10, b1 << 8, 1, True, (b1 + 1) << 8), b2 << 8),
+                      ("B001, left: held, the bank's first", (8, 0x0140, -1, True, 0x0040), 0x0140),
                       ("5, right: 6 (as before)", (8, 0x0500, 1, True, 0x0600), 0x0600),
                       ("122, right: 123 (as before)", (8, 0x7A00, 1, True, 0x7B00), 0x7B00),
                       ("a stale knob: as it is", (8, 0x7F00, 1, False, 0x7F00), 0x7F00)]
@@ -2589,11 +2590,13 @@ def main() -> int:
             # (rt_on follows the pool's directory: smp_dir_ok set first, then the take's bytes)
             ps += [f"poke:{lay['smp_dir_ok']:#x}:00000001", "wait:4", f"poke:{lay['rt_play']:#x}:" + "00" * 8,
                    f"poke:{lay['rt_rbytes']:#x}:00001000" + "00000000" * 15,
-                   f"poke:{snd0 + 0xDE:#x}:08", f"poke:{samp0:#x}:7f00", f"poke:{lay['smp_knob_at']:#x}:80000000",
-                   "wait:6", "tap:2", "wait:10", "spin:3:1", "wait:10", "png:list_b1",
+                   f"poke:{snd0 + 0xDE:#x}:08", f"poke:{samp0:#x}:1400", f"poke:{lay['smp_knob_at']:#x}:80000000",
+                   "wait:6", "tap:2", "wait:10", "spin:3:24", "wait:4", "spin:3:24", "wait:20",   # (the first turn only ends the knob's rest)
+                   f"mem:{samp0:#x}:2", "png:list_bank", "right", "wait:8", "png:list_b1",
                    f"mem:{samp0:#x}:2", f"mem:{lay['smp_lst_open']:#x}:4",
                    "down", "wait:8", "png:list_b2", f"mem:{samp0:#x}:2",
                    "up", "wait:8", f"mem:{samp0:#x}:2", "up", "wait:8", f"mem:{samp0:#x}:2",
+                   "right", "wait:8", f"mem:{samp0:#x}:2", "left", "wait:8", f"mem:{samp0:#x}:2",
                    "no", "wait:8", f"poke:{lay['smp_samp_turned']:#x}:80000000",   # (no turn: the list stays shut)
                    f"poke:{samp0:#x}:{b1:02x}00", f"poke:{lay['smp_overlay_dirty']:#x}:00000001",
                    "wait:10", "png:page1_b1", "tap:2", "wait:10", "png:page2_b1",
@@ -2616,17 +2619,18 @@ def main() -> int:
                     lo, sp = hex(lay["smp_lst_open"]), hex(samp0)
                     sh = {n: pathlib.Path(r["screens"][n]).read_bytes() if n in r["screens"] else b""
                           for n in ("list_b1", "list_b2", "page1_b1", "page2_b1", "page2_b2")}
-                    facts["knob D at 127, a detent right (the panel's encoder): B1, the list up on it"] = \
-                        m.get(sp) == f"{b1:02x}00" and int(m.get(lo, "0"), 16) == 1
-                    facts["DOWN: B2, UP: B1, UP: 127"] = [m.get(f"{sp}@2"), m.get(f"{sp}@3"), m.get(f"{sp}@4")] == \
-                        [f"{b2:02x}00", f"{b1:02x}00", "7f00"]
+                    facts["knob D turned (the panel's encoder): the list up, a few samples on; RIGHT: B1"] = \
+                        0x1400 < int(m.get(sp, "0"), 16) <= 0x2400 and m.get(f"{sp}@1") == f"{b1:02x}00" \
+                        and int(m.get(lo, "0"), 16) == 1
+                    facts["DOWN: B2, UP: B1, UP: 127, RIGHT: B1, LEFT: 127"] = [m.get(f"{sp}@{k}") for k in range(3, 8)] == \
+                        [f"{b2:02x}00", f"{b1:02x}00", "7f00", f"{b1:02x}00", "7f00"]
                     facts["each view drawn, B1 and B2 told apart (FLEX BUF 1 holding its take, FLEX EMPTY 2)"] = \
                         all(sh.values()) and len(set(sh.values())) == 5 and \
                         m.get(hex(lay["rt_on"])) == "00000001" and m.get(hex(lay["rt_rbytes"])) == "00001000"
                     good = len(got) == len(pcases) and all(facts.values())
                     why = f"{facts} got={[hex(g) for g in got]} mem={m}"
-                return good, ("SAMP past 127 to the FLEX buffers B1..B8 by the knob and in the list, as before "
-                              "below; a stale knob as before; the list and both pages name the buffer" if good else why)
+                return good, ("SAMP's knob stays in its bank and goes on past its 127 to the FLEX buffers B1..B8, the "
+                              "list the same; in the list RIGHT goes to them and LEFT back; a stale knob as before; the list and both pages name the buffer" if good else why)
             later("flexpool", "FLEX buffers in every sample machine's SAMP (ColdFire)",
                   "FLEX buffers in every sample machine's SAMP (ColdFire)", [p_cmd, sorted(EMU_ENV.items())], p_body)
 
@@ -4153,7 +4157,7 @@ def main() -> int:
             if rc2 == 0 or "FAIL 3." not in out2:
                 return False, "the negative control (stock's entry) did not fail: " + out2[-500:]
             return True, (f"{last}: SAMP carries the Digitakt II's own knob type while a sample machine is the active "
-                          f"track; 40 slow counts move 1..4 samples both ways, 127 goes on after twelve; stock's "
+                          f"track; 40 slow counts move 1..4 samples both ways, from 127 on to the FLEX buffers; stock's "
                           f"entry back on WaveTone, every byte; stock's entry on ONESHOT fails it")
         later("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)",
               "SAMP's knob as the Digitakt II's (ColdFire)", [sk_cmd, sorted(EMU_ENV.items())], sk_body)

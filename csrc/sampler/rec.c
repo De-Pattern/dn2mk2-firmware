@@ -2052,31 +2052,6 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
         smp_knob_at = *(volatile u32 *)0x4058E8D4u;
         smp_knob_code = (int)code;
         smp_knob_n++;
-        /* v0.55: SAMP at 127 turned up on a sample machine's SRC page: on to the FLEX buffers
-         * (the stock knob stops at the record's 127, so this turn never reaches the setter) */
-        extern int smp_samp_page(void);
-        extern u32 rt_buf_code(u32 b);
-        int t = (int)UI_TRACK_NOW;
-        if (code == 4 && smp_knob_d > 0 && !rec_overlay && !smp_fb_open && smp_samp_page()
-            && SAMP_MACHINE(SOUND_TYPE(t)) && smp_samp_of(t) == 127) {
-            /* v0.65: from any bank's 127, on to the next bank's 001 (or the FLEX buffers) */
-            extern int smp_word_row(u32 w), smp_row_step(int r, int d);
-            extern u32 smp_row_word(int r);
-            (void)rt_buf_code;
-            /* v1.20: twelve counts a row here, what the DT2's knob needs from rest (fmt.c samp_knob: 8 + 4) */
-            static int e_acc __attribute__((section(".data"))) = 0;
-            static u32 e_at __attribute__((section(".data"))) = 0;
-            if (smp_knob_at - e_at > 3000u)     /* 2 s: the count starts again */
-                e_acc = 0;
-            e_at = smp_knob_at;
-            e_acc += smp_knob_d;
-            int rows = e_acc / 12;
-            e_acc -= 12 * rows;
-            if (rows)
-                smp_set_samp_word(t, smp_row_word(smp_row_step(smp_word_row(smp_samp_word(t)), rows)));
-            it[0] = IT_DROP;
-            return (u32)it;
-        }
     }
     u32 flags = (u32)it[8] << 24 | (u32)it[9] << 16 | (u32)it[10] << 8 | it[11];
     /* v0.25: a key's item: bit 0 while it is down (a press), bit 4 on most keys' release,
@@ -2568,6 +2543,26 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
             }
             return (u32)it;
         }
+        /* v1.20 (the owner: "it should be easy to get to the flex slots"): RIGHT goes to the FLEX buffers, LEFT
+         * back to the row it left (bank A's first, if none) */
+        if (code == K_RIGHT || code == K_LEFT) {
+            static int back_row __attribute__((section(".data"))) = 0;
+            extern int smp_word_row(u32 w);
+            extern u32 smp_row_word(int r);
+            if (press && code < 32)
+                eaten |= 1u << code;
+            it[0] = IT_DROP;
+            if (!press)
+                return (u32)it;
+            smp_list_hold();
+            int r = smp_word_row(smp_samp_word(t));
+            if (code == K_RIGHT && r < ROW_FLEX) {
+                back_row = r;
+                smp_set_samp_word(t, smp_row_word(ROW_FLEX));
+            } else if (code == K_LEFT && r >= ROW_FLEX)
+                smp_set_samp_word(t, smp_row_word(back_row > 0 ? back_row : 1));
+            return (u32)it;
+        }
         if (press && code == K_ENC_A + 3)
             smp_list_close();
         else if (press && closes(code))
@@ -2609,11 +2604,11 @@ static void lst_step(u32 code)
         int t = (int)UI_TRACK_NOW;
         smp_list_hold();
         /* v0.55: by rows: SAMP 0..127, then the FLEX buffers B1..B8. v0.65: the rows run through
-         * the banks (smp_page.c smp_row_step); FUNC + UP / DOWN jumps a bank, as the DT2's */
-        extern int smp_word_row(u32 w), smp_row_step(int r, int d);
+         * the banks (v1.20: a bank, then the buffers: smp_page.c smp_row_turn); FUNC + UP / DOWN jumps a bank, as the DT2's */
+        extern int smp_word_row(u32 w), smp_row_turn(int r, int n), smp_row_bank(int r, int d);
         extern u32 smp_row_word(int r);
         int r0 = smp_word_row(smp_samp_word(t)), d = code == K_DOWN ? 1 : -1;
-        int r = smp_row_step(r0, smp_func_held ? 127 * d : d);
+        int r = smp_func_held ? smp_row_bank(r0, d) : smp_row_turn(r0, d);
         if (r != r0)
             smp_set_samp_word(t, smp_row_word(r));
         return;

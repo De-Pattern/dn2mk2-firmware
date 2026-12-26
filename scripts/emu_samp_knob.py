@@ -8,7 +8,7 @@ On the ColdFire emulator, encoder D turned as a hand does it, track 2 a ONESHOT:
   1. WaveTone active: SAMP's record and entry are stock's, every byte.
   2. ONESHOT active: the DT2's words (but the one byte that makes the step whole choices).
   3. One count: SAMP stays. 40 slow counts: 1 to 4 samples, both ways (v1.19: 12 to 28).
-  4. From 127: on to the next row after twelve counts, past the record's end.
+  4. From 127: on to the FLEX buffers, after every bank's 127; from B001 left: it stays.
   5. WaveTone active again: every byte of the record and the entry back.
 
 Control: a build before v1.20 fails 2, 3 and 4.
@@ -181,10 +181,14 @@ def main() -> int:
               f"{one:#x}, {n} samples")
     rest()
     put(0x7F00)
-    few = counts(8, 1, 4_000_000)
-    more = counts(8, 1, 4_000_000)
-    check("4. at 127: eight counts stay, sixteen go one row on", set(few) == {0x7F00} and more[-1] not in (0x7F00, 0),
-          str([hex(x) for x in few + more]))
+    counts(40, 1)
+    panel.settle(20_000_000)
+    check("4. from 127, 40 slow counts: on to the FLEX buffers", 0x81 <= samp() >> 8 <= 0x88, f"{samp():#x}")
+    rest()
+    put(0x0140)
+    counts(40, -1)
+    panel.settle(20_000_000)
+    check("4. from B001, left: it stays, the bank's start", samp() == 0x0140, f"{samp():#x}")
     put(0x1400)
     select(0)
     check("5. WaveTone active: every byte back", rec_bytes(SAMP) == base)
