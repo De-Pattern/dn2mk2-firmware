@@ -4582,4 +4582,15 @@ Block 0 always ends about 118,000 past its tick (LIMIT 0.6 P, nothing measured y
 - **Under AM** that reading is inside the band. Block 1 measures, and learns block 0's large tail as TAIL's first peak (`TAILX` about 400,000 from then on).
 - **Under v1.05's band** blocks 1 and 2 are outside it. The first reading taken is block 3's (`TAILX` about 373,000), and STREF is 0 until then, so a stereo note struck at block 3 is promised all four slots.
 
-So the two trees' first 3,000 blocks (TAIL eases 1/4096 a block) differ for a reason that is only the runner's start-up. Compare trees from block 4 on, or after a quiet start. A unit runs the guard from boot.
+So the two trees differ for some thousands of blocks after it (TAIL eases by 1/4096 a block, about 3 s), for a reason that is only the runner's start-up. Compare trees from block 4 on, or after a quiet start. A unit runs the guard from boot.
+
+### Where the findings stand
+
+- **New this pass:** F77 (low: a ringing stereo-format voice's share of RESERVE against its admission floor; measured, no trial).
+- **Closed this pass:** F74, F75, F76 (taken in `2811e54a`; `lateguard` 6 of 6 here, the soak as on the trial, F76 measured).
+- **Waiting for a decision:** F77, F73, F55 (held until AD). Three; the limit is eight.
+- **Offered:** the F76 gate case (`docs/qa/data/pass33-lateguard-f76-case.patch`, 8 of 8 on a copy of the step).
+- **Does not apply here:** the sibling's F141 (no lock order).
+- **Accepted, in hand:** F69 (rule 1 everywhere, after v1.18-t1's gate), F67 and F61 (with F69), F57, F53, F49.
+- **Deferred:** F38 to January; F44 (its clamp now only past half a frame late, and for a skipped pass).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-33-late-block-fixes-closed-f76-measured-gate-case-f77-stereo-reserve-2026-12-25.md`.
