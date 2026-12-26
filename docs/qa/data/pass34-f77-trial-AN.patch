@@ -1,0 +1,39 @@
+diff --git a/src/dnfw/perc/guard.py b/src/dnfw/perc/guard.py
+index e08aca55..b2c2d3db 100644
+--- a/src/dnfw/perc/guard.py
++++ b/src/dnfw/perc/guard.py
+@@ -86,6 +86,10 @@ SMP_FLOOR = 30_000
+ # only a voice struck this block (whose last cost says nothing of the new note) reserves
+ # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
+ SMP_IDLE_FLOOR = 12_000
++# audit trial AN (F77): what the sample part spends that no voice's cost word holds, held in RESERVE: its entry, once
++# (measured in v1.20's runner, 1 to 4 ringing voices, no PERC: 3,670 mono, 3,840 stereo-format) and each voice's
++# guard and wrappers (120 mono, 150 stereo-format), with a margin
++SMP_ENTRY_RES, SMP_WRAP_RES = 4_000, 250
+ # audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
+ # higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
+ PERC_IDLE_FLOOR = 12_000
+@@ -436,6 +440,9 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
+                 p.iop(13, 13, "MAX", 12)
+                 if special is not None:
+                     special(p, RES_I)          # R10 (not 0: struck), R13 (the figure so far, may be replaced); keeps R3
++                # audit trial AN (F77): and its guard and wrappers, which its cost word does not hold
++                p.iconst(12, SMP_WRAP_RES)
++                p.iop(13, 13, "+", 12)
+                 p.ld(8, RESERVE)
+                 p.iop(8, 8, "+", 13)
+                 p.st(RESERVE, 8)
+@@ -447,6 +454,13 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
+     p.lsh(10, 8, -2)
+     p.iop(9, 9, "+", 10)                       # 3/4 LIMIT
+     p.ld(10, RESERVE)
++    # audit trial AN (F77): the sample part's own entry, once, when a sample voice sounds or is struck
++    p.iconst(11, SMP_ENTRY_RES)
++
++    def entry_res():
++        p.iop(10, 10, "+", 11)
++        p.st(RESERVE, 10)
++    p.ifz(10, "NE", entry_res)
+     p.iop(10, 10, "MIN", 9)
+     p.e("R8 = R8 - R10;")
+     if p.run:

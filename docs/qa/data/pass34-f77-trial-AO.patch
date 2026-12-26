@@ -1,0 +1,13 @@
+diff --git a/src/dnfw/perc/program.py b/src/dnfw/perc/program.py
+index 3e5a8d7d..6df8ef1a 100644
+--- a/src/dnfw/perc/program.py
++++ b/src/dnfw/perc/program.py
+@@ -1216,7 +1216,7 @@ def stereo_expect(p: Prog, res_i: int) -> None:
+             p.ipass(2, 7)                      # reserve a sixteenth more, its own admission EX_SLACK less, so that a PERC
+             p.iconst(12, ST.EX_RING_MAX)       # voice that costs more than it was let in at does not shut it out (LIMIT
+             p.iop(2, 2, "MIN", 12)             # with slots in use keeps P/32, 20,833, clear)
+-            p.lsh(12, 2, -4)
++            p.lsh(12, 2, -2)                   # audit trial AO (F77): x 1.25, the mono rule's share (x 17/16 before)
+             p.iop(12, 12, "+", 2)
+             p.iconst(8, G.SMP_IDLE_FLOOR)
+             p.iop(12, 12, "MAX", 8)

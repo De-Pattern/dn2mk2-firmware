@@ -1,0 +1,156 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 60115eb4..b010de7e 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -853,7 +853,7 @@ def main(argv=None):
+ 
+         if "reserve" in steps:
+             print("\nstep 3q: the sample voices' reserve against PERC's time (v0.91)")
+-            results["3q_reserve"] = step_reserve(warm, sound, machines)
++            results["3q_reserve"] = step_reserve(warm, sound, machines, dk, snap, m2mach, stock)
+             gc.collect()
+             show(results["3q_reserve"])
+ 
+@@ -4747,12 +4747,16 @@ def step_mainmark(init, sound, machines) -> dict:
+ 
+ # -- step 3e: the fast link (v0.16, docs/sampler.md) -------------------------------------------------
+ 
+-def step_reserve(warm, sound, machines) -> dict:
++def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=None, blocks=26) -> dict:
+     """v0.91 (a tester: PERC muted while a ONESHOT track played chords): PERC on track 0, ONESHOT on tracks
+     1..12; at PERC's entry each block, N of the ONESHOT voices sounding (their ON word) at a measured cost
+     of 20,000 cycles, no new notes. The real perc_limit's RESERVE and LIMIT_PERC, read after the block:
+     each ringing voice holds its last cost x 1.25 (25,000), not FLOOR's 60,000; the cap still 3/4 of
+-    LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR)."""
++    LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR).
++    Audit trial AO (F77): a ringing stereo-format voice holds x 1.25 of its last cost, as a mono one, not x 17/16. The
++    scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, eight TRX-CY struck every 4
++    blocks (PERC over its limit, its voices left out), the runner's clock with real start times. No stereo note may be
++    ended in BLOCKS blocks, and no frame lost. The control: x 17/16 again (a same-length swap of one shift) ends one."""
+     from dnfw.perc import guard as G           # noqa: PLC0415
+     from dnfw.sampler import machines as SMm   # noqa: PLC0415
+     from dnfw.sampler.program import V as SV   # noqa: PLC0415
+@@ -4775,19 +4779,120 @@ def step_reserve(warm, sound, machines) -> dict:
+     for n in (4, 8, 12):
+         r = case(n, 20_000)
+         cap = (r["limit"] or 0) // 2 + (r["limit"] or 0) // 4
+-        want = min(n * max(20_000 + 20_000 // 4, G.SMP_IDLE_FLOOR), cap)
++        # (audit pass 34: RESERVE itself is not capped, only what LIMIT_PERC takes of it; 12 x 25,000 was the cap exactly)
++        want = n * max(20_000 + 20_000 // 4, G.SMP_IDLE_FLOOR)
+         rows[f"{n} ringing"] = {**r, "want": want}
+-        checks[f"{n} ONESHOT voices ringing at 20,000: RESERVE {want:,} (x 1.25 each, capped), LIMIT_PERC = LIMIT - it"] = (
+-            r["ok"] and r["reserve"] == want and r["limit_perc"] == r["limit"] - want)
++        checks[f"{n} ONESHOT voices ringing at 20,000: RESERVE {want:,} (x 1.25 each), LIMIT_PERC = "
++               f"LIMIT - it (at most 3/4 of LIMIT)"] = (
++            r["ok"] and r["reserve"] == want and r["limit_perc"] == r["limit"] - min(want, cap))
+         print(f"    reserve {n}: {rows[f'{n} ringing']}", flush=True)
+     r = case(4, 5_000)
+     want = 4 * G.SMP_IDLE_FLOOR
+     rows["4 ringing, cheap"] = {**r, "want": want}
+     checks["4 cheap voices ringing: each at SMP_IDLE_FLOOR"] = r["ok"] and r["reserve"] == want
+     print(f"    reserve cheap: {rows['4 ringing, cheap']}", flush=True)
++    if dk is not None:
++        ring = _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks)
++        rows["ring"] = ring
++        b_, c_ = ring["build"], ring["control"]
++        checks[f"audit F77: four looping stereo notes beside eight TRX-CY over PERC's limit: none ended in {blocks} blocks, "
++               f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
++        checks["the control (x 17/16, as before trial AO) ends one at least"] = bool(c_["ended"])
++        print(f"    reserve ring: {ring}", flush=True)
+     return {"ok": all(checks.values()), "checks": checks, "numbers": rows}
+ 
+ 
++def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
++    """audit pass 34 (F77), for step_reserve: the scene of scripts/audit_late_stereo.py --loop --perc 8 --struck-at 3, on
++    time. Per run: the stereo tracks ended (the block each one's ON word is first 0 after its strike), the PERC voice-blocks
++    left out, frames lost"""
++    import audit_late_guard as LG
++    from dnfw.perc import guard as G
++    from dnfw.sampler.program import V as SV
++    work = pathlib.Path(tempfile.mkdtemp(dir=OUT))
++    ins = lambda line: sharc_object.load_bytes(m3._selas_line(line, work)[0])     # noqa: E731
++    # the share's shift (stereo_expect's ringing stereo voice): -2, x 1.25; the control -4, x 17/16 (6 bytes each)
++    swap = {ins("R12 = LSHIFT R2 BY -2;"): ins("R12 = LSHIFT R2 BY -4;")}
++    assert all(len(x) == len(y) for x, y in swap.items()), "the F77 control changes an instruction's length"
++    EC_ = LG.EC
++    one, trx, strike = SM.TYPE_OF["ONESHOT"], EC_.perc("TRX-CY"), 3
++    ssw = smp_words({SM.SAMP_REC: 5, SM.PLAY_REC: 64})
++    nst, nperc = 4, 8
++
++    def fb(b):
++        f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=b == strike)
++        for t in range(1, 16):
++            typ, w = (one, ssw) if t < nst else (EC_.words_of(trx) if t < nst + nperc else (4, {}))
++            f.header(FR.MACHINE, t, typ)
++            f.sound(t, machines.get(typ, {}) if typ in machines else {})
++            for slot, x in w.items():
++                f.param(t, slot, x)
++            f.header(FR.NOTE, t, 0x3C00 if t < nst else EC_.NOTES[t % 4])
++            if (t < nst and b == strike) or (nst <= t < nst + nperc and b % 4 == 1):
++                f.trigger(t)
++        return f.to_bytes()
++
++    def stereo_pool(state):          # the pool's fifth slot: BEAT on the left, the same a quarter later on the right
++        pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
++        at_ = dsp.SMP_POOL_DDR + 0x100000
++        for k, x in enumerate(pcm):
++            m2.poke(state, at_ + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
++        rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
++        for k, w in enumerate((at_, len(pcm), rate, SM.FMT_I16S)):
++            m2.poke(state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
++        m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
++    real, real_call = dsp.objects, m4.unpack_call
++    counts, undo = _count_memory()
++    got = {}
++    try:
++        for label in ("build", "control"):
++            if label == "control":
++                def zero():
++                    o = dict(real())
++                    for a_, z_ in swap.items():
++                        assert o["perc"].count(a_) == 1, "trial AO's shift is not in the PERC object once"
++                        o["perc"] = o["perc"].replace(a_, z_)
++                    return o
++                dsp.objects = zero
++            try:
++                img = Image(dk, dsp.section7(stock))
++            finally:
++                dsp.objects = real
++            init = init_on(snap, m2mach, img, warm=True)
++            init._cache = {}
++            stereo_pool(init.state)
++            seen, last = [], []
++
++            def on_words(st):
++                return [m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"]) or 0 for t in range(nst)]
++
++            def call(state, frame, i7=None):
++                if last:
++                    seen.append(on_words(getattr(state, "state", state)))
++                r_ = real_call(state, frame, i7=i7)
++                last[:] = [r_]
++                return r_
++            m4.unpack_call = call
++            try:
++                rows = LG.run(init, fb, blocks, counts, 0.0, False)
++            finally:
++                m4.unpack_call = real_call
++            seen.append(on_words(last[0].state))
++            ended = {}
++            for b in range(strike + 1, blocks):
++                for t, on in enumerate(seen[b]):
++                    if not on and t not in ended:
++                        ended[t] = b
++            got[label] = {"ended": ended, "perc_left_out": rows[-1]["skips"] - rows[strike + 1]["skips"],
++                          "lost": rows[-1]["lost"], "on_from_strike": sum(all(x) for x in seen[strike + 1:])}
++            del init, img, seen, last
++            gc.collect()
++    finally:
++        undo()
++        m4.unpack_call = real_call
++    return got
++
++
+ PLATE_FRAME_PRE = 2586                 # the frame's FX slot: the reverb's PRE, DEC, FREQ, GAIN words (v0.91)
+ PLATE_IN_BUF, PLATE_OUT_L, PLATE_OUT_R = 0x80058778, 0x800587F8, 0x80058878
+ 

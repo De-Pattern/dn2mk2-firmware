@@ -4594,3 +4594,70 @@ So the two trees differ for some thousands of blocks after it (TAIL eases by 1/4
 - **Accepted, in hand:** F69 (rule 1 everywhere, after v1.18-t1's gate), F67 and F61 (with F69), F57, F53, F49.
 - **Deferred:** F38 to January; F44 (its clamp now only past half a frame late, and for a skipped pass).
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-33-late-block-fixes-closed-f76-measured-gate-case-f77-stereo-reserve-2026-12-25.md`.
+
+## Pass 34, 2026-12-26, 16:47 (the F76 gate case is in `stab/v120` as offered; F77's two trials built on `stab/v120`'s tree (the same DSP as `stab/v119`) and run: both keep every looping stereo note at 8 and 12 TRX-CY, and cost nothing audible with PERC under its limit; trial AN, the build session's first choice, holds 5,000 cycles more for four voices, trial AO 10,640, and AN also takes 5,000 from PERC in a mono kit; the gate case for each, with its control, PASSes; in progress: which of the gate's controls a later change has quietly covered)
+
+Read and run on `stab/v120` `86254188` (parent `07553fd6`, `543ad3fa`, `92e384f8`, `4bd42b40`, then `stab/v119` `f1c8c6e9`). New since pass 33: the reply `REPLY-dn2mk2-to-stability-auditor-pass-33-2026-12-26` (F74, F75, F76 closed; F77 accepted for the build after v1.19-t1, with a trial wanted, "first choice the fixed term (the sample part's entry + each sounding sample voice's guard and wrappers) ... the mono rule's share as the comparison", what each takes from PERC's limit in a kit with no PERC over-subscription, and the gate case at 8 TRX-CY with its control; the F76 gate case taken; F73 and F55 held; "worth a look in a later pass: other older controls that a later fix may have quietly covered"); `stab/v120`'s five commits; on main a notice. No firing message. Nothing built for a unit.
+
+`stab/v120` changes no DSP word: `src/dnfw/perc`, `src/dnfw/sampler` and `sharc_code.json` are as `stab/v119`'s. So a trial built on either tree is the same object, and every patch below applies to both (`git apply --check`).
+
+### Checked: the F76 gate case (`4bd42b40`)
+
+`scripts/sharc_waverider_m5.py`'s change is my patch line for line (the two diffs' `+`/`-` lines are identical). Taken as offered. Run on the trial tree below (with F77's trial AN, which does not touch `STREF`): see "Run: the guard's steps on trial AN".
+
+### Measured: what the sample part spends beyond its voices' cost words (v1.20's runner, every block on time, no PERC)
+
+`audit_late_stereo.py --loop --perc 0 --struck-at 3`, 1 to 4 ringing ONESHOT voices on the pool's fourth slot (mono) or fifth (stereo); the time from the sample machines' entry (`dsp.SMP_SW`) to `OURS_END`, less the voices' cost words, block 8 (`docs/qa/data/pass34-overhead-{mono,stereo}-n{1..4}.json`):
+
+| voices | mono: part's time, cost words, rest | stereo-format: part's time, cost words, rest |
+|---|---|---|
+| 1 | 10,598, 6,814, **3,784** | 17,362, 13,369, **3,993** |
+| 2 | 17,530, 13,629, **3,901** | 30,895, 26,747, **4,148** |
+| 3 | 24,462, 20,443, **4,019** | 44,428, 40,128, **4,300** |
+| 4 | 31,394, 27,258, **4,136** | 61,939 (one mixed), 57,532, **4,407** |
+
+So the part's own entry is about **3,670 (mono) to 3,840 (stereo-format)**, once, and each voice's guard and wrappers only **about 120 (mono) to 150 (stereo-format)** more than its cost word. Pass 33's 4,839 for three stereo voices beside 8 TRX-CY is this entry, three voices' 150 and the fourth voice's skip path. (Pass 33's "about 1,600 a voice" was that total over three: it is nearly all entry.) Also seen: PERC's own entry grows about 615 a sample voice (`perc_limit`'s loop and `stereo_expect`); that is in our entry, before LIMIT_PERC applies.
+
+Not measured: the entry with the loader at work (a VERIFY chunk, F37's), which is larger during a load.
+
+### Built: F77's two trials (`docs/qa/data/pass34-f77-trial-AN.patch`, `...-AO.patch`; regenerated with `gen_perc_asm.py` and assembled with `gen_waverider_sharc.py --assemble`; only PERC's object changes)
+
+- **Trial AN, the fixed term** (the build session's first choice), in `perc/guard.py perc_limit`: each sounding or struck sample voice's share gains `SMP_WRAP_RES` = 250 (its guard and wrappers, 150 measured), after `stereo_expect` has set it, so `EXPECT` (its admission) is unchanged; and RESERVE gains `SMP_ENTRY_RES` = 4,000 (the part's entry, 3,840 measured) once, when it is not 0, and is stored with it (the sampler's verify reads RESERVE = 0 as "no sample voice sounding", F37, so that stays true). 7 instructions, 26 bytes (PERC 133,022 to 133,048).
+- **Trial AO, the mono rule's share**, in `perc/program.py stereo_expect`'s ringing stereo branch: `R12 = LSHIFT R2 BY -4` becomes `BY -2`, so a ringing stereo-format voice holds max(cost x 1.25, 12,000) (its cap `EX_RING_MAX` kept), not cost x 17/16. 0 bytes.
+
+### Run: the F77 scene on the three trees (`audit_late_stereo.py --stereo 4 --loop --perc N --struck-at 3 --blocks 26`, every block on time)
+
+Tracks 1 to 4 ONESHOT on the stereo sample, PLAY 64 (looping), struck once at block 3 (three get slots, track 1 mixed: STREF 1); tracks 5 to 4 + N TRX-CY struck every 4 blocks; the rest no machine of ours. "PERC left out": voice-blocks from block 5 to 25. "PERC's end under LIMIT_PERC": the least, over blocks 5 to 25, of LIMIT_PERC less the sample part's start (minus: PERC ran past its limit). (`docs/qa/data/pass34-ring-*.json`; as built at 12 TRX-CY is pass 33's `27d39fec` run, the same DSP.)
+
+| TRX-CY | tree | stereo notes ended (of 4) | RESERVE | LIMIT_PERC | PERC left out | PERC's end under LIMIT_PERC | our end under LIMIT |
+|---|---|---|---|---|---|---|---|
+| 4 | as built | none | 60,301..61,226 | 123,034..124,353 | **0** | 33,189 | 32,293 |
+| 4 | AN | none | 65,301..66,226 | 118,034..119,353 | **0** | 28,176 | 32,280 |
+| 4 | AO | none | 70,942..72,032 | 112,231..113,680 | **0** | 22,402 | 32,293 |
+| 8 | as built | **track 4, block 9** | 46,311..61,029 | 122,483..137,882 | 43 | -1,230 | 460 |
+| 8 | AN | none | 65,301..66,226 | 117,374..118,696 | 58 | -1,189 | 2,844 |
+| 8 | AO | none | 70,942..72,032 | 111,571..113,020 | 64 | 3,412 | 13,302 |
+| 12 | as built (pass 33) | **tracks 4, 3, 2** (blocks 6, 12, 19) | | | | | |
+| 12 | AN | none | 63,376..66,187 | 116,733..119,319 | 144 | **-5,969** | **899** |
+| 12 | AO | none | 70,939..72,029 | 110,906..112,356 | 155 | -1,383 | 8,805 |
+| 8, mono notes | as built (pass 33) | none | 48,000 | 134,068..135,417 | 27 | | |
+| 8, mono notes | AN | none | 53,000 | 129,068..130,567 | **41** | 4,298 | 26,099 |
+
+Every block of every run ends before its tick (at least 61,982 before it) and no frame is lost.
+
+- **Both trials keep every looping stereo note** at 8 and 12 TRX-CY, where as built ends one and three.
+- **With PERC under its limit (4 TRX-CY) neither costs anything audible.** No PERC voice is left out in any tree, PERC ends at least 22,402 cycles under its (lower) limit, and our voices end where they did (32,280 against 32,293 under LIMIT). That is what the build session asked to see.
+- **What each takes from PERC's limit:** AN 5,000 with four sample voices (4,000 + 4 x 250), whatever their format. AO 10,640 with four ringing stereo-format voices (about 2,500 for each 13,300 voice, 3,250 for the 17,400 mixed one), and nothing for mono ones.
+- **Where they differ:**
+  - **AN in a mono kit:** with four mono looping notes beside 8 TRX-CY, which as built already plays (no note ended), AN leaves 14 more PERC voice-blocks out in 21 blocks (41 against 27), for nothing the samples needed. A ringing mono voice already has about 5,300 of room in its 12,000 floor. AO leaves a mono kit exactly as built.
+  - **AN's margin at 12 TRX-CY is thin.** PERC runs up to 5,969 cycles past its limit there (one admitted PERC voice costing more than expected), which AN's term does not hold, and our voices end 899 cycles under LIMIT. So the fourth stereo voice is admitted with little to spare. AO's larger share happens to hold PERC's overrun too: 8,805 under LIMIT at 12.
+- **My reading:** AN holds what was measured missing, as asked, and fixes the scene. AO fixes it with more room and touches only the voices that need it, at a higher price per stereo voice. A third choice, not built: AN's entry term alone with AO's share. Either way the gate case below catches the fault. The build session's call.
+
+### Offered: the gate case, in step `reserve` (`docs/qa/data/pass34-f77-reserve-gate-case-AN.patch`, and `...-AO.patch` for trial AO)
+
+- **The scene:** the one above at 8 TRX-CY, 26 blocks, through `audit_late_guard.run` with no long block (the runner's clock with real start times, as `lateguard`). `step_reserve` takes `dk, snap, m2mach, stock` (the dispatch line passes them).
+- **The checks:** no stereo note ended in 26 blocks, no frame lost, and PERC voices left out (so the scene still bites). The control must end one at least.
+- **The control, AN:** its two terms 0, as before the trial. Two same-length swaps, each with the instruction after it (`R11 = 0xfa0` is in the object three times; selas gives a 16-bit immediate, 0 among them, 4 bytes); the lengths are asserted and each pattern must be in the object once. **AO:** `R12 = LSHIFT R2 BY -2` back to `BY -4` (6 bytes each).
+- **On the AN tree: PASS, 6 of 6, 129 s** (`docs/qa/data/pass34-reserve-step-trial-AN.log`). The build: none ended, 58 PERC voice-blocks left out, 0 lost. The control: track 4 ended at block 9, 43 left out, as the audit script measured on the tree as built.
+- **The step's own RESERVE checks** follow AN's terms in the AN patch: 4, 8 and 12 voices at 20,000 hold 105,000, 206,000 and 307,000; four cheap ones 53,000.
+- **A slip in the step as it stands, fixed in both patches:** its 12-voice check compares the RESERVE word with `min(12 x 25,000, 3/4 of LIMIT)`. RESERVE itself is not capped (only what LIMIT_PERC takes of it), and the two are equal only because 12 x 25,000 is 300,000, the cap at the step's LIMIT of 400,000. With AN's terms RESERVE is 307,000, and the check failed on that, not on the guard. The patch compares RESERVE with the sum and LIMIT_PERC with LIMIT less `min(sum, cap)`.

@@ -1,0 +1,18 @@
+
+step 3q: the sample voices' reserve against PERC's time (v0.91)
+    reserve 4: {'ok': True, 'reserve': 105000, 'limit': 400000, 'limit_perc': 295000, 'want': 105000}
+    reserve 8: {'ok': True, 'reserve': 206000, 'limit': 400000, 'limit_perc': 194000, 'want': 206000}
+    reserve 12: {'ok': True, 'reserve': 307000, 'limit': 400000, 'limit_perc': 100000, 'want': 307000}
+    reserve cheap: {'ok': True, 'reserve': 53000, 'limit': 400000, 'limit_perc': 347000, 'want': 53000}
+    reserve ring: {'build': {'ended': {}, 'perc_left_out': 58, 'lost': 0, 'on_from_strike': 22}, 'control': {'ended': {3: 9}, 'perc_left_out': 43, 'lost': 0, 'on_from_strike': 5}}
+  PASS  4 ONESHOT voices ringing at 20,000: RESERVE 105,000 (x 1.25 each, their wrappers, the entry), LIMIT_PERC = LIMIT - it (at most 3/4 of LIMIT)
+  PASS  8 ONESHOT voices ringing at 20,000: RESERVE 206,000 (x 1.25 each, their wrappers, the entry), LIMIT_PERC = LIMIT - it (at most 3/4 of LIMIT)
+  PASS  12 ONESHOT voices ringing at 20,000: RESERVE 307,000 (x 1.25 each, their wrappers, the entry), LIMIT_PERC = LIMIT - it (at most 3/4 of LIMIT)
+  PASS  4 cheap voices ringing: each at SMP_IDLE_FLOOR
+  PASS  audit F77: four looping stereo notes beside eight TRX-CY over PERC's limit: none ended in 26 blocks, no frame lost
+  PASS  the control (trial AN's two terms 0, as before) ends one at least
+
+WAVs:
+
+  PASS  (129 s; report: out/waverider/m5_report.json)
+EXIT 0
