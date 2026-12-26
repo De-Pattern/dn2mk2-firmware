@@ -69,7 +69,6 @@ typedef unsigned char u8;
 
 #define CMD_NOW 2
 #define REC_FRAMES_MAX (66u * 48000u)                    /* the DSP's longest take (the DT2's) */
-#define REC_BYTES (TABLE_AREA - REC_OFFSET)
 #define THR_FLOOR 33u                                    /* (NOW ignores it) */
 
 #define RT_NONE 0xFFFFu                                  /* a step with no recorder trig */

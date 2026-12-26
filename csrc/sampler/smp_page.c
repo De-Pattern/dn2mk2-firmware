@@ -1938,7 +1938,7 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
             if (st)
-                LABEL(c, 98, y, "%s", "ST");
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu && s >= 0) {
                 num3(sn, (int)G_SLOT(s) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(s)], sn);
@@ -1953,7 +1953,7 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
             if (st)
-                LABEL(c, 98, y, "%s", "ST");
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu) {
                 num3(sn, (int)G_SLOT(slot) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(slot)], sn);  /* the slot it plays from */
