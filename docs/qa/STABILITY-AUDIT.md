@@ -4764,3 +4764,21 @@ Every check passes on AN. But these are mono kits, which F77 does not touch: AN'
 **On a unit:** a pad or loop on eight sample tracks, a few FM TONE tracks playing, and one drum track: the drum is silent while the samples ring. Not a unit risk: no frame is lost, and nothing is damaged. It may be part of what testers hear as drums dropping out beside samples.
 
 **Applies to the sibling firmware:** where its sample voices are held at a fixed floor set before they became cheap.
+
+### Read: `stab/v120`'s ColdFire changes (`543ad3fa`, `07553fd6`, `86254188`): no stability issue found
+
+- **SAMP's knob as the Digitakt II's** (`fmt.c samp_knob`, `smp_quant`): SAMP's runtime entry is swapped in while a sample machine is the active track and put back otherwise. The save and restore are balanced (`samp_state` bit 1). `smp_quant` turns the counts' steps into rows and holds SAMP to one row a count at 127 and in the FLEX buffers.
+- **The list a bank at a time** (`smp_page.c win_place`, `smp_row_turn`, `smp_row_bank`): clamped to the bank's ends, with the buffers after 127. A SAMP word already in a bank that is not live (a sound saved with bank C, say) stays in that bank when turned, where before it was stepped past it. Its rows read `---`: `smp_bank_count` is 0 for a bank that is not live, so no page is read. Harmless.
+- **RIGHT and LEFT** in the list go to the buffers and back (`rec.c`): a press only; the key is eaten.
+- The gate's new `sampknob` step and its control cover the knob. Not run here.
+
+### Where the findings stand
+
+- **New this pass:** F78 (gate tooling, medium: five guard scenes no longer bite; F40 at `extra=40000` does), F79 (sound, medium: a drum locked out beside eight ringing samples when our entry is long; trial AP).
+- **Built for a decision:** F77's trials AN, AO and AP, with gate cases for AN and AO (6 of 6 each). AP needs its own control.
+- **Checked:** the F76 gate case, as taken (`lateguard` 8 of 8 on `stab/v120`'s step code).
+- **Waiting for a decision:** F77's trial, F78, F79, F73 and F55 (held). Five; the limit is eight.
+- **Accepted, in hand:** F69, F67, F61, F57, F53, F49.
+- **Deferred:** F38 to January; F44.
+- **Long task under way:** the controls census. Next come the ColdFire steps' hand-run controls (see the log).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-34-f77-trials-an-ao-ap-f78-scenes-no-pressure-f79-drum-locked-out-2026-12-26.md`.
