@@ -1886,6 +1886,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         io["log"] = []
         if scenario == "saverace0":
             machine.write(syms["smp_save_skip"], struct.pack(">I", 0))
+            if "smp_drop_on" in syms:           # range_held stops the old loader here too: off as well, or no fault shows
+                machine.write(syms["smp_drop_on"], struct.pack(">I", 0))
         skipped0 = long("smp_save_skipped")
         call("smp_save_recording", slot, place, nfr)
         periods, states, limit = 0, set(), int(os.environ.get("SAVEMAX_LIMIT", 40 + nfr // 4))
@@ -1920,6 +1922,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                    entry=[hex(entry[0]), entry[1]], sectors_past_area=[hex(x) for x in past[:8]],
                    writes=io["writes"] - writes_before, last_sector_nonzero=any(tail), states=sorted(states))
         machine.write(syms["smp_save_skip"], struct.pack(">I", 1))
+        if "smp_drop_on" in syms:
+            machine.write(syms["smp_drop_on"], struct.pack(">I", 1))
         out["skipped"] = long("smp_save_skipped")
         out["ok"] = (out["saved"] == 1 and entry[0] == base + noff and entry[1] == nfr and not past
                      and not missing and not zero

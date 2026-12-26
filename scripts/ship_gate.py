@@ -951,8 +951,9 @@ def main() -> int:
 
             def l16_body(tdir):
                 rc, out = run("link16", l16_cmd, logs, env=EMU_ENV, trace=tdir)
-                oks = re.findall(r"link16 (save|fast|dead|high|lowram|slices|stereo|lib|live|nest|recstore|norm|savemax|saverace|saverace0): .*\"ok\": (true|false)", out)
-                good = rc == 0 and len(oks) == len(scen) and all(v == "true" for _, v in oks)
+                # the scenes by name, each once, in order (v1.19: a list of names here had missed dropload and dropload0)
+                oks = re.findall(r"^\s*link16 (\w+): .*\"ok\": (true|false)", out, re.M)
+                good = rc == 0 and [n for n, _ in oks] == list(scen) and all(v == "true" for _, v in oks)
                 return good, ("save, fast (a lost packet resent); every byte loaded and saved; the frame's routing words stock's in "
                               "every period; v0.22: the RAM check first, past 128 MB loaded only when it "
                               "passes (high, lowram); v0.31: the kit's samples first; the +Drive's library written, read back, "
@@ -975,7 +976,9 @@ def main() -> int:
                               + ("; v1.18: a take that ends on the area's last byte saved whole (savemax), and one saved while "
                                  "the samples are still loading: no zeros over it (saverace), the old loader's zeros found in "
                                  "the control (saverace0)" if "saverace" in scen else "")
-                              if good else out[-800:])
+                              + ("; v1.18: a slot emptied while it loads: nothing over the take in its room (dropload), the old "
+                                 "loader's frames over it in the control (dropload0)" if "dropload" in scen else "")
+                              if good else f"rc {rc}, wanted {list(scen)}, got {oks}")
             later("link16", "sample link (ColdFire)", "sample link (ColdFire)", [l16_cmd, sorted(EMU_ENV.items())], l16_body)
 
             # 6p. v0.38: per-project sample pools (csrc/sampler/pools.c, docs/project-pools.md;
