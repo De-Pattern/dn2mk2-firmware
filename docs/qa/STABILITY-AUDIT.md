@@ -4668,7 +4668,7 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 - `lateguard` **8 of 8**, its four controls among them: the F76 case runs as taken on `stab/v120`'s step code (AN does not touch `STREF`).
 - `lockout`: every changed track runs within 8 blocks of the change; one heavy track runs 23 of the 24 blocks after it (as built, pass 32: 24 of 24). That one block is AN's 5,500 (six mono samples) taken from PERC.
 - `guard`, `pageslip`: as before.
-- Trial AO touches only ringing stereo-format voices. Of these steps only `lateguard`'s F76 case has any (its four notes ring after the late block); run on AO below.
+- Trial AO touches only ringing stereo-format voices. Of these steps only `lateguard`'s F76 case has any (its four notes ring after the late block): **`lateguard` on AO, 8 of 8, 265 s** (`docs/qa/data/pass34-trial-AO-lateguard.log`).
 
 ### Begun (a long task): the gate's controls that a later change may have quietly covered (the build session's ask, after `link16`'s `saverace0`)
 
@@ -4709,7 +4709,7 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 
 **Suggested (the build session's call):**
 1. **A liveness condition in each check**, as F51's: F40, at least one sample note left out on its strike block; F31, the VO-6 left out once at least, or its turn within its old FLOOR of LIMIT_PERC; F33, F34, F36, at least one sample voice-block left out; F32, at least one PERC block left out before the change. A scene that stops biting then fails loudly, as a covered control does.
-2. **Make them bite again** with the scenes' own lever: each case takes `extra=CYCLES`, stock's time before our entry, which shortens what our voices have without changing the scene. One `extra` per case, set so the build still passes with the guard deciding. Measured for F40 below.
+2. **Make them bite again** with the scenes' own lever: each case takes `extra=CYCLES`, stock's time before our entry, which shortens what our voices have without changing the scene. One `extra` per case, set so the build still passes with the guard deciding. Measured for F40 below: at `extra=40000` it bites and passes.
 3. **Controls in the gate where they are cheap**, as `lateguard`'s same-length swaps: F40's owed bit not set (the build's note then lost), F33's forgive.
 
 **Applies to the sibling firmware:** wherever its guard scenes were set when its samples cost more than they do now.
@@ -4723,3 +4723,42 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 | F31, F34, F32, F36 with six, F40 | 0 | 0 | 0 |
 
 Every check passes on AN. But these are mono kits, which F77 does not touch: AN's term (4,000 + 250 a voice: 6,000 with eight samples) comes out of PERC's limit wherever samples sound. With eight mono samples and the loader at work, PERC loses 58 voice-blocks in 908 (6 %) where it lost 3. Trial AO leaves these scenes exactly as built. That weighs for AO, or for AN's terms only where a stereo-format voice rings.
+
+### Measured for F78's suggestion 2: F40's case with stock's time before our entry raised (`extra=`; `docs/qa/data/pass34-scenes-f40-*.log`)
+
+| `extra` (our entry, about) | sample notes left out on their strike block (blocks 25, 49) | they begin | the TRX-BD (track 1) | our end under LIMIT, least |
+|---|---|---|---|---|
+| 0 (17,600: the gate's case) | none | at once | 64 of 64 blocks, 8 of 8 notes | 28,570 |
+| 40,000 (57,600) | tracks 11, 12 | 1 block later (owed) | 60 of 64, **8 of 8** | 17,220 |
+| 60,000 (77,600) | tracks 10, 11, 12 | 1 block later (owed) | **0 of 64, 0 of 8** | 13,765 |
+
+- **At `extra=40000` F40's case bites and the build passes it.** Notes are left out on their strike block and each begins one block later, as owed notes should. That is the case F40 was written for, and v1.09's fault (the note lost) would show there. So the gate's F40 case could be `... again=24 extra=40000`, with a liveness condition (some note left out on its strike block).
+- **At `extra=60000` the TRX-BD never plays:** F79, next.
+
+### F79. Beside eight ringing mono samples, with our entry about 60,000 cycles longer than the runner's (a unit's: about five sounding stock voices more), a TRX-BD track never plays a note: the samples' floor holds 96,000 for voices that use about 59,000, and the drum's own floor asks 12,000 where 9,200 is left. Our voices end 27,000 under LIMIT on every block (sound, medium: a drum track silent for as long as the samples ring; no frame lost; older than v1.19; measured, with a trial)
+
+**Measured** (`audit_guard_scenes.py`, `steady count=1 after=TRX-BD samples=8 again=24 extra=60000`, 72 blocks, `stab/v120` as built; the table above). From block 2 to 71:
+- Our entry 77,614; LIMIT about 183,000; RESERVE 96,000 (eight ringing ONESHOT voices at `SMP_IDLE_FLOOR`, 12,000 each); LIMIT_PERC 86,555 to 88,196.
+- The TRX-BD is left out on **every** block. On a strike block it is expected at max(its worst block 6,145 x 1.25, `PERC_IDLE_FLOOR` 12,000) = 12,000, and about 9,000 is left to LIMIT_PERC at its turn. Its cost word eases by a quarter each block (3,072 to 3). It never runs, so nothing it learns could lower that.
+- What the eight samples spend: about 8 x 6,814 + 3,840 (pass 34's overhead table) = 58,400 of the 96,000 held. Our voices end 26,600 to 28,800 under LIMIT on every block. So the drum (5,300 a block when it runs) had the time, three times over.
+- At `extra=40000` it plays every note. So the edge lies between 57,600 and 77,600 of entry, i.e. between about three and five more sounding stock voices (F47: 12,620 each; a parked voice costs nothing since v1.17).
+
+**Why now:** both 12,000 floors were set (v0.91, F3) when a ringing ONESHOT voice cost about 20,000 and a cheap PERC voice was not the binding case. Since the batch reader a ringing ONESHOT costs about 6,800, so `SMP_IDLE_FLOOR` holds 1.76 times its cost, and with eight of them 37,600 that PERC can never use. And a cheap drum is asked for 12,000 whatever its worst block says. The guard's order ("PERC gives way first") is kept; what is lost is time nobody uses.
+
+**Trial AP** (`docs/qa/data/pass34-f79-trial-AP.patch`: trial AN's two terms, so the sample part's entry and wrappers stay held, and `SMP_IDLE_FLOOR` 8,000; `perc.asm` and `smp.asm` regenerated, since the samples' admission reads the same floor):
+
+| scene | as built | AN | AP |
+|---|---|---|---|
+| F40 at `extra=60000`: TRX-BD blocks, notes | 0 of 64, 0 of 8 | | **53 of 64, 6 of 8** (missed: block 1, the start-up, and blocks 25 and 49, where all eight samples are struck again and PERC gives way as designed) |
+| ... samples left out, ended | 6, none | | 6 (the same: on their strike blocks, owed), none |
+| F77's scene, 8 TRX-CY, four looping stereo notes: ended; PERC left out | track 4; 43 | none; 58 | **none; 58** (the same as AN: a stereo voice's share is its cost x 17/16, above 8,000) |
+| four mono looping notes beside 8 TRX-CY: RESERVE; PERC left out; our end under LIMIT | 48,000; 27 | 53,000; 41; 26,099 | **38,430..39,070; 22; 11,970** |
+
+- **AP gives PERC more room in a mono kit than as built** (22 voice-blocks left out against 27), where AN alone took room away (41). It keeps F77's fix. And it holds the sample part's measured overhead, which the 12,000 floor only held by accident.
+- **AP also lowers the samples' own admission floor** (`guard.around`'s `idle_floor`, the same constant) from 12,000 to 8,000. A ringing mono voice of 6,800 is then admitted with 8,000 left, where it needed 12,000. A ringing stereo voice's admission becomes max(cost - `EX_SLACK`, 8,000), which gives back the slack F77 found the 12,000 floor took away.
+- **Not run on AP:** `scenes`, `stress`, `smp`, `stereo` (19 minutes and more each). Before AP is taken, they are needed: a lower admission floor lets a sample voice in with less to spare.
+- **Left alone:** `PERC_IDLE_FLOOR` (12,000), which covers "a voice coming back from a rest block or a knob moved under a cheap machine" (F3). With AP's room the TRX-BD fits under it.
+
+**On a unit:** a pad or loop on eight sample tracks, a few FM TONE tracks playing, and one drum track: the drum is silent while the samples ring. Not a unit risk: no frame is lost, and nothing is damaged. It may be part of what testers hear as drums dropping out beside samples.
+
+**Applies to the sibling firmware:** where its sample voices are held at a fixed floor set before they became cheap.
