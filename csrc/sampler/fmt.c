@@ -337,7 +337,13 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         extern int smp_word_row(unsigned int w), smp_row_step(int r, int d);
         extern unsigned int smp_row_word(int r);
         int old = *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
-        return (int)smp_row_word(smp_row_step(smp_word_row((unsigned int)old), smp_knob_d));
+        /* v1.20: the steps stock made of the counts (samp_knob below), not the counts themselves */
+        int n = ((value >> 8) & 0xFF) - (old >> 8);
+        if (n < 0) n = -n;
+        if (old >= 0x7F00 || !n)                /* (stock holds its value to 127: the FLEX buffers are past it) */
+            n = (old >= 0x7F00);
+        if (smp_knob_d < 0) n = -n;
+        return n ? (int)smp_row_word(smp_row_step(smp_word_row((unsigned int)old), n)) : old;
     }
     /* (v0.65: any other write -- a MIDI CC, a sound or kit loaded -- is written as it comes: a CC
      * names a slot of bank A, as before; a loaded sound keeps the bank it was saved with) */
@@ -601,8 +607,40 @@ int smp_fine_mask(int kind)
     return 0;
 }
 
+/* v1.20 (a tester: SAMP's knob too sensitive; the owner, 2026-12-26: "check exactly how digitakt 2 handles
+ * the sample knob and emulate that"): the DT2's SAMP has a value type of its own (OS 1.17: its runtime entry's
+ * 4 words 0x4020A378 = {1, 4, 0, type}, the type's 28 bytes written by 0x400C177C): four counts a sample,
+ * four samples a step with the knob pushed, and a rest after each step (its first byte 0: +48 on the rest
+ * counter, 3 off a count, moving again at 24), so about 12 to 20 slow counts a sample. The routine
+ * that turns counts into steps is the same code in both (DT2 0x40111CDA, here 0x4011336E). Until now SAMP
+ * moved a row a count. One byte differs from the DT2's: the second is 1 (the step in whole choices, << 8), as
+ * SAMP's number is in the word's high byte here and its low byte the bank */
+static const struct { u8 rest_off, coarse, coarse_push, pad; int turn[3], push[3]; } samp_step
+    __attribute__((aligned(4))) = {0, 1, 0, 0, {1, 4, 1}, {1, 4, 4}};
+static u32 samp_type[4] __attribute__((section(".data")));
+static int samp_state __attribute__((section(".data"))) = 0;   /* bit 0: stock's words kept; bit 1: ours in */
+
+static void samp_knob(int on)
+{
+    u32 *e = ENTRY_TYPE(SMP_SAMP_REC);
+    if (on && !(samp_state & 2)) {
+        for (int j = 0; j < 4; j++)
+            samp_type[j] = e[j];
+        e[0] = 1;                               /* the counts' factor, and with the knob pushed */
+        e[1] = 4;
+        e[2] = 0;
+        e[3] = (u32)&samp_step;
+        samp_state = 3;
+    } else if (!on && (samp_state & 2)) {
+        for (int j = 0; j < 4; j++)
+            e[j] = samp_type[j];
+        samp_state = 1;
+    }
+}
+
 void smp_fine(int kind)
 {
+    samp_knob(SMP_IDX(kind) >= 0 && SMP_IDX(kind) < SMP_N0);
     if (!pos_saved) {
         for (int k = 0; k < 3; k++) {
             int *r = REC_W(pos_ids[k]);

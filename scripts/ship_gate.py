@@ -293,6 +293,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
+       ("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
        ("banks", "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire)"),
@@ -4137,6 +4138,25 @@ def main() -> int:
                           f"through track changes; a fresh machine's LEN at 120.00")
         later("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)",
               "STRT/LEN/LOOP fine records swapped in and out (ColdFire)", [fs_cmd, sorted(EMU_ENV.items())], fs_body)
+
+        # v1.20 (a tester; the owner: "exactly how digitakt 2 handles the sample knob"): SAMP's knob with
+        # the DT2's own value type (fmt.c samp_knob). Its control: SAMP's entry put back to stock's first
+        sk_js = work / "sampknob.json"
+        sk_cmd = [a.venv, "-u", "scripts/emu_samp_knob.py", "--build", a.build, "--snapshot", snap, "--json", sk_js]
+
+        def sk_body(tdir):
+            rc, out = run("sample knob", sk_cmd, logs, env=EMU_ENV, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0:
+                return False, "\n".join(l for l in out.splitlines() if l.startswith("FAIL"))[-900:] or out[-900:]
+            rc2, out2 = run("sample knob --break", [*sk_cmd, "--break"], logs, env=EMU_ENV, trace=tdir)
+            if rc2 == 0 or "FAIL 3." not in out2:
+                return False, "the negative control (stock's entry) did not fail: " + out2[-500:]
+            return True, (f"{last}: SAMP carries the Digitakt II's own knob type while a sample machine is the active "
+                          f"track; 40 slow counts move 1..4 samples both ways, 127 goes on after twelve; stock's "
+                          f"entry back on WaveTone, every byte; stock's entry on ONESHOT fails it")
+        later("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)",
+              "SAMP's knob as the Digitakt II's (ColdFire)", [sk_cmd, sorted(EMU_ENV.items())], sk_body)
 
         # ... and STRT's knob: every knob step with the inputs of one of stock FREQ's makes
         # the same change (emu_fine_knob.py over emu_encoder_trace.py)

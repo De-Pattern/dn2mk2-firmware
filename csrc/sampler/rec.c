@@ -2063,7 +2063,17 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
             extern int smp_word_row(u32 w), smp_row_step(int r, int d);
             extern u32 smp_row_word(int r);
             (void)rt_buf_code;
-            smp_set_samp_word(t, smp_row_word(smp_row_step(smp_word_row(smp_samp_word(t)), smp_knob_d)));
+            /* v1.20: twelve counts a row here, what the DT2's knob needs from rest (fmt.c samp_knob: 8 + 4) */
+            static int e_acc __attribute__((section(".data"))) = 0;
+            static u32 e_at __attribute__((section(".data"))) = 0;
+            if (smp_knob_at - e_at > 3000u)     /* 2 s: the count starts again */
+                e_acc = 0;
+            e_at = smp_knob_at;
+            e_acc += smp_knob_d;
+            int rows = e_acc / 12;
+            e_acc -= 12 * rows;
+            if (rows)
+                smp_set_samp_word(t, smp_row_word(smp_row_step(smp_word_row(smp_samp_word(t)), rows)));
             it[0] = IT_DROP;
             return (u32)it;
         }
