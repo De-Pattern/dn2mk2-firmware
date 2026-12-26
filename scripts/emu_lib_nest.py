@@ -27,6 +27,7 @@ write:
 
 from __future__ import annotations
 
+import os
 import struct
 
 from dnfw.sampler import libtree
@@ -40,17 +41,25 @@ DEPTH = 6
 # which count only when the header checks (as the firmware's hi_read takes them)
 LIB_HI_AT = 0x6FF800
 LIB_HI_MAGIC = 0x444E3246
+# v1.20: folders 128..249 (LIB_H2_AT), right after them: a header, then eight sectors
+LIB_H2_AT = 0x6FF805
+LIB_H2_MAGIC = 0x444E3247
 
 
 def folder_table(state):
-    """-> the 128 folder records as the firmware reads them at power-on from `state`."""
+    """-> the 250 folder records as the firmware reads them at power-on from `state`."""
     lo = b"".join(state.get(LIB_FOLD + k, bytes(512)) for k in range(4))
     h = state.get(LIB_HI_AT, bytes(512))
     w = struct.unpack(">4I", h[:16])
-    ok = (w[0] == LIB_HI_MAGIC and w[1] == 1 and w[2] == libtree.FOLDERS
+    ok = (w[0] == LIB_HI_MAGIC and w[1] == 1 and w[2] == 128
           and w[3] == (~w[0] ^ w[1] ^ w[2] ^ 0x3CC35AA5) & 0xFFFFFFFF)
     hi = b"".join(state.get(LIB_HI_AT + 1 + k, bytes(512)) for k in range(4)) if ok else bytes(2048)
-    return lo + hi
+    h = state.get(LIB_H2_AT, bytes(512))
+    w = struct.unpack(">4I", h[:16])
+    ok = (w[0] == LIB_H2_MAGIC and w[1] == 1 and w[2] == libtree.FOLDERS
+          and w[3] == (~w[0] ^ w[1] ^ w[2] ^ 0x5CC53AA3) & 0xFFFFFFFF)
+    h2 = b"".join(state.get(LIB_H2_AT + 1 + k, bytes(512)) for k in range(8)) if ok else bytes(4096)
+    return lo + hi + h2[:32 * (libtree.FOLDERS - 128)]
 
 
 def adler(b, s=1):
@@ -129,19 +138,21 @@ def run(cx):
         return okb
 
     def tree():
-        # v0.43: 128 folders, TREE a page of 64 at a time (rq[3] the first folder)
-        st, r = sx(31, bytes([0]))
-        st2, r2 = sx(31, bytes([64]))
-        if st or st2 or len(r) < 65 or len(r2) < 65:
-            return None, None
-        return r[0], list(r[1:65]) + list(r2[1:65])
+        # v0.43: TREE a page of 64 at a time (rq[3] the first folder)
+        par, dep = [], None
+        for f0 in range(0, libtree.FOLDERS, 64):
+            st, r = sx(31, bytes([f0]))
+            if st or len(r) < 65:
+                return None, None
+            par, dep = par + list(r[1:65]), r[0]
+        return dep, par[:libtree.FOLDERS]
 
-    def names(n=128):
+    def names(n=libtree.FOLDERS):
         out = []
         for f0 in range(0, n, 4):
             _, p = sx(23, bytes([f0]))
             out += [p[24 * j:24 * j + 24].split(b"\0")[0].decode("ascii", "replace") for j in range(4)]
-        return out
+        return out[:n]
 
     def listing(upto=16):
         rows = []
@@ -192,6 +203,47 @@ def run(cx):
         st, _ = sx(20, struct.pack("<I", adler(data)))
         return k if st == 0 else None
 
+    if os.environ.get("DNFW_NEST_OPEN"):         # v1.20: another build's library opened by this one, used, and kept for the next
+        import pickle
+        b4 = pickle.load(open(os.environ["DNFW_NEST_OPEN"], "rb"))
+        disk.clear()
+        disk.update(b4["disk"])
+        io["log"] = []
+        ok_b = boot()
+        nm = names(128)
+        st, info = sx(16)
+        have = struct.unpack_from("<I", info, 20)[0] if st == 0 and len(info) >= 24 else None
+        nm = names(have or 128)
+        got = {r[0]: r for r in listing(64)}
+        k0 = b4["k"]
+        e0 = disk[LIB_INDEX + k0 // 8][64 * (k0 % 8):64 * (k0 % 8) + 64]
+        at0, secs = struct.unpack_from("<I", e0)[0], struct.unpack_from("<I", e0, 20)[0]
+        data0 = b"".join(disk[at0 + j] for j in range(secs))
+        facts["opens, nothing written by reading it"] = ok_b and not io["log"]
+        facts["its folders by their names"] = nm == b4["names"][:have] and all(nm)
+        want = 0 if have == 128 else 200
+        facts[f"every sample there; the one of folder 200 in {'INCOMING' if have == 128 else 'folder 200'}"] = (
+            k0 in got and got[k0][2] == want and {k: r[2] for k, r in got.items() if k != k0} == {r[0]: r[2] for r in b4["rows"] if r[0] != k0})
+        full_f = folder_in(None, "ONE MORE")[0]
+        sent = [send(f"HERE {have} {j:02d}", (0, 1, 5, 100)[j % 4], bytes((j + q) & 0xFF for q in range(3000))) for j in range(30)]
+        mv_, _ = sx(32, struct.pack("<HB", sent[0] or 0, 7))
+        dl_, _ = sx(22, struct.pack("<H", sent[1] or 0))
+        spans = []
+        for j in range(256):
+            for q in range(8):
+                e_ = disk.get(LIB_INDEX + j, bytes(512))[64 * q:64 * q + 64]
+                if struct.unpack_from("<I", e_)[0]:
+                    spans.append((struct.unpack_from("<I", e_)[0], struct.unpack_from("<I", e_)[0] + struct.unpack_from("<I", e_, 20)[0]))
+        spans.sort()
+        facts["thirty more sent, one moved, one deleted; no folder made past the limit"] = None not in sent and k0 not in sent and mv_ == dl_ == 0 and full_f is None
+        facts["no sample lies over another"] = all(x[1] <= y[0] for x, y in zip(spans, spans[1:]))
+        facts["the sample of folder 200: its entry and its frames untouched"] = (
+            disk[LIB_INDEX + k0 // 8][64 * (k0 % 8):64 * (k0 % 8) + 64] == e0 and b"".join(disk[at0 + j] for j in range(secs)) == data0)
+        facts["folders 128..249's block untouched"] = all(disk.get(LIB_H2_AT + j) == b4["disk"].get(LIB_H2_AT + j) for j in range(9))
+        if os.environ.get("DNFW_NEST_SAVE"):
+            pickle.dump({**b4, "disk": dict(disk), "rows": listing(64)}, open(os.environ["DNFW_NEST_SAVE"], "wb"))
+        uc.hook_del(hs)
+        return {"ok": all(facts.values()), "facts": facts, "notes": {"folders": have, "sent": sent[:3]}}
     disk.clear()
     io.pop("errors", None)
     old_f, old_s = old_library(disk)
@@ -354,45 +406,111 @@ def run(cx):
     nm = names()
     facts["a v0.39 reading it sees each folder by its own name (the tag never in a name)"] = (
         all(old_names[f][:24] == nm[f] for f in range(64)) and old_names[kicks] == "KICKS" and old_names[look] == T)
-    # -- 6. v0.43 (Wolljamin: "command 30: refused", the 64 folders full): 128 folders, 64..127
+    # -- 6. v0.43 (Wolljamin: "command 30: refused", the 64 folders full), v1.20 (a user at 128): 250 folders, 64..127
     # in their own sectors below the library (a header, then four sectors), written only once
     # a folder past 63 is made; their parents kept; the 129th refused; all read back at boot
     disk.clear()
     disk.update(final)
     boot()
     st, info = sx(16)
-    facts["v0.43: INFO says 128 folders"] = st == 0 and len(info) >= 24 and struct.unpack_from("<I", info, 20)[0] == 128
-    HI = 0x6FF800
+    facts["v1.20: INFO says 250 folders"] = st == 0 and len(info) >= 24 and struct.unpack_from("<I", info, 20)[0] == 250
+    HI, H2 = LIB_HI_AT, LIB_H2_AT
     io["log"] = []
-    made = []
-    for k in range(140):
+    made, disk128, log128 = [], None, 0
+    for k in range(260):
+        if len(made) and max(made) == 127 and disk128 is None:
+            disk128, log128 = dict(disk), len(io["log"])      # a library as v0.43..v1.19 leaves it, full
         f, fl = folder_in(None, f"TOP{k:03d}")
         if f is None:
             break
         made.append(f)
-    hi_writes = [s_ for s_, _d in io["log"] if HI <= s_ < HI + 5]
-    facts["v0.43: folders made up to 128, the next refused"] = len(made) >= 64 and max(made) == 127 and len(set(made)) == len(made)
-    facts["v0.43: folders past 63 written to their own sectors (and nowhere in the stock's or the frames' area)"] = (
-        bool(hi_writes) and all(s_ >= HI and (s_ < HI + 5 or s_ >= LIB) for s_, _d in io["log"]))
-    # a folder inside one past 63, and one past 63 inside one under 64: drop two first to make room
-    drop_a, drop_b = made[-1], made[-2]
-    sx(26, bytes([drop_a]))
-    sx(26, bytes([drop_b]))
+    log = io["log"]
+    facts["v1.20: folders made up to 250, the next refused"] = max(made) == 249 and len(set(made)) == len(made) and k < 259
+    facts["v0.43: folders past 63 written to their own sectors; v1.20: 128.. to theirs, once one is made, and nowhere else"] = (
+        any(HI <= s_ < H2 for s_, _d in log) and not any(H2 <= s_ < LIB for s_, _d in log[:log128])
+        and any(H2 <= s_ < H2 + 9 for s_, _d in log[log128:]) and all(HI <= s_ < H2 + 9 or s_ >= LIB for s_, _d in log))
+    # the first folder past 127: a power cut after each sector leaves 128 folders, or the new one too
+    first = [w_ for w_ in log[log128:]][:2]
+    cuts = []
+    for n_ in range(len(first) + 1):
+        disk.clear()
+        disk.update(disk128)
+        for s_, d_ in first[:n_]:
+            for q in range(len(d_) // 512):
+                disk[s_ + q] = d_[512 * q:512 * q + 512]
+        boot()
+        cuts.append(sum(1 for x in names() if x))
+    facts["v1.20: a power cut in making the first folder past 127: 128 folders, then 129, the others as they were"] = cuts == [128, 128, 129]
+    disk.clear()
+    disk.update(disk128)
+    io["log"] = []
+    boot()
+    n128 = names()
+    facts["v1.20: a full library of 128 folders opens as it was, nothing written"] = (
+        sum(1 for x in n128 if x) == 128 and not any(n128[128:]) and not io["log"] and dict(disk) == disk128)
+    # all of them again, and folders inside one past 63 and one past 127
+    for k in range(260):
+        if folder_in(None, f"TOP{k:03d}")[0] is None:
+            break
+    drops = (made[-1], made[-2], made[-3])
+    for f in drops:
+        sx(26, bytes([f]))
     inner, _fl = folder_in(100, "IN100")
     deeper, _fl = folder_in(inner, "DEEPER") if inner is not None else (None, None)
-    want_names = names(128)
+    in200, _fl = folder_in(200, "IN200")
+    want_names = names()
     boot()                                       # as at power-on: everything read again
-    nm128 = names(128)
-    pars = []
-    for f0 in (0, 64):
-        st, r = sx(31, bytes([f0]))
-        pars += list(r[1:65]) if st == 0 and len(r) >= 65 else [None] * 64
-    facts["v0.43: after a reboot every folder's name the same, 128 of them"] = (
-        nm128 == want_names and sum(1 for n in nm128 if n) >= 126 and nm128[127 if 127 not in (drop_a, drop_b) else 100] != "")
-    facts["v0.43: parents past 63 kept (IN100 inside 100, DEEPER inside it)"] = (
-        inner is not None and deeper is not None and pars[inner] == 100 and pars[deeper] == inner)
-    notes["v043"] = {"made": len(made), "hi_writes": len(hi_writes), "inner": inner, "deeper": deeper,
-                     "pars": [pars[x] for x in (inner, deeper) if x is not None]}
+    nm250 = names()
+    _d, pars = tree()
+    facts["v1.20: after a reboot every folder's name the same, 250 of them"] = nm250 == want_names and all(nm250)
+    facts["v0.43: parents past 63 kept (IN100 inside 100, DEEPER inside it); v1.20: past 127 (IN200 inside 200)"] = (
+        None not in (inner, deeper, in200) and pars[inner] == 100 and pars[deeper] == inner and pars[in200] == 200)
+    # a sample in a folder past 127: +13 0 and the folder in +14, so an older build has it in INCOMING, in use
+    ent = lambda k_: disk[LIB_INDEX + k_ // 8][64 * (k_ % 8):64 * (k_ % 8) + 64]      # noqa: E731
+    old_used = lambda e: struct.unpack_from("<I", e)[0] >= LIB_DATA and e[13] < 128 and struct.unpack_from("<I", e, 60)[0] == adler(  # noqa: E731
+        bytes(e[:60])) ^ 0x4C494245
+    before = {r[1]: r[2] for r in listing()}
+    ks = send("IN TWO HUNDRED", 200, bytes(700))
+    row = lambda: {r[1]: r[2] for r in listing()}.get("IN TWO HUNDRED")      # noqa: E731
+    e = ent(ks) if ks is not None else bytes(64)
+    a1 = row()
+    st_d, _ = sx(26, bytes([200]))
+    boot()
+    a2 = row()
+    facts["v1.20: a sample sent into folder 200 is listed there, before and after a reboot; the folder can't be dropped"] = (
+        a1 == 200 and a2 == 200 and st_d == 1)
+    facts["v1.20: an older build's rule reads that entry as in use, in INCOMING"] = e[13] == 0 and e[14] == 200 and old_used(e)
+    moved = []
+    for f in (5, 201, 0, 200):
+        st_m, _ = sx(32, struct.pack("<HB", ks or 0, f))
+        moved.append((st_m, row(), ent(ks or 0)[13], ent(ks or 0)[14]))
+    facts["v1.20: MOVE to 5, 201, INCOMING and 200: listed there, one place in the entry at a time"] = moved == [
+        (0, 5, 5, 0), (0, 201, 0, 201), (0, 0, 0, 0), (0, 200, 0, 200)]
+    facts["v1.20: the samples there before, in their folders"] = all({r[1]: r[2] for r in listing()}.get(n) == f for n, f in before.items())
+    full = dict(disk)
+    # an older build moves it out of INCOMING: +13 counts, whatever +14 says
+    eb = bytearray(ent(ks or 0))
+    eb[13] = 4
+    struct.pack_into("<I", eb, 60, adler(bytes(eb[:60])) ^ 0x4C494245)
+    sec = bytearray(disk[LIB_INDEX + (ks or 0) // 8])
+    sec[64 * ((ks or 0) % 8):64 * ((ks or 0) % 8) + 64] = eb
+    disk[LIB_INDEX + (ks or 0) // 8] = bytes(sec)
+    boot()
+    facts["v1.20: moved to folder 4 by an older build: in 4"] = row() == 4
+    # the block's header torn: its folders are not there, its sample is in INCOMING, not hidden
+    disk.clear()
+    disk.update(full)
+    disk[H2] = bytes(512)
+    boot()
+    facts["v1.20: the block of 128.. unreadable: 128 folders, its sample shown in INCOMING"] = (
+        sum(1 for x in names() if x) == 128 and row() == 0)
+    disk.clear()
+    disk.update(full)
+    boot()
+    notes["v120"] = {"made": len(made), "cuts": cuts, "entry": e[12:16].hex(), "moved": moved, "k": ks}
+    if os.environ.get("DNFW_NEST_SAVE"):         # the new library, for an older build to open (emu_lib_old)
+        import pickle
+        pickle.dump({"disk": full, "k": ks, "names": nm250, "rows": listing()}, open(os.environ["DNFW_NEST_SAVE"], "wb"))
     # -- 7. v0.45 (spacem0nkey: "maxed out the amount despite having 18gb of memory left"):
     # 16,384 entries. A library whose first 2,048 entries are all used (one sector each, from
     # LIB_DATA + 4,096): INFO says 16,384; the next send is entry 2,048, its frames clear of

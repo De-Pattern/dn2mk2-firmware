@@ -13,11 +13,15 @@ The emulator checks (scripts/emu_lib_nest.py) hold the firmware's answers to thi
 
 v0.43: 128 folders (64..127 in their own sectors, lib.c LIB_HI_AT); a parent 64..127 is tagged
 0xC0 | (parent - 64) (an older build reads it as a top-level folder).
+
+v1.20: 250 folders (128..249 in sectors of their own, LIB_H2_AT); a parent past 127 is tagged
+parent - 127 (1..122: an older build reads a top-level folder).
 """
 
 from __future__ import annotations
 
-FOLDERS = 128                                   # v0.43 (64 before)
+FOLDERS = 250                                   # v1.20 (128 since v0.43, 64 before)
+MID = 128                                       # those in the library's headers and LIB_HI_AT's block
 LO = 64                                         # those in the library's headers
 RECORD = 32
 DEPTH = 6                                       # lib.c LIB_DEPTH: a top-level folder is depth 1
@@ -31,7 +35,7 @@ def record(name: str, parent: int | None = None) -> bytes:
     r = bytearray(RECORD)
     r[:len(b)] = b
     if parent is not None and b:
-        r[RECORD - 1] = 0x80 | parent if parent < LO else 0xC0 | (parent - LO)
+        r[RECORD - 1] = 0x80 | parent if parent < LO else 0xC0 | (parent - LO) if parent < MID else parent - 127
     return bytes(r)
 
 
@@ -45,8 +49,8 @@ def tree(table: bytes) -> list[int]:
     par = []
     for f, r in enumerate(rec):
         t = r[RECORD - 1]
-        p = (t & 0x3F) + (LO if (t & 0xC0) == 0xC0 else 0)
-        par.append(p if (t & 0x80) and named[f] and p != f and named[p] and not r[RECORD - 2] else -1)
+        p = (t & 0x3F) + (LO if (t & 0xC0) == 0xC0 else 0) if t & 0x80 else t + 127
+        par.append(p if t and p < FOLDERS and named[f] and p != f and named[p] and not r[RECORD - 2] else -1)
     for f in range(FOLDERS):                    # a loop or too deep: from here, the top
         p, d = par[f], 1
         while p >= 0 and d <= DEPTH:
