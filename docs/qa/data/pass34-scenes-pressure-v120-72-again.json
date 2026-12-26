@@ -1,0 +1,2723 @@
+{
+ "steady count=1 after=TRX-BD samples=8 again=24": {
+  "rows": [
+   {
+    "b": 0,
+    "entry": 20194,
+    "load": 0.735,
+    "limit": 401040,
+    "tail": 0,
+    "reserve": 0,
+    "limit_perc": 401040,
+    "skips": 0,
+    "ours_end": 92310,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3072
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6145
+    ],
+    "left": [],
+    "sample costs": [
+     1709,
+     1709,
+     1708,
+     1709,
+     1708,
+     1710,
+     1708,
+     1709
+    ],
+    "slots": 0
+   },
+   {
+    "b": 1,
+    "entry": 17863,
+    "load": 0.701,
+    "limit": 185590,
+    "tail": 200499,
+    "reserve": 240000,
+    "limit_perc": 46398,
+    "skips": 0,
+    "ours_end": 97304,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3114
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6139
+    ],
+    "left": [],
+    "sample costs": [
+     9201,
+     9201,
+     7126,
+     7094,
+     9202,
+     9202,
+     7126,
+     7094
+    ],
+    "slots": 0
+   },
+   {
+    "b": 2,
+    "entry": 22186,
+    "load": 0.708,
+    "limit": 182331,
+    "tail": 203784,
+    "reserve": 96000,
+    "limit_perc": 86331,
+    "skips": 0,
+    "ours_end": 103896,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4407
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6134
+    ],
+    "left": [],
+    "sample costs": [
+     8791,
+     8792,
+     6727,
+     6696,
+     8791,
+     8791,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 3,
+    "entry": 17614,
+    "load": 0.702,
+    "limit": 182406,
+    "tail": 203735,
+    "reserve": 96000,
+    "limit_perc": 86406,
+    "skips": 0,
+    "ours_end": 100205,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6129
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6811,
+     6696,
+     8791,
+     8792,
+     6810,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 4,
+    "entry": 17614,
+    "load": 0.703,
+    "limit": 182482,
+    "tail": 203686,
+    "reserve": 96000,
+    "limit_perc": 86482,
+    "skips": 0,
+    "ours_end": 100580,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6124
+    ],
+    "left": [],
+    "sample costs": [
+     8826,
+     8904,
+     6855,
+     6696,
+     8827,
+     8904,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 5,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 182557,
+    "tail": 203637,
+    "reserve": 96000,
+    "limit_perc": 86557,
+    "skips": 0,
+    "ours_end": 100875,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6119
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6855,
+     6736,
+     8919,
+     8920,
+     6854,
+     6736
+    ],
+    "slots": 0
+   },
+   {
+    "b": 6,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 182632,
+    "tail": 203588,
+    "reserve": 96000,
+    "limit_perc": 86632,
+    "skips": 0,
+    "ours_end": 100799,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6114
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6729,
+     6824,
+     8919,
+     8920,
+     6728,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 7,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 182707,
+    "tail": 203539,
+    "reserve": 96000,
+    "limit_perc": 86707,
+    "skips": 0,
+    "ours_end": 100719,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6109
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8882,
+     6727,
+     6824,
+     8919,
+     8882,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 8,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 182782,
+    "tail": 203490,
+    "reserve": 96000,
+    "limit_perc": 86782,
+    "skips": 0,
+    "ours_end": 100563,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6104
+    ],
+    "left": [],
+    "sample costs": [
+     8914,
+     8792,
+     6743,
+     6824,
+     8915,
+     8792,
+     6742,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 9,
+    "entry": 17646,
+    "load": 0.699,
+    "limit": 182857,
+    "tail": 203441,
+    "reserve": 96000,
+    "limit_perc": 86857,
+    "skips": 0,
+    "ours_end": 98970,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6099
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8791,
+     6855,
+     6822,
+     8791,
+     8792,
+     6855,
+     6822
+    ],
+    "slots": 0
+   },
+   {
+    "b": 10,
+    "entry": 18122,
+    "load": 0.702,
+    "limit": 182931,
+    "tail": 203392,
+    "reserve": 96000,
+    "limit_perc": 86931,
+    "skips": 0,
+    "ours_end": 101047,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6094
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6855,
+     6824,
+     8791,
+     8792,
+     6854,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 11,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 183007,
+    "tail": 203343,
+    "reserve": 96000,
+    "limit_perc": 87007,
+    "skips": 0,
+    "ours_end": 100403,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6089
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8854,
+     6849,
+     6700,
+     8791,
+     8854,
+     6848,
+     6700
+    ],
+    "slots": 0
+   },
+   {
+    "b": 12,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 183082,
+    "tail": 203294,
+    "reserve": 96000,
+    "limit_perc": 87082,
+    "skips": 0,
+    "ours_end": 100283,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6084
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6727,
+     6696,
+     8791,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 13,
+    "entry": 17614,
+    "load": 0.698,
+    "limit": 183157,
+    "tail": 203245,
+    "reserve": 96000,
+    "limit_perc": 87157,
+    "skips": 0,
+    "ours_end": 98274,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3123
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6079
+    ],
+    "left": [],
+    "sample costs": [
+     8854,
+     8920,
+     6727,
+     6696,
+     8855,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 14,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 183232,
+    "tail": 203196,
+    "reserve": 96000,
+    "limit_perc": 87232,
+    "skips": 0,
+    "ours_end": 100540,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6074
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6727,
+     6696,
+     8919,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 15,
+    "entry": 17614,
+    "load": 0.702,
+    "limit": 183307,
+    "tail": 203147,
+    "reserve": 96000,
+    "limit_perc": 87307,
+    "skips": 0,
+    "ours_end": 100627,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6069
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8870,
+     6821,
+     6696,
+     8919,
+     8870,
+     6820,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 16,
+    "entry": 17614,
+    "load": 0.701,
+    "limit": 183382,
+    "tail": 203098,
+    "reserve": 96000,
+    "limit_perc": 87382,
+    "skips": 0,
+    "ours_end": 100603,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6064
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8792,
+     6855,
+     6728,
+     8919,
+     8792,
+     6854,
+     6728
+    ],
+    "slots": 0
+   },
+   {
+    "b": 17,
+    "entry": 17646,
+    "load": 0.657,
+    "limit": 183457,
+    "tail": 203049,
+    "reserve": 96000,
+    "limit_perc": 87457,
+    "skips": 0,
+    "ours_end": 99229,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6059
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8791,
+     6855,
+     6824,
+     8919,
+     8792,
+     6855,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 18,
+    "entry": 18122,
+    "load": 0.659,
+    "limit": 183531,
+    "tail": 203000,
+    "reserve": 96000,
+    "limit_perc": 87531,
+    "skips": 0,
+    "ours_end": 101099,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6054
+    ],
+    "left": [],
+    "sample costs": [
+     8838,
+     8792,
+     6833,
+     6824,
+     8839,
+     8792,
+     6832,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 19,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183607,
+    "tail": 202951,
+    "reserve": 96000,
+    "limit_perc": 87607,
+    "skips": 0,
+    "ours_end": 100284,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6049
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6727,
+     6824,
+     8791,
+     8792,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 20,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183682,
+    "tail": 202902,
+    "reserve": 96000,
+    "limit_perc": 87682,
+    "skips": 0,
+    "ours_end": 100531,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6044
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8916,
+     6727,
+     6824,
+     8791,
+     8916,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 21,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183757,
+    "tail": 202853,
+    "reserve": 96000,
+    "limit_perc": 87757,
+    "skips": 0,
+    "ours_end": 100539,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6039
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6727,
+     6824,
+     8791,
+     8920,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 22,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183832,
+    "tail": 202804,
+    "reserve": 96000,
+    "limit_perc": 87832,
+    "skips": 0,
+    "ours_end": 100595,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6034
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6769,
+     6810,
+     8791,
+     8920,
+     6768,
+     6810
+    ],
+    "slots": 0
+   },
+   {
+    "b": 23,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183907,
+    "tail": 202755,
+    "reserve": 96000,
+    "limit_perc": 87907,
+    "skips": 0,
+    "ours_end": 100635,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6029
+    ],
+    "left": [],
+    "sample costs": [
+     8838,
+     8920,
+     6855,
+     6696,
+     8839,
+     8920,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 24,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183982,
+    "tail": 202706,
+    "reserve": 96000,
+    "limit_perc": 87982,
+    "skips": 0,
+    "ours_end": 100740,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6024
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8892,
+     6855,
+     6696,
+     8919,
+     8892,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 25,
+    "entry": 17926,
+    "load": 0.744,
+    "limit": 184057,
+    "tail": 202657,
+    "reserve": 240000,
+    "limit_perc": 46015,
+    "skips": 0,
+    "ours_end": 154905,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3114
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6019
+    ],
+    "left": [],
+    "sample costs": [
+     17473,
+     17345,
+     13334,
+     13144,
+     17473,
+     17345,
+     13334,
+     13144
+    ],
+    "slots": 0
+   },
+   {
+    "b": 26,
+    "entry": 22186,
+    "load": 0.664,
+    "limit": 182846,
+    "tail": 203894,
+    "reserve": 153238,
+    "limit_perc": 45712,
+    "skips": 0,
+    "ours_end": 103552,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4213
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6014
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6727,
+     6696,
+     8791,
+     8792,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 27,
+    "entry": 17614,
+    "load": 0.659,
+    "limit": 182921,
+    "tail": 203845,
+    "reserve": 96000,
+    "limit_perc": 86921,
+    "skips": 0,
+    "ours_end": 100195,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6009
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6811,
+     6696,
+     8791,
+     8792,
+     6810,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 28,
+    "entry": 17614,
+    "load": 0.66,
+    "limit": 182996,
+    "tail": 203796,
+    "reserve": 96000,
+    "limit_perc": 86996,
+    "skips": 0,
+    "ours_end": 100579,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     6004
+    ],
+    "left": [],
+    "sample costs": [
+     8826,
+     8904,
+     6855,
+     6696,
+     8827,
+     8904,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 29,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183071,
+    "tail": 203747,
+    "reserve": 96000,
+    "limit_perc": 87071,
+    "skips": 0,
+    "ours_end": 100876,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5999
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6855,
+     6736,
+     8919,
+     8920,
+     6854,
+     6736
+    ],
+    "slots": 0
+   },
+   {
+    "b": 30,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183146,
+    "tail": 203698,
+    "reserve": 96000,
+    "limit_perc": 87146,
+    "skips": 0,
+    "ours_end": 100799,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5994
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6729,
+     6824,
+     8919,
+     8920,
+     6728,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 31,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183221,
+    "tail": 203649,
+    "reserve": 96000,
+    "limit_perc": 87221,
+    "skips": 0,
+    "ours_end": 100719,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5989
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8882,
+     6727,
+     6824,
+     8919,
+     8882,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 32,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183296,
+    "tail": 203600,
+    "reserve": 96000,
+    "limit_perc": 87296,
+    "skips": 0,
+    "ours_end": 100563,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5984
+    ],
+    "left": [],
+    "sample costs": [
+     8914,
+     8792,
+     6743,
+     6824,
+     8915,
+     8792,
+     6742,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 33,
+    "entry": 17646,
+    "load": 0.656,
+    "limit": 183371,
+    "tail": 203551,
+    "reserve": 96000,
+    "limit_perc": 87371,
+    "skips": 0,
+    "ours_end": 98969,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5979
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8791,
+     6855,
+     6822,
+     8791,
+     8792,
+     6855,
+     6822
+    ],
+    "slots": 0
+   },
+   {
+    "b": 34,
+    "entry": 18122,
+    "load": 0.659,
+    "limit": 183445,
+    "tail": 203502,
+    "reserve": 96000,
+    "limit_perc": 87445,
+    "skips": 0,
+    "ours_end": 101048,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5974
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6855,
+     6824,
+     8791,
+     8792,
+     6854,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 35,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183521,
+    "tail": 203453,
+    "reserve": 96000,
+    "limit_perc": 87521,
+    "skips": 0,
+    "ours_end": 100403,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5969
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8854,
+     6849,
+     6700,
+     8791,
+     8854,
+     6848,
+     6700
+    ],
+    "slots": 0
+   },
+   {
+    "b": 36,
+    "entry": 17614,
+    "load": 0.657,
+    "limit": 183596,
+    "tail": 203404,
+    "reserve": 96000,
+    "limit_perc": 87596,
+    "skips": 0,
+    "ours_end": 100283,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5964
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6727,
+     6696,
+     8791,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 37,
+    "entry": 17614,
+    "load": 0.654,
+    "limit": 183671,
+    "tail": 203355,
+    "reserve": 96000,
+    "limit_perc": 87671,
+    "skips": 0,
+    "ours_end": 98274,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3123
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5959
+    ],
+    "left": [],
+    "sample costs": [
+     8854,
+     8920,
+     6727,
+     6696,
+     8855,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 38,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183746,
+    "tail": 203306,
+    "reserve": 96000,
+    "limit_perc": 87746,
+    "skips": 0,
+    "ours_end": 100539,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5954
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6727,
+     6696,
+     8919,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 39,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183821,
+    "tail": 203257,
+    "reserve": 96000,
+    "limit_perc": 87821,
+    "skips": 0,
+    "ours_end": 100628,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5949
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8870,
+     6821,
+     6696,
+     8919,
+     8870,
+     6820,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 40,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183896,
+    "tail": 203208,
+    "reserve": 96000,
+    "limit_perc": 87896,
+    "skips": 0,
+    "ours_end": 100603,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5944
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8792,
+     6855,
+     6728,
+     8919,
+     8792,
+     6854,
+     6728
+    ],
+    "slots": 0
+   },
+   {
+    "b": 41,
+    "entry": 17646,
+    "load": 0.657,
+    "limit": 183971,
+    "tail": 203159,
+    "reserve": 96000,
+    "limit_perc": 87971,
+    "skips": 0,
+    "ours_end": 99229,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5939
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8791,
+     6855,
+     6824,
+     8919,
+     8792,
+     6855,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 42,
+    "entry": 18122,
+    "load": 0.659,
+    "limit": 184045,
+    "tail": 203110,
+    "reserve": 96000,
+    "limit_perc": 88045,
+    "skips": 0,
+    "ours_end": 101099,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5934
+    ],
+    "left": [],
+    "sample costs": [
+     8838,
+     8792,
+     6833,
+     6824,
+     8839,
+     8792,
+     6832,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 43,
+    "entry": 17614,
+    "load": 0.657,
+    "limit": 184121,
+    "tail": 203061,
+    "reserve": 96000,
+    "limit_perc": 88121,
+    "skips": 0,
+    "ours_end": 100283,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5929
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6727,
+     6824,
+     8791,
+     8792,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 44,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184196,
+    "tail": 203012,
+    "reserve": 96000,
+    "limit_perc": 88196,
+    "skips": 0,
+    "ours_end": 100532,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5924
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8916,
+     6727,
+     6824,
+     8791,
+     8916,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 45,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184270,
+    "tail": 202963,
+    "reserve": 96000,
+    "limit_perc": 88270,
+    "skips": 0,
+    "ours_end": 100539,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5919
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6727,
+     6824,
+     8791,
+     8920,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 46,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184344,
+    "tail": 202914,
+    "reserve": 96000,
+    "limit_perc": 88344,
+    "skips": 0,
+    "ours_end": 100595,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5914
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6769,
+     6810,
+     8791,
+     8920,
+     6768,
+     6810
+    ],
+    "slots": 0
+   },
+   {
+    "b": 47,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184418,
+    "tail": 202865,
+    "reserve": 96000,
+    "limit_perc": 88418,
+    "skips": 0,
+    "ours_end": 100635,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5909
+    ],
+    "left": [],
+    "sample costs": [
+     8838,
+     8920,
+     6855,
+     6696,
+     8839,
+     8920,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 48,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184492,
+    "tail": 202816,
+    "reserve": 96000,
+    "limit_perc": 88492,
+    "skips": 0,
+    "ours_end": 100739,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5904
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8892,
+     6855,
+     6696,
+     8919,
+     8892,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 49,
+    "entry": 17926,
+    "load": 0.746,
+    "limit": 184566,
+    "tail": 202767,
+    "reserve": 240000,
+    "limit_perc": 46142,
+    "skips": 0,
+    "ours_end": 155996,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5899
+    ],
+    "left": [],
+    "sample costs": [
+     17473,
+     17345,
+     13334,
+     13144,
+     17473,
+     17345,
+     13334,
+     13144
+    ],
+    "slots": 0
+   },
+   {
+    "b": 50,
+    "entry": 22186,
+    "load": 0.662,
+    "limit": 183464,
+    "tail": 203894,
+    "reserve": 153238,
+    "limit_perc": 45866,
+    "skips": 0,
+    "ours_end": 102462,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3123
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5894
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6727,
+     6696,
+     8791,
+     8792,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 51,
+    "entry": 17614,
+    "load": 0.659,
+    "limit": 183538,
+    "tail": 203845,
+    "reserve": 96000,
+    "limit_perc": 87538,
+    "skips": 0,
+    "ours_end": 100195,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5889
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6811,
+     6696,
+     8791,
+     8792,
+     6810,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 52,
+    "entry": 17614,
+    "load": 0.66,
+    "limit": 183612,
+    "tail": 203796,
+    "reserve": 96000,
+    "limit_perc": 87612,
+    "skips": 0,
+    "ours_end": 100579,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5884
+    ],
+    "left": [],
+    "sample costs": [
+     8826,
+     8904,
+     6855,
+     6696,
+     8827,
+     8904,
+     6854,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 53,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183686,
+    "tail": 203747,
+    "reserve": 96000,
+    "limit_perc": 87686,
+    "skips": 0,
+    "ours_end": 100875,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5879
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6855,
+     6736,
+     8919,
+     8920,
+     6854,
+     6736
+    ],
+    "slots": 0
+   },
+   {
+    "b": 54,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183760,
+    "tail": 203698,
+    "reserve": 96000,
+    "limit_perc": 87760,
+    "skips": 0,
+    "ours_end": 100800,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5874
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6729,
+     6824,
+     8919,
+     8920,
+     6728,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 55,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183834,
+    "tail": 203649,
+    "reserve": 96000,
+    "limit_perc": 87834,
+    "skips": 0,
+    "ours_end": 100719,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5869
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8882,
+     6727,
+     6824,
+     8919,
+     8882,
+     6726,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 56,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 183908,
+    "tail": 203600,
+    "reserve": 96000,
+    "limit_perc": 87908,
+    "skips": 0,
+    "ours_end": 100563,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5864
+    ],
+    "left": [],
+    "sample costs": [
+     8914,
+     8792,
+     6743,
+     6824,
+     8915,
+     8792,
+     6742,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 57,
+    "entry": 17646,
+    "load": 0.656,
+    "limit": 183982,
+    "tail": 203551,
+    "reserve": 96000,
+    "limit_perc": 87982,
+    "skips": 0,
+    "ours_end": 98969,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5859
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8791,
+     6855,
+     6822,
+     8791,
+     8792,
+     6855,
+     6822
+    ],
+    "slots": 0
+   },
+   {
+    "b": 58,
+    "entry": 18122,
+    "load": 0.659,
+    "limit": 184055,
+    "tail": 203502,
+    "reserve": 96000,
+    "limit_perc": 88055,
+    "skips": 0,
+    "ours_end": 101047,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5854
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8792,
+     6855,
+     6824,
+     8791,
+     8792,
+     6854,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 59,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184130,
+    "tail": 203453,
+    "reserve": 96000,
+    "limit_perc": 88130,
+    "skips": 0,
+    "ours_end": 100404,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5849
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8854,
+     6849,
+     6700,
+     8791,
+     8854,
+     6848,
+     6700
+    ],
+    "slots": 0
+   },
+   {
+    "b": 60,
+    "entry": 17614,
+    "load": 0.657,
+    "limit": 184204,
+    "tail": 203404,
+    "reserve": 96000,
+    "limit_perc": 88204,
+    "skips": 0,
+    "ours_end": 100283,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5844
+    ],
+    "left": [],
+    "sample costs": [
+     8790,
+     8920,
+     6727,
+     6696,
+     8791,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 61,
+    "entry": 17614,
+    "load": 0.657,
+    "limit": 184278,
+    "tail": 203355,
+    "reserve": 96000,
+    "limit_perc": 88278,
+    "skips": 0,
+    "ours_end": 100411,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5839
+    ],
+    "left": [],
+    "sample costs": [
+     8854,
+     8920,
+     6727,
+     6696,
+     8855,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 62,
+    "entry": 17614,
+    "load": 0.654,
+    "limit": 184352,
+    "tail": 203306,
+    "reserve": 96000,
+    "limit_perc": 88352,
+    "skips": 0,
+    "ours_end": 98402,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     3123
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5834
+    ],
+    "left": [],
+    "sample costs": [
+     8918,
+     8920,
+     6727,
+     6696,
+     8919,
+     8920,
+     6726,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 63,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184426,
+    "tail": 203257,
+    "reserve": 96000,
+    "limit_perc": 88426,
+    "skips": 0,
+    "ours_end": 100637,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5829
+    ],
+    "left": [],
+    "sample costs": [
+     8919,
+     8870,
+     6820,
+     6696,
+     8918,
+     8869,
+     6821,
+     6696
+    ],
+    "slots": 0
+   },
+   {
+    "b": 64,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184499,
+    "tail": 203208,
+    "reserve": 96000,
+    "limit_perc": 88499,
+    "skips": 0,
+    "ours_end": 100613,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5824
+    ],
+    "left": [],
+    "sample costs": [
+     8919,
+     8792,
+     6854,
+     6728,
+     8918,
+     8791,
+     6855,
+     6728
+    ],
+    "slots": 0
+   },
+   {
+    "b": 65,
+    "entry": 17646,
+    "load": 0.657,
+    "limit": 184573,
+    "tail": 203159,
+    "reserve": 96000,
+    "limit_perc": 88573,
+    "skips": 0,
+    "ours_end": 99237,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     4204
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5819
+    ],
+    "left": [],
+    "sample costs": [
+     8919,
+     8792,
+     6855,
+     6824,
+     8919,
+     8791,
+     6854,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 66,
+    "entry": 18122,
+    "load": 0.659,
+    "limit": 184647,
+    "tail": 203110,
+    "reserve": 96000,
+    "limit_perc": 88647,
+    "skips": 0,
+    "ours_end": 101108,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5814
+    ],
+    "left": [],
+    "sample costs": [
+     8839,
+     8792,
+     6832,
+     6824,
+     8838,
+     8791,
+     6833,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 67,
+    "entry": 17614,
+    "load": 0.657,
+    "limit": 184721,
+    "tail": 203061,
+    "reserve": 96000,
+    "limit_perc": 88721,
+    "skips": 0,
+    "ours_end": 100292,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5809
+    ],
+    "left": [],
+    "sample costs": [
+     8791,
+     8792,
+     6726,
+     6824,
+     8790,
+     8791,
+     6727,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 68,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184795,
+    "tail": 203012,
+    "reserve": 96000,
+    "limit_perc": 88795,
+    "skips": 0,
+    "ours_end": 100540,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5804
+    ],
+    "left": [],
+    "sample costs": [
+     8791,
+     8916,
+     6726,
+     6824,
+     8790,
+     8915,
+     6727,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 69,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184869,
+    "tail": 202963,
+    "reserve": 96000,
+    "limit_perc": 88869,
+    "skips": 0,
+    "ours_end": 100549,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5799
+    ],
+    "left": [],
+    "sample costs": [
+     8791,
+     8920,
+     6726,
+     6824,
+     8790,
+     8919,
+     6727,
+     6824
+    ],
+    "slots": 0
+   },
+   {
+    "b": 70,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 184943,
+    "tail": 202914,
+    "reserve": 96000,
+    "limit_perc": 88943,
+    "skips": 0,
+    "ours_end": 100604,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5794
+    ],
+    "left": [],
+    "sample costs": [
+     8791,
+     8920,
+     6768,
+     6810,
+     8790,
+     8919,
+     6769,
+     6810
+    ],
+    "slots": 0
+   },
+   {
+    "b": 71,
+    "entry": 17614,
+    "load": 0.658,
+    "limit": 185017,
+    "tail": 202865,
+    "reserve": 96000,
+    "limit_perc": 89017,
+    "skips": 0,
+    "ours_end": 100644,
+    "strikes": [
+     0
+    ],
+    "skipmask": 0,
+    "owed": 0,
+    "cost": [
+     5260
+    ],
+    "ages": [
+     0
+    ],
+    "peaks": [
+     5789
+    ],
+    "left": [],
+    "sample costs": null,
+    "slots": null
+   }
+  ],
+  "summary": {
+   "blocks": 72,
+   "worst past LIMIT": [
+    -28570,
+    49
+   ],
+   "peak load": 0.746,
+   "tracks": {
+    "1": {
+     "ran": 64,
+     "of": 64,
+     "notes heard": 8,
+     "notes": 8,
+     "first run": 8
+    }
+   },
+   "sample voice-blocks left out": 0,
+   "notes struck again": {
+    "25": {
+     "5": 0,
+     "6": 0,
+     "7": 0,
+     "8": 0,
+     "9": 0,
+     "10": 0,
+     "11": 0,
+     "12": 0
+    },
+    "49": {
+     "5": 0,
+     "6": 0,
+     "7": 0,
+     "8": 0,
+     "9": 0,
+     "10": 0,
+     "11": 0,
+     "12": 0
+    }
+   },
+   "sample notes left out on their strike block": {
+    "1": [],
+    "25": [],
+    "49": []
+   },
+   "tail": [
+    366953,
+    338104
+   ],
+   "tail by stereo slots in use, from block 20": {
+    "0": [
+     338104,
+     341338,
+     51
+    ]
+   },
+   "guard's TAIL, LIMIT": [
+    202865,
+    185017
+   ],
+   "blocks over a frame": 0,
+   "samples ended (on 1 -> 0)": []
+  }
+ }
+}

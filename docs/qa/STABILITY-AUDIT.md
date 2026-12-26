@@ -4668,4 +4668,48 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 - `lateguard` **8 of 8**, its four controls among them: the F76 case runs as taken on `stab/v120`'s step code (AN does not touch `STREF`).
 - `lockout`: every changed track runs within 8 blocks of the change; one heavy track runs 23 of the 24 blocks after it (as built, pass 32: 24 of 24). That one block is AN's 5,500 (six mono samples) taken from PERC.
 - `guard`, `pageslip`: as before.
-- Trial AO touches only ringing stereo-format voices, which none of these steps has. Not run on AO.
+- Trial AO touches only ringing stereo-format voices. Of these steps only `lateguard`'s F76 case has any (its four notes ring after the late block); run on AO below.
+
+### Begun (a long task): the gate's controls that a later change may have quietly covered (the build session's ask, after `link16`'s `saverace0`)
+
+**Two kinds.** A control that runs in every gate and that a later fix covers is loud: the step fails, as `saverace0` did and as `lateguard`'s F30 control did (F74). It costs a gate run, but it is seen. The quiet kind is a check whose control does **not** run in the gate (an old build or a `--break` run once by hand), and whose scene a later change has stopped exercising. Then the check passes whatever the code does, and nothing says so.
+
+**The SHARC runner's steps, by their controls** (`stab/v120`, `sharc_waverider_m5.py` and the gate's parts, `gate_sharc.GROUPS`):
+
+| in every gate | run once by hand, not in the gate | none |
+|---|---|---|
+| `map` (no lookup patch), `voice` (rest-quiet), `pageslip` (stock's loop), `lateguard` (four swaps), `flexlevel` (three), `mainmark` (two), `plate` (PRE + 1), `pvmix` (step 1.0), `click` (stock) | `scenes` (v1.05, v1.06, v1.07, v1.08, v1.09, v1.10 builds, 2026-12-15 to 2026-12-23), `lockout` (the v1.06 build, 2026-12-15; its in-step control was dropped at v1.06b, and its docstring still names it), `mtune` (pre-fix objects, 2026-12-10), `stereo` (branch `negctl/t4-pan`), `slotedge` (a missing clamp, described) | `reserve` (exact words), `guard` (a positive control) |
+
+`mtune`, `stereo` and `slotedge` judge exact values (pitch words, bits against a model), which a cost change cannot make vacuous. **`scenes` and `lockout` judge what the guard leaves out, so they need the guard under pressure, and today's sample machines cost two to three times less than when the scenes were set** (the batch reader and v1.17's recode). Measured below: F78.
+
+**The ColdFire steps, first look** (72 `later` steps; `scripts/emu_*.py` with a `--break` mode): `recclear`, `sampknob`, `fastpaths`, `heaptrap`, `overbridge`, `link16` (`saverace0`, `dropload0`), `banks`, `ctrlall` and `mirror` run their controls in the gate, each matched to its own failure (`FAIL 3 `, a test's name, a scene's name). `flex` (seven `--break` modes, measured 2026-11-11; v1.20's `stalekit` "still to be measured"), `mute` (three) and `fineknob` (`offby1`) have controls the gate never runs. **Next pass:** run those three steps' `--break` modes on `stab/v120` (one emulator run each), then the rest of the 72.
+
+### F78. Five of the gate's guard scenes no longer put the guard under pressure: F31, F32, F33, F34 and F40 pass with no voice of the kind they judge left out and our voices ending 28,570 to 83,505 cycles under LIMIT, so a return of the faults they were written for would pass the gate. Their controls are old builds run once; `lockout`'s light case is the same (gate tooling, medium; no unit risk now; `stab/v120`; measured)
+
+**Measured** on `stab/v120` (`audit_guard_scenes.py`, the step's own cases and block counts, its own runner clock; `docs/qa/data/pass34-scenes-pressure-v120-*.log`). From block 2 on (block 1 is the start-up, LIMIT 0.6 P):
+
+| check (the fault, the release that had it) | voices of ours left out | sample voice-blocks left out | our end under LIMIT, least |
+|---|---|---|---|
+| F31: VO-6 beside six ringing samples plays every note (v1.06 never ran it) | **0** | 0 | **83,505** |
+| F34: four TRX-CH, six samples, the loader's VERIFY and a packet every block: no sample ended (v1.05: five of six) | **0** | **0** | 43,348 |
+| F32: four TRX-BD become TRX-SD with no note, beside six samples: no block lost (v1.07: 1, 2, 3, 3) | **0** | 0 | 62,045 |
+| F33: eight loops wrapping together beside four TRX-CH: none ended (v1.05: 43 left out) | 4 PERC (blocks 3, 10, 18, 34) | **0** | 41,458 |
+| F40: eight samples struck again beside a TRX-BD: every new note begins within 8 blocks (v1.09: two lost at each strike) | **0** | **0**; no sample note left out on its strike block (blocks 1, 25, 49) | 28,570 |
+| F36 (pass 32's run, `trial AM`): the loader's real sequence beside six, then eight samples | 0, then 3 PERC blocks | 0, 0 | not measured |
+| `lockout`, light: four PERC tracks change machine beside six samples (pass 32 as built: 24 of 24 blocks run) | 0 | | |
+
+- **What each check can see now:**
+  - F40 guards the owed note: a sample note left out on its own strike block is kept and played on the next. Here no note is ever left out on its strike block, so the owed path never runs, and v1.09's fault (the note lost) could not show.
+  - F31: at VO-6's turn there is about 93,000 of PERC's limit left (LIMIT_PERC about 111,000, our entry 17,600). That is more than even v1.05's FLOOR (60,000), the expectation v1.06 never fitted. So the expectation rule F31 was written for could come back and the VO-6 would still run.
+  - F34, F33 and F36 judge whether samples are ended, and no sample voice is ever left out, the first step towards being ended.
+  - F32 judges PERC blocks lost at a machine change, and none is left out at all.
+- **Why:** the scenes were set (v1.07 to v1.10) when a ringing ONESHOT voice cost about 20,000 cycles. It costs about 6,800 now (pass 34's overhead table), so six samples reserve 72,000 where they reserved 150,000 (the cap). The negative controls are those old builds, run once (2026-12-15), with their own old, dearer sample machines. They show that the old code failed the old scene, not that today's scene can still fail.
+- **The checks that do bite:** F51's three cases have a liveness condition (`bool(owed)`: a note was owed, or the case "tests nothing", as its 2026-12-23 note says). F56 checks that the loader really ran. Those two are the pattern to follow.
+- **On a unit:** nothing is wrong today. The guard's choices in these scenes are simply not exercised by the gate. A later change to the strike, owed, forgive or expectation rules would be checked only by `lateguard`, `reserve`, `guard` (its unit cases) and the new F77 case.
+
+**Suggested (the build session's call):**
+1. **A liveness condition in each check**, as F51's: F40, at least one sample note left out on its strike block; F31, the VO-6 left out once at least, or its turn within its old FLOOR of LIMIT_PERC; F33, F34, F36, at least one sample voice-block left out; F32, at least one PERC block left out before the change. A scene that stops biting then fails loudly, as a covered control does.
+2. **Make them bite again** with the scenes' own lever: each case takes `extra=CYCLES`, stock's time before our entry, which shortens what our voices have without changing the scene. One `extra` per case, set so the build still passes with the guard deciding. Measured for F40 below.
+3. **Controls in the gate where they are cheap**, as `lateguard`'s same-length swaps: F40's owed bit not set (the build's note then lost), F33's forgive.
+
+**Applies to the sibling firmware:** wherever its guard scenes were set when its samples cost more than they do now.
