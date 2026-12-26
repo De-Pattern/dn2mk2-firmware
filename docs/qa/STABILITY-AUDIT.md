@@ -4659,5 +4659,13 @@ Every block of every run ends before its tick (at least 61,982 before it) and no
 - **The checks:** no stereo note ended in 26 blocks, no frame lost, and PERC voices left out (so the scene still bites). The control must end one at least.
 - **The control, AN:** its two terms 0, as before the trial. Two same-length swaps, each with the instruction after it (`R11 = 0xfa0` is in the object three times; selas gives a 16-bit immediate, 0 among them, 4 bytes); the lengths are asserted and each pattern must be in the object once. **AO:** `R12 = LSHIFT R2 BY -2` back to `BY -4` (6 bytes each).
 - **On the AN tree: PASS, 6 of 6, 129 s** (`docs/qa/data/pass34-reserve-step-trial-AN.log`). The build: none ended, 58 PERC voice-blocks left out, 0 lost. The control: track 4 ended at block 9, 43 left out, as the audit script measured on the tree as built.
+- **On the AO tree (its variant): PASS, 6 of 6, 137 s** (`docs/qa/data/pass34-reserve-step-trial-AO.log`). The build: none ended, 64 left out. The control: track 4 at block 9, 43 left out.
 - **The step's own RESERVE checks** follow AN's terms in the AN patch: 4, 8 and 12 voices at 20,000 hold 105,000, 206,000 and 307,000; four cheap ones 53,000.
 - **A slip in the step as it stands, fixed in both patches:** its 12-voice check compares the RESERVE word with `min(12 x 25,000, 3/4 of LIMIT)`. RESERVE itself is not capped (only what LIMIT_PERC takes of it), and the two are equal only because 12 x 25,000 is 300,000, the cap at the step's LIMIT of 400,000. With AN's terms RESERVE is 307,000, and the check failed on that, not on the guard. The patch compares RESERVE with the sum and LIMIT_PERC with LIMIT less `min(sum, cap)`.
+
+### Run: the guard's steps on trial AN (`guard,lockout,pageslip,lateguard`, the `stab/v120` steps with the F76 case as taken: PASS, 477 s; `docs/qa/data/pass34-trial-AN-guard-lockout-pageslip-lateguard.log`)
+
+- `lateguard` **8 of 8**, its four controls among them: the F76 case runs as taken on `stab/v120`'s step code (AN does not touch `STREF`).
+- `lockout`: every changed track runs within 8 blocks of the change; one heavy track runs 23 of the 24 blocks after it (as built, pass 32: 24 of 24). That one block is AN's 5,500 (six mono samples) taken from PERC.
+- `guard`, `pageslip`: as before.
+- Trial AO touches only ringing stereo-format voices, which none of these steps has. Not run on AO.

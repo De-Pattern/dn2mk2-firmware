@@ -1,0 +1,44 @@
+
+step 3g: the frame-time guard
+  PASS  the guard reads the clock twice a voice (before, after)
+  PASS  control: with the clock still, no voice is skipped and every voice is bit-exact
+  PASS  fed past the limit: track 1's first block left out fades from its last sample to 0, exactly
+  PASS  ... then silent (its buffer all zeros)
+  PASS  ... its voice state kept as it was (not run)
+  PASS  ... the skips counted, one a block
+  PASS  ... and track 0, and track 1 before it, bit-exact to the model
+  PASS  v0.91: left out every other block: each left-out block a fade from the block before, exactly
+  PASS  v0.91: ... the voice runs between them (blocks 4 and 6 sound)
+  PASS  v0.94: ... back after each left-out block it fades in over that block, exactly
+  PASS  v0.94: ... while a block after one it ran is the model's own, untouched (block 2)
+  PASS  v0.91: ... stolen at the third strike, and silent after it (the steal's fade does not undo it)
+  PASS  v0.29: newest first: with time for one voice a block, the newest note plays and the older are skipped
+  PASS  v0.32: a measured stock tail of 300,000 cycles sets LIMIT = P - tail - P/8 (below 0.6 P)
+  PASS  v0.32: ... no reading (the idle task did not run) leaves 0.6 P, as before
+  PASS  v0.32: ... a reading past 0.7 P is not taken: 0.6 P
+
+step 3d: a late block does not raise the guard's limit (audit F30)
+{"build": {"limit_at_hit": 179874, "limit_after": 179874, "lost": 0, "period_after": 1.0}, "control": {"limit_at_hit": 267375, "limit_after": 617451, "lost": 0, "period_after": 1.75}, "late": {"limits": [179799, 179874, 153833, 179828, 179904], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.08, -0.118, -0.185, -0.184]}, "late_control": {"limits": [179799, 179874, 179950, 179828, 179903], "late": [0.0, 0.0, 0.08, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.08, -0.094, -0.183, -0.185]}, "late20": {"limits": [179799, 179874, 133833, 179827, 179902], "late": [0.0, 0.0, 0.2, 0.0, 0.0], "lost": 0, "past": [-0.19, 0.2, -0.044, -0.163, -0.188]}, "late20_control": {"limits": [179799, 179874, 179874, 179874, 180002], "late": [0.0, 0.0, 0.2, 0.029, 0.0], "lost": 0, "past": [-0.19, 0.2, 0.029, -0.159, -0.184]}, "stlate": {"stref": [1, 1, 1], "promised": 3, "any": [0, 3, 3], "late": 0.15, "past": -0.084, "lost": 0}, "stlate_control": {"stref": [1, 3, 1], "promised": 1, "any": [0, 1, 1], "late": 0.15, "past": -0.112, "lost": 0}}
+  PASS  one block of 1.6 frames: LIMIT not raised after it, no frame lost
+  PASS  the control (the guard before v1.05: the old band, the reading as the length) raises LIMIT after the long block
+  PASS  a block 0.08 of a frame late has that much less, and the next, on time, as much as before (F138)
+  PASS  the control (a whole frame, late or not) fails that
+  PASS  a block 0.2 of a frame late (outside v1.05's band) has that much less and ends before its tick; the next as before (F75)
+  PASS  the control (v1.05's band, 600,000..733,000) fails that
+  PASS  four stereo notes struck on a block 0.15 of a frame late: as many promised a slot as on time, and it ends before its tick (F76)
+  PASS  the control (the promise judged on the time left, as before 2811e54a) refuses more
+
+step 3l: a changed machine is not locked out by ringing samples (audit F29)
+{"build": {"1": [24, 12], "2": [24, 12], "3": [24, 12], "4": [24, 12]}, "heavy": {"1": [24, 12], "2": [24, 12], "3": [24, 12], "4": [23, 12]}}
+  PASS  six samples ringing: every changed PERC track runs within 8 blocks, a quarter of the blocks after
+  PASS  a heavy machine (TRX-CY): every track runs within 8 blocks and one block in six after (v1.06: never)
+
+step 4p: a skipped block flips the output page too (audit F28)
+  PASS  stock's own loop slips where the audit found it (the control)
+  PASS  the build never slips (8 scenes)
+  PASS  one skipped pass flips the page word and counts SLIPS
+
+WAVs:
+
+  PASS  (477 s; report: out/waverider/m5_report.json)
+EXIT 0
