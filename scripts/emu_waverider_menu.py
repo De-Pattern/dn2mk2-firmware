@@ -1337,11 +1337,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                     return True
             return False
 
-        def record(slot, place, words):
+        def record(slot, place, words, fmt=1):
             rec_off = SM.REC_OFFSET + place
             for k, x in enumerate(words):
                 pool[rec_off // 4 + k] = x
-            call("smp_save_recording", slot, place, 2 * len(words), 1)
+            call("smp_save_recording", slot, place, (2 if fmt == 1 else 1) * len(words), fmt)
             return run_until(lambda: long("smp_saved") != 0) and run_until(lambda: False, 300) is False
 
         status_out()
@@ -1421,6 +1421,24 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         run_until(lambda: False, 800)
         facts["the slot changed mid-copy: the copy stops, nothing in the library"] = (
             lib_rows() == rows0 and libid(slot2) == 0)
+        # 2b. 2026-12-26 (the owner: stereo recording): a stereo take (a frame a word), trimmed from frame 6 (24 bytes)
+        machine.write(SENTINEL + 0x3200, b"WIDE\0")
+        words3 = [rng.randrange(1 << 32) for _ in range(30000)]
+        facts["a stereo take saved into slot 42"] = record(42, 8 << 20, words3, 2)
+        call("smp_trim", 42, 6, 30000)
+        run_until(lambda: False, 300)
+        e3 = entry_of(42)
+        want3 = img_at(e3[0], e3[1] * 4)
+        rows_s, d_s = lib_rows(), long("smp_rs_done")
+        call("smp_rec_store_named", 42, SENTINEL + 0x3200)
+        run_until(lambda: long("smp_rs_done") > d_s, 2000)
+        run_until(lambda: False, 300)
+        got3 = [r for r in lib_rows() if r not in rows_s]
+        en3 = lib_entry(got3[0][0]) if len(got3) == 1 else bytes(64)
+        facts["stereo, trimmed and copied: 29,994 frames, format 2, 4 bytes a frame, every one exact"] = (
+            e3 == (base + SM.REC_OFFSET + (8 << 20) + 24, 29994, e3[2], 2) and len(got3) == 1
+            and struct.unpack_from("<I", en3, 4)[0] == 29994 and en3[12] == 2 and len(want3) == 119976
+            and want3 == struct.pack("<29994I", *words3[6:]) and on_disk(struct.unpack_from("<I", en3)[0], len(want3)) == want3)
         # 3. no room: the library's device ends just past what it holds
         rows1 = lib_rows()
         before = {s: d for s, d in disk.items() if s >= 0x700000}
