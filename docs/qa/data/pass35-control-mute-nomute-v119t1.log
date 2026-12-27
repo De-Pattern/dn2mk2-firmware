@@ -1,0 +1,4 @@
+  coupled: ready in 9 s
+  ok    0. track 2 is FLEX, its SRC TRK3 -- type 17
+  FAIL  1. knob H on FLEX REC SETUP turns MUTE ON (four detents; kept in the track's sound) -- bn_active 1, fx_get 0, bn_mute 0
+[queue] stopped 20 s after its first FAIL

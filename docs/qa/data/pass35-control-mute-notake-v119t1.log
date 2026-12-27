@@ -1,0 +1,6 @@
+  coupled: ready in 8 s
+  ok    0. track 2 is FLEX, its SRC TRK3 -- type 17
+  ok    1. knob H on FLEX REC SETUP turns MUTE ON (four detents; kept in the track's sound) -- bn_active 1, fx_get 1, bn_mute 1
+  ok    1c. v0.57: MUTE ON with a take (rt_on), the FLEX track not playing: track 3 still heard -- masks [0], LEVEL [(2, 25599)] (unmuted [(0, 25281)])
+  FAIL  1d. v0.57: the FLEX track playing: ms_playing_mask names it -- ms_playing_mask 0x0
+[queue] stopped 20 s after its first FAIL

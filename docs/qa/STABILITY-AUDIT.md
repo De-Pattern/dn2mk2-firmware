@@ -4908,6 +4908,17 @@ On v1.19-t1's tree (`stab/v119` `f1c8c6e9`): 71 `later` steps; 22 of them mentio
 **Read this pass, at the level of what each step's judge asks (49 without a control in the gate):**
 - **Positive checks that fail when their feature breaks**, each a named sequence of states, values or screens, several with a counter against an empty fact set: `unused`, `keepsamp`, `voices1`, `meter`, `recorder`, `recflow`, `alloc`, `samplist`, `multisel`, `drive`, `autopv`, `drivenav`, `question`, `dialogs` and `popup` (each with a contrast check, so equal-to-stock cannot pass with nothing drawn; `popup` records v0.79 failing it), `readout`, `flexpool`, `hooks`, `colsw`, `slice`, `pools` (16 facts or more), `erase` (35 checks or more), `tunerec`, `performrec`, `slicefine`, `perform`, `guardrail`, `link16-dead`, `machines`, `bootpoison`, `aniz`, `depack`, `slices-fold`, `engine`.
 - **One weak spot:** `keepsamp`'s "SAMP kept" passes as long as SAMP still reads 5 after MACHINE SEL. It shows our fix only if stock's commit still resets SAMP to OFF, and nothing in the step shows that it does (no stock-build run). Nit; not a finding.
-- **Next: the steps that pass on their script's own last line, with no control in the script** (`grep` for `--break`, "control" in each: none): `fuzz`, `jump`, `slides`, `flexcore`, `kbrec`, `cfframe`, `thres`, `flexplay`, `flexrestart`, `flexlag0`, `fineswap`. For each: does its script's judge fail when its feature is taken out? A break mode is cheap where it does not.
+- **Steps that pass on their script's own last line, with no break mode in the script:** `slides` (runs the build and stock 1.11 side by side), `jump` (`--stock` traces must match with the setting off; `ref` is its control), `flexcore` (values set before SAVE, LOAD into a 0xFF-filled table, saved again byte for byte) and `thres` (THRES 110 holds the take back) carry their own contrast. **Next:** `fuzz`, `kbrec`, `cfframe`, `flexplay`, `flexrestart`, `flexlag0`, `fineswap`: does each script's judge fail when its feature is taken out? A break mode is cheap where it does not.
 
-**The hand-run controls on v1.19-t1's published build** (`f23304ee`; `ship_gate`'s `EMU_ENV`; queued one at a time, each stopped 20 s after its first FAIL): results in the log row, as far as they got in this pass.
+**The hand-run controls on v1.19-t1's published build** (`f23304ee`; `ship_gate`'s `EMU_ENV`; one at a time, each stopped 20 s after its first FAIL; `docs/qa/data/pass35-control-*-v119t1.log`). Each still fails where its docstring says, so none has been quietly covered:
+
+| control | documented | v1.19-t1 | time |
+|---|---|---|---|
+| `flex --break nosamp` | fails at 6, silence | **FAIL 6**: peak 0.0000 over 60 blocks | 1,001 s |
+| `flex --break wrongbuf` | fails at 6, silence | **FAIL 6**: peak 0.0000 over 60 blocks | 1,041 s |
+| `flex --break noclear` | fails at 9b | **FAIL 9b**: YES did not empty it (bytes 17,776, SAMP 129) | 1,140 s |
+| `mute --break nomute` | fails at 1 (and 3) | **FAIL 1**: MUTE stays OFF (`bn_mute` 0) | 120 s |
+| `mute --break notake` | fails at 1d | **FAIL 1d**: `ms_playing_mask` 0 | 1,211 s |
+| `mute --break noplay`, `flex --pool --break poolsamp` | 1d; P1 | not run this pass (time) | |
+
+With pass 34's two (`flex notrig` at 1b, `fineknob offby1`), 7 of the 9 hand-run ColdFire controls the gate never runs are confirmed to still bite on v1.19-t1.
