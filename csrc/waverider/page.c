@@ -153,8 +153,8 @@ static void wr_names(void)
             stock_long[k] = NAME_LONG(id);
             stock_short[k] = NAME_SHORT(id);
         }
-        const char *l = on ? wr_named_long[on - 1][k] : 0;
-        const char *sh = on ? wr_named_short[on - 1][k] : 0;
+        const char *l = on ? wr_named_long[WR_ROW(on)][k] : 0;
+        const char *sh = on ? wr_named_short[WR_ROW(on)][k] : 0;
         if (on == 1)
             for (int j = 0; j < 8; j++)
                 if (perc_param_ids[j] == id) {

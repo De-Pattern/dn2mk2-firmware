@@ -145,6 +145,8 @@ static int widget_of(u32 id, int kind)
         return W_BARS;                          /* GRID: the slice count, drawn as bars */
     if ((kind == SMP_GRID_KIND || kind == SMP_SLICE_KIND) && id == SMP_SLEN_ID)
         return W_KNOB;
+    if (kind == SMP_SMEAR_KIND && id != SMP_SAMP_ID && id != 241 && id != 238)
+        return W_KNOB;                          /* SMEAR: its controls are knobs (TUNE, SAMP, LEV as every machine's) */
     for (int k = 0; k < SMP_WIDGETS; k++)
         if (smp_widget_ids[k] == id)
             return smp_widget_kind[k];
@@ -1095,7 +1097,7 @@ int smp_samp_page(void)
 {
     u32 now = *(volatile u32 *)0x4058E8D4u;
     return now - lst_seen_at < 300u && list_trk == (int)UI_TRACK
-        && list_kind >= SMP_KIND0 && list_kind < SMP_KIND0 + SMP_N0;
+        && SMP_PLAYS_SAMP(SMP_IDX(list_kind));
 }
 
 int smp_list_elsewhere(void)
@@ -2074,6 +2076,115 @@ static void slice_readout(void *view, int kind, const u32 *ids)
     sl_readouts++;
 }
 
+/* 2026-12-26, from the sibling's v0.19 (owner: "a granular sampler type waveform display" on SMEAR): under page 2's knobs, the
+ * sample's waveform strip, SMEAR's loop (STRT, SIZE: live.py's lstart and lsize), the read point (the
+ * DSP's own: smear's stage writes it as the voice's playhead) and a cloud of grains around it. The
+ * cloud is drawn from the knobs, not the DSP's grains: as many as DENS asks (2..10), spread as far
+ * as SPRY reaches round the read point, each as long as OVLP makes it, at heights that move with
+ * the frame clock: it moves with the playhead and answers every knob, but is not grain for grain */
+static void smr_cloud(void *c, void *view)
+{
+    int slot = value(view, SMP_SAMP_ID, 0);
+    int x0 = CELL_X(0) - 1, w = SMP_WAVE_W, cy = 21;   /* the sibling's v0.22: ONESHOT's page 2's strip (v0.19..v0.21: 13, under labelled knobs) */
+    waveform(c, slot, x0, cy);
+    if (slot < 1 || !smp_overview(GSLOT(slot))) {
+        ph_was = -1;
+        ph_draw_n = wr_draws - 1u;
+        return;
+    }
+    int st = value(view, SMR_STRT_ID, 0), sz = value(view, SMR_SIZE_ID, 0);
+    if (st > 127) st = 127;
+    if (sz > 127) sz = 127;
+    int a = st * (w - 1) / 128;                 /* lstart = STRT / 128 of the sample */
+    int b = a + (sz * sz) * (w - 1 - a) / (127 * 127);   /* lsize = SIZE^2 of the rest */
+    if (b < a + 1) b = a + 1;
+    marker(c, x0 + a, cy, 0);
+    marker(c, x0 + b, cy, 0);
+    playhead(c, x0, w, cy);
+    int ph = ph_was;
+    if (ph < 0)
+        return;
+    int xp = x0 + (int)((unsigned)ph * (unsigned)(w - 2) / POS_ONE);
+    int spry = value(view, SMR_SPRY_ID, 0), dens = value(view, SMR_DENS_ID, 0), ovlp = value(view, SMR_OVLP_ID, 0);
+    int reach = 1 + spry * spry * (b - a) / (127 * 127 * 2);   /* half the loop at SPRY's top */
+    int n = 2 + dens / 16, len = 1 + ovlp / 32;
+    u32 seed = (*(volatile u32 *)0x4058E8D4u >> 4) * 2654435761u + (u32)ph;
+    for (int g = 0; g < n; g++) {
+        seed = seed * 1664525u + 1013904223u;
+        int dx = (int)((seed >> 8) % (u32)(2 * reach + 1)) - reach;
+        int dy = (int)((seed >> 20) % (u32)(2 * SMP_WAVE_AMP - 1)) - (SMP_WAVE_AMP - 1);
+        int gx = xp + dx;
+        for (int k = 0; k < len; k++) {
+            int x = gx + k;
+            if (x >= x0 && x < x0 + w) {
+                invert(c, x, cy + dy, x, cy + dy + 1);      /* inverted: seen over the wave too */
+            }
+        }
+    }
+}
+
+/* The sibling's v0.22 (owner: SMEAR's page 2 "crammed in with the top row knobs ... change the icons to something
+ * that fit better, closer to what WERP or slice does"): page 2 drawn as ONESHOT's is -- the top row's
+ * four controls as small unlabelled pictures of what they do, the sample's strip under them, the bottom
+ * row's labels -- each picture in its 25 x 17 place at (X, Y):
+ *   OVLP two grains, closer together and more overlapped as it rises;
+ *   SPRY grains scattered round the read point, wider as it rises;
+ *   PRND grains at random pitches, further from the line as it rises;
+ *   WIN  the window itself (live.WIN_NAMES, k * 7 >> 7), from dnfw.smear.model.WINDOWS.  */
+static const u8 smr_wins[7][19] = {
+    {0, 0, 0, 0, 0, 0, 2, 5, 10, 12, 10, 5, 2, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 1, 2, 4, 6, 9, 11, 12, 11, 9, 6, 4, 2, 1, 0, 0, 0},
+    {0, 6, 8, 6, 4, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 11, 9, 8, 7, 5, 4, 3, 1, 0},
+    {0, 1, 1, 2, 3, 4, 4, 5, 6, 6, 7, 8, 9, 9, 10, 11, 11, 11, 0}, {0, 1, 3, 5, 7, 8, 10, 11, 12, 12, 12, 11, 10, 8, 7, 5, 3, 1, 0},
+    {12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12}};
+static const signed char smr_scat[7] = {-6, 3, -2, 7, -9, 1, 5};    /* where the grains fall, in ninths of the reach */
+
+static void smr_hump(void *c, int x, int y, int w)               /* a grain's envelope, W wide, 10 high */
+{
+    int h2 = (w - 1) * (w - 1), prev = -1;
+    for (int k = 0; k < w; k++) {
+        int d = 2 * k - (w - 1);
+        int yy = y + 10 - 10 * d * d / (h2 ? h2 : 1);
+        if (prev >= 0)
+            vline(c, x + k, prev, yy, 0);       /* joined to its neighbour: a line, not dots */
+        else
+            on(c, x + k, yy);
+        prev = yy;
+    }
+}
+
+static void smr_icon(void *c, void *view, u32 id, int x, int y)
+{
+    int top, v = value(view, id, &top);
+    if (top <= 0) top = 127;
+    hline(c, x + 2, x + 22, y + 1, 0);                              /* the ground line */
+    if (id == SMR_OVLP_ID) {
+        int gap = 10 - v * 9 / top;                                 /* 10 apart .. 1 */
+        int x1 = x + 12 - (gap + 11) / 2;
+        smr_hump(c, x1, y + 2, 11);
+        smr_hump(c, x1 + gap, y + 2, 11);
+    } else if (id == SMR_SPRY_ID) {
+        int reach = 1 + v * 9 / top;
+        vline(c, x + 12, y + 2, y + 14, 1);                          /* the read point */
+        for (int g = 0; g < 7; g++) {
+            int gx = x + 12 + smr_scat[g] * reach / 9;
+            int gy = y + 4 + (g * 5) % 10;
+            on(c, gx, gy); on(c, gx + 1, gy); on(c, gx, gy + 1); on(c, gx + 1, gy + 1);
+        }
+    } else if (id == SMR_PRND_ID) {
+        int reach = v * 6 / top;
+        hline(c, x + 2, x + 22, y + 8, 1);                          /* the note's pitch */
+        for (int g = 0; g < 5; g++) {
+            int gx = x + 3 + 4 * g, gy = y + 8 + smr_scat[g + 1] * reach / 9;
+            hline(c, gx, gx + 2, gy, 0);
+        }
+    } else {                                                        /* WIN */
+        int k = v * 7 >> 7;
+        const u8 *h = smr_wins[k > 6 ? 6 : k];
+        for (int j = 0; j < 19; j++)
+            vline(c, x + 3 + j, y + 2, y + 2 + h[j], 0);
+    }
+}
+
 void smp_page_draw(void *view, void *c, int kind, int wave)
 {
     u32 ids[8];
@@ -2084,6 +2195,47 @@ void smp_page_draw(void *view, void *c, int kind, int wave)
     for (int i = 0; i < 8; i++)
         ids[i] = smp_ids[SMP_IDX(kind)][i];
     slice_readout(view, kind, ids);             /* v0.80: "Slice Select=7" in the title bar */
+    if (wave && kind == SMP_SMEAR_KIND) {        /* SMEAR's page 2, its grains' controls */
+        /* laid out as ONESHOT's page 2 (above smr_icon) */
+        for (int i = 0; i < 4; i++) {
+            u32 id = smr_ids2[i];
+            if (!id)
+                continue;
+            smr_icon(c, view, id, CELL_X(i), TOP_Y + 3);
+            if (shows(i)) {
+                char vb[32];
+                vb[0] = 0;
+                val_text(view, id, vb);
+                vb[6] = 0;
+                LABEL(c, CELL_X(i) + 12, TOP_Y + 3 - 7, "%s", vb);
+            }
+            if (locked(view, id))
+                invert(c, CELL_X(i) - 1, TOP_Y + 3, CELL_X(i) + 24, TOP_Y + 19);
+        }
+        smr_cloud(c, view);                     /* the sample, its loop, the read point and its grains */
+        for (int i = 4; i < 8; i++) {           /* the bottom row: its labels (FRZ: lit while frozen) */
+            u32 id = smr_ids2[i];
+            if (!id)
+                continue;
+            int x = CELL_X(i - 4);
+            if (shows(i)) {
+                char vb[32];
+                vb[0] = 0;
+                val_text(view, id, vb);
+                vb[6] = 0;
+                LABEL(c, x + 12, 0, "%s", vb);
+            } else
+                LABEL(c, x + 12, 0, "%.5s", NAME_SHORT(id));
+            if (id == SMR_FRZ_ID && value(view, id, 0) >= SMR_FRZ_ON) {
+                fill(c, x + 1, 8, x + 23, 9);      /* frozen: a bar over the label */
+            }
+            if (locked(view, id))
+                invert(c, x - 1, 0, x + 24, 6);
+        }
+        u8 fl3;
+        sample_list(c, view, (int)((u32)GET_VALUE(view, SMP_SAMP_ID, &fl3) & 0xFFFFu), kind);
+        return;
+    }
     if (!wave) {                                /* page 1: the widgets and their labels */
         for (int i = 0; i < 8; i++) {
             cell_i = i;

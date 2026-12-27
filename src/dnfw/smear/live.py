@@ -310,8 +310,7 @@ class Grn:
 SR = 48000
 CONTROLS = ("TUNE", "SPD", "BLND", "SAMP", "STRT", "SIZE", "DENS", "OVLP",
             "SPRY", "PRND", "WIN", "LEV", "FRZ")     # sibling v0.22: FRZ (owner: "a FREEZE param")
-DEFAULTS = dict(TUNE=64, SPD=80, BLND=0, SAMP=0, STRT=0, SIZE=127, DENS=64, OVLP=64,
-                SPRY=0, PRND=0, WIN=3, LEV=100, FRZ=0)
+from .params import DEFAULTS                # noqa: E402  (the ColdFire's pages read them too, with no numpy)
 FRZ_ON = 64                                    # sibling v0.22: FRZ at 64 and over: frozen (its two choices are 0 and 127)
 WIN_NAMES = ("GAUS", "BHAR", "EXPO", "TRI", "RAMP", "SINC", "RECT")
 MIN_LOOP = 64

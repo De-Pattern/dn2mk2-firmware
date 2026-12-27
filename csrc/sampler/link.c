@@ -3846,7 +3846,7 @@ void smp_mod_apply(void *mirror)
         u8 *snd = VOICE_SOUND(b);
         if (!snd)
             continue;
-        if (snd[SOUND_TYPE] >= 8 && snd[SOUND_TYPE] <= 13) {
+        if ((snd[SOUND_TYPE] >= 8 && snd[SOUND_TYPE] <= 13) || snd[SOUND_TYPE] == SMEAR_TYPE) {   /* 2026-12-26: SMEAR too */
             smpm |= 1u << b;
             /* v0.55: a sample machine on a FLEX buffer (its SAMP the buffer's code, the sound's
              * or a lock's) hears the buffer's playing half, or OFF while it is empty */

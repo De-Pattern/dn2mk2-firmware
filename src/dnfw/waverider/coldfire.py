@@ -49,14 +49,19 @@ from ..mnm import machines as _mnm           # noqa: E402
 # PERC; the Monomachine's machines (docs/mnm.md: 6, 7, then 14.. after the sample machines);
 # the Digitakt II's sample machines (docs/sampler.md, 8..13): all WaveTone clones
 from ..sampler import machines as _smpm         # noqa: E402
-NEW_TYPES = tuple(range(5, max(13, *_mnm.TYPES, _smpm.BOUNCE_TYPE) + 1))   # v0.44: to 17, BOUNCE
+from ..smear.params import SMEAR_TYPE        # noqa: E402  (32)
+LAST_RUN = max(13, *_mnm.TYPES, _smpm.BOUNCE_TYPE)          # 5..20: a machine each
+NO_MACHINE = tuple(range(LAST_RUN + 1, SMEAR_TYPE))          # 21..31: no machine here (the sibling's numbers): a row in each table by
+                                        # type, so 32 has its own, and LOAD turns them into FM Tone (type_keep)
+NEW_TYPES = tuple(range(5, SMEAR_TYPE + 1))   # v0.44: to 17, BOUNCE; 2026-12-26: to 32, SMEAR
 CLONE = 1                               # WaveTone
 LONG_NAME, SHORT_NAME = "Perc", "PRC"           # v0.11: PERC in Waverider's place
 MACHINE_NAMES = {5: ("Perc", "PRC"),
                  8: ("Oneshot", "ONE"), 9: ("Werp", "WRP"), 10: ("Stretch", "STR"),
                  11: ("Repitch", "RPT"), 12: ("Grid", "GRD"), 13: ("Slice", "SLC"),
                  _smpm.BOUNCE_TYPE: ("Flex", "FLX"),       # v0.44: a section of its own, after the sample machines
-                 **{t: _mnm.LIST_NAMES[n] for t, n in zip(_mnm.TYPES, _mnm.NAMES)}}   # v0.26
+                 **{t: _mnm.LIST_NAMES[n] for t, n in zip(_mnm.TYPES, _mnm.NAMES)},   # v0.26
+                 **{t: ("-", "-") for t in NO_MACHINE}, SMEAR_TYPE: ("Smear", "SMR")}
 if set(MACHINE_NAMES) != set(NEW_TYPES):
     raise ImportError(f"machine types {sorted(set(NEW_TYPES) - set(MACHINE_NAMES))} have no machine")
 # RESONATOR (2026-10-18): the shims, the name table, the attribute rows and the list
@@ -72,7 +77,7 @@ LIST_STOCK_VA = 0x401DDD58             # {0, 2, 1, 3, 4}, five longs
 LIST_STOCK = (0, 2, 1, 3, 4)
 # PERC, RESONATOR, CZ after Swarmer; then the Digitakt II's sample machines in its own
 # order (v0.15: all five; v0.13 offered ONESHOT and GRID); then MIDI
-LIST_NEW = (0, 2, 1, 3, 5, *_mnm.TYPES, 8, 9, 10, 11, 13, 12, *((_smpm.BOUNCE_TYPE,) if _smpm.BOUNCE_LISTED else ()), 4)   # v0.19: SLICE before GRID, the DT2's order; v0.44 BOUNCE after them (group 3: its own divider)
+LIST_NEW = (0, 2, 1, 3, 5, *_mnm.TYPES, 8, 9, 10, 11, 13, 12, SMEAR_TYPE, *((_smpm.BOUNCE_TYPE,) if _smpm.BOUNCE_LISTED else ()), 4)   # v0.19: SLICE before GRID, the DT2's order; v0.44 BOUNCE after them (group 3: its own divider)
 LIST_ALLOC = 0x4004D8E0                 # pea 0x14 -- the vector's storage, 5 longs
 LIST_END = 0x4004D900                   # pea 0x401ddd6c -- the copy's end
 LIST_CAP = 0x4004D906                   # lea %a0@(20),%a0 -- the vector's capacity
@@ -106,7 +111,8 @@ SLOT_RESUME = 0x400DC03A
 # `d1 = (stored[244] + 1) & 0xff; keep the type if 6 > d1, else 0`. The bound is
 # a `moveq #6,%d2` reused for nothing else before the compare (the filter type
 # loads its own `moveq #7`). SAVE copies `sound+0xDE` to `stored+244` as it is.
-LOAD_BOUND = 0x400DD286
+LOAD_BOUND = 0x400DD286                 # stock's bound, left as it is since 2026-12-26 (type_keep, below)
+LOAD_KEEP, LOAD_KEEP_STOCK = 0x400DD2B4, bytes.fromhex("52817381b48152c1")     # addq #1 ; mvz.b ; cmp.l d1,d2 ; shi d1
 
 # the caves: clean runs from `dnfw cave scan` that no other mod writes, entered
 # 4 bytes in and left 4 bytes short, as arpmodes does (docs/memory-map.md).
@@ -114,6 +120,9 @@ LOAD_BOUND = 0x400DD286
 
 # Read, never written: what the edits rely on.
 GUARDS = (
+    (0x400DD286, "7406", "stored-sound LOAD: stock's bound (type_keep has the rule since 2026-12-26)"),
+    (0x400DD2AE, "102b00f42200", "... the stored type into d0, d1"),
+    (0x400DD2BC, "143c0007", "... and d2 written again before it is read"),
     (0x400DC02A, "2f027264206f0008", "slot_to_id: saves d2, d1 = 100, a0 = slot"),
     (0x400DC03A, "b288", "slot_to_id resumes with cmpl %a0,%d1"),
     (0x400DC040, "7402", "... and overwrites d2 before it reads it"),
@@ -352,7 +361,22 @@ canon_valid:
     move.l  %d2,%sp@-
     jmp     %a1@
 """
-SHIM2_LABELS = ("canon_valid",)
+SHIMS2 += f"""
+| the stored-sound LOAD (0x400dd1ea), from {LOAD_KEEP:#010x} by jsr, in place of `addq.l #1,%d1 ; mvz.b %d1,%d1 ; cmp.l %d1,%d2 ; shi %d1`:
+| d1 = the stored type byte -> its low byte 0xff to keep the type (-1..{LAST_RUN}, {SMEAR_TYPE}), 0 to load FM Tone (stock keeps -1..4;
+| {NO_MACHINE[0]}..{NO_MACHINE[-1]} are no machine here). d2 (stock's bound, 6) is overwritten next and not read here
+type_keep:
+    addq.l  #1,%d1
+    mvz.b   %d1,%d1
+    cmpi.l  #{SMEAR_TYPE + 1},%d1
+    beq.s   1f
+    cmpi.l  #{LAST_RUN + 2},%d1
+    scs     %d1
+    rts
+1:  moveq   #-1,%d1
+    rts
+"""
+SHIM2_LABELS = ("canon_valid", "type_keep")
 
 # -- 7. getMachineType(track): WaveTone for the UI, the real type for identity ----------
 TRACK_TYPE_READ = 0x4004B816            # mvs.b %a0@(222),%d0 ; bra.s exit
@@ -659,8 +683,9 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
              _long(ATTR_STOCK_VA + col))
 
     # 5. the stored-sound LOAD keeps type 5 (stock turns it into FM Tone)
-    edit(LOAD_BOUND, bytes([0x74, top + 2]), f"stored-sound LOAD: machine types -1..{top} are "
-         "kept (stock keeps -1..4; anything else loads as FM Tone)", bytes.fromhex("7406"))
+    edit(LOAD_KEEP, bytes.fromhex("4eb9") + _long(layout["type_keep"]) + bytes.fromhex("4e71"),
+         f"stored-sound LOAD: machine types -1..{LAST_RUN} and {SMEAR_TYPE} are kept (stock keeps -1..4; anything else loads as FM Tone)",
+         LOAD_KEEP_STOCK)
 
     # 4. slot_to_id
     edit(SLOT_HOOK, bytes.fromhex("4ef9") + _long(layout["slot_shim"]) + bytes.fromhex("4e71"),

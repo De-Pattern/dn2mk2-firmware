@@ -121,20 +121,25 @@ def test_no_wave_display_chunk_since_perc():
 
 def test_each_sample_machine_has_its_descriptor_and_names():
     from dnfw.sampler import machines as SM
-    assert len(pages.SMP_PAGES) == len(SM.NAMES) == 7               # v0.19: SLICE; v0.44: BOUNCE
+    from dnfw.smear.params import SMEAR_TYPE
+    # v0.19: SLICE; v0.44: BOUNCE; 2026-12-26: SMEAR's row after them, then its second page
+    assert pages.SMP_UI == (*SM.NAMES, "SMEAR") and len(SM.NAMES) == 7 and len(pages.SMP_PAGES) == 9
     for k, ids in enumerate(pages.SMP_PAGES):
         at = CHUNK.find(struct.pack(">8I", *ids))
-        assert at >= 8, SM.NAMES[k]
+        assert at >= 8, k
         assert struct.unpack(">I", CHUNK[at + 32:at + 36])[0] == pages.TAG
-    for name in SM.NAMES:
+    for name in SM.NAMES:                   # (SMEAR's below)
         named = pages.smp_named(name)
         assert set(named) == set(range(238, 263))
         for rid, short, long_ in SM.PAGES.get(name, SM.PAGES["ONESHOT"]):
             if rid:
                 assert named[rid] == (long_, short)
     hdr = pages.c_header()
-    # a kind (is_wr: the type - 4) for every type of ours, 5..TYPES_LAST (v0.26: 14.. too)
-    assert f"#define WR_KINDS {pages.TYPES_LAST - 4}" in hdr and "#define SMP_KIND0 4" in hdr
+    smr = pages.smp_named("SMEAR")
+    assert set(smr) == set(range(238, 263)) and all(smr[r] == (lo, sh) for r, sh, lo in (*SM.SMEAR_PAGE, *SM.SMEAR_PAGE2))
+    # a kind (is_wr: the type - 4) for every machine of ours: 1..16 (types 5..20), then SMEAR's 28 as the row after (WR_ROW)
+    assert SMEAR_TYPE == pages.TYPES_LAST == 32
+    assert "#define WR_KINDS 17\n#define WR_ROW(kind) ((kind) == 28 ? 16 : (kind) - 1)\n" in hdr and "#define SMP_KIND0 4" in hdr
     assert '"KICK", "SNARE", "HAT", "BEAT"' in hdr
 
 
@@ -155,9 +160,10 @@ def test_every_new_type_has_our_pages():
     from dnfw.sampler import machines as SM
     assert P.TYPES_LAST == CF.TYPES_LAST == max(CF.NEW_TYPES)
     assert P.NEW_TYPE == CF.NEW_TYPES[0]
-    assert len(P.SMP_PAGES) == CF.SAMPLER_LAST - CF.SAMPLER_FIRST + 2 == len(SM.NAMES)   # v0.44: and BOUNCE (17)
+    assert len(P.SMP_PAGES) - 2 == CF.SAMPLER_LAST - CF.SAMPLER_FIRST + 2 == len(SM.NAMES)   # v0.44: and BOUNCE (17); SMEAR's two
+    assert CF.NO_MACHINE == tuple(range(21, 32)) and not set(CF.NO_MACHINE) & set(CF.LIST_NEW)
     assert all(SM.TYPE_OF[n] == CF.SAMPLER_FIRST + k for k, n in enumerate(SM.NAMES[:6]))
     assert SM.TYPE_OF["BOUNCE"] == SM.BOUNCE_TYPE == 17 and 17 in CF.NEW_TYPES and (17 in CF.LIST_NEW) == SM.BOUNCE_LISTED
     # v0.44: BOUNCE's kind (13) reaches the sample tables' seventh row through SMP_IDX
     h = P.c_header()
-    assert "#define SMP_N 7" in h and "#define SMP_N0 6" in h and "#define SMP_BOUNCE_KIND 13" in h
+    assert "#define SMP_N 8" in h and "#define SMP_SMEAR_KIND 28" in h and "#define SMP_N0 6" in h and "#define SMP_BOUNCE_KIND 13" in h

@@ -46,9 +46,16 @@ RECORDS = {238: (25, 4, 120), 254: (41, 0, 127), 256: (43, 0, 144), 239: (26, 0,
            # WAV2, SRC on DRIF, R.LEN on ATK, CHAN on TYPE (0..2), R.STRT on TBL2 -- all default 0
            247: (27, 0, 1), 248: (37, 0, 3), 243: (32, 0, 120), 252: (38, 0, 127), 253: (40, 0, 127),
            259: (46, 0, 2), 251: (33, 0, 1),
-           244: (35, 0, 7)}                  # v0.44 BOUNCE's BUF: buffer 1..8 (PERC's slot 35, free here)
+           244: (35, 0, 7),                  # v0.44 BOUNCE's BUF: buffer 1..8 (PERC's slot 35, free here)
+           # 2026-12-26 SMEAR's own (dnfw.smear.params.RECORDS): SPRY, PRND, WIN, FRZ
+           245: (36, 0, 127), 261: (48, 0, 127), 262: (49, 0, 127), 246: (28, 0, 100)}
 
 # the eight controls each machine shows, in page order A..H: (record, short, long)
+# 2026-12-26: SMEAR (dnfw.smear): page 1, then a page 2 of its own (another sample machine's is page 1 over the waveform)
+SMEAR_PAGE = ((238, "TUNE", "Tune"), (254, "SPD", "Speed"), (255, "BLND", "Blend"), (256, "SAMP", "Sample Slot"),
+              (239, "STRT", "Start"), (258, "SIZE", "Loop Size"), (257, "DENS", "Grain Density"), (241, "LEV", "Sample Level"))
+SMEAR_PAGE2 = ((260, "OVLP", "Grain Overlap"), (245, "SPRY", "Grain Spray"), (261, "PRND", "Pitch Random"), (262, "WIN", "Grain Window"),
+               (239, "STRT", "Start"), (258, "SIZE", "Loop Size"), (257, "DENS", "Grain Density"), (246, "FRZ", "Freeze"))
 PAGES = {        # v0.15: the DT2's own SRC layout -- A TUNE, B PLAY, C (empty), D SAMP on top
     "ONESHOT": ((238, "TUNE", "Tune"), (254, "PLAY", "Play Mode"), (0, "-", "Unused"),
                 (256, "SAMP", "Sample Slot"), (239, "STRT", "Start"), (258, "LEN", "Length"),
@@ -73,6 +80,7 @@ PAGES = {        # v0.15: the DT2's own SRC layout -- A TUNE, B PLAY, C (empty),
     "SLICE": ((238, "TUNE", "Tune"), (254, "PLAY", "Play Mode"), (0, "-", "Unused"),
               (256, "SAMP", "Sample Slot"), (257, "SLCE", "Slice Select"), (260, "LEN", "Slice Length"),
               (0, "-", "Unused"), (241, "LEV", "Sample Level")),
+    "SMEAR": SMEAR_PAGE,
 }
 # how page.c draws each control (v0.15, after the DT2's widgets)
 WIDGETS = {238: "bipolar", 254: "play", 260: "knob", 256: "samp", 239: "knob", 258: "knob",
@@ -323,6 +331,9 @@ QUANT = (
     (("WERP", "STRETCH", "REPITCH"), BARS_REC, BARS_STEPS[:3], (0, 25, 50, 75)),
     (("WERP",), SEG_REC, tuple(4 + x for x in SEG_STEPS[:2]), (24, 64, 104)),
     (("GRID",), GRID_REC, (24, 48, 72, 96), (0, 24, 48, 72, 96)),
+    # 2026-12-26 SMEAR (dnfw.smear.live.WIN_NAMES by k * 7 >> 7; FRZ on from dnfw.smear.params.FRZ_ON_RAW)
+    (("SMEAR",), 262, tuple(-(-128 * k // 7) for k in range(1, 7)), tuple(-(-128 * k // 7) + 9 for k in range(7))),
+    (("SMEAR",), 246, (51,), (0, 100)),
     # (v0.15..v0.21 had the recorder's SRC here: v0.22's recorder is a screen of its own)
 )
 QUANT_STEP = (                                  # (machines, record, raw coarse a choice)

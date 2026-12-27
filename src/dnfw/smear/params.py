@@ -18,3 +18,5 @@ MB_LATCH = 28                              # the mailbox word that holds a sound
 # a note's block 18,900 to 28,900, over dense grains no more than the grains themselves (63,900)
 SMR_FLOOR = 32_000
 SMR_IDLE_FLOOR = 12_000                    # ringing on: its last cost x 1.25 rules (17,700 at the least a block)
+# what a track starts at when it becomes SMEAR (dnfw.smear.live.DEFAULTS, which reads these), 0..127
+DEFAULTS = dict(TUNE=64, SPD=80, BLND=0, SAMP=0, STRT=0, SIZE=127, DENS=64, OVLP=64, SPRY=0, PRND=0, WIN=3, LEV=100, FRZ=0)

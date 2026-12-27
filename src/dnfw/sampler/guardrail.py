@@ -50,6 +50,8 @@ PER_VOICE = {
     12: 28_797,         # GRID
     13: 28_838,         # SLICE
     17: 28_931,         # FLEX
+    32: 28_873,         # SMEAR: PLAY at its dearest (2026-12-26, probes/smear-cost.py); its densest grains 63,900
+    **{t: 28_873 for t in range(21, 32)},      # no machine: never chosen, never loaded
 }
 VOICES = {t: 2 for t in (6, 7, 14, 15, 16, 18, 19, 20)}   # a Monomachine track: two voices (v0.36)
 SMALLEST = min(PER_VOICE.values())

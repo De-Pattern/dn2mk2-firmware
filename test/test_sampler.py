@@ -136,6 +136,9 @@ def test_the_host_tool_codec_and_pool(tmp_path):
 def test_the_pages_follow_the_dt2_layout():
     # v0.15: A TUNE (or nothing), B PLAY, C empty, D SAMP on every machine
     for name, page in SM.PAGES.items():
+        if name == "SMEAR":                          # 2026-12-26: not one of the DT2's: SPD and BLND on B and C
+            assert [r for r, _s, _l in page] == [238, 254, 255, 256, 239, 258, 257, 241]
+            continue
         assert page[1][0] == SM.PLAY_REC, name
         # v0.44: BOUNCE's D is BUF (its track's buffer), the rest D SAMP
         assert page[3][0] == (SM.BUF_REC if name == "FLEX" else SM.SAMP_REC), name

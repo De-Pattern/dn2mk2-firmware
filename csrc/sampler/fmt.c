@@ -328,7 +328,7 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         extern u32 smp_samp_turned;
         smp_samp_turned = *(volatile u32 *)0x4058E8D4u;
     }
-    if (slot == SMP_SAMP_SLOT && type < SMP_N0 && smp_knob_d
+    if (slot == SMP_SAMP_SLOT && SMP_PLAYS_SAMP(type) && smp_knob_d
         && *(volatile u32 *)0x4058E8D4u - smp_knob_at <= KNOB_FRESH) {
         /* v0.55: past SAMP 127 the list goes on to the eight FLEX buffers, turned by the knob's
          * own steps. v0.65 (docs/banks.md): one run of rows, OFF, A001..A127, B001.., C.., D..,
@@ -552,6 +552,40 @@ void smp_fine(int kind);
 
 /* from wr_names, when the active track's machine changes: KIND as is_wr answers it
  * (SMP_KIND0.. for the sample machines) */
+/* 2026-12-26 SMEAR (dnfw.smear.live._speed): SPD, -4.00..+4.00 (64 frozen; halves within 0.05);
+ * WIN, the grain window's name (live.WIN_NAMES, k * 7 >> 7) */
+static void f_spd(int v, char *buf)
+{
+    int k = coarse(v, SMR_SPD_ID), x = (k - 64) * 400, h = x / 63;   /* x: hundredths x 63 */
+    if (h < -400) h = -400, x = -400 * 63;     /* -4.00 at 0 and 1, as +4.00 at 127 */
+    int m = (h >= 0 ? h + 25 : h - 25) / 50 * 50;   /* within 0.05 of a half: that half (2.03 -> 2.00), */
+    if (x - 63 * m < 315 && 63 * m - x < 315)  /* exactly as _speed: |x / 63 - m| < 5 hundredths */
+        h = m;
+    if (k == 64) {
+        put(buf, "FRZ", 4);
+        return;
+    }
+    int a = h < 0 ? -h : h;
+    buf[0] = h < 0 ? '-' : '+';
+    buf[1] = (char)('0' + a / 100);
+    buf[2] = '.';
+    buf[3] = (char)('0' + a / 10 % 10);
+    buf[4] = (char)('0' + a % 10);
+    buf[5] = 0;
+}
+
+static void f_win(int v, char *buf)
+{
+    static const char *n[7] = {"GAUS", "BHAR", "EXPO", "TRI", "RAMP", "SINC", "RECT"};
+    int k = coarse(v, SMR_WIN_ID) * 7 >> 7;
+    put(buf, n[k > 6 ? 6 : k], 5);
+}
+
+static void f_frz(int v, char *buf)             /* SMEAR's FRZ: OFF, ON (its raw 0..100, ON from SMR_FRZ_ON) */
+{
+    put(buf, ((v >> 8) & 0xFF) >= SMR_FRZ_ON ? "ON" : "OFF", 4);
+}
+
 void smp_formats(int kind)
 {
     if (!fmt_saved) {
@@ -571,11 +605,29 @@ void smp_formats(int kind)
         if (smp && (!grid_only || kind == SMP_GRID_KIND)
             && (!slices || kind == SMP_GRID_KIND || kind == SMP_SLICE_KIND)
             && (fmt_ids[k] != SMP_MODE_REC || kind == SMP_WERP_KIND)
-            && (fmt_ids[k] != SMP_BUF_ID || kind == SMP_BOUNCE_KIND))     /* v0.46: 244 is stock's elsewhere */
+            && (fmt_ids[k] != SMP_BUF_ID || kind == SMP_BOUNCE_KIND)      /* v0.46: 244 is stock's elsewhere */
+            && !(kind == SMP_SMEAR_KIND && (fmt_ids[k] == SMP_PLAY_REC || fmt_ids[k] == SMP_BARS_REC || fmt_ids[k] == SMP_SEG_REC)))   /* SMEAR's are its own */
             f = (void *)fmt_fns[k];
         RECORD_FMT(fmt_ids[k]) = f;
     }
     smp_fine(kind);
+    /* SMEAR's SPD, WIN and FRZ in words; stock's formatters back on any other track */
+    static const u16 smr_f_ids[3] = {SMR_SPD_ID, SMR_WIN_ID, SMR_FRZ_ID};
+    static void *smr_f_was[3] __attribute__((section(".data")));
+    static int smr_f_on __attribute__((section(".data"))) = 0;
+    if (kind == SMP_SMEAR_KIND) {
+        void *f[3] = {(void *)f_spd, (void *)f_win, (void *)f_frz};
+        for (int j = 0; j < 3; j++) {
+            if (!smr_f_on)
+                smr_f_was[j] = RECORD_FMT(smr_f_ids[j]);
+            RECORD_FMT(smr_f_ids[j]) = f[j];
+        }
+        smr_f_on = 1;
+    } else if (smr_f_on) {
+        for (int j = 1; j < 3; j++)             /* (SPD's record is PLAY's: the loop above has put it right) */
+            RECORD_FMT(smr_f_ids[j]) = smr_f_was[j];
+        smr_f_on = 0;
+    }
 }
 
 /* v0.48 (impbox, the owner: "exact dt2"): STRT, LEN and LOOP as the DT2's own controls.
@@ -602,7 +654,7 @@ int smp_fine_mask(int kind)
 {
     if (kind == SMP_KIND0)
         return 7;                               /* ONESHOT: STRT, LEN, LOOP */
-    if (kind == SMP_STRETCH_KIND || kind == SMP_REPITCH_KIND || kind == SMP_BOUNCE_KIND)
+    if (kind == SMP_STRETCH_KIND || kind == SMP_REPITCH_KIND || kind == SMP_BOUNCE_KIND || kind == SMP_SMEAR_KIND)
         return 3;                               /* STRT, LEN */
     return 0;
 }
@@ -640,7 +692,7 @@ static void samp_knob(int on)
 
 void smp_fine(int kind)
 {
-    samp_knob(SMP_IDX(kind) >= 0 && SMP_IDX(kind) < SMP_N0);
+    samp_knob(SMP_PLAYS_SAMP(SMP_IDX(kind)));
     if (!pos_saved) {
         for (int k = 0; k < 3; k++) {
             int *r = REC_W(pos_ids[k]);

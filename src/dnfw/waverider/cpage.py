@@ -90,6 +90,8 @@ def compile_page(header: str, *, base: int) -> tuple[bytes, dict[str, int], int]
                      "BUF_N", "BUF_HALVES", "BUF_ENTRY", "BUF_DIR", "BUF_SLOT0", "BOUNCE_TYPE", "BANK_N",
                      "GUARD_WIN_WORDS", "GUARD_WINS"):   # v0.44 BOUNCE; v0.65
             defines[name] = int(getattr(SM, name))
+        from ..smear.params import SMEAR_TYPE
+        defines["SMEAR_TYPE"] = SMEAR_TYPE      # 2026-12-26
         import os
         if os.environ.get("DNFW_SMP_STORE_TEST"):
             # an emulator-only build: the +Drive region inside the emulator's 15 MB device

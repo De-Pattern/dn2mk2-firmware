@@ -942,7 +942,7 @@ static void buf_turn(int delta)
                                                  * machines are 8..13 (v0.44: SMP_N is 7 with BOUNCE, type 17,
                                                  * which plays its buffer, not a SAMP: not one of these; 14 is
                                                  * a Monomachine machine) */
-#define SAMP_MACHINE(ty) ((ty) >= ONESHOT && (ty) <= 13)
+#define SAMP_MACHINE(ty) (((ty) >= ONESHOT && (ty) <= 13) || (ty) == SMP_SMEAR_KIND + 4)     /* 2026-12-26: and SMEAR */
 
 int smp_assign(int track, int slot)
 {
@@ -1052,7 +1052,8 @@ extern volatile u32 smp_pj_begins, smp_pj_news;
  * "voices1" can ask the compiled rule for every type */
 int vc_one_voice(int ty)
 {
-    return ty == 5 || ty == 13 || (ty >= 4 && mnm_index(ty - 4) >= 0);
+    return ty == 5 || ty == 13 || ty == SMP_SMEAR_KIND + 4      /* (SMEAR sounds one voice a track: its note loops until the next) */
+        || (ty >= 4 && mnm_index(ty - 4) >= 0);
 }
 
 u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
@@ -1102,6 +1103,15 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
         u32 pat = *(volatile u32 *)0x42C5A9A0u;
         if (pat)
             *(volatile unsigned char *)(pat + FLEX_TRIG_LEN_AT + 1701u * track) = FLEX_TRIG_LEN;
+    }
+    /* 2026-12-26: SMEAR starts at its own (dnfw.smear.params.DEFAULTS: SPD +1, the loop the whole sample, FRZ off) */
+    if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && was != (int)type && (int)type == SMP_SMEAR_KIND + 4) {
+        u32 owner = UI_OWNER();
+        for (int j = 0; owner && j < SMR_N; j++) {
+            u32 ps = PARAM_SET(owner, smr_rid[j], track);
+            if (ps)
+                SET_VALUE(ps, smr_rid[j], (u32)smr_default[j], track, 0, 0, 1);
+        }
     }
     /* v0.33: a Monomachine machine starts as its own (dnfw.mnm DEFAULTS: SID on a square
      * wave), not at the shared records' defaults (the owner: SID silent at first, on MIX) */
