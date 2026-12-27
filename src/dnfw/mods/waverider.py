@@ -137,6 +137,14 @@ DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, 
 }
 
 
+# ramcheck reads every word of a changed run of MAIN OS. An eight-byte patch `jmp ADDRESS; nop` (4ef9 aaaaaaaa 4e71) has a word
+# at + 4 made of the address's low half and the nop: two halves of two instructions, never an address (v1.20: 0x4684 and 0x4e71
+# read as 0x46844e71, by where that build's code happened to end). Those places alone, taken from the patches' own bytes; the
+# jump's target, at + 2, is checked as ever
+NOT_RAM = tuple(e["va"] + 4 for e in SPEC["edits"]
+                if len(e["new"]) == 16 and e["new"].startswith("4ef9") and e["new"].endswith("4e71"))
+
+
 def code_ranges() -> dict[int, list[tuple[int, int]]]:
     """CODE chunks whose code and data the build itself has recorded: {load: [(start,
     end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
