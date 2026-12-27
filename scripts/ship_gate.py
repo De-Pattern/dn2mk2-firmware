@@ -2980,7 +2980,9 @@ def main() -> int:
             if not b.get("ok"):
                 why.append(f"types lost: {b.get('bad')[:4]}, defaults {b.get('defaults')}, "
                            f"restore {b.get('restore_ok')}, converted {b.get('converted')}, kits {b.get('kits')}")
-            if b.get("types") != list(range(-1, b.get("types_last", -2) + 1)):
+            from dnfw.waverider import coldfire as _cfr           # noqa: PLC0415
+            every = [*range(-1, 5), *sorted(set(_cfr.NEW_TYPES) - set(_cfr.NO_MACHINE))]     # stock's, and each of ours that is a machine
+            if b.get("types") != every or every[-1] != b.get("types_last"):
                 why.append(f"not every type tried: {b.get('types')}")
             t, ts, tn = res["type"], res["type-stock"], res["type-negative"]
             if not ts.get("ok"):
@@ -2991,7 +2993,7 @@ def main() -> int:
                 why.append(f"type: MACHINE SEL's commit did not reach the mirror: plan {t.get('plan')}, "
                            f"changed {t.get('changed')}, held {t.get('held')}")
             return not why, ("; ".join(why) if why else
-                             f"{len(b['types'])} types (-1..{b['types_last']}) on 32 sounds: serialised, restored "
+                             f"{len(b['types'])} types (-1..20 and {b['types_last']}) on 32 sounds: serialised, restored "
                              "by stock's restore, serialised again: every type back, version 3, kits version 4 and "
                              f"tail magic, 0 default constructors; stock -1..4 the same; stock's bound with ours loses "
                              f"{len(neg['bad'])} (the step sees a loss); MACHINE SEL's commit of types {[ty for _, ty in t['plan']]} "
