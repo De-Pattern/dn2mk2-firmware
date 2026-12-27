@@ -468,8 +468,10 @@ def perc_links_ok() -> bool:
     perc = (SHARC / "perc.asm").read_text(encoding="utf-8")
     return (f"JUMP {dsp.PERC_SW:#x};" in count
             and re.findall(r"JUMP (0x[0-9a-f]+);\s*// smp.asm's wr_smp", perc) == [f"{dsp.SMP_SW:#x}"]
+            and re.findall(r"JUMP (0x[0-9a-f]+);\s*// smear.asm's wr_smr",
+                           (SHARC / "smp.asm").read_text(encoding="utf-8")) == [f"{dsp.SMEAR_SW:#x}"]
             and re.findall(r"JUMP (0x[0-9a-f]+);\s*// ping.asm's wr_ping",
-                           (SHARC / "smp.asm").read_text(encoding="utf-8")) == [f"{dsp.PING_SW:#x}"])
+                           (SHARC / "smear.asm").read_text(encoding="utf-8")) == [f"{dsp.PING_SW:#x}"])
 
 
 def no_gran_link() -> bool:
@@ -505,7 +507,7 @@ def sel_i3(insn: bytes, i: int, work: pathlib.Path) -> tuple[int, str]:
 
 def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict:
     res = {}
-    for name, load_sw in (("perc", dsp.PERC_SW), ("smp", dsp.SMP_SW), ("block_count", dsp.COUNT_SW),
+    for name, load_sw in (("perc", dsp.PERC_SW), ("smp", dsp.SMP_SW), ("smear", dsp.SMEAR_SW), ("block_count", dsp.COUNT_SW),
                           ("ping", dsp.PING_SW)):                          # v0.28: GRAN removed
         spec = json.loads((SHARC / f"{name}.json").read_text(encoding="utf-8"))
         code = sharc_object.load_bytes(bytes.fromhex(spec["object_parcels_be"]))
@@ -552,7 +554,7 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
     res["entry"] = {"type": entry.type_name, "fields": {k: v for k, v in fields.items()},
                     "len": entry.length_bytes, "nop": nop.type_name, "after": nxt.type_name}
     ok = all(not res[n]["disagreements"] and res[n]["source_sha256_matches"]
-             for n in ("perc", "smp", "block_count", "ping")) \
+             for n in ("perc", "smp", "smear", "block_count", "ping")) \
         and perc_links_ok() and no_gran_link() and entry.type_name.startswith("8a") \
         and entry.length_bytes == 6 and nop.length_bytes == 2
     return {"ok": ok, "detail": res}
@@ -632,7 +634,7 @@ def main(argv=None):
             s1["ok"] = all(s1["checks"].values())
             results["1_decode"] = s1
             show(s1)
-            for n in ("perc", "smp", "block_count", "ping"):
+            for n in ("perc", "smp", "smear", "block_count", "ping"):
                 for d in s1["detail"][n]["disagreements"][:20]:
                     print("     ", n, d)
 
@@ -1454,7 +1456,7 @@ def step_stress(init, sound, machines) -> dict:
     from dnfw.perc import guard as G
     from dnfw.mnm import machines as MMx
     K, P = 3, 666_667
-    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp"))
+    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp")) | set(_after_emuclk("smear"))
     efm = PM.NAMES.index("EFM-SD")
     td = PM.NAMES.index("TRX-BD")
     res = {}
@@ -1734,7 +1736,7 @@ def step_persist(init, sound, machines, heavy=24, quiet=48, probe_blocks=40) -> 
     from dnfw.mnm import machines as MMx
     import random as _rr
     P = 666_667
-    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp"))
+    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp")) | set(_after_emuclk("smear"))
     counts, _undo = _count_memory()
     MEM_SCALE = float(os.environ.get("DNFW_MEM_SCALE", "0.9"))
     hats = [PM.NAMES.index(n) for n in ("TRX-CH", "TRX-OH", "EFM-HH", "PI-HH")]
@@ -2536,7 +2538,7 @@ def step_chords(init, sound, machines, need=4, cold=None) -> dict:
     from dnfw.perc import guard as G
     from dnfw.mnm import machines as MMx
     P = 666_667
-    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp"))
+    sites = set(_after_emuclk("perc")) | set(_after_emuclk("smp")) | set(_after_emuclk("smear"))
     counts, undo_counts = _count_memory()
     S = float(os.environ.get("DNFW_MEM_SCALE", "0.9"))
     notes = (0x3C00, 0x4000, 0x4300, 0x4800)      # C, E, G, C

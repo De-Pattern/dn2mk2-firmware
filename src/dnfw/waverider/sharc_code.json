@@ -10,7 +10,7 @@
   },
   "smp": {
     "source": "csrc/waverider/sharc/smp.asm",
-    "source_sha256": "8657fe5564269e3a22b49987127f781cb8e29b44359b691d4846d9c94f843da5",
+    "source_sha256": "5d1811818d42e52f89fa22cc9348338883d6f75a657107b6d96f10015236e7bc",
     "toolchain": "selache selas -proc ADSP-21569 (js216/selache 2b26d3b, GPL-3.0, WSL)",
     "section": "seg_pmco",
     "load_sw": "0xbd8000",

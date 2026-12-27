@@ -6184,7 +6184,7 @@ wr_sm_next_175.:
       IF LT JUMP 0xbd9167;                   // -> wr_sm_slot_174.
       R8 = EMUCLK;                      // v0.32: our voices are done
       DM(0x2de028) = R8;
-      JUMP 0xbdd000;                    // ping.asm's wr_ping (which restores; v0.26: RESONATOR and CZ gone)
+      JUMP 0xbdd000;                    // smear.asm's wr_smr, then ping.asm's wr_ping (which restores)
 .GLOBAL wr_sm_sub_exp2.;
 wr_sm_sub_exp2.:
       R12 = 0x41800000;                 // 16.0

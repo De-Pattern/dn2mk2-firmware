@@ -114,9 +114,10 @@ def test_the_six_patches_and_nothing_else_in_the_stock_blocks(stock7, built):
     # the sample machines (8..13) and the Monomachine's (6, 7, 14..) borrow PERC's engine
     # slot; nothing reads past slot 7
     assert dsp.SMP_ENGINE_SLOT == 5
-    assert all(lookup[1 + t] == 5 for t in (*dsp.SMP_TYPES, *dsp.MNM_TYPES))
+    assert all(lookup[1 + t] == 5 for t in (*dsp.SMP_TYPES, *dsp.MNM_TYPES, dsp.SMEAR_TYPE))
+    assert dsp.SMEAR_TYPE == 32 and lookup[1 + 21:1 + 32] == (0,) * 11      # 21..31: no machine here, FM Tone
     assert all(v in (0, k) for k, v in enumerate(lookup[1:])
-               if k not in dsp.SMP_TYPES and k not in dsp.MNM_TYPES) and max(lookup) <= 7
+               if k not in dsp.SMP_TYPES and k not in dsp.MNM_TYPES and k != dsp.SMEAR_TYPE) and max(lookup) <= 7
     assert bootstream.read_span(built, dsp.sw_to_load(dsp.LOOKUP_SITE_SW), 6) == dsp.objects()["lookup_ptr"]
     # the idle loop's back edge, jump (pc,-0x10) at sw 0xb88abb in L2, becomes JUMP 0x16f500
     site = dsp.l2_sw_to_load(dsp.IDLE_SITE_SW)
@@ -396,10 +397,30 @@ def _code_lines(name):
     return [ln for ln in lines if ln and not ln.startswith(".") and not ln.endswith(":")]
 
 
-def test_smp_hands_on_to_ping_and_writes_only_saved_registers():
-    # v0.13: PERC -> the sample machines -> (v0.26) PING, whose tail restores what PERC saved
+def test_smear_hands_on_to_ping_and_writes_only_saved_registers():
+    """2026-12-26: PERC -> the sample machines -> SMEAR -> PING. SMEAR post-modifies I0, I3 and I5, so it makes their L
+    registers 0 (no circular buffer) and puts back what it found; every other register it writes is saved by PERC"""
+    import re
+    lines = _code_lines("smear")
+    assert [ln for ln in lines if ln.startswith("JUMP 0xb") or ln.startswith("JUMP 0x1")].count(f"JUMP {dsp.PING_SW:#x};") == 1
+    at = dsp.smear_layout().LSAVE
+    for k, r in enumerate(("L0", "L3", "L5")):
+        assert lines[2 * k:2 * k + 2] == [f"DM({at + 4 * k:#x}) = {r};", f"{r} = 0;"]
+        assert lines.count(f"{r} = DM({at + 4 * k:#x});") == 1
+    end = lines.index(f"JUMP {dsp.PING_SW:#x};")
+    assert lines[end - 3:end] == [f"{r} = DM({at + 4 * k:#x});" for k, r in enumerate(("L0", "L3", "L5"))]
+    for ln in lines:
+        m = re.match(r"(I|M|L|B)(\d+) =", ln)
+        if m:
+            assert f"{m.group(1)}{m.group(2)}" in ("I0", "I1", "I2", "I3", "I4", "I5", "I12", "L0", "L3", "L5"), ln
+        assert not re.search(r"\b(R1[6-9]|R[2-9]\d|F1[6-9]|USTAT|MODE1|MODE2|LCNTR)\b", ln), ln
+    assert not any(re.search(r"\bCALL\b|\bDO\b|\bRTS\b", ln) for ln in lines)
+
+
+def test_smp_hands_on_to_smear_and_writes_only_saved_registers():
+    # v0.13: PERC -> the sample machines -> (2026-12-26) SMEAR -> (v0.26) PING, whose tail restores what PERC saved
     lines = _code_lines("smp")
-    assert f"JUMP {dsp.PING_SW:#x};" in lines
+    assert f"JUMP {dsp.SMEAR_SW:#x};" in lines and f"JUMP {dsp.PING_SW:#x};" not in lines
     import re
     for ln in lines:
         m = re.match(r"(I|M|L|B)(\d+) =", ln)
@@ -433,7 +454,7 @@ def test_no_source_is_left_with_its_branch_targets_unresolved():
     # v0.28: ping.asm regenerated without scripts/sharc_resolve_jumps.py assembled with
     # JUMP 0x0 throughout (the SHARC runner caught it); every shipped source is resolved
     import re
-    for name in ("perc", "smp", "ping", "block_count", "pvmix", "entry_mark", "idle_load"):
+    for name in ("perc", "smp", "smear", "ping", "block_count", "pvmix", "entry_mark", "idle_load"):
         src = (SHARC / f"{name}.asm").read_text(encoding="utf-8")
         assert not re.search(r"JUMP\s+0x0;|=\s*0x0;\s*// return address", src), name
 
@@ -443,7 +464,7 @@ def test_every_branch_to_a_label_lands_inside_its_own_code():
     # (the gate's runner caught it): a `JUMP 0x.. // -> label.` lands in its own object
     import json
     import re
-    for name in ("perc", "smp", "ping", "pvmix", "block_count"):
+    for name in ("perc", "smp", "smear", "ping", "pvmix", "block_count"):
         spec = json.loads((SHARC / f"{name}.json").read_text(encoding="utf-8"))
         lo = int(spec["load_sw"], 16) if isinstance(spec["load_sw"], str) else spec["load_sw"]
         hi = lo + len(bytes.fromhex(spec["object_parcels_be"])) // 2
