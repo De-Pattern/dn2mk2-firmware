@@ -4782,3 +4782,36 @@ Every check passes on AN. But these are mono kits, which F77 does not touch: AN'
 - **Deferred:** F38 to January; F44.
 - **Long task under way:** the controls census. Next come the ColdFire steps' hand-run controls (see the log).
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-34-f77-trials-an-ao-ap-f78-scenes-no-pressure-f79-drum-locked-out-2026-12-26.md`.
+
+## Pass 35, 2026-12-26, 22:47 (trial AP is in `feat/smear` as built, and its assembly regenerates byte for byte; the F77 gate case's control went quiet at 8 TRX-CY because it leaves the stereo voices' own floor at 8,000, not because of SMEAR: with that floor put back it ends track 4 at block 9 on `feat/smear` exactly as `stab/v120` as built does; the moved end mark is in the right place, but SMEAR's stage spends 2,318 cycles a block with no SMEAR voice and 4,468 with one beyond its cost word, and PERC's reserve holds 250 of it, so SMEAR is left out on blocks where PERC stayed within its limit)
+
+Read and run on `feat/smear` `83f0bbff` (`c8c11247` trial AP and SMEAR's reserve, `83f0bbff` the gate cases; merged from `stab/v120` `80d22afe`, `feat/stereo-rec`, `feat/folders`). New since pass 34: the reply `REPLY-dn2mk2-to-stability-auditor-pass-34-2026-12-26` (trial AP taken in `c8c11247`, not accepted until `stress`, `smp`, `scenes`, `stereo` pass on it; the F77 gate case taken with its control undoing AP too, at 12 TRX-CY since at 8 its control ended no note; SMEAR held for in PERC's reserve and our end mark moved to `smear.asm`'s tail; F78 agreed, its fixes with the merge into v1.20; asked: a look at the moved end mark, at SMEAR's reserve, and why the 8-voice control went quiet). No firing message.
+
+### Checked: trial AP as taken (`c8c11247`)
+
+- `src/dnfw/perc/guard.py`: the AP lines (`SMP_IDLE_FLOOR` 8,000; `SMP_ENTRY_RES`, `SMP_WRAP_RES` 4,000 and 250; the per-voice term; the entry term when RESERVE is not 0) are my patch (`docs/qa/data/pass34-f79-trial-AP.patch`) line for line. The rest of the commit is SMEAR's: its reserve (`smear_one`), `around`'s `grow`, the end mark's move.
+- `gen_smear_asm.py`, `gen_smp_asm.py`, `gen_perc_asm.py`, `gen_ping_asm.py` and `gen_waverider_sharc.py --assemble` on `83f0bbff`: no byte of `csrc/waverider/sharc/*` or `sharc_code.json` differs from the commit.
+
+### Answered: why the F77 gate case's control ended no note at 8 TRX-CY (it is not SMEAR) -> F80
+
+`scripts/audit_smear_mark.py` (new): the gate case's scene (`_reserve_ring`: four looping stereo ONESHOT notes on tracks 1..4 struck at block 3, N TRX-CY after them struck every 4 blocks, `audit_late_guard.run`'s clock), with the clock read at the sample part's entry, at SMEAR's and at ping's, per block (`docs/qa/data/pass35-mark-*.json`):
+
+| tree, N = 8 | ended (track: block) | PERC voice-blocks left out | block 5: the sample part, our end vs LIMIT |
+|---|---|---|---|
+| `stab/v120` as built (no AP, no SMEAR) | 4: 9 | 43 | 48,518 (track 4 left out), +10,760 |
+| `feat/smear`, the gate case's control | **none** | 43 | 61,286 (all four ran), -4,435 |
+| `feat/smear`, the control with the stereo floor back too | **4: 9** | 43 | 48,520 (track 4 left out), +8,332 |
+| `feat/smear` as built (AP) | none | 58 | |
+
+and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); with the stereo floor back too, tracks 4, 3 and 2 at blocks 6, 12 and 19 (136); as built none (143).
+
+- **LIMIT and TAIL are the same on both trees block for block** (183,211 and 202,983 at block 5; TAIL is learned at block 1 from block 0's tail, and the move of the end mark leaves it alone in this scene). PERC ends at the same time (124,044 against 123,935). SMEAR's stage, with no SMEAR track, runs 2,318 cycles after the samples on every block, so it cannot change their admission.
+- **What differs is the stereo voices' admission.** A ringing stereo-format voice is admitted at max(its cost - `EX_SLACK`, `SMP_IDLE_FLOOR`) and held at max(its cost x 17/16, `SMP_IDLE_FLOOR`) (`perc/program.py` 1216..1228, the stereo figure in `EXPECT`/`EX_KEEP`). That is `perc.asm`'s second load of `SMP_IDLE_FLOOR`, `R8 = 0x1f40;` (line 5073 on `83f0bbff`). The gate case's control puts 12,000 back in `R12 = 0x1f40;` (`perc_limit`'s mono voices) and `R10 = 0x1f40;` (`smp.asm`'s admission) and leaves this one at 8,000. With the four voices stereo, it is the only floor the scene reads: under the control the fourth voice was admitted at 8,000 with 10,760 left, as on AP.
+
+### F80. The F77 gate case's control does not undo trial AP: it leaves the stereo voices' own floor at 8,000, the one floor F77's scene reads. At 8 TRX-CY it ends nothing, and at 12 it ends one note where the tree before AP ends three (gate tooling, low: the build passes either way, but the control under-states the fault and a return of F77 at 8 TRX-CY would pass; `feat/smear` `83f0bbff`; measured)
+
+**Evidence:** the table above. With the stereo floor put back the control is the tree before AP in this scene: track 4 ended at block 9 at 8 TRX-CY, as `stab/v120` as built (pass 34's measurement, `docs/qa/data/pass34-ring-v120-perc8.json`).
+
+**Suggested fix** (`docs/qa/data/pass35-f80-gate-case.patch`, on `83f0bbff`'s `scripts/sharc_waverider_m5.py`): `floors` becomes a list of (object, from, to) with the third load, `("perc", "R8 = 0x1f40;", "R8 = 0x2ee0;")`, each asserted once in its object (it is: `R8 = 0x1f40;` occurs once in `perc.asm`); and the case back to F77's own 8 TRX-CY (12 also bites, harder). My pass-34 wording ("restore the floor in perc.asm and smp.asm") did not say that `perc.asm` loads it twice, with two registers.
+
+**Applies to the sibling firmware:** to any control that undoes a constant by its instruction: every load of the constant, in every register, is a site.
