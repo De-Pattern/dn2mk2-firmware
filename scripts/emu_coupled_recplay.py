@@ -367,6 +367,13 @@ def main() -> int:
     was_dir, was_ent = c.long(lay["smp_dir_ok"]), ment()
     if not was_ent[1]:                                           # blanked with the directory: the take's entry as the DSP holds it
         c.poke(SM.MIRROR + 8 + 16 * k, struct.pack("<4I", *dirs[k]))
+    # the DSP's directory page as the loader left it: with no image it blanks the head too (no magic: every slot reads as empty)
+    head = [c.dsp_word(D.SMP_POOL_DDR + 4 * q) for q in range(2)]
+    if head[0] != SM.POOL_MAGIC:
+        c.dsp_poke(D.SMP_POOL_DDR, SM.POOL_MAGIC)
+        c.dsp_poke(D.SMP_POOL_DDR + 4, 127)
+    print(f"  the DSP's pool head at the note: {[hex(x or 0) for x in head]}, want {SM.POOL_MAGIC:#x}", flush=True)
+    setup.append(("the directory known, both sides", "direct: what a finished save leaves (the save itself is skipped above)"))
     c.put32(lay["smp_dir_ok"], 1)
     rep["numbers"]["directory"] = {"known": was_dir, "entry": was_ent, "dsp": dirs[k]}
     print(f"  the ColdFire's directory at the note: known {was_dir}, slot {k} {[hex(x) for x in was_ent]}, the DSP's {[hex(x) for x in dirs[k]]}", flush=True)
