@@ -230,7 +230,8 @@ LOOKUP_SITE_STOCK = bytes.fromhex("0f150025d748")   # parcels, MSW first
 LOOKUP16_DM = 0x2DEE04                       # 16 words; 0x2dee00 is the [-1] guard (0)
 from ..mnm import machines as _mnm_types    # noqa: E402
 from ..sampler import machines as _smp_types
-MACHINE_TYPES = max(16, max(_mnm_types.TYPES) + 1, max(_smp_types.TYPES) + 1)   # v0.26: 17 with a Monomachine machine at 16; v0.44: 18, BOUNCE at 17
+from ..smear.params import SMEAR_TYPE        # noqa: E402  (32; no numpy)
+MACHINE_TYPES = max(16, max(_mnm_types.TYPES) + 1, max(_smp_types.TYPES) + 1, SMEAR_TYPE + 1)   # v0.26: 17 with a Monomachine machine at 16; v0.44: 18, BOUNCE at 17
 SMP_ENGINE_SLOT = 5                          # the engine slot the sample machines borrow
 SMP_TYPES = _smp_types.TYPES                 # ONESHOT WERP STRETCH REPITCH GRID SLICE (v0.19); v0.44 BOUNCE (17)
 ENGINES = {5: "PERC", 8: "ONESHOT", 12: "GRID"}   # types with an engine of ours
@@ -321,7 +322,7 @@ def lookup16() -> bytes:
     the frame's own type word; one whose machine has no renderer yet stays silent on that
     slot. Any other type reads 0 (FM Tone), as stock answers 5-7."""
     table = [t if t < 5 or t in ENGINES and t < 8 else
-             SMP_ENGINE_SLOT if t in SMP_TYPES or t in MNM_TYPES else 0 for t in range(MACHINE_TYPES)]
+             SMP_ENGINE_SLOT if t in SMP_TYPES or t in MNM_TYPES or t == SMEAR_TYPE else 0 for t in range(MACHINE_TYPES)]
     return struct.pack(f"<{1 + MACHINE_TYPES}I", 0, *table)
 
 
@@ -349,7 +350,7 @@ def objects() -> dict[str, bytes]:
     return {name: sharc_object.load_bytes(bytes.fromhex(spec[name]["object_parcels_be"]))
             for name in ("perc", "smp", "entry_jump", "idle_load", "idle_jump", "block_count",
                          "entry_mark", "emark_jump", "page_slip", "slip_jump", "lookup_ptr", "ping",
-                         "pvmix", "pvmix_jump", "click", "click_jump", "plate", "plate_jump", "park", "fxrest")}
+                         "pvmix", "pvmix_jump", "click", "click_jump", "plate", "plate_jump", "park", "fxrest", "smear")}
 
 
 def pvmix_object() -> bytes:
@@ -366,6 +367,44 @@ def pvmix_object() -> bytes:
         if c[2:4] != (w >> 16).to_bytes(2, "little") or c[4:6] != (w & 0xFFFF).to_bytes(2, "little"):
             raise DspError(f"pvmix.asm's last instructions are not its placeholders ({tail.hex()})")
     return code[:-len(PVMIX_SITE_STOCK)] + site + after
+
+
+# 2026-12-26 (the owner: "we can port smear if it will fit"): SMEAR, type 32 (dnfw.smear, docs/smear.md): smear.asm, from smp.asm's tail and on
+# to ping.asm's. Its code in L2 after fxrest.asm's room, below PERC's; its scratch in the gap after the stereo R pass's
+# data, below the Monomachine's; its voices' states in the DDR after the plate's; its tables over the link after the
+# Machinedrum's and Monomachine's. Its transform is off (dnfw.smear.ddr.VOC_ON): no lanes, no transform tables
+SMEAR_L2_LOAD = 0x200BA000
+SMEAR_SW = 0xB80000 + (SMEAR_L2_LOAD - 0x20000000) // 2
+SMEAR_ROOM = 0x2A00                          # 10.5 KB, to 0x200bca00
+SMEAR_VB_L2, SMEAR_VB_ROOM = 0x2009F000, 0x2800          # the voice's layout (program.VLayout)
+SMEAR_SCR_L2 = SMEAR_VB_L2 + SMEAR_VB_ROOM   # 0x200a1800: the stage's words (64 B)
+SMEAR_MBOX = SMEAR_SCR_L2 + 0x80             # 16 mailboxes x 128 B, then the guard's 16 cost words
+SMEAR_COST = SMEAR_MBOX + 16 * 128
+SMEAR_STATE_DDR = 0x82700000                 # 16 x 512 B (each marked by its own magic word)
+SMEAR_WIN_DDR = SMEAR_STATE_DDR + 0x4000     # the transform's (never touched while it is off)
+SMEAR_TABLES_AT = 0x14000                    # in the link's table area: after the Machinedrum's and Monomachine's 76,200 B
+SMEAR_VTABLES_DDR = SMP_POOL_DDR + _smp_types.TABLE_AREA + SMEAR_TABLES_AT
+
+
+def smear_layout():
+    from ..perc import program as PP
+    from ..sampler import live as SL
+    from ..smear import stage as SG
+    lane = (SMEAR_WIN_DDR, SMEAR_WIN_DDR)
+    S = SG.SLayout(SMEAR_SCR_L2, SMEAR_MBOX, SMEAR_STATE_DDR, SMEAR_VB_L2, SMEAR_WIN_DDR, SMEAR_VTABLES_DDR, SMEAR_WIN_DDR,
+                   (lane, lane), PP.BUFFERS, pairs=SMEAR_WIN_DDR, ready=SMP_POOL_DDR + _smp_types.TABLE_READY, cost=SMEAR_COST,
+                   smp_pos=SMP_STATE_DM, glue=SL.layout())
+    if S.V.end > SMEAR_VB_L2 + SMEAR_VB_ROOM:
+        raise DspError(f"SMEAR's voice layout ends at {S.V.end:#x}, past its room")
+    return S
+
+
+def link_tables(ours: bytes) -> bytes:
+    """the tables the ColdFire sends at power-on: OURS (the Machinedrum's and Monomachine's), then SMEAR's at SMEAR_TABLES_AT"""
+    from ..smear import ddr as SD
+    if len(ours) > SMEAR_TABLES_AT:
+        raise DspError(f"the Machinedrum's and Monomachine's tables ({len(ours):,} B) run into SMEAR's")
+    return ours + bytes(SMEAR_TABLES_AT - len(ours)) + SD.table_bytes("vtables")
 
 
 def spans() -> list[tuple[str, int, bytes]]:
@@ -555,6 +594,11 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
         raise DspError(f"fxrest.asm ({len(code)} bytes) leaves fewer than 64 bytes of its L2 room, or is not where fxrest.py has it")
     out.append(("fxrest.asm (wr_fxrest) and its state, in L2 (v1.17)", FXR_L2_LOAD,
                 code + bytes(FX.ROOM - len(code)) + FX.state_bytes()))
+    code = obj["smear"]
+    if SMEAR_ROOM - len(code) < 256 or SMEAR_L2_LOAD < FXR_L2_LOAD + 0x500 or SMEAR_L2_LOAD + SMEAR_ROOM > PERC_L2_LOAD:
+        raise DspError(f"smear.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
+    out.append(("smear.asm (wr_smr), in L2", SMEAR_L2_LOAD, code + bytes(256)))
+    out.append(("SMEAR's stage words, mailboxes and costs, in L2 (zeros)", SMEAR_SCR_L2, bytes(SMEAR_COST + 64 - SMEAR_SCR_L2)))
     return out
 
 

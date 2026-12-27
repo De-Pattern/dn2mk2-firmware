@@ -40,6 +40,7 @@ def ranges() -> list[tuple[int, int, str]]:
            (dsp.CLICK_SW, dsp.CLICK_SW + len(obj["click"]) // 2, "click.asm"),
            (dsp.FXR_SW, dsp.FXR_SW + len(obj["fxrest"]) // 2, "fxrest.asm"),
            (dsp.PLATE_SW, dsp.PLATE_SW + len(obj["plate"]) // 2, "plate.asm"),
+           (dsp.SMEAR_SW, dsp.SMEAR_SW + len(obj["smear"]) // 2, "smear.asm"),
            (dsp.PARK_SW, dsp.PARK_SW + len(obj["park"]) // 2, "park.asm"),
            (dsp.SLIP_SW, dsp.SLIP_SW + len(obj["page_slip"]) // 2, "page_slip.asm"),
            (dsp.PING_SW, dsp.PING_SW + len(obj["ping"]) // 2, "ping.asm"),

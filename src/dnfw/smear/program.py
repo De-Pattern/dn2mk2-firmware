@@ -112,7 +112,7 @@ def wrap(p: Prog, r: int, size: int) -> None:
 
 def fetch(p: Prog, d: int, k: int, base: int, fmt: int, t: int, ii: int) -> None:
     """Fd = sample Rk of the buffer at Rbase: a float32, or (the word at FMT nonzero) an
-    int16 / 32768 read as the half of its 32-bit word, as the sampler's `fetch`. BASE and T
+    int16 / 32768 read as the half of its 32-bit word, as the sampler's `fetch` (2: stereo, the sides' mean). BASE and T
     are R8..R15 and distinct; clobbers Rt, R12 and I`ii`."""
     def f32_():
         p.lsh(12, k, 2)
@@ -134,8 +134,26 @@ def fetch(p: Prog, d: int, k: int, base: int, fmt: int, t: int, ii: int) -> None
         p.iop(d, d, "AND", 12)
         p.iconst(12, -31)
         p.float_(d, d, 12)
+    def i16s():
+        # DN2 mk2: a stereo sample (format 2: int16 L in the low half, R in the high): the mean of the two sides, exact
+        p.lsh(12, k, 2)
+        p.iop(12, base, "+", 12)
+        p.seti(ii, 12)
+        p.ldi(d, 0, ii)
+        p.lsh(t, d, 16)                         # L
+        p.iconst(12, 0xFFFF0000 - (1 << 32))
+        p.iop(d, d, "AND", 12)                  # R
+        p.iconst(12, -32)                       # (/ 65,536 x 2 sides: each side's half)
+        p.float_(d, d, 12)
+        p.float_(t, t, 12)
+        p.fop(d, d, "+", t)
     p.ld(12, fmt)
-    p.ifz(12, "NE", i16, f32_)
+
+    def ints():
+        p.ld(12, fmt)
+        p.iconst(t, 2)
+        p.if_(12, "EQ", t, i16s, i16, kind="i")
+    p.ifz(12, "NE", ints, f32_)
 
 
 # ---------------------------------------------------------------------------- the jobs

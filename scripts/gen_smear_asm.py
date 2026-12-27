@@ -3,7 +3,7 @@
     python scripts/gen_smear_asm.py [--no-resolve]
 
 The program is `dnfw.smear.stage.program` at dnfw.waverider.dsp's addresses: entered from
-smp.asm's tail, on to fascia.asm. Assemble it with `scripts/gen_waverider_sharc.py --assemble`.
+smp.asm's tail, on to ping.asm's shared tail. Assemble it with `scripts/gen_waverider_sharc.py --assemble`.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ OUT = ROOT / "csrc" / "waverider" / "sharc" / "smear.asm"
 
 
 def build() -> str:
-    return SG.program(dsp.smear_layout(), dsp.FSC_SW)
+    return SG.program(dsp.smear_layout(), dsp.PING_SW)
 
 
 def main(argv=None) -> int:

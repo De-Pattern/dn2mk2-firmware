@@ -161,7 +161,8 @@ def init_on(snap, m2mach, image: Image, warm: bool = False):
     # v0.26: the tables the ColdFire sends over the link at power-on (the host's pitch table
     # and zpack, at the pool's table area), then the word that says they are whole
     Lm = PL.layout().md
-    shipped = MDK.tables_bytes()
+    shipped = dsp.link_tables(MDK.tables_bytes())           # (2026-12-26: SMEAR's behind them, as the build sends them)
+    assert Lm.T[MDK.SHIPPED] == dsp.SMP_POOL_DDR + SM.TABLE_AREA and Lm.ready == dsp.smear_layout().READY
     for k in range(0, len(shipped), 4):
         m2.poke(runner.state, Lm.T[MDK.SHIPPED] + k, struct.unpack_from("<I", shipped, k)[0])
     m2.poke(runner.state, Lm.ready, SM.TABLE_MAGIC)
@@ -590,7 +591,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,strec,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,strec,smear,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -827,6 +828,12 @@ def main(argv=None):
             gc.collect()
             show(results["3sr_strec"])
             print("     ", results["3sr_strec"]["numbers"])
+
+        if "smear" in steps:
+            print("\nstep 3sm: SMEAR (type 32)")
+            results["3sm_smear"] = step_smear(warm(), sound, machines)
+            gc.collect()
+            show(results["3sm_smear"])
 
         if "mainmark" in steps:
             print("\nstep 3g: FLEX takes of MAIN and IN marked and made up on playback (v0.66)")
@@ -4749,6 +4756,126 @@ def step_mainmark(init, sound, machines) -> dict:
         "v0.66 negative control: a plain recording of MAIN (GAIN index 0, the RECORDER's) is not marked":
             unmarked("MAIN plain") and same("MAIN plain", "ONESHOT"),
     }
+    return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
+
+
+def smear_words(kn: dict) -> dict:
+    """frame slot -> word for SMEAR: its defaults and KN {knob: 0..127, SAMP the slot + 1, TUNE the frame's word}"""
+    from dnfw.smear import live as SLV, params as SPA      # noqa: PLC0415
+    out = {SM.RECORDS[SM.TUNE_REC][0]: kn.get("TUNE", 0x4000)}
+    for name, v in {**SLV.DEFAULTS, "SAMP": 4, **kn}.items():
+        if name == "TUNE":
+            continue
+        rec = SPA.KNOB_RECORDS[name]
+        slot, lo, top = SPA.RECORDS.get(rec) or SM.RECORDS[rec]
+        top = SPA.TOPS.get(name, top)
+        out[slot] = (v if name == "SAMP" else -(-v * top // 127) + lo) << 8
+    return out
+
+
+def step_smear(init, sound, machines, blocks=60) -> dict:
+    """2026-12-26: SMEAR, type 32 (smear.asm), against its own program run on the DSP's memory at its entry each block
+    (dnfw.smear.stage, held to live.Voice by test_smear_stage), bit for bit: every SMEAR voice's block, its state and its
+    mailbox, the stage's words. Cases: PLAY; PLAY and dense grains; FRZ beside a voice playing on; TUNE and a note off 60;
+    a stereo sample (its sides' mean); an empty slot; two voices of one track (the newer stays); another machine since the
+    note (silent, and silent when SMEAR comes back). Controls: the same bits against the block before must differ, and the
+    two voices on two tracks both sound."""
+    from dnfw.perc.dsl import Mem, Prog                    # noqa: PLC0415
+    from dnfw.smear import glue as SGL, params as SPA, stage as SG     # noqa: PLC0415
+    S, P0, nums = dsp.smear_layout(), dsp.SMP_POOL_DDR, {}
+    ONE = SM.TYPE_OF["ONESHOT"]
+    n_st, at_st = 6000, P0 + SM.REC_OFFSET + 0x40000
+
+    def go(tracks, trigs, route=lambda t: t, kind=lambda t, b: SPA.SMEAR_TYPE, note=0x3C00, n=blocks, stereo=False):
+        rows, tap = [], {}
+
+        def dispatch(r):
+            st = r.state
+            for k in range(8):
+                m2.poke(st, SM.TRK_ROUTE + 4 * k, route(2 * k) | route(2 * k + 1) << 16)
+            if stereo and not rows:
+                for i in range(n_st):
+                    a, b = int(9000 * math.sin(i / 9)), int(5000 * math.sin(i / 23 + 1))
+                    m2.poke(st, at_st + 4 * i, struct.unpack("<I", struct.pack("<f", (a + b) / 65536.0))[0] if stereo == "mean"
+                            else (a & 0xFFFF) | (b & 0xFFFF) << 16)
+                for k, w in enumerate((at_st, n_st, 0x3F800000, 0 if stereo == "mean" else SM.FMT_I16S)):
+                    m2.poke(st, P0 + 8 + 16 * 40 + 4 * k, w)
+                m2.poke(st, P0 + 4, 127)                       # (the bench's pool counts its four sounds)
+
+        def words_of(get, t):
+            buf = get(PP.BUFFERS + 4 * t)
+            return ([get(buf + 4 * k) for k in range(BLOCK)], [get(S.STATE + 512 * t + 4 * k) for k in range(S.V.STATE_WORDS)],
+                    [get(S.mb(t, w)) for w in range(SGL.MB_LATCH + 1)])
+
+        def entry(r):
+            st = r.state
+            mem = Mem(lambda a: m2.word(st, a) or 0)
+            SG.stage(Prog("run", mem=mem), S)
+            tap["model"] = {t: words_of(mem.get, t) for t in tracks}
+            tap["words"] = [mem.get(w) for w in (S.INIT, S.CLOCK, S.SEEN, S.FADE)]
+
+        def after(r):
+            get = lambda a: m2.word(r.state, a) or 0     # noqa: E731
+            got = {t: words_of(get, t) for t in tracks}
+            rows.append({"got": got, "bad": sum(got[t] != tap["model"][t] for t in tracks),
+                         "words": tap["words"] == [get(w) for w in (S.INIT, S.CLOCK, S.SEEN, S.FADE)]})
+
+        def frame_of(b):
+            f = base_frame(sound, machines, t0=kind(0, b) if 0 in tracks else 0, trigger=False,
+                           overrides=smear_words(tracks[0]) if 0 in tracks else None)
+            for t, kn in tracks.items():
+                f.header(FR.MACHINE, t, kind(t, b))
+                f.header(FR.NOTE, t, note)
+                for slot, w in smear_words(kn).items():
+                    f.param(t, slot, w)
+                if b in trigs.get(t, ()):
+                    f.trigger(t, masks=(34,))
+            return f.to_bytes()
+        r = run_blocks(init, frame_of, n, extra_hooks={m3.DISPATCH: dispatch, dsp.SMEAR_SW: entry, dsp.PING_SW: after})
+
+        def peak(t, lo=0, hi=None):
+            return max((abs(V.bits_f32(x)) for row in rows[lo:hi] for x in row["got"][t][0]), default=0.0)
+        flat = [x for row in rows for t in tracks for x in row["got"][t][0]]
+        return {"ok": r["ok"], "blocks": len(rows), "mismatches": sum(row["bad"] for row in rows), "words": all(row["words"] for row in rows),
+                "finite": all(math.isfinite(V.bits_f32(x)) for x in flat), "peak": peak, "rows": rows,
+                "shifted": sum(rows[k]["got"] != rows[k - 1]["got"] for k in range(1, len(rows)))}
+
+    def exact(v, n=blocks):
+        return v["ok"] and v["blocks"] == n and v["mismatches"] == 0 and v["words"] and v["finite"]
+    checks = {}
+
+    def tracks_of(v):
+        return list(v["rows"][0]["got"]) if v["rows"] else []
+
+    def put(name, v, ok, **more):
+        nums[name] = {k: x for k, x in v.items() if k not in ("rows", "peak")} | {"peaks": [round(v["peak"](t), 4) for t in tracks_of(v)]} | more
+        checks[name] = bool(ok)
+        print(f"    smear {name}: {nums[name]}", flush=True)
+    v = go({0: dict(BLND=0, SPD=80)}, {0: (1,)})
+    put("PLAY alone: bit-exact, sounding; the block before never passes for it", v, exact(v) and v["peak"](0) > 1e-2 and v["shifted"] > blocks // 2,
+        peak0=v["peak"](0))
+    v = go({0: dict(BLND=64, SPD=90), 1: dict(BLND=127, DENS=127, OVLP=127, SPRY=60, PRND=40)}, {0: (1,), 1: (2,)})
+    put("PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding", v,
+        exact(v) and v["peak"](0) > 1e-2 and v["peak"](1) > 1e-2, peaks=(v["peak"](0), v["peak"](1)))
+    v = go({0: dict(BLND=20, FRZ=127, DENS=127, OVLP=100), 1: dict(BLND=20, SPD=100)}, {0: (1,), 1: (2,)})
+    put("FRZ beside a voice playing on: bit-exact, both sounding", v, exact(v) and v["peak"](0) > 1e-3 and v["peak"](1) > 1e-2)
+    v = go({0: dict(BLND=0, TUNE=0x4280)}, {0: (1,)}, note=0x4300)
+    tr = V.bits_f32(v["rows"][-1]["got"][0][2][SG.MB_TR]) / V.bits_f32(v["rows"][-1]["got"][0][2][SG.MB_RATE])
+    put("note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12)", v, exact(v) and abs(tr / 2 ** (9.5 / 12) - 1) < 5e-4, ratio=tr)
+    v = go({0: dict(BLND=0, SPD=80, SAMP=41, LEV=100)}, {0: (1,)}, stereo=True)
+    w = go({0: dict(BLND=0, SPD=80, SAMP=41, LEV=100)}, {0: (1,)}, stereo="mean")
+    put("a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one", v,
+        exact(v) and exact(w) and [r["got"][0][0] for r in v["rows"]] == [r["got"][0][0] for r in w["rows"]] and v["peak"](0) > 1e-2 and v["rows"][-1]["got"][0][2][SG.MB_FMT] == SM.FMT_I16S, peak0=v["peak"](0))
+    v = go({0: dict(BLND=64, SAMP=0)}, {0: (1,)}, n=12)
+    put("an empty slot: silence", v, exact(v, 12) and v["peak"](0) == 0.0)
+    two = {0: dict(BLND=64), 1: dict(BLND=64)}
+    v = go(two, {0: (1,), 1: (20,)}, route=lambda t: 0, n=34)
+    w = go(two, {0: (1,), 1: (20,)}, n=34)
+    put("two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control)", v,
+        exact(v, 34) and exact(w, 34) and v["peak"](0, 10, 20) > 1e-3 and v["peak"](0, 21) == 0.0 and v["peak"](1, 21) > 1e-3
+        and w["peak"](0, 21) > 1e-3 and w["peak"](1, 21) > 1e-3)
+    v = go({0: dict(BLND=64)}, {0: (1,)}, kind=lambda t, b: ONE if 12 <= b < 16 else SPA.SMEAR_TYPE, n=28)
+    put("another machine for four blocks: the note does not come back", v, exact(v, 28) and v["peak"](0, 5, 12) > 1e-3 and v["peak"](0, 17) == 0.0)
     return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
 
 

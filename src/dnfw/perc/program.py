@@ -296,6 +296,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
     slots in key order (ORDER_OFF). Clobbers R0-R14, I1."""
     from ..mnm import machines as MNM
     from ..sampler import machines as SMx
+    from ..smear.params import SMEAR_TYPE
     keys = ordw(L, MNM_KEYS_OFF)
     costs = ordw(L, MNM_COSTS_OFF)
     p.ld(3, L.md.mnm.scratch + TRIG_EFF_OFF)   # v1.02 (audit F21): the frame's triggers and the notes owed
@@ -308,7 +309,7 @@ def mnm_ages(p: Prog, L: M.Layout) -> None:
         for typ, k in MNM_TYPES.items():
             p.iconst(12, typ)
             p.if_(2, "EQ", 12, lambda c=MNM_COST[MNM.NAMES[k]]: (p.iconst(4, c), p.iconst(14, 1)), kind="i")
-        for typ in (MACHINE_TYPE, *SMx.TYPES):      # v0.44: 8..13 and BOUNCE's 17
+        for typ in (MACHINE_TYPE, *SMx.TYPES, SMEAR_TYPE):      # v0.44: 8..13 and BOUNCE's 17
             p.iconst(12, typ)
             p.if_(2, "EQ", 12, lambda: p.iconst(14, 1), kind="i")
         p.st(costs + 4 * u, 4)

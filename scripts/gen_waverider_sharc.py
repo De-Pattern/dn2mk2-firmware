@@ -106,6 +106,7 @@ def main(argv=None) -> int:
             cjump = one_jump(CLICK_LINE, dsp.CLICK_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
             park = assemble("park", dsp.PARK_SW, work)
+            smear = assemble("smear", dsp.SMEAR_SW, work)
             from dnfw.waverider import fxrest as FX  # noqa: PLC0415
             fxr = assemble("fxrest", dsp.FXR_SW, work)
             lab = RJ.labels((SHARC / "fxrest.asm").read_text(encoding="utf-8"))
@@ -132,6 +133,7 @@ def main(argv=None) -> int:
             clk, cjump = committed("click"), old["click_jump"]
             plate = committed("plate")
             park = committed("park")
+            smear = committed("smear")
             fxr, fjumps = committed("fxrest"), old["fxrest_jumps"]
             pljump = old["plate_jump"]
             ejump = old["emark_jump"]
@@ -143,6 +145,7 @@ def main(argv=None) -> int:
             "perc": {k: v for k, v in perc.items() if k != "instruction_offsets"},
             "smp": {k: v for k, v in smp.items() if k != "instruction_offsets"},
             "entry_jump": jump,
+            "smear": {k: v for k, v in smear.items() if k != "instruction_offsets"},
             "idle_load": {k: v for k, v in idle.items() if k != "instruction_offsets"},
             "idle_jump": ijump,
             "block_count": {k: v for k, v in count.items() if k != "instruction_offsets"},
