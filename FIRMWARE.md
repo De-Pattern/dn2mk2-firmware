@@ -34,6 +34,8 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.20-t1 (TEST) | 2026-12-27 | TEST build on v1.19-t1: **SMEAR**, a tape and grain sample machine; **stereo recording**; the sample knob as the Digitakt II's, with FLEX at the end of every bank; 250 library folders. v1.16 stays the latest release | `builds/test/v1.20-t1-SMEAR/` | yes |
+| v1.19-t1 (TEST) | 2026-12-26 | TEST build on v1.17-t1: **lighter PERC machines**, PI-RC as the Machinedrum's, CONTROL ALL from the mod's pages, and a late block no longer passes its lateness on. v1.16 stays the latest release | `builds/test/v1.19-t1-LIGHTDRUMS/` | yes |
 | v1.17-t1 (TEST) | 2026-12-25 | TEST build: **stereo samples and USB MULTI on v1.16**, and lighter PERC, Monomachine and sample voices. v1.16 stays the latest release | `builds/test/v1.17-t1-STEREOUSB/` | yes |
 | v1.10 | 2026-12-18 | **Owed** (under heavy load a sample note that can't fit its block starts one block late instead of being lost) | `builds/v1.10-OWED/` | yes |
 | v1.09 | 2026-12-16 | **Link** (loading or previewing a sample while playing no longer cuts off ringing samples; held loops survive busy moments; a machine change no longer costs the other tracks; faster sample reading) | `builds/v1.09-LINK/` | yes |
@@ -149,6 +151,81 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.20-t1 — SMEAR (TEST build)
+
+File `DN2mod_v1.20-t1_SMEAR_OS1.11.syx`, sha256 `9e480138477617b808e32dd147ca70cf43590af46b3b77315c26b4bec4e8a01c`.
+Gate: CLEARED TO FLASH 2026-12-27 18:48 ET. Source: branch `stab/v120`, `2603c11f` (built from `9685453e`; only test scripts differ).
+Built on v1.19-t1 (stereo samples, USB MULTI and the lighter drums are in it): go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**Adds**
+
+- **SMEAR, a new machine.** it loops a sample like tape, breaks it into clouds of grains, or blends the two. SPD reads forwards, backwards or stands still, FRZ holds the spot. two pages of knobs, one voice a track. its time stretch is after heavylight's Capicola
+- **stereo recording.** set CHAN to STEREO on RECORDER or FLEX REC and the take keeps both sides. it uses twice the memory of a mono take
+- **the sample knob turns like the Digitakt II's.** a slow turn goes one sample at a time, a fast one skips ahead. it stays in the bank you're in, and the FLEX buffers sit at the end of every bank
+- **250 folders in the sample library,** up from 128. the samples you already have stay where they are
+- **your tracks' samples load first,** even when you change kits or bring a track back while the pool is still loading
+- **steadier under load.** a drum hit beside ringing samples is dropped less often, and a long stereo sample no longer stops early when the drums ask for too much
+- the ST mark in the sample browser no longer sits on top of the slot number (thanks mike_Wazowski)
+
+**Tests**
+
+1. SMEAR on one track with a sample you know: turn each knob on both pages. any clicks, dropouts, or a knob that does nothing?
+2. add SMEAR to a busy kit. which tracks cut out, if any, and on which machines?
+3. record something clearly different left and right with CHAN on STEREO, save it, and play it on ONESHOT: both sides there, the right way round?
+4. the same with a FLEX track recording into a buffer
+5. SAMP's knob, slow and fast: does it land where you want? scroll past the end of a bank into the FLEX buffers
+6. your sample library: are all your folders and samples still there?
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- SMEAR plays a stereo sample in mono, as the mix of its two sides
+- SMEAR with DENS and OVLP near the top is heavy: beside several PERC cymbals, some of their hits are lost
+- parameter SLIDE doesn't move SMEAR's own knobs yet
+- on an older build a SMEAR track opens as FM TONE, and CHAN set to STEREO reads as R
+- on an older build, samples in folders past 128 show under INCOMING. they come back to their folders on this one
+- the rest of v1.19-t1's list: USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
+- saving a stereo take to the +Drive, then powering off and loading it back, was not run through both processors in the emulator: test 3 covers it on a unit
+- everything else listed for v1.19-t1, except the long stereo sample that stopped early, which is fixed here
+
+## v1.19-t1 — LIGHT DRUMS (TEST build)
+
+File `DN2mod_v1.19-t1_LIGHTDRUMS_OS1.11.syx`, sha256 `f23304eeb96d88f3402afedec8356346cbd2919ee7e8cd27c7f50591f400c4d2`.
+Gate: CLEARED TO FLASH 2026-12-26 17:02 ET. Source: branch `stab/v119`, `f1c8c6e9`. Built on v1.17-t1 (stereo samples and USB MULTI are
+in it): go back to v1.16 VOWELS if anything goes wrong. Emulators only; no unit has run it.
+v1.18-t1 was never published: this build holds all of it.
+
+**Adds**
+
+- **lighter machines.** with one of each machine, the DSP plans about 12 % less time than in v1.17-t1 and about 39 % less than in v1.16. EFM-BD, EFM-CP and PI-ML dropped the most
+- **PI-RC matches the Machinedrum**: its sound was off before, so patterns that use it sound a little different. eight other TRX and P-I drums round exactly as the Machinedrum does; the difference is far below hearing
+- **CONTROL ALL** ([TRK] held while turning a knob) from the mod's pages works as on stock pages: the same knob on every track, by that track's own machine
+- a take saved while the project's samples are still loading keeps its end, and a slot emptied while it loads no longer loads on over a take recorded in its place
+- **a block that starts late no longer passes its lateness on.** the load guard now counts only the time that is really left, so one overloaded moment does less to the next. a stereo note played at such a moment stays stereo
+- a voice resting on its silence also wakes for MASTER TUNE, its track's note setting, and two settings that trade values
+
+**Tests**
+
+1. your busiest kit: which tracks cut out, if any, and which machines are they? better than v1.16 or v1.17-t1?
+2. PERC drums you know well, above all EFM and P-I: does any sound wrong? (PI-RC is meant to be different)
+3. save your project first. hold [TRK] and turn a knob on a PERC page with other machines on the other tracks: the same knob moves on each, and each still sounds right
+4. load a project with many samples, start a recording straight away and save it: the take is complete, with no silence at its end
+5. v1.17-t1's list, above all USB MULTI (speakers down first): which channels are right, which squeal if any, and the computer and DAW
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- USB MULTI: squealing channels and a freeze when changing USB CONFIG were reported on v0.84-t8. one cause of the squeal is fixed since v1.17-t1; the freeze's cause is not found, so save first
+- CONTROL ALL moves every track unless you limit it in SETUP. a project saved after an unwanted turn keeps the changed settings
+- a long or looping stereo sample can stop early when the drums ask for more DSP time than there is. found in our emulator, fix planned for the next build. v1.17-t1 has it too
+- going back to v1.16 with a project that holds stereo samples: v1.16 counts them at half their size, so loading or recording samples there can overwrite part of them. keep a backup of those samples, and don't load or record new ones in v1.16 until you're back on a stereo build. v1.17-t1 has the same limit
+- only four stereo notes can sound at once. any past that play in mono, though the sample is still marked ST. a long sample that's still ringing counts too. v1.17-t1 has the same limit, and its notes should have said so
+- on v1.17-t1 a tester had a new stereo file play in mono until a restart. we have not found the cause yet; restarting brought the stereo back
+- this is a 1.11 build
+- DPRO-DENS costs half as much again on D notes; VO-6 costs more above C7
+- everything listed for v1.16
 
 ## v1.17-t1 — STEREO + USB MULTI (TEST build)
 
