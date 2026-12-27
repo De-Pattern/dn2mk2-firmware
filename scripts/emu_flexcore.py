@@ -250,6 +250,40 @@ def main() -> int:
           f"tick {late} frames, frames {fr[:3]}, named then {named + 1}, waited {waited}, fired +{L('rt_fired') - f_c}, into buffer {cur_c + 1} "
           f"(refused {L('rt_refused')}, why {L('rt_why')})")
 
+    # ---- 2026-12-26 (the owner: stereo in FLEX recording too): FLEX REC's CHAN on STEREO: the room planned is
+    # twice a mono take's, the DSP is told channel 3, the take is 4 bytes a frame and its time shown is a mono
+    # take's of the same length; CHAN turned to STEREO after the plan: a take cut to the room planned, never past it
+    w_out = machine.alloc(8)
+
+    def one_take(plan_chan, chan):
+        put32(FRAMES, machine.long(FRAMES) + 40000)         # past any take before
+        call(lay["fx_set"], T, 1, plan_chan)
+        for _ in range(3):
+            call(lay["rt_poll"])
+            put32(FRAMES, machine.long(FRAMES) + 200)
+        need = machine.long(lay["rt_nx_need"])
+        call(lay["fx_set"], T, 1, chan)
+        got = call(lay["rt_trig"], T, 4, 0)[0]
+        w3, w5 = (machine.long(lay["rt_w"] + 4 * k) for k in (3, 5))
+        byts, two = machine.long(lay["rt_rbytes"]), machine.read(lay["rt_rst"], 1)[0]
+        call(lay["rt_state"], 0, w_out, w_out + 4)
+        return {"ok": got != 0, "need": need, "chan": w3 & 0xFF, "frames": w5 & 0xFFFFFF, "bytes": byts, "stereo": two,
+                "tenths": machine.long(w_out), "handover": call(lay["rt_take_stereo"], T)[0]}
+    call(lay["fx_set"], T, 2, 4)                            # four steps: past the tenth of a second a take must last
+    m_t, s_t, c_t = one_take(0, 0), one_take(3, 3), one_take(0, 3)
+    check("FLEX REC, CHAN STEREO: twice the room, channel 3 to the DSP, 4 bytes a frame, the same time shown",
+          m_t["ok"] and s_t["ok"] and (m_t["chan"], s_t["chan"]) == (0, 3) and s_t["frames"] == m_t["frames"]
+          and m_t["bytes"] == 2 * m_t["frames"] and s_t["bytes"] == 4 * s_t["frames"]
+          and s_t["bytes"] <= s_t["need"] and abs(s_t["need"] - 2 * m_t["need"]) <= 512
+          and (m_t["stereo"], s_t["stereo"], m_t["handover"], s_t["handover"]) == (0, 1, 0, 1)
+          and m_t["tenths"] == s_t["tenths"] > 0, f"mono {m_t}, stereo {s_t}")
+    check("CHAN turned to STEREO after a mono plan: the take stays inside the room planned",
+          c_t["ok"] and c_t["chan"] == 3 and 0 < c_t["bytes"] <= c_t["need"] and c_t["frames"] < m_t["frames"], f"{c_t}")
+    call(lay["fx_set"], T, 1, 0)
+    call(lay["fx_set"], T, 2, 1)
+    put32(FRAMES, machine.long(FRAMES) + 40000)
+    call(lay["rt_poll"])
+
     # ---- the sequencer plays over the recorder trigs: the trig every pass, the one-shot once -----
     SAMP_SLOT, VOICE_SOUND, MIRROR = 43, 0x800052A8, 0x800068E4
     snd0 = kit + 52 + SOUND_STRIDE * T
@@ -491,6 +525,20 @@ def main() -> int:
         panel.settle(10_000_000)
         panel.screen("recorder_chan_l")
         check("knob B on the RECORDER turns CHAN (L+R -> L)", L("rec_chan") == 1, f"chan {L('rec_chan')}")
+        # 2026-12-26: on past R to STEREO, the last; with a take armed the knob goes between the mono kinds only
+        panel.push_and_turn(1, 1, times=20)
+        panel.settle(10_000_000)
+        panel.screen("recorder_chan_stereo")
+        top = L("rec_chan")
+        put32(lay["rec_state"], 1)
+        panel.push_and_turn(1, -1, times=6)
+        held = L("rec_chan")
+        put32(lay["rec_state"], 0)
+        panel.push_and_turn(1, -1, times=6)
+        freed = L("rec_chan")
+        check("knob B goes on to STEREO and stops there; armed, it stays STEREO; idle again, it turns back",
+              top == 3 and held == 3 and freed < 3, f"top {top}, armed {held}, idle {freed}")
+        put32(lay["rec_chan"], 0)
         check("the RECORDER is up on the ONESHOT track, phase REC", L("rec_overlay") == 1 and L("rec_phase") == 0)
 
         # ---- v0.44 F2: FILE NAME: UP/DOWN scroll the character at the cursor, LEFT/RIGHT move it
