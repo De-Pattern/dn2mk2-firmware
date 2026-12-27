@@ -295,10 +295,10 @@ def main() -> int:
         c.periods(6, label="NORMALIZING")
         phases.append(c.long(lay["rec_phase"]))
     yes = names.get("YES", 10)
-    setup.append(("TRIM, FILE NAME, ASSIGN", "UI: YES, YES, [TRIG 1] (panel keys)"))
-    tap(yes, after=5_000_000)                                    # TRIM -> FILE NAME
+    setup.append(("TRIM, the stock NAME screen, ASSIGN", "UI: YES, NO, [TRIG 1] (panel keys)"))
+    tap(yes, after=5_000_000)                                    # TRIM -> FILE NAME: since v0.54 the stock NAME screen (phase 5)
     phases.append(c.long(lay["rec_phase"]))
-    tap(yes, after=5_000_000)                                    # FILE NAME -> ASSIGN
+    tap(names.get("NO", 12), after=5_000_000)                    # .. its NO: on to ASSIGN, the name it has kept
     phases.append(c.long(lay["rec_phase"]))
     tap(25, after=10_000_000)                                    # [TRIG 1]: track 0 plays it
     phases.append(c.long(lay["rec_phase"]))
