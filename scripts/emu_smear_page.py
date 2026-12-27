@@ -179,25 +179,38 @@ def main() -> int:
     panel.tap((0, 1))                                   # SYN: page 2
     panel.settle(10_000_000)
     panel.screen("smear_page2")
-    seen = [word("WIN") * 7 >> 15]
-    for _ in range(60):
-        m.pc = panel.panelin.encoder(m.m, panel.profile, 3, 1)      # D: WIN
-        panel.settle(1_000_000)
-        k = min(6, word("WIN") * 7 >> 15)
-        if k != seen[-1]:
-            seen.append(k)
-    check("3. WIN's knob: its seven windows in turn", seen == list(range(7)), str(seen))
-    turn(7, 12)                                         # H: FRZ
-    on = word("FRZ") >> 8
+
+    def steps(enc, n, choice, top, most=400):           # turned up count by count: the choices seen, and the counts they took
+        seen, at = [choice()], [0]
+        for k in range(1, most + 1):
+            m.pc = panel.panelin.encoder(m.m, panel.profile, enc, 1)
+            panel.settle(1_000_000)
+            c = choice()
+            if c != seen[-1]:
+                seen.append(c)
+                at.append(k)
+            if c == top:
+                break
+        return seen, at
+    win, wat = steps(3, 7, lambda: min(6, word("WIN") * 7 >> 15), 6)              # D
+    check("3. WIN's knob: its seven windows in turn", win == list(range(7)), f"{win} after {wat} counts")
+    frz, fat = steps(7, 2, lambda: int(word("FRZ") >> 8 >= 51), 1)                # H
     panel.screen("smear_page2_frz")
-    check("3. FRZ's knob turned up: on", on >= 51, f"{on}")
+    check("3. FRZ's knob turned up: on", frz == [0, 1], f"after {fat[1:]} counts")
     put("STRT", 0x7700)
     turn(4, 40)                                         # E: STRT
     check("3. STRT stops at 120.00", word("STRT") <= 0x7800, f"{word('STRT'):#x}")
     commit(1, ONESHOT)
     keep = word("SAMP")
+    panel.settle(5_000_000)
+    slot_of["PLAY"] = SMx.RECORDS[SMx.PLAY_REC]
+    put("PLAY", 0)
+    play, pat = steps(1, 4, lambda: word("PLAY") >> 13, 3)                        # B on ONESHOT, the reference
+    good = play == [0, 1, 2, 3] and win[-1] == 6 and len(fat) == 2
+    check("3. WIN and FRZ turn as ONESHOT's PLAY does: no more than half as many counts again, for the first choice and for all",
+          good and wat[-1] / 6 <= 1.5 * pat[-1] / 3 and max(wat[1], fat[1]) <= 1.5 * pat[1], f"WIN {wat}, FRZ {fat}, PLAY {pat}")
     commit(1, SMEAR)
-    check("4. SMEAR to ONESHOT and back: SAMP stays, FRZ off again", keep == 0x0100 and word("SAMP") == 0x0100 and word("FRZ") >> 8 == 0,
+    check("4. SMEAR to ONESHOT and back: SAMP stays, FRZ off again", keep == 0x0100 and word("SAMP") == 0x0100 and word("FRZ") >> 8 == 0 and mtype(1) == SMEAR,
           f"SAMP {keep:#x} then {word('SAMP'):#x}, FRZ {word('FRZ'):#x}")
     select(0)
     panel.settle(10_000_000)

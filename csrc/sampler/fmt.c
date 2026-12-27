@@ -20,6 +20,7 @@ typedef unsigned char u8;
 
 #define SEG_DETENTS 3                           /* v0.25: WERP's SEG, detents a choice */
 #define CHOICE_DETENTS 4                        /* v0.26: PLAY, MODE, BARS, GRID */
+#define FRZ_COUNTS 4                            /* SMEAR's FRZ: the knob's own counts */
 #define PLAY_DETENTS 2                          /* v0.53 (owner: PLAY's four took too much turning, above all
                                                  * locking a trig): FWD .. RLOOP in 6 detents, not 12 */
 #define SOUND_TYPE 0xDE                         /* the sound's machine type byte */
@@ -353,8 +354,13 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         const struct smp_q *q = &smp_q[k];
         if (q->slot != slot || !(q->types & (1 << type)))
             continue;
-        if (nc == oc)
+        /* 2026-12-26: SMEAR's FRZ sits on a record whose knob moves in fractions, about twenty turns to a whole step: each
+         * write of the knob's counts for it, a fraction too, FRZ_COUNTS of them a choice (83 counts before, PLAY's 11) */
+        int frac = nc == oc && id == SMR_FRZ_ID && value != old;
+        if (nc == oc && !frac)
             return value;                       /* a fine move: as it is */
+        if (frac)
+            d = value > old ? 1 : -1;
         int zo = zone_of(q, oc), z = zone_of(q, nc);
         if (d >= -8 && d <= 8) {
             /* a few detents a choice: v0.25, WERP's SEG three (owner: one detent each made
@@ -365,7 +371,8 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
             static u32 q_at __attribute__((section(".data"))) = 0;
             static int q_slot __attribute__((section(".data"))) = -1;
             int need = fq_click ? 1 : slot == SMP_SEG_SLOT ? SEG_DETENTS
-                     : id == SMP_PLAY_REC ? PLAY_DETENTS : CHOICE_DETENTS;
+                     : id == SMR_FRZ_ID ? FRZ_COUNTS
+                     : id == SMP_PLAY_REC || id == SMR_WIN_ID ? PLAY_DETENTS : CHOICE_DETENTS;
             u32 now = *(volatile u32 *)0x4058E8D4u;
             int dir = d > 0 ? 1 : -1;
             if (now - q_at > 3000u || (q_acc > 0) != (dir > 0) || q_slot != slot)   /* 2 s */
