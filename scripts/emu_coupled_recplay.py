@@ -384,6 +384,7 @@ def main() -> int:
     fw = []
     outs = [[] for _ in range(16)]
     rights = [[] for _ in range(16)]
+    after = [0.0] * 16
     voices = set()
     # each voice's block as our machines leave it (ping.asm's entry, before the stock chain and its filter, as emu_coupled_flex
     # reads it), and a stereo voice's right side beside it (dnfw.sampler.stereo.RBLK, 32 floats a voice)
@@ -407,12 +408,17 @@ def main() -> int:
                 fw.append((v, struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0]))
         for b in range(16):
             outs[b] += mid["L"][b]
+            after[b] = max(after[b], max((abs(x) for x in c.last_bufs[b]), default=0.0))
             if a.stereo:
                 rights[b] += mid["R"][b]
     c.machine.pc = c.panel.panelin.release(c.machine.m, c.panel.profile, *key(trig9))
     c.periods(2)
     peaks = [max((abs(x) for x in o), default=0.0) for o in outs]
-    bi = max(range(16), key=lambda b: peaks[b])
+    # the track's own voices only: read before the stock chain, an idle WaveTone voice's oscillator can stand in its buffer (voices
+    # 4, 8 and 12 at 0.37 here, 2026-12-27; after the chain, where it is heard, they are silent)
+    bi = max(sorted(voices) or range(16), key=lambda b: peaks[b])
+    rep["numbers"]["after_chain"] = [round(x, 5) for x in after]
+    print(f"  the voices' peaks before the chain {[round(x, 3) for x in peaks]}, after it {[round(x, 4) for x in after]}", flush=True)
     out, peak = outs[bi], peaks[bi]
     print(f"  the DSP's pool head after it: {[hex(c.dsp_word(D.SMP_POOL_DDR + 4 * q) or 0) for q in range(2)]}, loader state {c.long(lay['smp_lstate'])}", flush=True)
     print(f"  after it: known {c.long(lay['smp_dir_ok'])}, slot {k} {[hex(x) for x in ment()]}", flush=True)
@@ -425,6 +431,8 @@ def main() -> int:
     if not step("6b. the DSP renders track 1", peak > 0.001, f"peak {peak:.4f}"):
         return done()
 
+    if a.stereo:                                                 # every voice but the track's own, silent where it is heard
+        step("6c. no other voice sounds after the chain", all(after[b] < 1e-4 for b in range(16) if b not in voices), f"{[round(x, 5) for x in after]}")
     # 7. the audio against the take from STRT's place
     lo = frames * strt // 0x7800
     start = next(i for i, x in enumerate(out) if abs(x) > 1e-4)
