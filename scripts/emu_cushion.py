@@ -82,6 +82,8 @@ def words_of(kind):
         return PP.MACHINE_TYPE, R.perc_words(a)
     if k == "mnm":
         return MMx.TYPES[a], R.mnm_words(a)
+    if k == "smear":
+        return R.dsp.SMEAR_TYPE, R.smear_words(dict(a))
     if k == "smp":
         return SM.TYPE_OF[a], R.smp_words({SM.SAMP_REC: 4})
     return FM, {}
@@ -112,7 +114,7 @@ def frames_for(sound, machines, tracks: dict, every: int):
 def clock_sites() -> list[tuple[int, str]]:
     """every `Rn = EMUCLK;` in our per-block code: (the sw of the next instruction, Rn)"""
     out = []
-    for name in ("block_count", "perc", "smp", "ping", "fxrest"):
+    for name in ("block_count", "perc", "smp", "smear", "ping", "fxrest"):   # (2026-12-26: SMEAR's guard reads the clock too)
         spec = json.loads((R.SHARC / f"{name}.json").read_text(encoding="utf-8"))
         src = [ln.split("//", 1)[0].strip() for ln in (R.SHARC / f"{name}.asm").read_text().splitlines()]
         src = [c for c in src if c and not c.startswith(".") and not c.endswith(":")]

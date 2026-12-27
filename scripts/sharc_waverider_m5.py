@@ -833,7 +833,7 @@ def main(argv=None):
 
         if "smear" in steps:
             print("\nstep 3sm: SMEAR (type 32)")
-            results["3sm_smear"] = step_smear(warm(), sound, machines)
+            results["3sm_smear"] = step_smear(warm(), sound, machines, dk=dk, stock=stock)
             gc.collect()
             show(results["3sm_smear"])
 
@@ -869,7 +869,7 @@ def main(argv=None):
 
         if "reserve" in steps:
             print("\nstep 3q: the sample voices' reserve against PERC's time (v0.91)")
-            results["3q_reserve"] = step_reserve(warm, sound, machines)
+            results["3q_reserve"] = step_reserve(warm, sound, machines, dk, snap, m2mach, stock)
             gc.collect()
             show(results["3q_reserve"])
 
@@ -4775,7 +4775,44 @@ def smear_words(kn: dict) -> dict:
     return out
 
 
-def step_smear(init, sound, machines, blocks=60) -> dict:
+def _smear_crowd(dk, stock, sound, machines) -> dict:
+    """SMEAR with its densest grains beside four TRX-CY and four ringing samples, on the runner's clock (scripts/audit_guard_scenes.py):
+    as built, and with SMEAR's cost taken out of PERC's reserve (smear_unheld)"""
+    import audit_guard_scenes as S                         # noqa: PLC0415
+    import audit_reserve as A                              # noqa: PLC0415
+    got, real = {}, dsp.objects
+    counts, undo = _count_memory()
+    m4.unpack_call = S.keep_smp
+    try:
+        for label in ("build", "control"):
+            if label == "control":
+                dsp.objects = S.smear_unheld()
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                dsp.objects = real
+            with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+                snap, mach = snapshot_path(dk, stock, pathlib.Path(tmp))
+                init = init_on(snap, mach, img, warm=True)
+                c = S.case("steady count=4 after=TRX-CY samples=4 smear=1", argparse.Namespace(blocks=24, quiet=True))
+                tr, ring, kinds, struck = S.scene(c)
+                A.PERC_T, A.MNM_T = tr, ()
+                for w in (S.SMP_COSTS, S.SMP_ON, S.SMP_POS, S.BUFS, S.SMR, S.SLOTS_USED, S.VDONE):
+                    w.clear()
+                S.ROUTE, S.WATCH, S.VERIFY, S.REC, S.LINK, S.LOAD, S.SLIP = True, (), None, None, None, None, 0
+                rows = A.run(init, S.frames(sound, machines, kinds, struck), c.blocks, counts, 0)
+                res = S.report(rows, tr, ring, struck, c)
+                got[label] = {"smear": res["smear tracks"][16], "past LIMIT": res["worst past LIMIT"][0],
+                              "samples left out": res["sample voice-blocks left out"], "ended": res.get("samples ended (on 1 -> 0)")}
+                del init, img, rows
+                gc.collect()
+    finally:
+        undo()
+        m4.unpack_call, S.ROUTE = S.real_call, False
+    return got
+
+
+def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
     """2026-12-26: SMEAR, type 32 (smear.asm), against its own program run on the DSP's memory at its entry each block
     (dnfw.smear.stage, held to live.Voice by test_smear_stage), bit for bit: every SMEAR voice's block, its state and its
     mailbox, the stage's words. Cases: PLAY; PLAY and dense grains; FRZ beside a voice playing on; TUNE and a note off 60;
@@ -4878,6 +4915,15 @@ def step_smear(init, sound, machines, blocks=60) -> dict:
         and w["peak"](0, 21) > 1e-3 and w["peak"](1, 21) > 1e-3)
     v = go({0: dict(BLND=64)}, {0: (1,)}, kind=lambda t, b: ONE if 12 <= b < 16 else SPA.SMEAR_TYPE, n=28)
     put("another machine for four blocks: the note does not come back", v, exact(v, 28) and v["peak"](0, 5, 12) > 1e-3 and v["peak"](0, 17) == 0.0)
+    if dk is not None:
+        g = _smear_crowd(dk, stock, sound, machines)
+        nums["crowd"] = g
+        print(f"    smear crowd: {g}", flush=True)
+        b_, c_ = g["build"], g["control"]
+        checks["its densest grains beside four TRX-CY and four ringing samples: left out one block at most, no sample ended, our voices "
+               "within LIMIT"] = (len(b_["smear"]["left out"]) <= 1 and b_["smear"]["sounding"] and b_["past LIMIT"] <= 0
+                                  and not b_["ended"] and b_["samples left out"] == 0)
+        checks["the control (its cost not held back from PERC) leaves it out three blocks at least"] = len(c_["smear"]["left out"]) >= 3
     return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
 
 
@@ -4996,12 +5042,17 @@ def step_strec(init, sound, machines) -> dict:
 
 # -- step 3e: the fast link (v0.16, docs/sampler.md) -------------------------------------------------
 
-def step_reserve(warm, sound, machines) -> dict:
+def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=None, blocks=26) -> dict:
     """v0.91 (a tester: PERC muted while a ONESHOT track played chords): PERC on track 0, ONESHOT on tracks
     1..12; at PERC's entry each block, N of the ONESHOT voices sounding (their ON word) at a measured cost
     of 20,000 cycles, no new notes. The real perc_limit's RESERVE and LIMIT_PERC, read after the block:
     each ringing voice holds its last cost x 1.25 (25,000), not FLOOR's 60,000; the cap still 3/4 of
-    LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR)."""
+    LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR).
+    Audit trial AN (F77): and each voice's guard and wrappers (SMP_WRAP_RES), and the sample part's entry once
+    (SMP_ENTRY_RES). The scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, twelve
+    TRX-CY struck every 4 blocks (PERC over its limit, its voices left out), the runner's clock with real start
+    times. No stereo note may be ended in BLOCKS blocks, and no frame lost. The control: the two terms 0, as before
+    trial AN (a same-length swap of two constants), ends one at least."""
     from dnfw.perc import guard as G           # noqa: PLC0415
     from dnfw.sampler import machines as SMm   # noqa: PLC0415
     from dnfw.sampler.program import V as SV   # noqa: PLC0415
@@ -5024,17 +5075,127 @@ def step_reserve(warm, sound, machines) -> dict:
     for n in (4, 8, 12):
         r = case(n, 20_000)
         cap = (r["limit"] or 0) // 2 + (r["limit"] or 0) // 4
-        want = min(n * max(20_000 + 20_000 // 4, G.SMP_IDLE_FLOOR), cap)
+        # (audit pass 34: RESERVE itself is not capped, only what LIMIT_PERC takes of it; 12 x 25,000 was the cap exactly)
+        want = n * (max(20_000 + 20_000 // 4, G.SMP_IDLE_FLOOR) + G.SMP_WRAP_RES) + G.SMP_ENTRY_RES
         rows[f"{n} ringing"] = {**r, "want": want}
-        checks[f"{n} ONESHOT voices ringing at 20,000: RESERVE {want:,} (x 1.25 each, capped), LIMIT_PERC = LIMIT - it"] = (
-            r["ok"] and r["reserve"] == want and r["limit_perc"] == r["limit"] - want)
+        checks[f"{n} ONESHOT voices ringing at 20,000: RESERVE {want:,} (x 1.25 each, their wrappers, the entry), LIMIT_PERC = "
+               f"LIMIT - it (at most 3/4 of LIMIT)"] = (
+            r["ok"] and r["reserve"] == want and r["limit_perc"] == r["limit"] - min(want, cap))
         print(f"    reserve {n}: {rows[f'{n} ringing']}", flush=True)
     r = case(4, 5_000)
-    want = 4 * G.SMP_IDLE_FLOOR
+    want = 4 * (G.SMP_IDLE_FLOOR + G.SMP_WRAP_RES) + G.SMP_ENTRY_RES
     rows["4 ringing, cheap"] = {**r, "want": want}
     checks["4 cheap voices ringing: each at SMP_IDLE_FLOOR"] = r["ok"] and r["reserve"] == want
     print(f"    reserve cheap: {rows['4 ringing, cheap']}", flush=True)
+    if dk is not None:
+        ring = _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks)
+        rows["ring"] = ring
+        b_, c_ = ring["build"], ring["control"]
+        checks[f"audit F77: four looping stereo notes beside twelve TRX-CY over PERC's limit: none ended in {blocks} blocks, "
+               f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
+        checks["the control (trial AP undone: the two terms 0, the floor 12,000) ends one at least"] = bool(c_["ended"])
+        print(f"    reserve ring: {ring}", flush=True)
     return {"ok": all(checks.values()), "checks": checks, "numbers": rows}
+
+
+def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
+    """audit pass 34 (F77), for step_reserve: the scene of scripts/audit_late_stereo.py --loop --perc 12 --struck-at 3, on
+    time. Per run: the stereo tracks ended (the block each one's ON word is first 0 after its strike), the PERC voice-blocks
+    left out, frames lost"""
+    import audit_late_guard as LG
+    from dnfw.perc import guard as G
+    from dnfw.sampler.program import V as SV
+    work = pathlib.Path(tempfile.mkdtemp(dir=OUT))
+    ins = lambda line: sharc_object.load_bytes(m3._selas_line(line, work)[0])     # noqa: E731
+    # the two terms, each with the instruction after it (R11 = 0xfa0 is in the object three times): selas gives a 16-bit
+    # immediate, 0 among them, 4 bytes; the lengths are asserted
+    swap = {ins(f"R12 = {G.SMP_WRAP_RES:#x};") + ins("R13 = R13 + R12;"): ins("R12 = 0x0;") + ins("R13 = R13 + R12;"),
+            ins(f"R11 = {G.SMP_ENTRY_RES:#x};") + ins("R10 = PASS R10;"): ins("R11 = 0x0;") + ins("R10 = PASS R10;")}
+    # (2026-12-26, trial AP: its floor of 8,000 fixes the scene by itself, so the control puts the 12,000 back too: PERC's
+    # reserve, and the samples' own admission, each the one such load in its object)
+    floors = {"perc": (ins(f"R12 = {G.SMP_IDLE_FLOOR:#x};"), ins("R12 = 0x2ee0;")), "smp": (ins(f"R10 = {G.SMP_IDLE_FLOOR:#x};"), ins("R10 = 0x2ee0;"))}
+    assert all(len(x) == len(y) for x, y in floors.values())
+    assert all(len(x) == len(y) for x, y in swap.items()), "the F77 control changes an instruction's length"
+    EC_ = LG.EC
+    one, trx, strike = SM.TYPE_OF["ONESHOT"], EC_.perc("TRX-CY"), 3
+    ssw = smp_words({SM.SAMP_REC: 5, SM.PLAY_REC: 64})
+    nst, nperc = 4, 12              # (eight until 2026-12-26: with SMEAR in the chain that control ended none; twelve ends one at block 9)
+
+    def fb(b):
+        f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=b == strike)
+        for t in range(1, 16):
+            typ, w = (one, ssw) if t < nst else (EC_.words_of(trx) if t < nst + nperc else (4, {}))
+            f.header(FR.MACHINE, t, typ)
+            f.sound(t, machines.get(typ, {}) if typ in machines else {})
+            for slot, x in w.items():
+                f.param(t, slot, x)
+            f.header(FR.NOTE, t, 0x3C00 if t < nst else EC_.NOTES[t % 4])
+            if (t < nst and b == strike) or (nst <= t < nst + nperc and b % 4 == 1):
+                f.trigger(t)
+        return f.to_bytes()
+
+    def stereo_pool(state):          # the pool's fifth slot: BEAT on the left, the same a quarter later on the right
+        pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
+        at_ = dsp.SMP_POOL_DDR + 0x100000
+        for k, x in enumerate(pcm):
+            m2.poke(state, at_ + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
+        rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
+        for k, w in enumerate((at_, len(pcm), rate, SM.FMT_I16S)):
+            m2.poke(state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
+        m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
+    real, real_call = dsp.objects, m4.unpack_call
+    counts, undo = _count_memory()
+    got = {}
+    try:
+        for label in ("build", "control"):
+            if label == "control":
+                def zero():
+                    o = dict(real())
+                    for (a_, z_), n_ in zip(swap.items(), (2, 1), strict=True):     # (the wrappers' term: the samples' and SMEAR's)
+                        assert o["perc"].count(a_) == n_, "trial AN's terms are not in the PERC object, the wrappers' twice and the entry's once"
+                        o["perc"] = o["perc"].replace(a_, z_)
+                    for n_, (a_, z_) in floors.items():
+                        assert o[n_].count(a_) == 1, f"the samples' floor is not in the {n_} object once"
+                        o[n_] = o[n_].replace(a_, z_)
+                    return o
+                dsp.objects = zero
+            try:
+                img = Image(dk, dsp.section7(stock))
+            finally:
+                dsp.objects = real
+            init = init_on(snap, m2mach, img, warm=True)
+            init._cache = {}
+            stereo_pool(init.state)
+            seen, last = [], []
+
+            def on_words(st):
+                return [m2.word(st, dsp.SMP_STATE_DM + dsp.SMP_STATE_STRIDE * t + 4 * SV["on"]) or 0 for t in range(nst)]
+
+            def call(state, frame, i7=None):
+                if last:
+                    seen.append(on_words(getattr(state, "state", state)))
+                r_ = real_call(state, frame, i7=i7)
+                last[:] = [r_]
+                return r_
+            m4.unpack_call = call
+            try:
+                rows = LG.run(init, fb, blocks, counts, 0.0, False)
+            finally:
+                m4.unpack_call = real_call
+            seen.append(on_words(last[0].state))
+            ended = {}
+            for b in range(strike + 1, blocks):
+                for t, on in enumerate(seen[b]):
+                    if not on and t not in ended:
+                        ended[t] = b
+            got[label] = {"ended": ended, "perc_left_out": rows[-1]["skips"] - rows[strike + 1]["skips"],
+                          "lost": rows[-1]["lost"], "on_from_strike": sum(all(x) for x in seen[strike + 1:])}
+            del init, img, seen, last
+            gc.collect()
+    finally:
+        undo()
+        m4.unpack_call = real_call
+    return got
 
 
 PLATE_FRAME_PRE = 2586                 # the frame's FX slot: the reverb's PRE, DEC, FREQ, GAIN words (v0.91)

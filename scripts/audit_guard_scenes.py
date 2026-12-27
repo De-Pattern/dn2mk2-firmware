@@ -37,6 +37,8 @@ block B - 1: without it the case tests nothing) and the first block from B on th
 PERC or Monomachine MACHINE its buffer as PERC leaves it (at the sample machines' entry) not silent, for a sample machine its
 voice coming on or its position falling. None is right: a note owed on one machine is not struck on the next. (PERC's `on`
 word says only that the slot has become PERC and was reset, not that a note began)
+smear=N (2026-12-26): the last N tracks are SMEAR (dens=, ovlp= its grains, 127 and 127 unless given), one note each at block 1.
+The summary's "smear tracks": the blocks each was left out after its note, its last cost word, still sounding at the end
 "tail" in the summary: stock's time after our voices, cycles: the median of blocks 2 to 16, and from block 20 on (a stereo
 voice's right side goes through stock's chain there)
 (pass 12: COUNT up to 16; the samples then start after our tracks. "ended" is read from the sample voices' `on` word.)
@@ -77,7 +79,7 @@ def scene(a):
     tr = (0,) if a.scene == "heavy-light" else tuple(range(a.count))
     lo = max(4, a.count)
     ring = tuple(range(lo, lo + n))
-    assert lo + n <= 16
+    assert lo + n + a.smear <= 16
 
     def machine(name):
         return (EC.perc if name in EC.PM.NAMES else EC.smp if name in SM.NAMES else EC.mnm)(name)
@@ -102,12 +104,14 @@ def scene(a):
             ch = tr if a.scene == "change" else (0,)
             for t in tr:
                 out[t] = (machine(a.after if b >= a.change and t in ch else a.before), None)
+        out.update({15 - k: (("smear", (("BLND", 127), ("DENS", a.dens), ("OVLP", a.ovlp))), None) for k in range(a.smear)})
         if chg and b >= a.at:
             out.update({t: (machine(a.to), None) for t in chg})
         return out
 
     def struck(b):
         s = set(ring) if b == 1 or (a.again and b % a.again == 1) else set()
+        s |= {15 - k for k in range(a.smear)} if b == 1 else set()
         if a.scene == "heavy-light":
             return s | ({0} if b == 2 or (b >= 10 and b % 8 == 2) else set())
         s |= set(tr) if b % a.every == 1 else set()
@@ -158,6 +162,8 @@ try:
     from dnfw.sampler.stereo import ANY as ST_ANY            # noqa: E402  (the stereo line only)
 except ImportError:
     ST_ANY = None
+from dnfw.smear.params import MB_LATCH                        # noqa: E402
+SMR, ROUTE = [], False                                       # SMEAR's (cost, latched frames) a slot at each block's start
 SLOTS_USED = []                                                # the stereo slots in use at each block's start
 WATCH, BUFS = (), []                                           # (F51) tracks whose buffer PERC leaves is read: {track: peak}, each block
 
@@ -203,8 +209,12 @@ def keep_smp(state, frame, i7=None):
     if WATCH:
         BUFS.append(None)                                   # this block's row, filled at the sample machines' entry
     SLOTS_USED.append((m2.word(st, ST_ANY) or 0) if ST_ANY else 0)
+    SMR.append([(m2.word(st, dsp.SMEAR_COST + 4 * t) or 0, m2.word(st, dsp.SMEAR_MBOX + 128 * t + 4 * MB_LATCH) or 0) for t in range(16)])
     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
+    if ROUTE:                                               # voice t plays track t (the runner leaves the routing at 0: one track,
+        for k in range(8):                                  # and SMEAR keeps one voice a track)
+            m2.poke(r.state, SM.TRK_ROUTE + 4 * k, 2 * k | (2 * k + 1) << 16)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
         for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):
@@ -302,6 +312,12 @@ def report(rows, tr, ring, struck, a) -> dict:
                                          "sounded": sounded(t, a.at, a.to in SM.NAMES),
                                          "peaks from AT - 1": [round(BUFS[k].get(t, 0.0), 4) for k in range(a.at - 1, len(BUFS))
                                                                if BUFS[k]] if a.to not in SM.NAMES else None} for t in chg}
+    if a.smear:
+        res["smear tracks"] = {}
+        for t in range(15, 15 - a.smear, -1):
+            c = [x[t][0] for x in SMR]
+            res["smear tracks"][t + 1] = {"left out": [b for b in range(1, len(c) - 1) if c[b] and c[b + 1] == c[b] - (c[b] >> 2)],
+                                          "cost": c[-1], "worst": max(c), "sounding": SMR[-1][t][1] > 0}
     if a.again:                                             # (F40: a sample note left out on its own block is lost)
         res["notes struck again"] = {}
         for b in [x["b"] for x in rows if x["b"] > 1 and set(ring) & struck(x["b"]) and x["b"] + 8 < len(SMP_POS)]:
@@ -335,9 +351,23 @@ def report(rows, tr, ring, struck, a) -> dict:
     return res
 
 
+def smear_unheld():
+    """the control for SMEAR's cases: dsp.objects with PERC's reserve reading SMEAR's costs from sixteen words that are always
+    0, so a SMEAR voice is held for at its floor (12,000), not at what it costs"""
+    import tempfile as _tf
+    from dnfw.image import sharc_object
+    work = pathlib.Path(_tf.mkdtemp())
+    ins = lambda line: sharc_object.load_bytes(R.m3._selas_line(line, work)[0])     # noqa: E731
+    a_, z_ = ins(f"R11 = {dsp.SMEAR_COST:#x};"), ins(f"R11 = {dsp.SMEAR_COST + 64:#x};")
+    o = dict(dsp.objects())
+    assert len(a_) == len(z_) and o["perc"].count(a_) == 1, "SMEAR's cost words are not in the PERC object once"
+    o["perc"] = o["perc"].replace(a_, z_)
+    return lambda: o
+
+
 def case(text: str, a) -> argparse.Namespace:
     name, *opts = text.split()
-    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, become="", to="TRX-BD", at=0, extra=0, len=24, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
+    c = argparse.Namespace(scene=name, samples=6, count=4, before="TRX-BD", after=None, change=12, become="", to="TRX-BD", at=0, extra=0, len=24, smear=0, dens=127, ovlp=127, verify=0, rec=-1, link=0, every=8, slip=0, load=0, again=0, stereo=0, lock=0, filter=-1,
                            blocks=a.blocks, quiet=a.quiet, text=text.strip())
     for o in opts:
         k, v = o.split("=", 1)
@@ -352,6 +382,7 @@ def main() -> None:
     ap.add_argument("--cases", required=True)
     ap.add_argument("--blocks", type=int, default=34)
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--smear-unheld", action="store_true", help="the control: SMEAR's cost not in PERC's reserve")
     ap.add_argument("--json", type=pathlib.Path)
     a = ap.parse_args()
     m4.unpack_call = HOOK or keep_smp
@@ -359,6 +390,8 @@ def main() -> None:
     fx.bind(str(a.digikit / "tools"))
     m4.IMAGE = a.image
     stock = m1.dn2_section7(a.image)
+    if a.smear_unheld:
+        dsp.objects = smear_unheld()
     sound, machines = m4.init_sound(a.image)
     img = R.Image(dk, dsp.section7(stock))
     R.OUT.mkdir(parents=True, exist_ok=True)
@@ -375,6 +408,8 @@ def main() -> None:
                 tr, ring, kinds, struck = scene(c)
                 A.PERC_T, A.MNM_T = tr, ()
                 SMP_COSTS.clear()
+                SMR.clear()
+                globals()["ROUTE"] = bool(c.smear)
                 SMP_ON.clear()
                 SMP_POS.clear()
                 BUFS.clear()

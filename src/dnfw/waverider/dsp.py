@@ -598,7 +598,7 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
     if SMEAR_ROOM - len(code) < 256 or SMEAR_L2_LOAD < FXR_L2_LOAD + 0x500 or SMEAR_L2_LOAD + SMEAR_ROOM > PERC_L2_LOAD:
         raise DspError(f"smear.asm ({len(code)} bytes) leaves fewer than 256 bytes of its L2 room")
     out.append(("smear.asm (wr_smr), in L2", SMEAR_L2_LOAD, code + bytes(256)))
-    out.append(("SMEAR's stage words, mailboxes and costs, in L2 (zeros)", SMEAR_SCR_L2, bytes(SMEAR_COST + 64 - SMEAR_SCR_L2)))
+    out.append(("SMEAR's stage words, mailboxes and costs, in L2 (zeros)", SMEAR_SCR_L2, bytes(SMEAR_COST + 128 - SMEAR_SCR_L2)))   # (.. and 16 words never written: the gate's control points the costs there)
     return out
 
 
