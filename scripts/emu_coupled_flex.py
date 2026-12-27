@@ -185,10 +185,20 @@ def main() -> int:
         kb = c.read(KB_ON, 1)[0]
         if not kb:
             tap(18)
-        held(33, True, 6)
-        own = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
-        ptr0 = {v: c.long(VOICE_SOUND + 4 * v) for v in range(16) if own[v] == T}
-        held(33, False, 6)
+        # as many notes as there are voices, then on until the track has held every voice it is given: the FLEX note
+        # may get any of them (2026-12-26: one note held voice 0 only, FLEX got voice 4, and stalekit undid nothing)
+        ptr0 = {}
+        for k in range(24):
+            held(33, True, 6)
+            own = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
+            new = {v for v in range(16) if own[v] == T} - set(ptr0)
+            for v in range(16):
+                if own[v] == T:
+                    ptr0[v] = c.long(VOICE_SOUND + 4 * v)
+            held(33, False, 6)
+            if k >= 15 and not new:
+                break
+        rep["numbers"]["stock_notes"] = k + 1
         if not kb:
             tap(18)
         link("0a. v1.20: track 1 played a note on its stock machine (a voice holds its kit)",
@@ -410,6 +420,9 @@ def main() -> int:
     rep["numbers"]["note"] = {"frame_samp": sorted(set(fw)), "peak": peak, "want_samp": want}
     link("5. the frame selects buffer 1 on track 1's voice (SAMP 129)", want in fw,
          f"SAMP words {sorted(hex(x) for x in set(fw))}, want {want:#x}")
+    if not a.pool and not a.restart:
+        link("5b. the FLEX note's voice is one that held the stock machine's kit", note_v in ptr0,
+             f"voice {note_v}, held {sorted(ptr0)} after {rep['numbers'].get('stock_notes')} notes")
     link("6. the DSP renders the FLEX voice", peak > 0.001, f"peak {peak:.4f} over {len(outs)} blocks (voice {note_v}; track 1's voices' peaks "
          f"{ {v: round(p, 4) for v, p in rep['numbers']['voices'].items()} })")
     if peak > 0.001:
