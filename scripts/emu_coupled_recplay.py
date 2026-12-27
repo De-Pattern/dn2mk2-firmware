@@ -313,6 +313,8 @@ def main() -> int:
     # as emu_coupled_stereo sets them; STRT stays the test's own turn below
     for slot, w in ((25, 100 << 8), (41, 127 << 8), (26, 0), (45, 120 << 8), (44, 0), (30, 100 << 8)):
         c.poke(snd + 0x14 + 2 * slot, struct.pack(">H", w))
+    for slot in (8, 16, 24):                                     # the snapshot sound's three LFOs at depth 0 (one is on TUNE)
+        c.poke(snd + 0x14 + 2 * slot, struct.pack(">H", 0x4000))
     c.periods(4)
     setup.append(("STRT", "UI: SRC page key, encoder E turned"))
     # 5. STRT, fine, on the SYN page's encoder E
@@ -354,6 +356,10 @@ def main() -> int:
         held(kb, True)
         held(kb, False)
     rep["numbers"]["keyboard"] = {"before": kb_was, "after": c.read(KB_ON, 1)[0], "overlay": c.long(lay["rec_overlay"])}
+    # the loader finds no image on the bench's +Drive and marks the directory unknown again; the take is the one slot in it. As on
+    # a unit it is known: the snapshot sound's own modulation adds 0x1c2 to SAMP, and only with a directory does link.c keep SAMP to
+    # the loaded slots (2026-12-27: without it the frame said SAMP 2, silence)
+    c.put32(lay["smp_dir_ok"], 1)
     c.periods(2)
     c.machine.pc = c.panel.panelin.press(c.machine.m, c.panel.profile, *key(trig9))
     fw = []
