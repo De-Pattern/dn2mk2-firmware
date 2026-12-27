@@ -4868,6 +4868,7 @@ and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); w
 - `src/dnfw/sampler/machines.py`: `REC_STAGE = 0x2E0500` ("64 floats of the block being recorded"); `src/dnfw/waverider/dsp.py`: `SMP_STAGE_DM = 0x2E0500` and, twenty lines on, `PING_CODE_DM, PING_CODE_SPAN = 0x2E0500, 0x1800` with `PING_SW = PING_CODE_DM // 2` (`0x170280`). `spans()` loads `ping.asm` at `PING_CODE_DM`; `smear.asm` ends in `JUMP 0x170280`. The staging block had a span of its own until `634dbe2d`, whose overlap rule would have refused this; the commit replaced it with a comment ("lies in the last span's zeros"), and the new assert checks only the voice order's words after it (`SMP_STAGE_DM + 0x100 <= 0x2E0600`). The last span's zeros start after ping's 182 bytes, not at `0x2e0500`.
 - **The staging is every block, not only while recording:** `recorder()` stages "the source's block, mono, staged as floats; and its peak (for the meter)" unconditionally (`program.py` about line 3006; `smp.asm` `R12 = 0x2e0500; I4 = R12;` then the frame loop's stores). 32 floats (128 bytes) mono, 64 (256 bytes) for a CHAN STEREO take, so at least ping's first 128 bytes are replaced every block, before the same block's jump into it. With silence on the source they become zeros (NOPs), so the register restores at ping's start are gone either way.
 - **Measured** (`scripts/audit_stage_code.py`, new: the gate's step `strec` with the words at `PING_CODE_DM` read at each block's sample-machine entry and at ping's entry; `docs/qa/data/pass35-stage-over-ping-strec.log`): at ping's entry, ping's 46 words differ from the built object at 265 of 274 looks, from the first block on (`+0x4: 0x3e813ffc`, built `0x1001de00`: a staged sample), and **step `strec` PASSes 5 of 5** with the code gone, so the runner does not fetch ping from DSP memory. Every SHARC part and the coupled ColdFire + DSP steps share that blind spot.
+- **The only such collision:** every hexadecimal immediate in `perc.asm`, `smp.asm`, `smear.asm`, `ping.asm`, `fxrest.asm` and `block_count.asm` checked against the L1 code objects (`ping`, `idle_load`, `block_count`, `entry_mark`, `page_slip`) finds these three loads of `0x2e0500` in `smp.asm` and nothing else; on `stab/v120` none.
 - What the gate could still catch: `memmap`'s footprint check. `docs/memmap-footprint.json` has no span of any object over `0x2e0500..0x2e0600`, so the merge should report `smp` writing new memory there. That report will read like the move `634dbe2d` meant to make; it must not be recorded as reviewed.
 
 **Suggested fix:**
@@ -4877,3 +4878,24 @@ and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); w
 4. Until 1 is in: no build from `feat/stereo-rec`, `feat/smear` or `feat/smear-ui` goes to a unit, whatever the gate says.
 
 **Applies to the sibling firmware:** where it shares code addresses this way (a span's code with data words placed "in its zeros"), check every data word against the code's own length, not the span's.
+
+### Run: the gate steps on the patches and trials (`feat/smear` `83f0bbff`)
+
+- **Step `reserve` with the F80 gate case** (`docs/qa/data/pass35-f80-gate-case.patch`; `docs/qa/data/pass35-reserve-step-f80.log`): **PASS, 7 of 7, 97 s.** Build: none ended, 58 PERC voice-blocks left out, no frame lost; control (AP's two terms 0, the floor 12,000 in all three loads): track 4 ended at block 9.
+- **Step `smear` on trial AR** (`docs/qa/data/pass35-trial-AR-smear-step.log`): **PASS, 11 of 11, 486 s.** Every bit-exact case as before; the crowd case 0 blocks left out (our end 21,529 under LIMIT); its control (`smear_unheld`) 5 left out, so it still bites under AR's admission.
+- Not run on AQ or AR: `reserve` (its F77 control must first count the wrappers' term once, see F81's "Gate"), `scenes` (no SMEAR in its cases; AQ and AR change only SMEAR's own constants).
+
+### Read: `feat/smear-ui`'s DSP-side changes since `83f0bbff` (VERSION 1.20-t1)
+
+- SMEAR's knob records on page 2 and its defaults moved to `params.py`: no stability issue.
+- `guardrail.py` weighs SMEAR at 28,873 ("PLAY at its dearest"), where its densest grains cost 63,900 and VO-6 is weighed at its worst (41,000). This matters only where the guardrail still refuses machines; noted for F81, not a finding.
+- `REC_STAGE` is still `0x2E0500` there: F83 applies.
+
+### Where the findings stand
+
+- **New this pass:** F80 (gate tooling, low: the F77 control leaves the stereo floor at 8,000), F81 (sound, medium: SMEAR left out with PERC inside its limit; trials AQ, AR), F82 (gate tooling, nit: the scene tool's routing), **F83 (URGENT, UNIT RISK: the recorder's staging block on the shared tail's code; a DSP crash in the first block on any build from `634dbe2d`; the runner cannot see it; the owner told)**.
+- **Checked:** trial AP as taken (`c8c11247`); the moved end mark's place.
+- **Waiting for a decision:** F83, F80, F81, F82, F73, F55 (held). Six; the limit is eight.
+- **Taken, being run by the build session:** F77, F79 (trial AP). **Agreed:** F78 (with the v1.20 merge).
+- **Accepted, in hand:** F69, F67, F61, F57, F53, F49. **Deferred:** F38 to January; F44.
+- **Handoffs:** `claude/HANDOFF-auditor-to-dn2mk2-URGENT-pass-35-f83-recorder-staging-on-shared-tail-code-2026-12-26.md` and `claude/HANDOFF-auditor-to-dn2mk2-pass-35-f80-control-f81-smear-left-out-f82-2026-12-26.md`.

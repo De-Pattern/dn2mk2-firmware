@@ -1,0 +1,25 @@
+
+step 3sm: SMEAR (type 32)
+    smear PLAY alone: bit-exact, sounding; the block before never passes for it: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.7541], 'peak0': 0.754119873046875}
+    smear PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': (0.754119873046875, 0.3142490088939667)}
+    smear FRZ beside a voice playing on: bit-exact, both sounding: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.7197, 1.0474]}
+    smear note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12): {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.754], 'ratio': 1.7314316034317017}
+    smear a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.2135], 'peak0': 0.213531494140625}
+    smear an empty slot: silence: {'ok': True, 'blocks': 12, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 2, 'peaks': [0.0]}
+    smear two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control): {'ok': True, 'blocks': 34, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 33, 'peaks': [0.7541, 0.7541]}
+    smear another machine for four blocks: the note does not come back: {'ok': True, 'blocks': 28, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 13, 'peaks': [0.7541]}
+    smear crowd: {'build': {'smear': {'left out': [], 'cost': 57216, 'worst': 57402, 'sounding': True}, 'past LIMIT': -21529, 'samples left out': 0, 'ended': []}, 'control': {'smear': {'left out': [12, 15, 17, 19, 21], 'cost': 57402, 'worst': 57402, 'sounding': True}, 'past LIMIT': 3049, 'samples left out': 0, 'ended': []}}
+  PASS  PLAY alone: bit-exact, sounding; the block before never passes for it
+  PASS  PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding
+  PASS  FRZ beside a voice playing on: bit-exact, both sounding
+  PASS  note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12)
+  PASS  a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one
+  PASS  an empty slot: silence
+  PASS  two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control)
+  PASS  another machine for four blocks: the note does not come back
+  PASS  its densest grains beside four TRX-CY and four ringing samples: left out one block at most, no sample ended, our voices within LIMIT
+  PASS  the control (its cost not held back from PERC) leaves it out three blocks at least
+
+WAVs:
+
+  PASS  (486 s; report: out/waverider/m5_report.json)
