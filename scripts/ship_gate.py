@@ -1666,7 +1666,7 @@ def main() -> int:
                         us.append(f"poke:{kit + KSTR * n + 52 + 1163 * t + 0xDE:#x}:00")
                 us += [f"poke:{kit + 52 + 1163 * t + 0x6A:#x}:0000" for t in range(1, 16)]
                 us += [f"poke:{kit + 52 + 0x6A:#x}:0200",
-                       f"poke:{kit + KSTR * 5 + 52 + 1163 * 3 + 0xDE:#x}:08",
+                       f"poke:{kit + KSTR * 5 + 52 + 1163 * 3 + 0xDE:#x}:20",   # (SMEAR, 2026-12-27: it was not counted)
                        f"poke:{kit + KSTR * 5 + 52 + 1163 * 3 + 0x6A:#x}:0400",
                        f"poke:{kit + KSTR * 7 + 52 + 0xDE:#x}:00",
                        f"poke:{kit + KSTR * 7 + 52 + 0x6A:#x}:0800"]
@@ -1701,7 +1701,7 @@ def main() -> int:
                         good = all(facts.values())
                         why = f"{facts} d0={d0} frames={fr}"
                     return good, ("SELECT UNUSED marks the loaded slots no pattern's kit or SAMP lock uses (5 of 8: a "
-                                  "kit's SAMP, another pattern's kit, a lock in another pattern, an FM track's byte "
+                                  "kit's SAMP, a SMEAR track in another pattern's kit, its lock, an FM track's byte "
                                   "ignored); UNLOAD empties exactly those" if good else why)
                 later("unused", "SELECT UNUSED (ColdFire)", "SELECT UNUSED (ColdFire)", [us_cmd, sorted(EMU_ENV.items())], us_body)
 

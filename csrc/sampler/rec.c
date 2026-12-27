@@ -942,7 +942,7 @@ static void buf_turn(int delta)
                                                  * machines are 8..13 (v0.44: SMP_N is 7 with BOUNCE, type 17,
                                                  * which plays its buffer, not a SAMP: not one of these; 14 is
                                                  * a Monomachine machine) */
-#define SAMP_MACHINE(ty) (((ty) >= ONESHOT && (ty) <= 13) || (ty) == SMP_SMEAR_KIND + 4)     /* 2026-12-26: and SMEAR */
+#define SAMP_MACHINE(ty) smp_type_samples(ty)                /* banks.h: 8..13 and SMEAR */
 
 int smp_assign(int track, int slot)
 {

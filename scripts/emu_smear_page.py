@@ -212,6 +212,24 @@ def main() -> int:
     commit(1, SMEAR)
     check("4. SMEAR to ONESHOT and back: SAMP stays, FRZ off again", keep == 0x0100 and word("SAMP") == 0x0100 and word("FRZ") >> 8 == 0 and mtype(1) == SMEAR,
           f"SAMP {keep:#x} then {word('SAMP'):#x}, FRZ {word('FRZ'):#x}")
+    # 6. 2026-12-27: SMEAR plays a sample by SAMP, so every list of the machines that do holds it (banks.h smp_type_samples;
+    # the slots in use: the gate's `unused` step; the loading order: `pools`). A slot never glides; a FLEX buffer's code
+    # becomes what the buffer plays (OFF while it is empty); an LFO keeps the bank
+    G = lambda n, *x: guest(m, lay[n], *x)          # noqa: E731
+    VS, CELL, TGT = 0x800052A8, 0x800068E4 + 34 + 2 * 43, 0x80003AF0 + 34 + 2 * 43
+    kept = [(p_, bytes(m.read(p_, n_))) for p_, n_ in ((VS, 64), (0x800068E4, 202 * 16 + 34), (0x80003AF0, 202 * 16 + 34))]
+    m.write(VS, struct.pack(">16I", snd(1), *[0] * 15))
+
+    def heard(target, mirror, fn="smp_mod_apply", *x):
+        m.write(TGT, struct.pack(">H", target))
+        m.write(CELL, struct.pack(">H", mirror))
+        G(fn, *x)
+        return struct.unpack(">H", bytes(m.read(CELL, 2)))[0]
+    glide, flex, bank = heard(0x0700, 0x0300, "smp_mod_apply", 0x800068E4), heard(0x8100, 0x8100, "smp_mod_apply", 0x800068E4), heard(0x0740, 0x0812, "smp_lfo_fix")
+    for p_, b_ in kept:
+        m.write(p_, b_)
+    check("6. SMEAR's SAMP: no glide between slots, an empty FLEX buffer is OFF, an LFO keeps the bank",
+          (glide, flex >> 8, bank) == (0x0700, 0, 0x0840), f"{glide:#x} {flex:#x} {bank:#x}")
     select(0)
     panel.settle(10_000_000)
     bad = [r for r in IDS_ if rec_bytes(r) != base[r]]

@@ -1318,7 +1318,7 @@ int smp_fb_unused_scan(u32 used[SMP_ALL / 32])   /* v0.65: by global slot, each 
         for (u32 t = 0; t < 16; t++) {
             const u8 *snd = k + 52u + 1163u * t;
             u8 ty = snd[0xDE];
-            if (ty < 8 || ty > 13)
+            if (!smp_type_samples(ty))
                 continue;
             int g = smp_word_g((u32)snd[20 + 2 * SAMP_FSLOT] << 8 | snd[21 + 2 * SAMP_FSLOT]);   /* -1 OFF */
             if (g >= 0)

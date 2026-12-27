@@ -495,6 +495,38 @@ def run(cx):
     case = power_cycle(7)
     notes["7"] = {"case": case, "dsp": dsp_pool()}
     order = list(struct.unpack(">2H", m.read(syms["smp_l_order"], 4)))   # (v0.65: u16 global slots)
+
+    # 7b. 2026-12-27 (from RIFT's 6f68ef1f): a track given its sample while the pool loads (a cleared one brought back, another
+    # kit): that slot goes next. The control: order_live off, the slot's old turn, last
+    def came(live, ty=8):
+        m.write(syms["smp_l_order"] + 2 * 4 * 128, struct.pack(">H", not live))   # (the word past the 512 slots)
+        types = [kit + 52 + 1163 * t + 0xDE for t in range(16)]
+        was = [m.read(a_, 1) for a_ in types]
+        for a_ in types:
+            m.write(a_, bytes([1]))                          # no sample track as the load begins
+        call("smp_load")
+        seen = []
+        for _ in range(200):                                 # until the blank lands: the DSP still holds the pool
+            if not dsp_pool():
+                break
+            step()
+        for _ in range(3000):
+            step()
+            for k_ in dsp_pool():
+                if k_ not in seen:
+                    seen.append(k_)
+            if len(seen) == 1:
+                m.write(types[0], bytes([ty]))               # track 1: a ONESHOT (or a SMEAR) on SAMP 4
+            if len(seen) == 4 and i32("smp_lstate") in (0, 4):
+                break
+        for a_, b_ in zip(types, was):
+            m.write(a_, b_)
+        return seen
+    if kit:
+        notes["7b"] = {"live": came(1), "smear": came(1, 32), "control": came(0)}
+        facts["7b a track given its sample mid-load: its slot goes next (control: its old turn, last)"] = (
+            notes["7b"]["live"][:1] == [0] and 3 in notes["7b"]["live"] and notes["7b"]["live"].index(3) < 3
+            and sorted(notes["7b"]["live"]) == [0, 1, 2, 3] and notes["7b"]["smear"] == notes["7b"]["live"] and notes["7b"]["control"] == [0, 1, 2, 3])
     r9 = switch(os_load, 9)
     facts["7 a power cycle: 7's pool loads (its kit's sample first); 9's change kept"] = (
         case == 9 and notes["7"]["dsp"] == {0: "KICK", 1: "SNARE", 2: "HAT", 3: "LIBX ON"}

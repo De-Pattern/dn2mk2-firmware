@@ -932,7 +932,7 @@ static u32 tbl_bytes(void)
  * first the samples the kit's sample tracks are set to (SAMP, as the page reads it), so the
  * pattern plays while the rest comes in; then every other slot, in order. A slot plays as
  * soon as it is in (its entry follows its frames), whatever the order. No kit yet: in order. */
-u16 smp_l_order[SMP_ALL] __attribute__((section(".data")));   /* v0.65: global slots */
+u16 smp_l_order[SMP_ALL + 1] __attribute__((section(".data")));   /* v0.65: global slots; the word past them: order_live off (a test's) */
 static int l_order_ok __attribute__((section(".data"))) = 0;
 u32 smp_walk_total __attribute__((section(".data"))) = 0;   /* the frames' bytes due this load */
 #define L_KIT (*(volatile u32 *)0x800052A0u)
@@ -949,7 +949,7 @@ static void load_order(void)
     if (L_KIT)
         for (int t = 0; t < 16; t++) {
             int ty = L_TYPE(t), g = smp_word_g(smp_samp_word(t));   /* v0.65: its bank's slot */
-            if (ty < 8 || ty > 13 || g < 0 || taken[g])
+            if (!smp_type_samples(ty) || g < 0 || taken[g])
                 continue;
             taken[g] = 1;
             smp_l_order[n++] = (u16)g;
@@ -958,6 +958,37 @@ static void load_order(void)
         if (!taken[k])
             smp_l_order[n++] = (u16)k;
     l_order_ok = 1;
+}
+
+/* 2026-12-27 (from RIFT's 6f68ef1f, its order_live): the order was worked out once, as the load begins, so a track given its
+ * sample later (a cleared one brought back, another kit or pattern) waited for the slot's old turn, behind the rest of the
+ * pool. Now before each slot the samples the kit's sample tracks ask for, of those still to come, go next: one pass over
+ * what is left, in the order they stand in. smp_l_order[SMP_ALL] 1: as before (the gate's control; it is 0 on a unit). */
+static void order_live(u32 at)
+{
+    extern u32 smp_samp_word(int track);
+    u32 want[(SMP_ALL + 31) / 32];
+    int n = 0;
+    if (smp_l_order[SMP_ALL] || !L_KIT || at >= (u32)SMP_ALL)
+        return;
+    for (u32 i = 0; i < sizeof want / sizeof want[0]; i++)
+        want[i] = 0;
+    for (int t = 0; t < 16; t++) {
+        int ty = L_TYPE(t), g = smp_word_g(smp_samp_word(t));
+        if (!smp_type_samples(ty) || g < 0 || g >= SMP_ALL || (want[g >> 5] >> (g & 31) & 1u))
+            continue;
+        want[g >> 5] |= 1u << (g & 31);
+        n++;
+    }
+    for (u32 p = at; p < (u32)SMP_ALL && n; p++) {
+        u16 g = smp_l_order[p];
+        if (!(want[g >> 5] >> (g & 31) & 1u))
+            continue;
+        for (u32 q = p; q > at; q--)
+            smp_l_order[q] = smp_l_order[q - 1];
+        smp_l_order[at++] = g;
+        n--;
+    }
 }
 
 /* -- v0.38: what the DSP's memory holds, and each slot's sum (pools.c) ---------------------
@@ -1277,6 +1308,7 @@ static int next_range(void)
         if (slot_range((u32)k))
             return 1;
     }
+    order_live(l_slot);
     while (l_slot < (u32)SMP_ALL)
         if (slot_range(smp_l_order[l_slot++]))
             return 1;
@@ -3795,7 +3827,7 @@ static u32 snap_slots(void)                     /* v0.77: returns the sample and
             continue;
         if (snd[SOUND_TYPE] == BOUNCE_TYPE)
             vm |= 1u << b;
-        if (snd[SOUND_TYPE] < 8 || snd[SOUND_TYPE] > 13)
+        if (!smp_type_samples(snd[SOUND_TYPE]))
             continue;
         vm |= 1u << b;
         u16 s = *TARGET_CELL(b, SAMP_SLOT);
@@ -3816,7 +3848,7 @@ void smp_lfo_fix(void)
 {
     for (u32 b = 0; b < 16; b++) {
         u8 *snd = VOICE_SOUND(b);
-        if (!snd || snd[SOUND_TYPE] < 8 || snd[SOUND_TYPE] > 13)
+        if (!snd || !smp_type_samples(snd[SOUND_TYPE]))
             continue;
         volatile u16 *cell = MIRROR_CELL(b, SAMP_SLOT);
         u16 t = *TARGET_CELL(b, SAMP_SLOT);
@@ -3846,7 +3878,7 @@ void smp_mod_apply(void *mirror)
         u8 *snd = VOICE_SOUND(b);
         if (!snd)
             continue;
-        if ((snd[SOUND_TYPE] >= 8 && snd[SOUND_TYPE] <= 13) || snd[SOUND_TYPE] == SMEAR_TYPE) {   /* 2026-12-26: SMEAR too */
+        if (smp_type_samples(snd[SOUND_TYPE])) {
             smpm |= 1u << b;
             /* v0.55: a sample machine on a FLEX buffer (its SAMP the buffer's code, the sound's
              * or a lock's) hears the buffer's playing half, or OFF while it is empty */
@@ -3887,7 +3919,7 @@ void smp_mod_apply(void *mirror)
         u8 *snd = VOICE_SOUND(b);
         if (!snd)
             continue;
-        if (snd[SOUND_TYPE] < 8 || snd[SOUND_TYPE] > 13)
+        if (!smp_type_samples(snd[SOUND_TYPE]))
             continue;                           /* not a sample machine */
         u32 tw = *TARGET_CELL(b, SAMP_SLOT);
         u32 set = tw >> 8;                      /* the sound's or the lock's: 0 OFF, k: slot k - 1 */

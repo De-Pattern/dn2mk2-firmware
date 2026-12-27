@@ -30,6 +30,14 @@ _Static_assert(3u * 100u * POOL_SLOTS <= 0xA000u && 3u * 64u * POOL_SLOTS <= 0x6
                && 3u * BANK_PAGE + 0x10000u + 3u * 20u * POOL_SLOTS <= 0x80000u, "banks' RAM fits BANK_RAM_BYTES");
 _Static_assert(BANK_AREA + 3u * BANK_PAGE == TABLE_AREA, "the pages lie just below the tables");
 
+/* a machine type that plays a sample by its SAMP word: 8..13 (ONESHOT..SLICE) and SMEAR (32). The one place that says so
+ * (2026-12-27: SMEAR was missing from five lists of its own: the slots in use, the loading order, SAMP's glide, the LFOs' and
+ * the modulation's). BOUNCE plays by BUF, not SAMP, and is asked for by itself. */
+static inline int smp_type_samples(int ty)
+{
+    return (ty >= 8 && ty <= 13) || ty == SMEAR_TYPE;
+}
+
 int smp_bank_live(int b);                       /* link.c: bank B in use (A always, with a pool) */
 int smp_bank_count(int b);                      /* link.c: its page's count */
 
