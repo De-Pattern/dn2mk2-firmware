@@ -309,6 +309,11 @@ def main() -> int:
                 f"phases {phases}, SAMP {samp}, the take's slot {k} (SAMP {k + 1})"):
         return done()
 
+    # the ONESHOT's own controls at the DT2's defaults, TUNE +36 (the KEYBOARD key plays note 24, C1: the take at its own rate),
+    # as emu_coupled_stereo sets them; STRT stays the test's own turn below
+    for slot, w in ((25, 100 << 8), (41, 127 << 8), (26, 0), (45, 120 << 8), (44, 0), (30, 100 << 8)):
+        c.poke(snd + 0x14 + 2 * slot, struct.pack(">H", w))
+    c.periods(4)
     setup.append(("STRT", "UI: SRC page key, encoder E turned"))
     # 5. STRT, fine, on the SYN page's encoder E
     c.panel.tap((0, 1))
@@ -338,10 +343,16 @@ def main() -> int:
         c.frame_filter = fil
     setup.append(("the note", "UI: KEYBOARD, [TRIG 9] held"))
     kb, trig9 = names.get("KEYBOARD"), 33
-    KB_ON = A(0x42431A99)                                           # KEYBOARD's state byte (the gate's kbrec step)
+    KB_ON = A(0x42431A9C)                                           # KEYBOARD's state (emu_coupled_flex, _stereo; 2026-12-27: +0x99
+    #                                                                 here never read on, and a tap shorter than a period did nothing)
+
+    def held(code, on, n=3):
+        c.machine.pc = (c.panel.panelin.press if on else c.panel.panelin.release)(c.machine.m, c.panel.profile, *key(code))
+        c.periods(n)
     kb_was = c.read(KB_ON, 1)[0]
     if kb and not kb_was:                                        # a tap toggles it: only when it is off
-        tap(kb)
+        held(kb, True)
+        held(kb, False)
     rep["numbers"]["keyboard"] = {"before": kb_was, "after": c.read(KB_ON, 1)[0], "overlay": c.long(lay["rec_overlay"])}
     c.periods(2)
     c.machine.pc = c.panel.panelin.press(c.machine.m, c.panel.profile, *key(trig9))
