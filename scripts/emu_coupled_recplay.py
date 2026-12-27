@@ -367,7 +367,9 @@ def main() -> int:
     was_dir, was_ent = c.long(lay["smp_dir_ok"]), ment()
     if not was_ent[1]:                                           # blanked with the directory: the take's entry as the DSP holds it
         c.poke(SM.MIRROR + 8 + 16 * k, struct.pack("<4I", *dirs[k]))
-    # the DSP's directory page as the loader left it: with no image it blanks the head too (no magic: every slot reads as empty)
+    # with the directory marked known the ColdFire's loader starts again, finds no image again and blanks the DSP's head on its way
+    # (no magic: every slot reads as empty, 2026-12-27), which a unit with an image never does: its packets are held for the note
+    c.packet_filter = lambda words: None
     head = [c.dsp_word(D.SMP_POOL_DDR + 4 * q) for q in range(2)]
     if head[0] != SM.POOL_MAGIC:
         c.dsp_poke(D.SMP_POOL_DDR, SM.POOL_MAGIC)
@@ -412,6 +414,7 @@ def main() -> int:
     peaks = [max((abs(x) for x in o), default=0.0) for o in outs]
     bi = max(range(16), key=lambda b: peaks[b])
     out, peak = outs[bi], peaks[bi]
+    print(f"  the DSP's pool head after it: {[hex(c.dsp_word(D.SMP_POOL_DDR + 4 * q) or 0) for q in range(2)]}, loader state {c.long(lay['smp_lstate'])}", flush=True)
     print(f"  after it: known {c.long(lay['smp_dir_ok'])}, slot {k} {[hex(x) for x in ment()]}", flush=True)
     rep["numbers"]["note"] = {"frame_samp": sorted(set(fw)), "voices_of_track0": sorted(voices),
                               "peaks": [round(x, 4) for x in peaks], "loudest_buffer": bi, "peak": peak,
