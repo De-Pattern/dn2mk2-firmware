@@ -273,6 +273,17 @@ def main() -> int:
          (rl_up, rl_dn, rl_0, rl_1) == (32, 16, 0, 1), f"20 -> {rl_up} -> {rl_dn} -> {rl_0}; alone {rl_1}")
     tap(12)                                                      # NO: the panel closed
     link("1d. NO closes FLEX REC", c.long(lay["rec_overlay"]) == 0, f"rec_overlay {c.long(lay['rec_overlay'])}")
+    # the firmware plans a buffer's room every 150 frames (100 ms; rt_poll): this script's own turns had always
+    # taken longer than that before PLAY, until v1.20 moved BUF's past the first note. The plan before and after
+    plan = [(c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"]))]
+    for _ in range(100):
+        if plan[-1][0] and plan[-1][1]:
+            break
+        c.periods(4)
+        plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    rep["numbers"]["plan"] = {"at_first": plan[0], "periods_waited": 4 * (len(plan) - 1), "then": plan[-1]}
+    link("1h. buffer 1's room is planned within 160 frames of here (rt_poll's own 150)", plan[-1][1] > 0 and len(plan) <= 41,
+         f"need, room {plan[0]} at first, {plan[-1]} after {4 * (len(plan) - 1)} periods")
     fired0 = c.long(lay["rt_fired"])
     tap(20)                                                      # PLAY
     rep["setup"].append(("PLAY", "UI"))
@@ -370,7 +381,7 @@ def main() -> int:
     # track 1 can hold more than one voice (the sequencer's earlier note on step 1 keeps one,
     # releasing): every one of track 1's voices is read, block by block, and the note's is the
     # one that sounds (v0.49: reading only the first gave silence, the released voice's)
-    fw, per, notes, tunes = [], {}, {}, {}
+    fw, per, notes, tunes, sel = [], {}, {}, {}, set()
     c.phase = "the note"
     for n in range(60):
         if not c.period():
@@ -379,12 +390,16 @@ def main() -> int:
         vs = [v for v in range(16) if vt[v] == T]
         for v in vs:
             fw.append(struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0])
+            if fw[-1] == SM.BUF_SAMP0 << 8:
+                sel.add(v)
             if "bufs" in mid:
                 per.setdefault(v, []).append(mid["bufs"][v])
             if "notes" in mid:
                 notes[v] = mid["notes"][v]
             tunes[v] = struct.unpack(">H", c.read(OUT + 2 * (17 + 101 * v + SLOT_TUNE), 2))[0]
-    note_v = max(per, key=lambda v: max(abs(x) for blk in per[v] for x in blk), default=None)
+    # (v1.20: the voice whose frame selects the buffer; the loudest was the stock machine's earlier note, 0a, whose buffer is
+    # read here before its AMP envelope. With none selecting it, the loudest as before: link 5 says so)
+    note_v = max({v: b for v, b in per.items() if v in sel} or per, key=lambda v: max(abs(x) for blk in per[v] for x in blk), default=None)
     outs = per.get(note_v, [])
     rep["numbers"]["voices"] = {v: max(abs(x) for blk in b for x in blk) for v, b in per.items()}
     c.machine.pc = P.release(c.machine.m, c.panel.profile, *key(33))
