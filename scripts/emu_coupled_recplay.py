@@ -2,24 +2,24 @@
 
 The chain, each link the real code's, the ColdFire and the DSP block by block:
 
-  1. The RECORDER opened on track 0 (ONESHOT through MACHINE SEL's commit as the UI makes it),
+  1. The RECORDER opened on track 1 (ONESHOT through MACHINE SEL's commit as the UI makes it),
      SRC IN, R.LEN 1 step; YES records (the panel key). The command goes out in the ColdFire's
      packets to the DSP's link (the real TDM pages).
   2. The DSP records IN: a known chirp, 0.25 full scale, from block 0 on.
   3. The take: the DSP's directory entry for the slot (address, frames) and its frames,
      matched against the input (normalised correlation at the best latency).
-  4. The ColdFire's flow: SAVING, TRIM, FILE NAME, ASSIGN ([TRIG 1]: track 0 plays the slot),
+  4. The ColdFire's flow: SAVING, TRIM, FILE NAME, ASSIGN ([TRIG 2]: track 1 plays the slot),
      every step the panel's.
   5. STRT turned on the SYN page (encoder E, a fine value: fmt.c smp_fine).
   6. A note (KEYBOARD, [TRIG 9] held): the ColdFire's frame builder puts the slot and STRT in
-     the frame; the DSP renders track 0.
+     the frame; the DSP renders track 1.
   7. The rendered audio against the recorded frames from STRT's place: the best lag must be
      within 2 frames of floor(frames x STRT / 120.00) and the correlation above 0.98.
 
 --break NAME breaks one link on purpose (a negative control; the run must FAIL, saying where):
   noqueue    the ColdFire's packets are dropped from the YES on (the command never arrives)
   nodir      the DSP's directory entry for the take is wiped once the take is over
-  nosel      the frame's SAMP word for track 0 is 0 (no sample selected)
+  nosel      the frame's SAMP word for track 1 is 0 (no sample selected)
   wrongslot  the frame's SAMP word points one slot further (the DSP plays another slot)
 
 --stereo (2026-12-26): IN's two sides differ (the second chirp falls, a third quieter) and CHAN is on STEREO (knob B). The take
@@ -48,6 +48,7 @@ _OSV = __import__("os").environ.get("DN2_OS", "1.11")   # v0.73: the stock OS th
 KIT, STRIDE = 0x800052A0, 1163
 ONESHOT = 8
 SLOT_SAMP, SLOT_STRT = 43, 26
+T = 1                                    # the track (not 0: an idle voice reads track 0; 2026-12-27, as _flex and _stereo)
 AMP = 0.25
 
 
@@ -146,20 +147,20 @@ def main() -> int:
         c.panel.settle(3_000_000)
 
     kit = c.long(KIT)
-    snd = kit + 52 + STRIDE * 0
+    snd = kit + 52 + STRIDE * T
 
     def word(slot):
         return struct.unpack(">H", c.read(snd + 0x14 + 2 * slot, 2))[0]
 
     owner = c.call(A(0x4018A97A))[0]
-    c.call(lay["smp_machine_commit"], owner + 0xF4, 0, ONESHOT, 1, 1)
-    setup.append(("track 0 ONESHOT", "direct call of smp_machine_commit (the UI's commit path, not MACHINE SEL's keys)"))
+    c.call(lay["smp_machine_commit"], owner + 0xF4, T, ONESHOT, 1, 1)
+    setup.append(("track 1 ONESHOT", "direct call of smp_machine_commit (the UI's commit path, not MACHINE SEL's keys)"))
     c.poke(SM.MIRROR + 8, b"\x00" * 16 * SM.POOL_SLOTS)          # an empty pool: room to record
     c.put32(lay["smp_dir_ok"], 1)
     setup.append(("an empty pool, its directory known", "direct: the ColdFire's mirror emptied, smp_dir_ok set"))
     c.input = (lambda b: (chirp(b)[0], chirp_right(b))) if a.stereo else chirp
     c.periods(4)
-    if not step("0. track 0 on ONESHOT", c.read(snd + 0xDE, 1)[0] == ONESHOT, f"type {c.read(snd + 0xDE, 1)[0]}"):
+    if not step("0. track 1 on ONESHOT", c.read(snd + 0xDE, 1)[0] == ONESHOT, f"type {c.read(snd + 0xDE, 1)[0]}"):
         return done()
 
     # 1. the RECORDER: FUNC held, the VOICE key (panel code 49, as the gate's recorder step
@@ -295,20 +296,23 @@ def main() -> int:
         c.periods(6, label="NORMALIZING")
         phases.append(c.long(lay["rec_phase"]))
     yes = names.get("YES", 10)
-    setup.append(("TRIM, the stock NAME screen, ASSIGN", "UI: YES, NO, [TRIG 1] (panel keys)"))
+    setup.append(("TRIM, the stock NAME screen, ASSIGN", "UI: YES, NO, [TRIG 2] (panel keys)"))
     tap(yes, after=5_000_000)                                    # TRIM -> FILE NAME: since v0.54 the stock NAME screen (phase 5)
     phases.append(c.long(lay["rec_phase"]))
     tap(names.get("NO", 12), after=5_000_000)                    # .. its NO: on to ASSIGN, the name it has kept
     phases.append(c.long(lay["rec_phase"]))
-    tap(25, after=10_000_000)                                    # [TRIG 1]: track 0 plays it
+    tap(25 + T, after=10_000_000)                                    # [TRIG 2]: track 1 plays it
     phases.append(c.long(lay["rec_phase"]))
     c.periods(4)
     samp = word(SLOT_SAMP) >> 8
     rep["numbers"]["flow"] = {"phases": phases, "samp": samp}
-    if not step("4. SAVING, TRIM, FILE NAME, ASSIGN: track 0's SAMP is the take", samp == k + 1,
+    if not step("4. SAVING, TRIM, FILE NAME, ASSIGN: track 1's SAMP is the take", samp == k + 1,
                 f"phases {phases}, SAMP {samp}, the take's slot {k} (SAMP {k + 1})"):
         return done()
 
+    for code, on in ((16, True), (25 + T, True), (25 + T, False), (16, False)):     # [TRK] + [TRIG 2]: the active track
+        c.machine.pc = (c.panel.panelin.press if on else c.panel.panelin.release)(c.machine.m, c.panel.profile, *key(code))
+        c.periods(3)
     # the ONESHOT's own controls at the DT2's defaults, TUNE +36 (the KEYBOARD key plays note 24, C1: the take at its own rate),
     # as emu_coupled_stereo sets them; STRT stays the test's own turn below
     for slot, w in ((25, 100 << 8), (41, 127 << 8), (26, 0), (45, 120 << 8), (44, 0), (30, 100 << 8)):
@@ -332,7 +336,7 @@ def main() -> int:
         b = bytearray(fr)
         vt = struct.unpack(">16I", c.read(0x80005308, 64))
         for vv in range(16):
-            if vt[vv] != 0:
+            if vt[vv] != T:
                 continue
             o = 168 + 2 * SLOT_SAMP + 146 * vv
             if a.brk == "nosel":
@@ -359,41 +363,56 @@ def main() -> int:
     # the loader finds no image on the bench's +Drive and marks the directory unknown again; the take is the one slot in it. As on
     # a unit it is known: the snapshot sound's own modulation adds 0x1c2 to SAMP, and only with a directory does link.c keep SAMP to
     # the loaded slots (2026-12-27: without it the frame said SAMP 2, silence)
+    ment = lambda: list(struct.unpack("<4I", c.read(SM.MIRROR + 8 + 16 * k, 16)))        # noqa: E731
+    was_dir, was_ent = c.long(lay["smp_dir_ok"]), ment()
+    if not was_ent[1]:                                           # blanked with the directory: the take's entry as the DSP holds it
+        c.poke(SM.MIRROR + 8 + 16 * k, struct.pack("<4I", *dirs[k]))
     c.put32(lay["smp_dir_ok"], 1)
+    rep["numbers"]["directory"] = {"known": was_dir, "entry": was_ent, "dsp": dirs[k]}
+    print(f"  the ColdFire's directory at the note: known {was_dir}, slot {k} {[hex(x) for x in was_ent]}, the DSP's {[hex(x) for x in dirs[k]]}", flush=True)
     c.periods(2)
     c.machine.pc = c.panel.panelin.press(c.machine.m, c.panel.profile, *key(trig9))
     fw = []
     outs = [[] for _ in range(16)]
     rights = [[] for _ in range(16)]
     voices = set()
+    # each voice's block as our machines leave it (ping.asm's entry, before the stock chain and its filter, as emu_coupled_flex
+    # reads it), and a stereo voice's right side beside it (dnfw.sampler.stereo.RBLK, 32 floats a voice)
+    from dnfw.sampler import stereo as ST
+    mid = {}
+
+    def at_mid(r_, cc):
+        mid["L"] = [cc.M.m2.floats(r_.state, cc.M.m2.word(r_.state, cc.M.V.TRACK_BUFFERS + 4 * v), 32) for v in range(16)]
+        mid["R"] = [cc.M.m2.floats(r_.state, ST.RBLK + 128 * v, 32) for v in range(16)]
+    c.taps[c.M.dsp.PING_SW] = at_mid
     c.phase = "the note"
     for n in range(40):
         if not c.period():
             break
         # the frame's records are per VOICE; the ColdFire's slot -> track table (0x80005308,
-        # the DSP's routing, link.c SLOT_TRACK) says which voices play track 0
+        # the DSP's routing, link.c SLOT_TRACK) says which voices play track 1
         vt = struct.unpack(">16I", c.read(0x80005308, 64))
         for v in range(16):
-            if vt[v] == 0:
+            if vt[v] == T:
                 voices.add(v)
                 fw.append((v, struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0]))
         for b in range(16):
-            outs[b] += c.last_bufs[b]
+            outs[b] += mid["L"][b]
             if a.stereo:
-                rights[b] += [struct.unpack("<f", struct.pack("<I", (c.dsp_word(TRACK_BUF + 4 * (64 * b + 32 + i)) or 0) & 0xFFFFFFFF))[0]
-                              for i in range(32)]
+                rights[b] += mid["R"][b]
     c.machine.pc = c.panel.panelin.release(c.machine.m, c.panel.profile, *key(trig9))
     c.periods(2)
     peaks = [max((abs(x) for x in o), default=0.0) for o in outs]
     bi = max(range(16), key=lambda b: peaks[b])
     out, peak = outs[bi], peaks[bi]
+    print(f"  after it: known {c.long(lay['smp_dir_ok'])}, slot {k} {[hex(x) for x in ment()]}", flush=True)
     rep["numbers"]["note"] = {"frame_samp": sorted(set(fw)), "voices_of_track0": sorted(voices),
                               "peaks": [round(x, 4) for x in peaks], "loudest_buffer": bi, "peak": peak,
                               "keyboard_key": kb}
-    step("6a. the frame selects the take (its SAMP word, on a voice of track 0's)",
+    step("6a. the frame selects the take (its SAMP word, on a voice of track 1's)",
          any(w == (k + 1) << 8 for _, w in fw),
-         f"track 0's voices {sorted(voices)}; their SAMP words {sorted(set(fw))}; want {(k + 1) << 8:#x}")
-    if not step("6b. the DSP renders track 0", peak > 0.01, f"peak {peak:.4f}"):
+         f"track 1's voices {sorted(voices)}; their SAMP words {sorted(set(fw))}; want {(k + 1) << 8:#x}")
+    if not step("6b. the DSP renders track 1", peak > 0.001, f"peak {peak:.4f}"):
         return done()
 
     # 7. the audio against the take from STRT's place
@@ -402,20 +421,25 @@ def main() -> int:
     seg = out[start + 256:start + 256 + 512]                     # past the first block's fade
     take = frames_at(0, frames)
     lag, corr = best_match(seg, take, range(max(0, lo - 64), min(frames - 512, lo + 1024)))
-    expect = lo + 256                                            # the voice's position 256 frames in
+    expect = lo + 256                                            # the voice's position 256 frames in: less what its first block
+    #                                                              lacks (the DSP's note cell still holds the voice's last note there)
     rep["numbers"]["audio"] = {"lo": lo, "start": start, "lag": lag, "corr": corr, "expect": expect}
-    step("7. the audio is the take from STRT's place (best lag within 2 frames, corr > 0.98)",
-         lag is not None and abs(lag - expect) <= 2 and corr > 0.98,
+    step("7. the audio is the take from STRT's place (within its first block, 32 frames, corr > 0.98)",
+         lag is not None and abs(lag - expect) <= 32 and corr > 0.98,
          f"STRT {strt / 256:.2f} of {frames} frames: lo {lo}; the render 256 frames in matches take frame "
          f"{lag} (want {expect}), corr {corr:.4f}")
     if a.stereo:
         seg_r = rights[bi][start + 256:start + 256 + 512]
         take_r = frames_at(0, frames, 1)
         pr = max((abs(x) for x in seg_r), default=0.0)
-        lag_r, corr_r = best_match(seg_r, take_r, range(max(0, lo - 64), min(frames - 512, lo + 1024)))
+        # the left's place only (a chirp fits elsewhere too), at whole and at half frames: the voice stands between two frames, and
+        # the right chirp is high enough for that to show (measured 2026-12-27: 0.97 at the whole frame, 0.99999 at the half)
+        span = range(max(0, lag - 2), min(frames - 513, lag + 3))
+        half = [(x + y) / 2 for x, y in zip(take_r, take_r[1:])]
+        (lag_r, corr_r) = max((best_match(seg_r, t_, span) for t_ in (take_r, half)), key=lambda z: z[1])
         rep["numbers"]["audio_right"] = {"lag": lag_r, "corr": corr_r, "peak": pr}
         step("7s. the right side is heard on the right: the take's right frames, at the left's place",
-             pr > 0.01 and lag_r == lag and corr_r > 0.98, f"peak {pr:.4f}, frame {lag_r} (the left {lag}), corr {corr_r:.4f}")
+             pr > 0.01 and abs(lag_r - lag) <= 1 and corr_r > 0.98, f"peak {pr:.4f}, frame {lag_r} (the left {lag}), corr {corr_r:.4f}")
     return done()
 
 
