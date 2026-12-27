@@ -22,6 +22,9 @@ The chain, each link the real code's, the ColdFire and the DSP block by block:
   nosel      the frame's SAMP word for track 0 is 0 (no sample selected)
   wrongslot  the frame's SAMP word points one slot further (the DSP plays another slot)
 
+--stereo (2026-12-26): IN's two sides differ (the second chirp falls, a third quieter) and CHAN is on STEREO (knob B). The take
+must be format 2, each side its own input's and heard on its own side. --break crossed judges the right side by the left's input.
+
 Usage: emu_coupled_recplay.py --build out/v048.syx [--break NAME] [--json OUT]"""
 
 from __future__ import annotations
@@ -58,6 +61,18 @@ def chirp(block):
     return out, out
 
 
+def chirp_right(block):
+    """the right side's for --stereo: 4 kHz down to 200 Hz, two thirds as loud"""
+    out = []
+    for k in range(32):
+        t = ((32 * block + k) % 48000) / 48000.0
+        out.append(AMP / 1.5 * math.sin(2 * math.pi * (4000 * t - 0.5 * 3800 * t * t)))
+    return out
+
+
+TRACK_BUF = 0x259F68                                            # emu_coupled_stereo.py: 16 tracks x 64 words, L half, R half
+
+
 def best_match(x, y, lags):
     """-> (lag, corr): the lag L in LAGS maximising the normalised correlation of x[i] and y[i + L]"""
     best = (None, -2.0)
@@ -80,7 +95,8 @@ def main() -> int:
     p.add_argument("--layout", default=str(HERE.parent / "src/dnfw/mods/waverider_code.json"))
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
-    p.add_argument("--break", dest="brk", default=None, choices=("noqueue", "nodir", "nosel", "wrongslot"))
+    p.add_argument("--break", dest="brk", default=None, choices=("noqueue", "nodir", "nosel", "wrongslot", "crossed"))
+    p.add_argument("--stereo", action="store_true")
     p.add_argument("--strt-counts", type=int, default=24)
     p.add_argument("--json", default=None)
     a = p.parse_args()
@@ -141,7 +157,7 @@ def main() -> int:
     c.poke(SM.MIRROR + 8, b"\x00" * 16 * SM.POOL_SLOTS)          # an empty pool: room to record
     c.put32(lay["smp_dir_ok"], 1)
     setup.append(("an empty pool, its directory known", "direct: the ColdFire's mirror emptied, smp_dir_ok set"))
-    c.input = chirp
+    c.input = (lambda b: (chirp(b)[0], chirp_right(b))) if a.stereo else chirp
     c.periods(4)
     if not step("0. track 0 on ONESHOT", c.read(snd + 0xDE, 1)[0] == ONESHOT, f"type {c.read(snd + 0xDE, 1)[0]}"):
         return done()
@@ -158,6 +174,14 @@ def main() -> int:
     c.put32(lay["rec_src"], 0)                                   # IN (knob A's value; set, not turned)
     c.put32(lay["rec_rlen"], 1)                                  # R.LEN 1 step (knob G's)
     setup.append(("SRC IN, R.LEN 1 step", "direct: the recorder's variables written"))
+    if a.stereo:
+        for _ in range(16):                                      # knob B: L+R, L, R, STEREO, and it stops there
+            c.machine.pc = c.panel.panelin.encoder(c.machine.m, c.panel.profile, 1, 1)
+            c.panel.settle(300_000)
+        c.periods(2)
+        setup.append(("CHAN STEREO", "UI: encoder B turned"))
+        if not step("1s. knob B turned up: CHAN is on STEREO", c.long(lay["rec_chan"]) == 3, f"rec_chan {c.long(lay['rec_chan'])}"):
+            return done()
     if "rec_rstrt" in lay:
         c.put32(lay["rec_rstrt"], 0)
         setup.append(("R.STRT", "direct"))
@@ -223,8 +247,13 @@ def main() -> int:
     step("3b. its length is R.LEN's (1 step at the tempo)", abs(frames - want) <= 64,
          f"{frames} frames; R.LEN 1 step at {bpm120 / 120:.1f} BPM: {want}")
 
-    def frames_at(off, n):
+    def frames_at(off, n, side=0):
         out = []
+        if fmt == 2:                                             # L in the low half, R in the high
+            for i in range(off, off + n):
+                h = c.dsp_word(addr + 4 * i) >> (16 * side) & 0xFFFF
+                out.append(((h ^ 0x8000) - 0x8000) / 32768.0)
+            return out
         for i in range(off, off + n, 2):
             w = c.dsp_word(addr + 2 * i)                         # int16 frames, two a word
             for h in (w & 0xFFFF, w >> 16):
@@ -238,6 +267,16 @@ def main() -> int:
     rep["numbers"]["take_vs_input"] = {"lag": lag, "corr": corr, "fmt": fmt}
     step("3c. the take's frames are the input (normalised correlation > 0.99)", corr > 0.99,
          f"corr {corr:.4f} at input sample {lag} (format {fmt})")
+
+    src_r = []
+    if a.stereo:
+        for b in range(400):
+            src_r += chirp(b)[0] if a.brk == "crossed" else chirp_right(b)
+        lag_r, corr_r = best_match(frames_at(0, min(frames, 4096), 1)[1024:3072], src_r, range(0, 400 * 32 - 2048))
+        rep["numbers"]["take_vs_input_right"] = {"lag": lag_r, "corr": corr_r}
+        if not step("3s. the take is stereo (format 2) and its right side is IN's right, at the same place as the left",
+                    fmt == 2 and corr_r > 0.99 and lag_r == lag, f"format {fmt}, corr {corr_r:.4f} at {lag_r}, the left's {lag}"):
+            return done()
 
     # 4. the ColdFire's flow to ASSIGN, the panel's keys
     phases = [c.long(lay["rec_phase"])]
@@ -308,6 +347,7 @@ def main() -> int:
     c.machine.pc = c.panel.panelin.press(c.machine.m, c.panel.profile, *key(trig9))
     fw = []
     outs = [[] for _ in range(16)]
+    rights = [[] for _ in range(16)]
     voices = set()
     c.phase = "the note"
     for n in range(40):
@@ -322,6 +362,9 @@ def main() -> int:
                 fw.append((v, struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0]))
         for b in range(16):
             outs[b] += c.last_bufs[b]
+            if a.stereo:
+                rights[b] += [struct.unpack("<f", struct.pack("<I", (c.dsp_word(TRACK_BUF + 4 * (64 * b + 32 + i)) or 0) & 0xFFFFFFFF))[0]
+                              for i in range(32)]
     c.machine.pc = c.panel.panelin.release(c.machine.m, c.panel.profile, *key(trig9))
     c.periods(2)
     peaks = [max((abs(x) for x in o), default=0.0) for o in outs]
@@ -348,6 +391,14 @@ def main() -> int:
          lag is not None and abs(lag - expect) <= 2 and corr > 0.98,
          f"STRT {strt / 256:.2f} of {frames} frames: lo {lo}; the render 256 frames in matches take frame "
          f"{lag} (want {expect}), corr {corr:.4f}")
+    if a.stereo:
+        seg_r = rights[bi][start + 256:start + 256 + 512]
+        take_r = frames_at(0, frames, 1)
+        pr = max((abs(x) for x in seg_r), default=0.0)
+        lag_r, corr_r = best_match(seg_r, take_r, range(max(0, lo - 64), min(frames - 512, lo + 1024)))
+        rep["numbers"]["audio_right"] = {"lag": lag_r, "corr": corr_r, "peak": pr}
+        step("7s. the right side is heard on the right: the take's right frames, at the left's place",
+             pr > 0.01 and lag_r == lag and corr_r > 0.98, f"peak {pr:.4f}, frame {lag_r} (the left {lag}), corr {corr_r:.4f}")
     return done()
 
 
