@@ -1,0 +1,27 @@
+ping.asm: 182 bytes at 0x2e0500 (sw 0x170280); the staging block at 0x2e0500, 0x100 bytes
+
+step 3sr: stereo recording (CHAN STEREO)
+   call 1 at ping entry: 46 of 46 words of ping's code differ; first +0x0: 0x00000000 (built 0x002d1000), +0x4: 0x3e813ffc (built 0x1001de00), +0x8: 0x3cb0e125 (built 0xde04002d), +0xc: 0x3e88f1d4 (built 0x002d1002)
+   call 2 at smp entry: 46 of 46 words of ping's code differ; first +0x0: 0x00000000 (built 0x002d1000), +0x4: 0x3e813ffc (built 0x1001de00), +0x8: 0x3cb0e125 (built 0xde04002d), +0xc: 0x3e88f1d4 (built 0x002d1002)
+   call 2 at ping entry: 46 of 46 words of ping's code differ; first +0x0: 0x3efb772d (built 0x002d1000), +0x4: 0xbe87bdb9 (built 0x1001de00), +0x8: 0x3efd4d6e (built 0xde04002d), +0xc: 0xbe8e490a (built 0x002d1002)
+   call 3 at smp entry: 46 of 46 words of ping's code differ; first +0x0: 0x3efb772d (built 0x002d1000), +0x4: 0xbe87bdb9 (built 0x1001de00), +0x8: 0x3efd4d6e (built 0xde04002d), +0xc: 0xbe8e490a (built 0x002d1002)
+   call 3 at ping entry: 46 of 46 words of ping's code differ; first +0x0: 0x3e3c7ad2 (built 0x002d1000), +0x4: 0x3e8d47b7 (built 0x1001de00), +0x8: 0x3e27bf25 (built 0xde04002d), +0xc: 0x3e92a0c1 (built 0x002d1002)
+   call 4 at smp entry: 46 of 46 words of ping's code differ; first +0x0: 0x3e3c7ad2 (built 0x002d1000), +0x4: 0x3e8d47b7 (built 0x1001de00), +0x8: 0x3e27bf25 (built 0xde04002d), +0xc: 0x3e92a0c1 (built 0x002d1002)
+   call 4 at ping entry: 46 of 46 words of ping's code differ; first +0x0: 0xbed825e0 (built 0x002d1000), +0x4: 0xbe91d405 (built 0x1001de00), +0x8: 0xbedddeaf (built 0xde04002d), +0xc: 0xbe95f12d (built 0x002d1002)
+   call 5 at smp entry: 46 of 46 words of ping's code differ; first +0x0: 0xbed825e0 (built 0x002d1000), +0x4: 0xbe91d405 (built 0x1001de00), +0x8: 0xbedddeaf (built 0xde04002d), +0xc: 0xbe95f12d (built 0x002d1002)
+   call 5 at ping entry: 46 of 46 words of ping's code differ; first +0x0: 0xbeaf3e7b (built 0x002d1000), +0x4: 0x3e955a77 (built 0x1001de00), +0x8: 0xbea70599 (built 0xde04002d), +0xc: 0x3e98345a (built 0x002d1002)
+...
+ping.asm: 182 bytes at 0x2e0500 (sw 0x170280); the staging block at 0x2e0500, 0x100 bytes
+
+step 3sr: stereo recording (CHAN STEREO)
+  PASS  CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer
+  PASS  a stereo take plays with its two sides apart, from a slot and from a buffer
+  PASS  CHAN turned while a take runs: the take keeps the kind it began as
+  PASS  a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given
+  PASS  negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before
+      {'IN slot': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.49772265553474426, 'peak_r': 0.2153378427028656, 'same_sides': False}, 'MAIN buffer': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.7888369560241699, 'peak_r': 0.3412875533103943, 'same_sides': False}, 'TRK6 slot': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.0, 'peak_r': 0.0, 'same_sides': True}, 'IN buffer': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.49772265553474426, 'peak_r': 0.2153378427028656, 'same_sides': False}, 'to L+R under it': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.0, 'peak_r': 0.0, 'same_sides': True}, 'to STEREO under it': {'ok': True, 'frames': 384, 'stereo': False, 'off': 1, 'past': 0, 'last_word_written': True, 'peak_l': 0.0, 'peak_r': 0.0, 'same_sides': True}, 'room for 200': {'ok': True, 'frames': 224, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': False, 'peak_l': 0.0, 'peak_r': 0.0, 'same_sides': True}, 'mono slot': {'ok': True, 'frames': 384, 'stereo': False, 'off': 1, 'past': 0, 'last_word_written': True, 'peak_l': 0.26542168855667114, 'peak_r': 0.26542168855667114, 'same_sides': True}, 'mono buffer': {'ok': True, 'frames': 384, 'stereo': False, 'off': 1, 'past': 0, 'last_word_written': True, 'peak_l': 0.26542168855667114, 'peak_r': 0.26542168855667114, 'same_sides': True}}
+
+WAVs:
+
+  PASS  (183 s; report: out/waverider/m5_report.json)
+looked 274 times; ping's code changed at 265 of them
