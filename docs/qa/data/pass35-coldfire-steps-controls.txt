@@ -1,0 +1,74 @@
+# The gate's ColdFire (later) steps on stab/v119 f1c8c6e9 (v1.19-t1's tree), audit pass 35: a first sort by whether the
+# step's gate code mentions a control (CTRL: --break, 'control'), and the scripts it runs. A sort, not a verdict: a step
+# without CTRL may still fail when its feature breaks (its checks are its own controls), and one with CTRL may not run it.
+boot             CTRL check_coldfire.py check_widths.py emu_boot_check.py emu_pools.py gate_cache.py gate_crosscheck.py gate_hwrules.py gate_overbridge.py gate_sharc.py gen_waverider_code.py gen_waverider_sharc.py port112.py ship_gate.py
+bootpoison            
+aniz                  emu_aniz_check.py
+depack                emu_depack_check.py
+engine                emu_boot_engine.py
+link16-dead           emu_waverider_menu.py
+link16           CTRL 
+pools                 emu_pools.py emu_waverider_menu.py
+banks            CTRL emu_banks.py emu_waverider_menu.py
+erase                 emu_erase.py
+recorder              emu_waverider_menu.py
+recflow               emu_waverider_menu.py
+stockname        CTRL emu_waverider_menu.py
+slice                 emu_waverider_menu.py
+slices-fold           emu_slices_fold.py
+alloc                 emu_waverider_menu.py
+samplist              emu_waverider_menu.py
+multisel              emu_waverider_menu.py
+unused                emu_waverider_menu.py
+drive                 emu_drive_nest.py emu_waverider_menu.py
+autopv                emu_waverider_menu.py
+drivenav              emu_waverider_menu.py
+mnmpages         CTRL emu_waverider_menu.py
+playdet          CTRL emu_waverider_menu.py
+stfmt            CTRL emu_waverider_menu.py
+question              emu_waverider_menu.py
+dialogs               emu_waverider_menu.py
+popup                 emu_waverider_menu.py
+readout               emu_waverider_menu.py
+keepsamp              emu_waverider_menu.py
+voices1               emu_waverider_menu.py
+functurn         CTRL emu_waverider_menu.py
+flexpool              emu_waverider_menu.py
+meter                 emu_waverider_menu.py
+mnmdefaults      CTRL emu_waverider_menu.py
+hooks                 emu_waverider_menu.py
+colsw                 emu_waverider_menu.py
+machines              emu_machine_boot.py emu_machine_sweep.py
+fuzz                  emu_fuzz_ui.py emu_jump.py
+jump                  emu_jump.py
+mirror           CTRL emu_mirror.py
+ctrlall               emu_mirror.py
+slides                emu_slides.py emu_slides_paths.py
+flexcore              emu_flexcore.py
+rectext          CTRL emu_rectext.py
+kbrec                 emu_waverider_menu.py
+kbhold           CTRL emu_waverider_menu.py
+cfframe               emu_cf_frame.py emu_waverider_menu.py sharc_waverider_m5.py
+midiarp          CTRL emu_waverider_menu.py
+inkey            CTRL emu_waverider_menu.py
+tune             CTRL emu_waverider_menu.py
+tunerec               emu_tune.py emu_waverider_menu.py
+perform               emu_waverider_menu.py
+perform               emu_waverider_menu.py
+performwalk      CTRL emu_machine_boot.py emu_waverider_menu.py
+performrec            emu_perform.py emu_waverider_menu.py
+guardrail             emu_waverider_menu.py
+slicefine             emu_slicefine.py emu_waverider_menu.py
+thres                 emu_coupled_thres.py
+flex                  emu_coupled_flex.py
+flexplay              emu_coupled_flex.py
+flexrestart           emu_coupled_flex.py
+flexlag          CTRL emu_coupled_flexlag.py
+flexlag0              emu_coupled_flexlag.py
+mute                  emu_coupled_mute.py
+stroute          CTRL emu_coupled_stereo.py
+heaptrap         CTRL emu_heaptrap_control.py
+recclear         CTRL emu_recclear.py
+fastpaths        CTRL 
+fineswap              emu_fine_swap.py
+fineknob              emu_fine_knob.py
