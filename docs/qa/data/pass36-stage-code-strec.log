@@ -1,0 +1,13 @@
+L1 code objects read back: idle_load 0x2dea00..0x2deb54, block_count 0x2dec00..0x2dec94, entry_mark 0x2ded00..0x2ded5c, page_slip 0x2ded80..0x2dede8, ping 0x2e0500..0x2e05f8; the staging block at 0x2e6900, 0x100 bytes; steps strec
+
+step 3sr: stereo recording (CHAN STEREO)
+  PASS  CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer
+  PASS  a stereo take plays with its two sides apart, from a slot and from a buffer
+  PASS  CHAN turned while a take runs: the take keeps the kind it began as
+  PASS  a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given
+  PASS  negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before
+
+WAVs:
+
+  PASS  (190 s; report: out/waverider/m5_report.json)
+looked 1370 times (object x hook); code or padding changed at 0 of them

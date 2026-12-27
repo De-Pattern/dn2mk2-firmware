@@ -5,7 +5,11 @@ Runs the gate's step strec (sharc_waverider_m5.step_strec: takes recorded in ste
 ping's entry (dsp.PING_SW) and one at the sample machines' (dsp.SMP_SW) that read the words at PING_CODE_DM .. + its object's
 length, and prints each block where they differ from the object as built, how many words differ, and the first few.
 
-    pypy scripts/audit_stage_code.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu
+Pass 36 (F83's fix, 29372929: the staging block at 0x2e6900): every L1 code object of ours (dsp.CODE_L1, where the tree has
+it: idle_load, block_count, entry_mark, page_slip, ping) and its 64 bytes of padding are read back, not only ping's code.
+`--steps` picks other runner steps (default strec).
+
+    pypy scripts/audit_stage_code.py --image ../Digitone_II_OS1.11.syx --digikit ../digikit-wt-sharcemu [--steps strec,smp]
 
 A measurement, not a gate step.
 """
@@ -21,23 +25,40 @@ import sharc_waverider_m5 as R                            # noqa: E402
 from sharc_waverider_m5 import dsp, m2                    # noqa: E402
 
 SEEN: list[tuple] = []
+PAD = 64
+
+
+def objects_l1() -> list[tuple[str, int, list[int]]]:
+    obj = dsp.objects()
+    l1 = getattr(dsp, "CODE_L1", (("ping", dsp.PING_CODE_DM),))
+    out = []
+    for name, at in l1:
+        code = obj[name] + bytes(PAD)                   # the object, then the zeros (NOPs) spans() puts after it
+        n = (len(code) + 3) // 4
+        out.append((name, at, list(struct.unpack(f"<{n}I", code + bytes(4 * n - len(code))))))
+    return out
 
 
 def main() -> None:
-    code = dsp.objects()["ping"]
-    n = (len(code) + 3) // 4
-    want = list(struct.unpack(f"<{n}I", code + bytes(4 * n - len(code))))
+    argv = sys.argv[1:]
+    steps = "strec"
+    if "--steps" in argv:
+        k = argv.index("--steps")
+        steps = argv[k + 1]
+        del argv[k:k + 2]
+    objs = objects_l1()
     real = R.fixups
     k = {"calls": 0}
 
     def look(where):
         def at(r):
-            got = [(m2.word(r.state, dsp.PING_CODE_DM + 4 * i) or 0) & 0xFFFFFFFF for i in range(n)]
-            bad = [i for i in range(n) if got[i] != want[i]]
-            SEEN.append((k["calls"], where, len(bad)))
-            if bad:
-                print(f"   call {k['calls']} at {where}: {len(bad)} of {n} words of ping's code differ; first "
-                      + ", ".join(f"+{4 * i:#x}: {got[i]:#010x} (built {want[i]:#010x})" for i in bad[:4]), flush=True)
+            for name, base, want in objs:
+                got = [(m2.word(r.state, base + 4 * i) or 0) & 0xFFFFFFFF for i in range(len(want))]
+                bad = [i for i in range(len(want)) if got[i] != want[i]]
+                SEEN.append((k["calls"], where, name, len(bad)))
+                if bad:
+                    print(f"   call {k['calls']} at {where}: {len(bad)} of {len(want)} words of {name}'s code and padding differ; first "
+                          + ", ".join(f"+{4 * i:#x}: {got[i]:#010x} (built {want[i]:#010x})" for i in bad[:4]), flush=True)
         return at
 
     def fixups(hooks=None):
@@ -47,14 +68,15 @@ def main() -> None:
             h[sw] = (lambda f0, f1: lambda r: (f0(r), f1(r)))(h[sw], look(where)) if sw in h else look(where)
         return real(h)
     R.fixups = fixups
-    print(f"ping.asm: {len(code)} bytes at {dsp.PING_CODE_DM:#x} (sw {dsp.PING_SW:#x}); the staging block at "
-          f"{dsp.SMP_STAGE_DM:#x}, 0x100 bytes", flush=True)
+    print("L1 code objects read back: " + ", ".join(f"{n} {b:#x}..{b + 4 * len(w):#x}" for n, b, w in objs)
+          + f"; the staging block at {dsp.SMP_STAGE_DM:#x}, 0x100 bytes; steps {steps}", flush=True)
     try:
-        R.main(sys.argv[1:] + ["--steps", "strec"])
+        R.main(argv + ["--steps", steps])
     finally:
         R.fixups = real
-    hit = [s for s in SEEN if s[2]]
-    print(f"looked {len(SEEN)} times; ping's code changed at {len(hit)} of them")
+    hit = [s for s in SEEN if s[3]]
+    print(f"looked {len(SEEN)} times (object x hook); code or padding changed at {len(hit)} of them"
+          + (f": {sorted({s[2] for s in hit})}" if hit else ""))
 
 
 if __name__ == "__main__":
