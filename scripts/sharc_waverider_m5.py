@@ -590,7 +590,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,strec,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -820,6 +820,13 @@ def main(argv=None):
             results["3f_flexlevel"] = step_flexlevel(init, sound, machines)
             gc.collect()
             show(results["3f_flexlevel"])
+
+        if "strec" in steps and SM.STEREO:
+            print("\nstep 3sr: stereo recording (CHAN STEREO)")
+            results["3sr_strec"] = step_strec(init, sound, machines)
+            gc.collect()
+            show(results["3sr_strec"])
+            print("     ", results["3sr_strec"]["numbers"])
 
         if "mainmark" in steps:
             print("\nstep 3g: FLEX takes of MAIN and IN marked and made up on playback (v0.66)")
@@ -4741,6 +4748,119 @@ def step_mainmark(init, sound, machines) -> dict:
             unmarked("TRK") and same("TRK", "ONESHOT") and same("TRK", "STRETCH"),
         "v0.66 negative control: a plain recording of MAIN (GAIN index 0, the RECORDER's) is not marked":
             unmarked("MAIN plain") and same("MAIN plain", "ONESHOT"),
+    }
+    return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
+
+
+def step_strec(init, sound, machines) -> dict:
+    """2026-12-26 (the owner: "we should have stereo implemented in sample recording, and resampling/flex recording as well"):
+    CHAN STEREO. Two different sines poked as the source's left and right at every block's dispatch; RECORD NOW, STOP; the take
+    read back from the DDR and, for a take played, the voice's own two sides. Checked: every frame of both sides exact, from IN,
+    MAIN and a track, into a slot (format 2) and a FLEX buffer (its entry marked); nothing written past the take's end or past the
+    room given; a take keeps the kind it began as when CHAN is turned under it; it plays with its two sides apart. Negative
+    control: the same judge on a mono take (CHAN L+R) refuses it; and that take is the mean of the two sides, as before."""
+    import math as _m
+    from dnfw.sampler import stereo as ST               # noqa: PLC0415
+    ONE, P0 = SM.TYPE_OF["ONESHOT"], dsp.SMP_POOL_DDR
+    cmd_at, n, play = P0 + SM.CMD_OFFSET, 12, 5
+    left = [0.5 * _m.sin(2 * _m.pi * 330 * k / 48000) for k in range(32 * n)]
+    right = [0.3 * _m.sin(2 * _m.pi * 770 * k / 48000 + 1) for k in range(32 * n)]
+    guard, nums = 0x5A5A5A5A, {}
+
+    def bits(x):
+        return struct.unpack("<I", struct.pack("<f", x))[0]
+
+    def i16(x):
+        return max(-32768, min(32767, int(min(0.999969, max(-1.0, x)) * 32768.0)))
+
+    def s16(h):
+        return h - 65536 if h >= 32768 else h
+
+    def go(src, dest, chan=SM.CHAN_STEREO, turn=None, playing=False, frames=SM.REC_FRAMES, place=0x100, gain=0):
+        at_block, sides = [0], []
+        addr, scale = {0: (SM.IN_BUF, 1.0), 1: (SM.MAIN_TAP, 1.0)}.get(src, (SM.TRK_BUF + SM.TRK_STRIDE * (src - 2), SM.TRK_GAIN))
+        fb = 4 if chan == SM.CHAN_STEREO else 2
+        # (rooms are given in 512-byte steps, link.c smp_rec_place and rectrig.c rt_poll; the DSP records whole blocks,
+        # 64 or 128 bytes, so a length between them runs on to its block's end, never past the room)
+        past = P0 + SM.REC_OFFSET + 512 * place + (fb * 32 * n if frames > 32 * n else (fb * frames + 511) & ~511)
+
+        def command(r, seq, cmd, ch):
+            for k, w in enumerate((seq, cmd, src, ch | place << 8 | gain << 24, 4 << 16, dest << 24 | frames)):
+                m2.poke(r.state, cmd_at + 4 * k, w)
+
+        def dispatch(r):
+            b = at_block[0]
+            at_block[0] += 1
+            if b == 0:
+                for k in range(-2, 64):                 # (from the take's last word: written, so the guard can fail)
+                    m2.poke(r.state, past + 4 * k, guard)
+                command(r, 7, SM.CMD_NOW, chan)
+                m2.poke(r.state, P0, SM.POOL_MAGIC)
+                m2.poke(r.state, P0 + 4, 127)
+            if turn is not None and b == 5:
+                command(r, 8, SM.CMD_MONITOR, turn)
+            if b == n:
+                command(r, 9, SM.CMD_STOP, chan if turn is None else turn)
+            for k in range(32):
+                for o, sig in ((0, left), (0x80, right)):
+                    m2.poke(r.state, addr + o + 4 * k, bits(sig[32 * b + k] * scale if b < n else 0.0))
+
+        def post(r):
+            sides.append([struct.unpack("<f", struct.pack("<I", m2.word(r.state, ST.TRACK_BUF + 4 * i) or 0))[0] for i in range(64)])
+        samp = SM.BUF_SAMP0 + dest - SM.BUF_SLOT0 if dest >= SM.BUF_SLOT0 else dest + 1
+
+        def frame_of(b):
+            return base_frame(sound, machines, t0=ONE, trigger=playing and b == n + 1,
+                              overrides=smp_words({SM.SAMP_REC: samp if b >= n else 1})).to_bytes()
+        r = run_blocks(init, frame_of, n + (play if playing else 1), extra_hooks={m3.DISPATCH: dispatch, ST.SUM_POST_SITE + 3: post})
+        st = r["state"].state
+
+        def w(a):
+            return m2.word(st, a) or 0
+        if dest >= SM.BUF_SLOT0:
+            e = [w(P0 + SM.BUF_DIR + 12 * (dest - SM.BUF_SLOT0) + 4 * k) for k in range(3)]
+            two = bool(e[2] & SM.BUF_STEREO)
+        else:
+            e = [w(P0 + 8 + 16 * dest + 4 * k) for k in range(4)]
+            two = e[3] == SM.FMT_I16S
+        fr = min(e[1], 32 * n)
+        if two:
+            ws = [w(e[0] + 4 * k) for k in range(fr)]
+            off = max((max(abs(s16(x & 0xFFFF) - i16(a)), abs(s16(x >> 16) - i16(b))) for x, a, b in zip(ws, left, right)), default=None)
+        else:
+            ws = [w(e[0] + 4 * k) for k in range(fr // 2)]
+            off = max((abs(x - i16((a + b) / 2)) for x, a, b in zip([s16(h) for x in ws for h in (x & 0xFFFF, x >> 16)], left, right)), default=None)
+        heard = sides[n + 1:]
+        return {"ok": r["ok"], "frames": e[1], "stereo": two, "off": off, "past": sum(w(past + 4 * k) != guard for k in range(64)),
+                "last_word_written": w(past - 4) != guard, "peak_l": max((abs(x) for t in heard for x in t[:32]), default=0.0),
+                "peak_r": max((abs(x) for t in heard for x in t[32:]), default=0.0), "same_sides": all(t[:32] == t[32:] for t in heard)}
+
+    def whole(v):                                       # a take of both sides, exact, within its place
+        return v["ok"] and v["stereo"] and v["frames"] == 32 * n and v["off"] is not None and v["off"] <= 1 and v["past"] == 0 and v["last_word_written"]
+
+    def mono(v):
+        return v["ok"] and not v["stereo"] and v["frames"] == 32 * n and v["off"] is not None and v["off"] <= 1 and v["past"] == 0 and v["last_word_written"]
+
+    def apart(v):                                       # heard, its two sides apart (0.5 and 0.3 recorded)
+        return v["peak_l"] > 0.01 and v["peak_r"] > 0.01 and not v["same_sides"]
+    S, L, B0 = SM.CHAN_STEREO, 0, SM.BUF_SLOT0
+    for name, kw in (("IN slot", dict(src=0, dest=40, playing=True)), ("MAIN buffer", dict(src=1, dest=B0 + 1, playing=True, gain=25)),
+                     ("TRK6 slot", dict(src=7, dest=41)), ("IN buffer", dict(src=0, dest=B0, playing=True)),
+                     ("to L+R under it", dict(src=0, dest=43, turn=L)), ("to STEREO under it", dict(src=0, dest=43, chan=L, turn=S)),
+                     ("room for 200", dict(src=0, dest=44, frames=200)), ("mono slot", dict(src=0, dest=40, chan=L, playing=True)),
+                     ("mono buffer", dict(src=0, dest=B0, chan=L, playing=True))):
+        nums[name] = go(**kw)
+        gc.collect()
+    room = nums["room for 200"]
+    checks = {
+        "CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer":
+            all(whole(nums[k]) for k in ("IN slot", "MAIN buffer", "TRK6 slot", "IN buffer")),
+        "a stereo take plays with its two sides apart, from a slot and from a buffer": all(apart(nums[k]) for k in ("IN slot", "MAIN buffer", "IN buffer")),
+        "CHAN turned while a take runs: the take keeps the kind it began as": whole(nums["to L+R under it"]) and mono(nums["to STEREO under it"]),
+        "a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given":
+            room["ok"] and room["stereo"] and room["frames"] == 224 and room["past"] == 0 and room["off"] <= 1,
+        "negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before":
+            all(mono(nums[k]) and not whole(nums[k]) and nums[k]["same_sides"] and nums[k]["peak_l"] > 0.01 for k in ("mono slot", "mono buffer")),
     }
     return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
 

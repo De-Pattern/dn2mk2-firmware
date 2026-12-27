@@ -69,7 +69,6 @@ typedef unsigned char u8;
 
 #define CMD_NOW 2
 #define REC_FRAMES_MAX (66u * 48000u)                    /* the DSP's longest take (the DT2's) */
-#define REC_BYTES (TABLE_AREA - REC_OFFSET)
 #define THR_FLOOR 33u                                    /* (NOW ignores it) */
 
 #define RT_NONE 0xFFFFu                                  /* a step with no recorder trig */
@@ -103,6 +102,9 @@ u8 rt_play[BUF_N] D;                    /* the half each buffer plays */
 u32 rt_rplace[BUF_HALVES] D;            /* each half's take: its place in the area */
 u32 rt_rbytes[BUF_HALVES] D;            /* .. and bytes, 0 none */
 u16 rt_rsteps[BUF_HALVES] D;            /* .. its length in steps */
+u8 rt_rst[BUF_HALVES] D;                /* .. 1: a stereo take, 4 bytes a frame */
+#define CH_STEREO 3u
+#define CH_BYTES(ch) ((ch) == CH_STEREO ? 4u : 2u)
 u8 rt_pend[BUF_N] D;                    /* a take waiting for its QPLAY boundary */
 u32 rt_pfrom[BUF_N] D, rt_plen[BUF_N] D;    /* .. the master steps seen when it began, its steps */
 u32 rt_pt0[BUF_N] D, rt_pfr[BUF_N] D;   /* .. FRAMES when it began, its length in FRAMES */
@@ -209,7 +211,7 @@ static u32 ctl(u32 t, u32 slot)                 /* a track's control, as its sou
  * it for a FLEX voice; 0 in a v0.51 sound: OFF) */
 static const u8 FX_SLOT[FX_N] = {38, 46, 40, 32, 37, 27, 33};
 static const short FX_LO[FX_N] = {0, 0, 0, -24, 0, 0, 0};
-static const short FX_TOP[FX_N] = {SMP_REC_SOURCES - 1, 2, 128, 38, 8, 1, 1};
+static const short FX_TOP[FX_N] = {SMP_REC_SOURCES - 1, SMP_REC_CHANS - 1, 128, 38, 8, 1, 1};
 static const short FX_DEF[FX_N] = {0, 0, 0, 0, 0, 1, 0};    /* IN, L+R, MAX, 0 dB, OFF, ON, OFF */
 int fx_valid(u32 t)
 {
@@ -303,6 +305,7 @@ static void refuse(u32 track, u32 why)
 u32 rt_last_key D;                      /* the last trig's track << 8 | step (the checks) */
 static u32 rt_last_bytes D = 0;         /* v0.51: the last take's bytes and steps (rt_clear) */
 static u16 rt_last_steps D = 0;
+static u8 rt_last_st D = 0;
 int rt_trig(u32 track, u32 step, u32 b)         /* -> 1: the take started */
 {
     u32 now = FRAMES;
@@ -338,27 +341,29 @@ int rt_trig(u32 track, u32 step, u32 b)         /* -> 1: the take started */
      * other take and plan): a tempo slowed, or R.LEN raised, since the last plan (it is made
      * again every 150 ms) gives a take a little short, never one over the next */
     u32 cap = need < room ? need : room;
-    if (frames > cap / 2u)
-        frames = (cap / 2u) & ~31u;
-    if (frames < 4800u || clash(ix, place, frames * 2u)) {   /* under a tenth of a second, or no room */
+    u32 chan = (u32)fx_get(track, FX_CHAN), fb = CH_BYTES(chan);   /* v0.51: the track's own */
+    if (frames > cap / fb)                      /* (CHAN to STEREO since the plan: a shorter take, never past it) */
+        frames = (cap / fb) & ~31u;
+    if (frames < 4800u || clash(ix, place, frames * fb)) {   /* under a tenth of a second, or no room */
         refuse(track, 3);
         return 0;
     }
-    u32 src = (u32)fx_get(track, FX_SRC), chan = (u32)fx_get(track, FX_CHAN);   /* v0.51: the track's own */
+    u32 src = (u32)fx_get(track, FX_SRC);       /* v0.51: the track's own */
     u32 seq = 0x80008000u | (++rt_n & 0x7FFFu);  /* low half's bit 15: a buffer take (rec.c) */
     rt_w[0] = seq;
     rt_w[1] = CMD_NOW;
     extern u32 rt_lvl_bits(u32 src);
     rt_w[2] = src > 17 ? 0 : src | rt_lvl_bits(src);   /* v0.75: the source track's LEVEL */
     u32 gain = (u32)(fx_get(track, FX_GAIN) + 25) << 24;   /* v0.50: GAIN (rec.c rec_gain_bits); v0.51 the track's */
-    rt_w[3] = (chan > 2 ? 2 : chan) | (place / 512u) << 8 | gain;
+    rt_w[3] = chan | (place / 512u) << 8 | gain;
     rt_w[4] = THR_FLOOR | (steps & 0x7FFFu) << 16;   /* the take's steps: the DSP keeps them */
     rt_w[5] = (u32)slot << 24 | frames;
     rt_gen++;
     rt_rplace[ix] = place;
-    rt_rbytes[ix] = frames * 2u;
+    rt_rbytes[ix] = frames * fb;
+    rt_rst[ix] = rt_last_st = (u8)(chan == CH_STEREO);
     rt_rsteps[ix] = (u16)steps;
-    rt_last_bytes = frames * 2u;
+    rt_last_bytes = frames * fb;
     rt_last_steps = (u16)steps;
     rt_cur = (int)b;
     rt_cur_end = now + frames / 32u + 3u;
@@ -394,6 +399,7 @@ int rt_clear(u32 b)
     if (rt_gen != g && rt_cur == (int)b) {      /* a trig of B fired as it was cleared: its take stands */
         rt_rbytes[HALF_IX(b, 0)] = rt_last_bytes;
         rt_rsteps[HALF_IX(b, 0)] = rt_last_steps;
+        rt_rst[HALF_IX(b, 0)] = rt_last_st;
     }
     rt_dirty = 1;
     return 1;
@@ -652,6 +658,7 @@ void rt_poll(void)
         if (!rt_is_bounce(t))
             continue;
         u32 b = rt_buf_of(t), n = rlen_of(t) * frames_a_step();
+        n = (n > REC_FRAMES_MAX ? REC_FRAMES_MAX : n) * CH_BYTES((u32)fx_get(t, FX_CHAN));   /* bytes */
         rt_used[b] = 1;
         if (n > need[b])
             need[b] = n;
@@ -662,8 +669,7 @@ void rt_poll(void)
             rt_nx_room[b] = 0;
             continue;
         }
-        u32 n = need[b] > REC_FRAMES_MAX ? REC_FRAMES_MAX : need[b];
-        n = (n * 2u + 511u) & ~511u;
+        u32 n = (need[b] + 511u) & ~511u;
         /* QA D (2026-12-05): planned into locals with the old plan standing (rt_regions skips
          * the buffer's own reservation), then stored need = 0, place, room, need: an audio
          * interrupt between can see the plan only whole or with no size (a refusal, never a take
@@ -903,7 +909,7 @@ int rt_state(int b, int *tenths, int *steps)
         ix = playing;
         st = 3;
     }
-    *tenths = ix >= 0 ? (int)(rt_rbytes[ix] / 9600u) : 0;
+    *tenths = ix >= 0 ? (int)(rt_rbytes[ix] / (rt_rst[ix] ? 19200u : 9600u)) : 0;
     *steps = ix >= 0 ? rt_rsteps[ix] : 0;
     return st;
 }
@@ -974,6 +980,12 @@ u32 rt_count(const u8 *table, u32 t, u32 *trigs, u32 *oneshots, u32 *spent)
  * the slot's; the buffer goes on playing them until its next take, which goes elsewhere
  * (the allocator keeps clear of the slot's frames as of any sample's). -> the half's place
  * (bytes into the area) and *BYTES, or 0 with nothing to save */
+int rt_take_stereo(u32 t)                       /* the take rt_take_handover gives: stereo? */
+{
+    u32 b = rt_buf_of(t);
+    return rt_rst[HALF_IX(b, rt_play[b])];
+}
+
 u32 rt_take_handover(u32 t, u32 *bytes, u32 *steps)
 {
     u32 b = rt_buf_of(t);

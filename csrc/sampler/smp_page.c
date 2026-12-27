@@ -1938,7 +1938,7 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
             if (st)
-                LABEL(c, 98, y, "%s", "ST");
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu && s >= 0) {
                 num3(sn, (int)G_SLOT(s) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(s)], sn);
@@ -1953,7 +1953,7 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
             if (st)
-                LABEL(c, 98, y, "%s", "ST");
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu) {
                 num3(sn, (int)G_SLOT(slot) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(slot)], sn);  /* the slot it plays from */
@@ -2575,7 +2575,7 @@ static void bn_view_draw(void *c, int heard)
         LABEL_TEXT(c, LABEL_FONT, 2, 57, 0, 0, 0, "T%02d FLEX REC SETUP", (int)t + 1);
         hline(c, 0, 127, 54, 0);
         const char *src = smp_rec_src[rec_src > SMP_REC_SOURCES - 1 ? SMP_REC_SOURCES - 1 : rec_src < 0 ? 0 : rec_src];
-        static const char *const CH[3] = {"L+R", "L", "R"};
+        static const char *const CH[4] = {"L+R", "L", "R", "STEREO"};
         char bufs[4], rl[6];
         bufs[0] = '0'; bufs[1] = (char)('1' + b); bufs[2] = 0;
         if (rec_rlen <= 0) {
@@ -2588,7 +2588,7 @@ static void bn_view_draw(void *c, int heard)
             rl[k] = 0;
         }
         choice(c, 0, TOP_Y, src, "SRC", 0);
-        choice(c, 1, TOP_Y, CH[rec_chan < 0 ? 0 : rec_chan > 2 ? 2 : rec_chan], "CHAN", 0);
+        choice(c, 1, TOP_Y, CH[rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan], "CHAN", 0);
         choice(c, 2, TOP_Y, bufs, "BUF", 1);
         choice(c, 3, TOP_Y, rl, "RLEN", 0);
         choice(c, 0, BOT_Y, rt_arm ? "ON" : "OFF", "ARM", rt_arm);
@@ -2772,7 +2772,12 @@ void rec_screen_draw(void *c)
     {
         int ch = rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan;
         int cy0 = 41, cy1 = 47;
-        for (int k = 0; k < 2; k++) {
+        if (ch == 3) {                          /* STEREO: one filled cell, ST */
+            fill(c, 6, cy0, 20, cy1);
+            glyph(c, 9, cy0 + 1, 'S', 0);
+            glyph(c, 14, cy0 + 1, 'T', 0);
+        }
+        for (int k = 0; k < 2 && ch != 3; k++) {
             int x0 = 6 + 8 * k, x1 = x0 + 6;
             int lit = ch == 0 || ch == k + 1;   /* L+R, or this side */
             if (lit) {

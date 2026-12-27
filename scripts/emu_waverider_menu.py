@@ -884,7 +884,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 a_ = ((k * seed) % 600) * 10 - 3000
                 b_ = ((k * seed + 7) % 600) * 10 - 3000
                 pool[toff // 4 + k] = (a_ & 0xFFFF) | (b_ & 0xFFFF) << 16
-            call("smp_save_recording", 0, place, tfr)
+            call("smp_save_recording", 0, place, tfr, 1)
         take(11)
         attempt("a take into the slot, just saving", "edit", limit=6000)
         take(13)
@@ -1337,11 +1337,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                     return True
             return False
 
-        def record(slot, place, words):
+        def record(slot, place, words, fmt=1):
             rec_off = SM.REC_OFFSET + place
             for k, x in enumerate(words):
                 pool[rec_off // 4 + k] = x
-            call("smp_save_recording", slot, place, 2 * len(words))
+            call("smp_save_recording", slot, place, (2 if fmt == 1 else 1) * len(words), fmt)
             return run_until(lambda: long("smp_saved") != 0) and run_until(lambda: False, 300) is False
 
         status_out()
@@ -1421,6 +1421,24 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         run_until(lambda: False, 800)
         facts["the slot changed mid-copy: the copy stops, nothing in the library"] = (
             lib_rows() == rows0 and libid(slot2) == 0)
+        # 2b. 2026-12-26 (the owner: stereo recording): a stereo take (a frame a word), trimmed from frame 6 (24 bytes)
+        machine.write(SENTINEL + 0x3200, b"WIDE\0")
+        words3 = [rng.randrange(1 << 32) for _ in range(30000)]
+        facts["a stereo take saved into slot 42"] = record(42, 8 << 20, words3, 2)
+        call("smp_trim", 42, 6, 30000)
+        run_until(lambda: False, 300)
+        e3 = entry_of(42)
+        want3 = img_at(e3[0], e3[1] * 4)
+        rows_s, d_s = lib_rows(), long("smp_rs_done")
+        call("smp_rec_store_named", 42, SENTINEL + 0x3200)
+        run_until(lambda: long("smp_rs_done") > d_s, 2000)
+        run_until(lambda: False, 300)
+        got3 = [r for r in lib_rows() if r not in rows_s]
+        en3 = lib_entry(got3[0][0]) if len(got3) == 1 else bytes(64)
+        facts["stereo, trimmed and copied: 29,994 frames, format 2, 4 bytes a frame, every one exact"] = (
+            e3 == (base + SM.REC_OFFSET + (8 << 20) + 24, 29994, e3[2], 2) and len(got3) == 1
+            and struct.unpack_from("<I", en3, 4)[0] == 29994 and en3[12] == 2 and len(want3) == 119976
+            and want3 == struct.pack("<29994I", *words3[6:]) and on_disk(struct.unpack_from("<I", en3)[0], len(want3)) == want3)
         # 3. no room: the library's device ends just past what it holds
         rows1 = lib_rows()
         before = {s: d for s, d in disk.items() if s >= 0x700000}
@@ -1737,7 +1755,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 period()
                 call("smp_boot")
             during = SL.slot_plays(word, base, slot)
-            call("smp_save_recording", slot, place, frames)
+            call("smp_save_recording", slot, place, frames, 1)
             for _ in range(4000):
                 period()
                 call("smp_boot")
@@ -1773,7 +1791,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             call("smp_boot")
             if long("smp_booted") == 2:
                 break
-        call("smp_save_recording", slot, place, 3000)
+        call("smp_save_recording", slot, place, 3000, 1)
         periods = 0
         while periods < 3000:
             period()
@@ -1889,7 +1907,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             if "smp_drop_on" in syms:           # range_held stops the old loader here too: off as well, or no fault shows
                 machine.write(syms["smp_drop_on"], struct.pack(">I", 0))
         skipped0 = long("smp_save_skipped")
-        call("smp_save_recording", slot, place, nfr)
+        call("smp_save_recording", slot, place, nfr, 1)
         periods, states, limit = 0, set(), int(os.environ.get("SAVEMAX_LIMIT", 40 + nfr // 4))
         while periods < limit:
             period()
@@ -1996,41 +2014,61 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         # then a take of exact zeros: zeros. v0.30..v0.40 took them to -6 dBFS (16,384), the
         # quiet one by +24 dB at most
         import math as _m
+        def still(ms):                          # the longest run of one mark
+            best = run = 0
+            for a, b in zip([None] + ms, ms):
+                run = run + 1 if a == b else 1
+                best = max(best, run)
+            return best
         norms = []
         # v0.63 (the owner: saving a FLEX buffer normalised the take its buffer still plays): a
         # fifth take, peak 4,000 as the first, saved as rec.c's bn_save saves one (smp_save_keep
         # set): kept exactly as it lies on the +Drive, never normalised (no state 3 or 4), and
         # smp_save_keep cleared by the save. The first take is its negative control
-        for j, pk in enumerate((4000, 32000, 10, 0, 4000)):
-            keep = j == 4
-            nslot, nplace, nfr = 41 + j, (16 if keep else 20 + 4 * j) << 20, 2000   # (inside REC_BYTES)
+        # 2026-12-26 (the owner: stereo recording): a sixth and seventh, stereo (format 2, a frame a word), L's peak 4,000 and
+        # R's a quarter of it: normalised by one gain for both, so the sides keep their balance; and kept as it lies
+        for j, pk in enumerate((4000, 32000, 10, 0, 4000, 4000, 4000)):
+            keep, two = j in (4, 6), j >= 5
+            nslot, nplace, nfr = 41 + j, (20, 24, 28, 12, 16, 4, 8)[j] << 20, 2000
+            # (the silent take lay at 32 MB until 2026-12-26: past the area's end, so it was refused and nothing was tested)
+            assert nplace + 4 * nfr <= SM.REC_BYTES
+            machine.write(syms["smp_saved"], bytes(4))    # (a refused save leaves the last one's answer standing)
             noff = SM.REC_OFFSET + nplace
             fr = [int(round(pk * _m.sin(2 * _m.pi * 7 * k / nfr + 0.3))) for k in range(nfr)]
             fr[123] = -pk                        # (its peak, exactly; 0: all zero)
-            for k in range(nfr // 2):
+            if two:
+                fr = [x for k in range(nfr) for x in (fr[k], int(round(pk / 4 * _m.sin(2 * _m.pi * 3 * k / nfr))))]
+            for k in range(len(fr) // 2):
                 pool[noff // 4 + k] = (fr[2 * k] & 0xFFFF) | (fr[2 * k + 1] & 0xFFFF) << 16
             if keep:
                 machine.write(syms["smp_save_keep"], struct.pack(">I", 1))
-            call("smp_save_recording", nslot, nplace, nfr)
+            call("smp_save_recording", nslot, nplace, nfr, 2 if two else 1)
             keep_cleared = struct.unpack(">I", machine.read(syms["smp_save_keep"], 4))[0] == 0
             # v0.41 (the owner: NORMALIZING sat, then the RECORDER came back; rec.c gives a save
             # up after 20 s in which smp_save_mark() does not move): the mark, read each period
             # (its bits 28..31 are the save's state), must move while the normalised take goes
             # back to the DSP (state 4) as it did while the take was saved (states 1, 2) and
             # normalised (3). v0.33..v0.40's mark stood still through state 4
-            marks = []
+            marks, norm_marks, back_marks = [], [], []
             for _ in range(4000):
                 period()
                 call("smp_boot")
                 call("smp_save_mark")
                 marks.append(returned_d0() & 0xFFFFFFFF)
+                call("smp_norm_state")               # (which state a mark is of: its top bits are mixed with the loader's place)
+                if returned_d0():
+                    norm_marks.append(marks[-1])
+                    call("smp_work_pct")             # (50 and up: the normalised take goes back to the DSP, state 4)
+                    if returned_d0() >= 50:
+                        back_marks.append(marks[-1])
                 if long("smp_saved"):
                     break
             by_state = {}
             for mk in marks:
                 by_state.setdefault(mk >> 28, set()).add(mk)
-            raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range((nfr * 2 + 511) // 512))
-            back = list(struct.unpack_from(f"<{nfr}h", raw))
+            raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range((len(fr) * 2 + 511) // 512))
+            back = list(struct.unpack_from(f"<{len(fr)}h", raw))
+            dent = disk.get(STORE_SECTOR + 1 + (8 + 16 * nslot) // 512, bytes(512))[(8 + 16 * nslot) % 512:][:16]
             g = (32767 << 16) // pk if 0 < pk < 32767 and not keep else 1 << 16
             gi, gf = g >> 16, g & 0xFFFF
 
@@ -2043,9 +2081,12 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                           "clipped": any(not -32768 <= v * gi + ((v * gf) >> 16) <= 32767 for v in fr),
                           "saved": struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0],
                           "mark_states": {str(k): len(v) for k, v in sorted(by_state.items())},
-                          "mark_moves_in_reload": len(by_state.get(4, ())) >= 2,
-                          "normalising_states": sorted(k for k in by_state if k in (3, 4)),
-                          "keep": keep, "keep_cleared": keep_cleared})
+                          # (a period is a frame, 1/1500 s; rec.c gives a save up after 30,000 frames without a move)
+                          "mark_moves_in_reload": (len(set(back_marks)) >= 2 or len(back_marks) < 2) and still(norm_marks) <= 1500,
+                          "mark_judged": len(back_marks) >= 5,
+                          "normalising_states": [3, 4] if norm_marks else [], "norm_marks": [len(norm_marks), len(set(norm_marks)), still(norm_marks), len(back_marks), len(set(back_marks))],
+                          "keep": keep, "keep_cleared": keep_cleared,
+                          "entry": list(struct.unpack("<IIII", dent)[1::2])})        # frames, format
         out["norm"] = norms
         ok_norm = (all(n["exact"] and n["saved"] == 1 for n in norms)
                    and all(n["peak_out"] in (32767, 32768) and not n["clipped"] for n in norms[:3])
@@ -2053,7 +2094,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                    and all(n["mark_moves_in_reload"] for n in norms[:3])      # (the zero take is not normalised)
                    and norms[4]["peak_out"] == 4000 and norms[4]["normalising_states"] == []
                    and norms[4]["keep_cleared"] and norms[0]["peak_out"] != 4000)   # v0.63: a FLEX save kept as it lies
-        out["ok"] = bool(ok_norm)
+        ok_two = (sum(n["mark_judged"] for n in norms) >= 3        # (a send-back of one period shows no move either way)
+                  and norms[5]["peak_out"] in (32767, 32768) and not norms[5]["clipped"] and norms[5]["mark_moves_in_reload"]
+                  and norms[6]["peak_out"] == 4000 and norms[6]["normalising_states"] == [] and norms[6]["keep_cleared"]
+                  and [n["entry"] for n in norms] == [[2000, 1]] * 5 + [[2000, 2]] * 2)
+        out["ok"] = bool(ok_norm and ok_two)
     out["log"] = log[-8:]
     return out
 

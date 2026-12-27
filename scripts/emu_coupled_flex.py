@@ -165,6 +165,17 @@ def main() -> int:
     kit = c.long(KIT)
     snd = kit + 52 + STRIDE * T
     owner = c.call(A(0x4018A97A))[0]
+    # v0.49: no pool image on the emulator's +Drive, as on a unit nothing was sent to: the
+    # ColdFire's own start-up decides (FLEX's buffers are on once it is over); waited for here,
+    # before any note (v1.20: with a voice sounding a period takes seconds)
+    c.periods(1)
+    for n in range(800):
+        if c.long(lay["rt_on"]):
+            break
+        c.periods(2)
+    rep["setup"].append(("start-up over with no pool image (the firmware's own state)", "waited"))
+    rep["numbers"]["startup"] = {"rt_on": c.long(lay["rt_on"]), "smp_dir_ok": c.long(lay["smp_dir_ok"]),
+                                 "periods_waited": 2 * n}
     # v1.20 (the sibling firmware's kit-write fault, 2026-12-26): track 1 plays a note on its stock
     # machine first, so its voice holds that sound's kit words; stock's machine change must make the
     # next note copy the kit again (it clears the voice's sound pointer), or the first FLEX note, BUF
@@ -193,16 +204,6 @@ def main() -> int:
     if a.pool:                                                   # v0.55: track 2 ONESHOT, from the start
         c.call(lay["smp_machine_commit"], owner + 0xF4, 2, 8, 1, 1)
         rep["setup"].append(("track 2 ONESHOT", "direct: smp_machine_commit"))
-    # v0.49: no pool image on the emulator's +Drive, as on a unit nothing was sent to: the
-    # ColdFire's own start-up decides (FLEX's buffers are on once it is over); waited for here
-    c.periods(1)
-    for n in range(800):
-        if c.long(lay["rt_on"]):
-            break
-        c.periods(2)
-    rep["setup"].append(("start-up over with no pool image (the firmware's own state)", "waited"))
-    rep["numbers"]["startup"] = {"rt_on": c.long(lay["rt_on"]), "smp_dir_ok": c.long(lay["smp_dir_ok"]),
-                                 "periods_waited": 2 * n}
     pat = c.long(SEQ_PATTERN)
     c.poke(pat + PAT_LENGTH, struct.pack(">H", 4))
     c.call(lay["fx_set"], T, 0, 0)                               # v0.51: the track's own (FX_SRC, FX_RLEN)

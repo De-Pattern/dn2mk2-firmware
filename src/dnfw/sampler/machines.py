@@ -197,7 +197,9 @@ TRK_BUF = 0x259F68                         # track t's audio, panned, the last b
 TRK_STRIDE = 0x100                         # + 0x100 k, R at + 0x80 (Overbridge's per-track source B),
 TRK_ROUTE = 0x257898                       # k = the s16 at TRK_ROUTE + 2t (the ColdFire's slot map)
 TRK_GAIN = 11.627                          # 0x1c244d's gain into that buffer, between triggers
-REC_STAGE = 0x2DF800                       # 32 floats of the block being recorded (dnfw.waverider.dsp)
+REC_STAGE = 0x2E0500                       # 64 floats of the block being recorded, L R a frame, or 32 mono (dnfw.waverider.dsp)
+CHAN_STEREO = 3                            # the recorder's channel word: 0 L+R, 1 L, 2 R, 3 both kept (a format 2 take; stereo builds)
+CHAN_MAX = 3 if STEREO else 2
 REC_GAIN = 0x2E0080                        # v0.50: a FLEX take's GAIN index (0 none) and factor (dnfw.waverider.dsp)
 # v0.59 MON (the RECORDER's C): the command's channel word's bit MON_BIT, kept here by every
 # recorder command (REC_GAIN's gap); with it, SRC IN and the recorder armed or recording, pvmix
@@ -246,6 +248,7 @@ TRK_LEVEL_UNITY = 100
 # source's -24 dBFS: 12 - 8 = 4. (Applied when a marked take plays: v0.68..v0.70's takes follow)
 MAIN_PLAY_DB = 4
 MAIN_MARK = 0x8000
+BUF_STEREO = 1 << 16                       # the same word's bit 16: the take is stereo, a frame a word (L low, R high)
 GAIN_ZERO = 25                             # the index of 0 dB: 1..63 is -24..+38 dB
 CMD_OFFSET = 0xF00                         # the command block in the pool's directory page:
 CMD_WORDS = 6                              #   seq, cmd, src, chan, thres (0..32767), dest << 24 | frames
@@ -296,7 +299,7 @@ REC_PAGE = ((252, "SRC", "Rec Source"), (259, "CHAN", "Rec Channel"), (0, "-", "
 # DSP's source numbers: 0, 1, 2 + t); CHAN MONO L+R, MONO L, MONO R for any of them (the DSP
 # records one channel; the DT2's STEREO L R is not here). Choice k of SRC is source k.
 SRC_NAMES = ("IN", "MAIN") + tuple(f"TRK{t}" for t in range(1, 17))
-CHAN_NAMES = ("L+R", "L", "R")
+CHAN_NAMES = ("L+R", "L", "R") + (("STEREO",) if STEREO else ())    # STEREO (3): both sides kept, a format 2 take
 RLEN_MAX = 0                               # R.LEN 0 is MAX, 1..127 steps of the sequencer
 
 # -- one detent a choice (v0.15) -------------------------------------------------------------
