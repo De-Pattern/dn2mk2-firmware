@@ -60,7 +60,7 @@ def install(runner_cls) -> None:
             a = getattr(address, "value", address)
             b = MM.norm(a) if isinstance(a, int) else None
             if b is not None and b < 0x80000000:          # L1 and L2 (no code runs from the DDR here)
-                o = 1 if MM.owner(pc) == "ours" else 2
+                o = 2 if MM.owner(pc) == "stock" else 1   # (owner(): an object's name for ours, "stock" for stock's)
                 for x in range(b >> 1, (b + max(1, width) + 1) >> 1):
                     WRITES[x] |= o
                 if PLANT and o == 1:
@@ -106,6 +106,12 @@ def main() -> int:
           f"written parcels that are executed instructions' first parcels: {len(hit)}" + (f", by {dict(by)}" if hit else ""))
     for g in hit[:12]:
         print(f"   {2 * g:#x} written by {[NAMES[k] for k in NAMES if WRITES[g] & k]}")
+    lo_ours = [(lo, hi) for lo, hi, _n in MM.OURS]
+    ours_pcs = sum(1 for sw in EXECUTED if any(lo <= sw < hi for lo, hi in lo_ours))
+    print(f"   (executed pcs in our objects: {ours_pcs:,}; parcels written by ours: "
+          f"{sum(1 for v in WRITES.values() if v & 1):,}; pc range {min(EXECUTED, default=0):#x}..{max(EXECUTED, default=0):#x}"
+          + (f"; planted parcel {PLANT[0]:#x}: written {bool(WRITES.get(PLANT[0] >> 1, 0) & 4)}, its pc {PLANT[0] // 2:#x} "
+             f"executed {PLANT[0] // 2 in EXECUTED}" if PLANT else "") + ")")
     print("EXEC-WRITES " + ("CLEAN" if not hit else "HIT"))
     return rc or (8 if hit else 0)
 

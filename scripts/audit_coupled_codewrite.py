@@ -50,7 +50,7 @@ def install(runner_cls) -> None:
                 if hit:
                     OURS_HITS["writes"] += 1
                     OURS_HITS["first"] = OURS_HITS["first"] or {"pc": hex(pc), "by": MM.owner(pc), "address": hex(b), "on": hit}
-                if EW.PLANT and not PLANT_SAID[0] and MM.owner(pc) == "ours":
+                if EW.PLANT and not PLANT_SAID[0] and MM.owner(pc) != "stock":
                     p = EW.PLANT[0]                   # (an L1 byte address: its instruction's short-word pc is p / 2)
                     if p // 2 in EW.EXECUTED:
                         PLANT_SAID[0] = True

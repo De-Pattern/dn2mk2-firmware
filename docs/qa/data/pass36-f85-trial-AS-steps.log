@@ -1,0 +1,20 @@
+# audit pass 36: steps link, strec, tdm of sharc_waverider_m5.py on feat/smear-ui 2603c11f + trial AS (smp.asm regenerated)
+step 3c: the sample link
+  PASS  the three runs return every block
+  PASS  WaveTone, FM Tone, FM Drum and Swarmer sound in the stock run (tracks 1..4)
+  PASS  with a link packet every block (16 blocks: pool words and four commands), tracks 1..15 bit-identical to the run without, and to the stock image's
+  PASS  the commands arrived by the TDM link: the status echoes the last (STOP, sequence 4)
+step 3sr: stereo recording (CHAN STEREO)
+  PASS  CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer
+  PASS  a stereo take plays with its two sides apart, from a slot and from a buffer
+  PASS  CHAN turned while a take runs: the take keeps the kind it began as
+  PASS  a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given
+  PASS  negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before
+step 3e: the fast link (TDM)
+  PASS  the run returns every block
+  PASS  10 good packets (both justifications) put their words in the pool, one a block; the bad check's and the one over the command block wrote nothing
+  PASS  VERIFY: the sums of the range, and its sequence, in both reply pages, checked
+  PASS  SEND: every word of the range back through slots 14..15, as the ColdFire decodes them
+  PASS  every sample track bit-exact to the model, every block
+  PASS  v0.97: the idle packets carry the guard's words, the windows in turn 0..4, each word as the guard holds it after the sample machines
+  PASS  (350 s; report: out/waverider/m5_report.json)
