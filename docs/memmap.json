@@ -22,10 +22,11 @@
   {
    "lo": "0x804acf90",
    "hi": "0x804ad790",
-   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; the stereo wrappers read and write a stereo voice's blocks there for its R pass | the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; park.asm (audit F48) reads a quiet stock voice's block there before it parks the voice",
+   "name": "the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; the stereo wrappers read and write a stereo voice's blocks there for its R pass | the 16 track buffers (0x804acf90 + 0x80 t, docs/waverider-dsp-silence.md): our machines write their track's block, stock's mix reads them; park.asm (audit F48) reads a quiet stock voice's block there before it parks the voice | v1.20: SMEAR writes its own track's block",
    "owners": [
     "park",
     "perc",
+    "smear",
     "smp",
     "stereo",
     "stock"
@@ -44,12 +45,13 @@
   {
    "lo": "0x2de000",
    "hi": "0x2de140",
-   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock); page_slip keeps SLIPS (+0x34, v1.06), which smp's GUARDW window reads; entry_mark.asm stamps MARK0 (+0x138) and its clock at the handler's start",
+   "name": "the output guard's words (perc.guard: LIMIT..MARK0): PERC keeps them, the sample machines read and charge their costs; block_count keeps BLOCKS and MARK in the same words (the guard's clock); page_slip keeps SLIPS (+0x34, v1.06), which smp's GUARDW window reads; entry_mark.asm stamps MARK0 (+0x138) and its clock at the handler's start | v1.20: SMEAR's stage reads the guard's words and stamps OURS_END (+0x28), charging its cost",
    "owners": [
     "block_count",
     "entry_mark",
     "page_slip",
     "perc",
+    "smear",
     "smp"
    ]
   },
@@ -65,28 +67,31 @@
   {
    "lo": "0x2def00",
    "hi": "0x2df700",
-   "name": "the sample voices' state, 16 x 128 bytes (dsp.SMP_STATE_DM): the sample machines keep it, PERC reads each slot's first word (the reserve against PERC's time, v0.91)",
+   "name": "the sample voices' state, 16 x 128 bytes (dsp.SMP_STATE_DM): the sample machines keep it, PERC reads each slot's first word (the reserve against PERC's time, v0.91) | v1.20: SMEAR writes its own track's read point (pos) for the screen, and clears its 'on' as its note's fade ends",
    "owners": [
     "perc",
+    "smear",
     "smp"
    ]
   },
   {
    "lo": "0x200a4000",
    "hi": "0x200a8000",
-   "name": "the Monomachine scratch, keys, costs and voice order (dsp.MNM_SCRATCH_L2): PERC keeps it, the sample machines read the costs (v0.91's reserve)",
+   "name": "the Monomachine scratch, keys, costs and voice order (dsp.MNM_SCRATCH_L2): PERC keeps it, the sample machines read the costs (v0.91's reserve) | v1.20: SMEAR reads a cost",
    "owners": [
     "perc",
+    "smear",
     "smp"
    ]
   },
   {
    "lo": "0x2df700",
    "hi": "0x2df800",
-   "name": "the sample machines' scratch words (dsp.SMP_SCRATCH_DM, program.SC_WORDS): the sample machines keep them, the preview mix (pvmix, part of the sample machines' own code span) reads and writes its pv* words there | the sample machines' scratch: on the stereo line PERC's stereo_expect uses its t and tmp words (note_is_stereo) before the sample machines run; they set both before every use",
+   "name": "the sample machines' scratch words (dsp.SMP_SCRATCH_DM, program.SC_WORDS): the sample machines keep them, the preview mix (pvmix, part of the sample machines' own code span) reads and writes its pv* words there | the sample machines' scratch: on the stereo line PERC's stereo_expect uses its t and tmp words (note_is_stereo) before the sample machines run; they set both before every use | v1.20: SMEAR's glue uses trig, samp and tmp from smp's tail, after the sample machines are done",
    "owners": [
     "perc",
     "pvmix",
+    "smear",
     "smp"
    ]
   },
@@ -111,10 +116,11 @@
   {
    "lo": "0x84000000",
    "hi": "0x9d000000",
-   "name": "the sample pool (dsp.SMP_POOL_DDR, POOL_BYTES): the recorder writes a take's frames, the voices and the preview mix read them; on the stereo line PERC reads a slot's entry for its format (perc.program.stereo_expect, sampler.program.note_is_stereo, audit trial X)",
+   "name": "the sample pool (dsp.SMP_POOL_DDR, POOL_BYTES): the recorder writes a take's frames, the voices and the preview mix read them; on the stereo line PERC reads a slot's entry for its format (perc.program.stereo_expect, sampler.program.note_is_stereo, audit trial X) | v1.20: SMEAR reads the slots' entries, their pages and its tables",
    "owners": [
     "perc",
     "pvmix",
+    "smear",
     "smp"
    ]
   },
@@ -261,10 +267,11 @@
   {
    "lo": "0x254a60",
    "hi": "0x254aa0",
-   "name": "stock's table of each voice's block pointer (sampler.stereo.VOICE_BLOCK, perc.program.BUFFERS): the machines and park read it, the stereo wrapper points it at R's block for R's run and puts it back",
+   "name": "stock's table of each voice's block pointer (sampler.stereo.VOICE_BLOCK, perc.program.BUFFERS): the machines and park read it, the stereo wrapper points it at R's block for R's run and puts it back | v1.20: SMEAR (type 32) reads it as the sample machines do",
    "owners": [
     "park",
     "perc",
+    "smear",
     "smp",
     "stereo",
     "stock"
@@ -273,10 +280,11 @@
   {
    "lo": "0x25c520",
    "hi": "0x25c540",
-   "name": "stock's copy of the last frame's machine words (0x25c48c + 148 + 2t): on the note that ends a park, park.asm gives the voice its machine back there; PERC and the sample machines read it",
+   "name": "stock's copy of the last frame's machine words (0x25c48c + 148 + 2t): on the note that ends a park, park.asm gives the voice its machine back there; PERC and the sample machines read it | v1.20: SMEAR reads its machine there",
    "owners": [
     "park",
     "perc",
+    "smear",
     "smp",
     "stock"
    ]
@@ -365,10 +373,20 @@
   {
    "lo": "0x81216000",
    "hi": "0x81216804",
-   "name": "PERC's tables in DDR (dsp.PERC_TABLES_DDR): PERC writes them once at power-on, the sample machines read some",
+   "name": "PERC's tables in DDR (dsp.PERC_TABLES_DDR): PERC writes them once at power-on, the sample machines read some | v1.20: SMEAR reads two",
    "owners": [
     "perc",
+    "smear",
     "smp"
+   ]
+  },
+  {
+   "lo": "0x200a1880",
+   "hi": "0x200a20c0",
+   "name": "SMEAR's 16 mailboxes and 16 cost words (dsp.SMEAR_MBOX, SMEAR_COST): SMEAR keeps them; PERC's output guard only reads each slot's latched-frames word (+0x70) and cost word (v1.20, perc.guard smear_one)",
+   "owners": [
+    "perc",
+    "smear"
    ]
   }
  ]
