@@ -1,0 +1,38 @@
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   3,890       0 (0)  3,890; smp   3,670; end 385,051 LIMIT 401,040 (+15,989) | PERC end 377,493 LIMIT_PERC 401,040 (+23,547) RESERVE      0 at SMEAR 381,163 left +19,877
+   b 1:   5,198       0 (0)  5,198; smp   3,669; end 159,212 LIMIT 185,590 (+26,378) | PERC end 150,347 LIMIT_PERC 149,340 (-1,007) RESERVE 36,250 at SMEAR 154,016 left +31,574
+   b 2:  20,986  16,302 (1)  4,684; smp   3,669; end 162,368 LIMIT 179,709 (+17,341) | PERC end 137,715 LIMIT_PERC 143,459 (+5,744) RESERVE 36,250 at SMEAR 141,384 left +38,325
+   b 3:  22,897  18,428 (1)  4,469; smp   3,669; end 174,078 LIMIT 179,785 (+5,707) | PERC end 147,514 LIMIT_PERC 155,158 (+7,644) RESERVE 24,627 at SMEAR 151,183 left +28,602
+   b 4:   4,905       0 (0)  4,905; smp   3,670; end 163,343 LIMIT 179,862 (+16,519) | PERC end 154,770 LIMIT_PERC 152,577 (-2,193) RESERVE 27,285 at SMEAR 158,440 left +21,422
+   b 5:  25,690  21,221 (1)  4,469; smp   3,670; end 182,053 LIMIT 179,938 (-2,115) | PERC end 152,695 LIMIT_PERC 158,412 (+5,717) RESERVE 21,526 at SMEAR 156,365 left +23,573
+   b 6:  31,720  27,252 (1)  4,468; smp   3,669; end 175,457 LIMIT 180,013 (+4,556) | PERC end 140,070 LIMIT_PERC 149,237 (+9,167) RESERVE 30,776 at SMEAR 143,739 left +36,274
+   b 7:  34,535  30,067 (1)  4,468; smp   3,670; end 176,120 LIMIT 180,089 (+3,969) | PERC end 137,917 LIMIT_PERC 141,774 (+3,857) RESERVE 38,315 at SMEAR 141,587 left +38,502
+   b 8:  37,704  33,236 (1)  4,468; smp   3,669; end 169,640 LIMIT 180,166 (+10,526) | PERC end 128,269 LIMIT_PERC 138,333 (+10,064) RESERVE 41,833 at SMEAR 131,938 left +48,228
+   b 9:   4,905       0 (0)  4,905; smp   3,670; end 151,453 LIMIT 180,242 (+28,789) | PERC end 142,880 LIMIT_PERC 134,447 (-8,433) RESERVE 45,795 at SMEAR 146,550 left +33,692
+   b10:  43,356  38,888 (1)  4,468; smp   3,669; end 175,476 LIMIT 179,740 (+4,264) | PERC end 128,453 LIMIT_PERC 144,332 (+15,879) RESERVE 35,408 at SMEAR 132,122 left +47,618
+   b11:   4,905       0 (0)  4,905; smp   3,670; end 136,176 LIMIT 179,816 (+43,640) | PERC end 127,603 LIMIT_PERC 126,956 (-647) RESERVE 52,860 at SMEAR 131,273 left +48,543
+   b12:   4,905       0 (0)  4,905; smp   3,670; end 147,712 LIMIT 179,891 (+32,179) | PERC end 139,139 LIMIT_PERC 139,184 (+45) RESERVE 40,707 at SMEAR 142,809 left +37,082
+   b13:   4,905       0 (0)  4,905; smp   3,670; end 160,488 LIMIT 179,967 (+19,479) | PERC end 151,915 LIMIT_PERC 148,374 (-3,541) RESERVE 31,593 at SMEAR 155,585 left +24,382
+   b14:  46,172  41,703 (1)  4,469; smp   3,671; end 201,617 LIMIT 180,043 (-21,574) | PERC end 151,776 LIMIT_PERC 155,285 (+3,509) RESERVE 24,758 at SMEAR 155,447 left +24,596
+   b15:  49,718  45,250 (1)  4,468; smp   3,670; end 165,941 LIMIT 180,120 (+14,179) | PERC end 112,555 LIMIT_PERC 123,742 (+11,187) RESERVE 56,378 at SMEAR 116,225 left +63,895
+   b16:  55,182  50,713 (1)  4,469; smp   3,670; end 168,852 LIMIT 180,196 (+11,344) | PERC end 110,002 LIMIT_PERC 119,384 (+9,382) RESERVE 60,812 at SMEAR 113,672 left +66,524
+   b17:   4,905       0 (0)  4,905; smp   3,670; end 119,718 LIMIT 180,272 (+60,554) | PERC end 111,145 LIMIT_PERC 112,631 (+1,486) RESERVE 67,641 at SMEAR 114,815 left +65,457
+   b18:  57,997  53,529 (1)  4,468; smp   3,670; end 182,367 LIMIT 179,949 (-2,418) | PERC end 120,702 LIMIT_PERC 128,156 (+7,454) RESERVE 51,793 at SMEAR 124,372 left +55,577
+   b19:  61,733       0 (0) 61,733; smp   3,671; end 165,700 LIMIT 180,025 (+14,325) | PERC end 100,298 LIMIT_PERC 108,864 (+8,566) RESERVE 71,161 at SMEAR 103,969 left +76,056
+   the stage's own time from block 2: 4,468 .. 61,733
+== steady count=14 after=TRX-CY samples=0 smear=1 (smear)
+  track 1: ran 6, of 12, notes heard 1, notes 1, first run 8
+  track 2: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 3: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 4: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 5: ran 2, of 12, notes heard 0, notes 1, first run 9
+  track 6: ran 3, of 12, notes heard 0, notes 1, first run 8
+  track 7: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 8: ran 3, of 12, notes heard 0, notes 1, first run 8
+  track 9: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 10: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 11: ran 8, of 12, notes heard 1, notes 1, first run 10
+  track 12: ran 8, of 12, notes heard 1, notes 1, first run 10
+  track 13: ran 6, of 12, notes heard 1, notes 1, first run 8
+  track 14: ran 6, of 12, notes heard 1, notes 1, first run 8
+  blocks 20, worst past LIMIT (21574, 14), peak load 1.174, sample voice-blocks left out 0, smear tracks {16: {'left out': [4, 9, 11, 12, 13, 17], 'cost': 53529, 'worst': 53529, 'sounding': True}}, tail (367393,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (206533, 180025), blocks over a frame 1

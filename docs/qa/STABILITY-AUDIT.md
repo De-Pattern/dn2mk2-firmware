@@ -4815,3 +4815,49 @@ and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); w
 **Suggested fix** (`docs/qa/data/pass35-f80-gate-case.patch`, on `83f0bbff`'s `scripts/sharc_waverider_m5.py`): `floors` becomes a list of (object, from, to) with the third load, `("perc", "R8 = 0x1f40;", "R8 = 0x2ee0;")`, each asserted once in its object (it is: `R8 = 0x1f40;` occurs once in `perc.asm`); and the case back to F77's own 8 TRX-CY (12 also bites, harder). My pass-34 wording ("restore the floor in perc.asm and smp.asm") did not say that `perc.asm` loads it twice, with two registers.
 
 **Applies to the sibling firmware:** to any control that undoes a constant by its instruction: every load of the constant, in every register, is a site.
+
+### Read: the moved end mark (`c8c11247`), the build session's first ask
+
+- **Its place is right.** `smear.asm` has one way out, `JUMP 0x170280` (ping's `wr_ping`), and `R8 = EMUCLK; DM(0x2de028) = R8;` (`OURS_END`) is the two instructions before it; `smp.asm`'s one way out is `JUMP 0xbdd000` (SMEAR's entry) and it no longer writes `OURS_END`; `perc.asm` goes only to `smp.asm`. So every block writes the mark once, after the last of our voices. The unit test added in `c8c11247` holds both (the mark in `smear.asm` before its jump, none in `smp.asm`).
+- **What it changes:** SMEAR's whole stage is now our voices' time, where before it was in TAIL (the stock's tail after our mark, learned at its peak). On a unit, TAIL then shrinks by the stage's time and LIMIT grows by as much. That is right for SMEAR's voices, which PERC's reserve now holds. It is not right for the stage's own time, which nothing holds: see F81.
+
+### Measured: what SMEAR's stage spends beyond its voices' cost words (`scripts/audit_smear_overhead.py`, new: `audit_guard_scenes.py`'s cases with the clock read at `dsp.SMEAR_SW` and `dsp.PING_SW`; `docs/qa/data/pass35-smear-overhead.log`)
+
+| scene (from block 2) | the stage | its voices' cost words | the stage's own time |
+|---|---|---|---|
+| 4 TRX-CY, 4 ringing samples, no SMEAR track | 2,318 | 0 | **2,318** every block |
+| 4 TRX-CY, 4 samples, one SMEAR track (dense grains) | 22,894 .. 61,650 | 18,426 .. 57,181 | **4,468** every block |
+| 4 TRX-CY, four SMEAR tracks (one sounding: see F82) | 27,964 .. 66,875 | 18,438 .. 57,349 | **9,526** every block |
+
+- The stage's own time is its glue over the sixteen tracks (a SMEAR-type track's knobs, pitch and mailbox: about 1,700 even with no note), its one-voice rule (sixteen by sixteen when mailboxes are on) and its track loop, and a sounding voice's copies to its track buffer and playhead. Most of it comes before the voice's own `around` (the glue and the rule), so before its admission.
+- PERC's reserve holds a sounding SMEAR voice at max(last cost x 1.25, 32,000 struck or 12,000 ringing) + `SMP_WRAP_RES` (250), and the samples' entry (`SMP_ENTRY_RES`, 4,000, which the sample part's own entry, 3,670, uses up). So about 4,200 of a one-voice stage is not held, and 2,318 with no SMEAR voice is never held.
+- **The sample part's entry runs every block too** (3,670 with no sample voice, measured above), and is held only when RESERVE is not 0. So in a kit of PERC alone, 3,670 + 2,318 = 5,988 run after PERC with nothing held for them: 14 TRX-CY and no other voice end 926 to 14,197 past LIMIT on their busiest blocks (`docs/qa/data/pass35-perc-only.log`; PERC's own overrun plus these 5,988). Before `c8c11247`, 2,318 of it was in TAIL.
+
+### F81. SMEAR is left out on blocks where PERC kept to its limit: PERC's reserve holds a sounding SMEAR voice at its admission figure + 250, but the stage spends about 4,470 of its own (2,318 with no SMEAR voice at all), mostly before that admission. Beside 14 TRX-CY a dense SMEAR loop is left out on 6 of 19 blocks (a block of silence each), 2 of them with PERC inside its limit, and our voices end up to 21,574 past LIMIT (sound, medium: crackle in a SMEAR texture in a crowded kit; no unit risk: no frame lost; new on `feat/smear` `c8c11247`, not released; measured, with two trials)
+
+**Measured** (`audit_smear_overhead.py --cases "steady count=14 after=TRX-CY samples=0 smear=1" --blocks 20`: 14 TRX-CY struck every 8 blocks, one SMEAR track at BLND, DENS and OVLP 127 struck at block 1; `docs/qa/data/pass35-perc14-smear1*.json`). Per block: where PERC ended against LIMIT_PERC, the time left to LIMIT at the stage's entry, and whether SMEAR ran (its cost word eased by a quarter when it is left out):
+
+| | SMEAR left out (blocks) | of them, PERC inside its limit | our end, worst past LIMIT |
+|---|---|---|---|
+| `83f0bbff` as built | **4, 9, 11, 12, 13, 17** (6 of 19) | **12** (PERC 45 under), **17** (1,486 under) | 21,574 (block 14) |
+| trial AQ (the stage's own time held) | 4, 9, 11, 14, 18 (5) | none | 2,809 |
+| trial AR (AQ, and let in at its last cost + 1/16) | **none** | | 2,137 |
+
+- **As built, block 12:** SMEAR's last cost word, eased once, 29,166; RESERVE 40,707 = 29,166 x 1.25 + 250 + 4,000. PERC ended 45 cycles inside LIMIT_PERC; the sample part's entry took 3,670 of the 4,000; at the stage's entry 37,082 were left to LIMIT, and its own time before the voice's turn took about 2,400 of them, so the voice, expected at 36,457, was left out with nothing past any limit. That is F77's pattern, met in SMEAR.
+- **Blocks 4, 9, 11, 14, 18 under AQ:** PERC ended 2,075 to 8,792 past LIMIT_PERC (TRX-CY voices let in at their last cost x 1.5 that ran longer, most on the blocks after a left-out one). SMEAR is let in at exactly what it is held at, so any PERC overrun leaves it out. The ringing stereo samples have that cover (`EX_SLACK`: let in 8,000 under what they are held at, "so that a PERC voice that costs more than it was let in at does not shut it out"); SMEAR has none.
+- **A left-out SMEAR block is silence** (`_zero_out`: its OUT and the track's buffer), in a texture that loops until the next note. Six such blocks in 19 is a crackle. And after a run of them its cost word has eased, so the block it comes back is let in low and runs long: block 14 as built ended 21,574 past LIMIT (its word 16,400, its block 41,703).
+- The gate's crowd case (`_smear_crowd`, 4 TRX-CY and 4 samples) does not fill PERC's limit, so it sees none of this (0 blocks left out, also measured here).
+
+**Trial AQ** (`docs/qa/data/pass35-f81-trial-AQ.patch`, the source and the `.asm` lines; regenerate the rest with `gen_perc_asm.py` and `gen_waverider_sharc.py --assemble`, as for AP; 0 bytes: `SMR_WRAP_RES` 4,800 in `smear_one`'s hold, in place of `SMP_WRAP_RES` 250; `perc.asm` one constant). It holds the stage's own time, measured 4,468 with one voice. **Trial AR** (`docs/qa/data/pass35-f81-trial-AR.patch`, AQ and 0 bytes more: `around(..., grow=SMR_GROW)` with `SMR_GROW` 4, so a SMEAR voice is let in at its last cost x 1.0625, at least its floor, while PERC's reserve still holds it at x 1.25 + 4,800). A PERC voice that runs past its limit then uses the 3/16 first, as the stereo samples' `EX_SLACK` does. Its risk is bounded the same way: a voice that grows more than 1/16 in a block (measured up to +28 %, 21,211 to 27,229, while dense grains build up after a strike) runs inside what PERC left it when PERC kept to its limit, and past LIMIT by what PERC overran when it did not (2,137 at most in this scene).
+
+**Not covered by either:** with no SMEAR and no sample voice sounding, the 5,988 after PERC (above). Holding them always (RESERVE starts at the sample part's entry + the stage's, about 6,500, whatever sounds) would take 6,500 from a PERC-only kit's limit, time that is spent anyway. The build session's call; no trial.
+
+**Gate:** with AQ, `R12 = 0xfa; R13 = R13 + R12;` occurs once in `perc.asm`, not twice, so step `reserve`'s F77 control (which asserts two) must count one (SMEAR's term is now `0x12c0`; F77's scene has no SMEAR). A case for F81: 14 TRX-CY and one dense SMEAR loop, at most one block left out in 19 (the strike block's), with the control as built (6).
+
+**Applies to the sibling firmware:** where its SMEAR stage spends time of its own before its guarded voice, and where its SMEAR voice is let in at exactly what PERC was told to leave it.
+
+### F82. `audit_guard_scenes.py`'s `smear=N` puts every SMEAR voice on one track, so for N of 2 or more the one-voice rule keeps only the last and the tool measures one sounding SMEAR voice (gate tooling, nit: the gate's crowd case uses `smear=1` and is not touched; any figure for several SMEAR tracks from the tool is one voice's; `feat/smear` `83f0bbff`; measured)
+
+**Evidence:** `smear=4` (tracks 13..16, struck on block 1): `TRK_ROUTE` read at SMEAR's entry is 0 for voices 12..15 on every block, and from block 2 only track 16's latched word is not 0 (`docs/qa/data/pass35-smear-route.log`; tracks 13..15 "sounding: False" in the tool's own summary). The tool writes the map once after the frame's unpack (`keep_smp`, `ROUTE`), and the block's run writes it again before SMEAR reads it. `step_smear` writes it at `m3.DISPATCH`, which holds (its "two voices on two tracks both sound" control).
+
+**Suggested fix:** write the map from a hook at `m3.DISPATCH` (or `dsp.SMEAR_SW`), as `step_smear` does, and say in the summary how many SMEAR voices sounded.

@@ -1,0 +1,74 @@
+diff --git a/csrc/waverider/sharc/perc.asm b/csrc/waverider/sharc/perc.asm
+index 033cc6f6..f134fc7b 100644
+--- a/csrc/waverider/sharc/perc.asm
++++ b/csrc/waverider/sharc/perc.asm
+@@ -4758,7 +4758,7 @@ wr_pk_else_604.:
+ .GLOBAL wr_pk_else_607.;
+ wr_pk_else_607.:
+       R13 = MAX(R13, R12);
+-      R12 = 0xfa;
++      R12 = 0x12c0;
+       R13 = R13 + R12;
+       R8 = DM(0x2de0d4);
+       R8 = R8 + R13;
+diff --git a/csrc/waverider/sharc/smear.asm b/csrc/waverider/sharc/smear.asm
+index e17c7586..94e2cb05 100644
+--- a/csrc/waverider/sharc/smear.asm
++++ b/csrc/waverider/sharc/smear.asm
+@@ -926,7 +926,7 @@ wr_smr_loop_67.:
+       R9 = R10 + R9;
+       I5 = R9;
+       R9 = DM(0, I5);                   // this slot's last cost
+-      R10 = LSHIFT R9 BY -2;
++      R10 = LSHIFT R9 BY -4;
+       R9 = R9 + R10;
+       R10 = 0x7d00;
+       R11 = DM(0x200a72d0);
+diff --git a/src/dnfw/perc/guard.py b/src/dnfw/perc/guard.py
+index 3f1ba348..32eba5aa 100644
+--- a/src/dnfw/perc/guard.py
++++ b/src/dnfw/perc/guard.py
+@@ -90,6 +90,10 @@ SMP_IDLE_FLOOR = 8_000            # audit trial AP (F79): 12,000 until now (a ri
+ # (measured in v1.20's runner, 1 to 4 ringing voices, no PERC: 3,670 mono, 3,840 stereo-format) and each voice's
+ # guard and wrappers (120 mono, 150 stereo-format), with a margin
+ SMP_ENTRY_RES, SMP_WRAP_RES = 4_000, 250
++# audit trial AQ (F81): what SMEAR's stage spends beyond a sounding voice's cost word, most of it before that voice's
++# admission: its glue, its one-voice rule and track loop over the sixteen tracks (2,318 with no SMEAR voice at all), the
++# voice's own glue and copies (2,150 more), measured 4,468 with one voice (audit pass 35); held for each sounding voice
++SMR_WRAP_RES = 4_800
+ # audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
+ # higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
+ PERC_IDLE_FLOOR = 12_000
+@@ -415,7 +419,7 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
+                 p.iconst(12, idle)
+                 p.ifz(10, "NE", lambda: p.iconst(12, floor))
+                 p.iop(13, 13, "MAX", 12)
+-                p.iconst(12, SMP_WRAP_RES)
++                p.iconst(12, SMR_WRAP_RES)      # audit trial AQ (F81): the stage's own time, not the samples' 250
+                 p.iop(13, 13, "+", 12)
+                 p.ld(8, RESERVE)
+                 p.iop(8, 8, "+", 13)
+diff --git a/src/dnfw/smear/stage.py b/src/dnfw/smear/stage.py
+index 4ad52b1f..27f8a127 100644
+--- a/src/dnfw/smear/stage.py
++++ b/src/dnfw/smear/stage.py
+@@ -184,7 +184,7 @@ def _track(p: Prog, S: SLayout) -> None:
+             from ..perc import program as PPg
+             _zero_out(p, V)                     # left out: OUT is silence, and the track's buffer after it
+             m = PPg.MNM_SCRATCH
+-            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=2, trig=m + PPg.TRIG_EFF_OFF,
++            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=SMR_GROW, trig=m + PPg.TRIG_EFF_OFF,
+                      idle_floor=SMR_IDLE_FLOOR, owed=m + PPg.OWED_OFF, owed_ages=m + PPg.OWED_AGES_OFF, frame_trig=PPg.TRIG_WORD,
+                      owed_keys=m + PPg.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PPg.owed_key(p)))
+         p.ifz(0, "GT", play, lambda: _zero_out(p, V))
+@@ -255,6 +255,10 @@ def _track(p: Prog, S: SLayout) -> None:
+ # sibling v0.18: a VOC lane's worst block on the unit, cycles: instructions + 0.95 x (4 L2 + 10 DDR)
+ # accesses, measured in the runner over a hop (scripts/sharc_waverider_m5.py step smrcost holds it)
+ from .params import SMR_FLOOR, SMR_IDLE_FLOOR           # noqa: E402  (params: the guard's reserve reads them with no numpy)
++# audit trial AR (F81): let in at its last cost + 1/16 (GROW 4), where PERC's reserve still holds it at x 1.25 (+ the stage's
++# own time, trial AQ): a PERC voice that runs past its limit then eats the 3/16 first, not SMEAR's block (a block of silence),
++# as a ringing stereo sample voice is let in EX_SLACK under what it is held at. Before: GROW 2, admitted at what it was held at
++SMR_GROW = 4
+ VOC_PEAK = 270_000
+ 
+ 

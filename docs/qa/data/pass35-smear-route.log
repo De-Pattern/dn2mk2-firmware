@@ -1,0 +1,13 @@
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   8,419       0 (0)  8,419; smp   3,670; end 184,683 LIMIT 401,040 (+216,357) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 1:  78,202  16,303 (1) 61,899; smp   3,670; end 115,721 LIMIT 185,591 (+69,870) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 2:  27,964  18,438 (1)  9,526; smp   3,670; end 116,701 LIMIT 182,335 (+65,634) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 3:  30,761  21,233 (1)  9,528; smp   3,669; end 122,257 LIMIT 182,410 (+60,153) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 4:  36,803       0 (0) 36,803; smp   3,670; end 126,068 LIMIT 182,486 (+56,418) route [0, 0, 0, 0] latched [None, None, None, None]
+   the stage's own time from block 2: 9,526 .. 36,803
+== steady count=4 after=TRX-CY samples=0 smear=4 (smear)
+  track 1: ran 0, of -3, notes heard 0, notes 0, first run None
+  track 2: ran 0, of -3, notes heard 0, notes 0, first run None
+  track 3: ran 0, of -3, notes heard 0, notes 0, first run None
+  track 4: ran 0, of -3, notes heard 0, notes 0, first run None
+  blocks 5, worst past LIMIT (-56418, 4), peak load 0.874, sample voice-blocks left out 0, smear tracks {16: {'left out': [], 'cost': 21233, 'worst': 21233, 'sounding': True}, 15: {'left out': [], 'cost': 16302, 'worst': 16302, 'sounding': False}, 14: {'left out': [], 'cost': 16302, 'worst': 16302, 'sounding': False}, 13: {'left out': [], 'cost': 16303, 'worst': 16303, 'sounding': False}}, tail (367932,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (203683, 182486), blocks over a frame 0

@@ -1,0 +1,76 @@
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   2,379       0 (0)  2,379; smp   3,669; end 382,955 LIMIT 401,040 (+18,085) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 1:   2,317       0 (0)  2,317; smp   3,670; end 156,226 LIMIT 185,590 (+29,364) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 2:   2,317       0 (0)  2,317; smp   3,670; end 175,582 LIMIT 179,713 (+4,131) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 3:   2,317       0 (0)  2,317; smp   3,670; end 180,715 LIMIT 179,789 (-926) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 4:   2,317       0 (0)  2,317; smp   3,671; end 188,019 LIMIT 179,865 (-8,154) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 5:   2,318       0 (0)  2,318; smp   3,670; end 173,908 LIMIT 179,940 (+6,032) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 6:   2,318       0 (0)  2,318; smp   3,669; end 172,078 LIMIT 180,016 (+7,938) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 7:   2,317       0 (0)  2,317; smp   3,670; end 172,858 LIMIT 180,092 (+7,234) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 8:   2,317       0 (0)  2,317; smp   3,670; end 171,783 LIMIT 180,168 (+8,385) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 9:   2,318       0 (0)  2,318; smp   3,671; end 194,441 LIMIT 180,244 (-14,197) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b10:   2,317       0 (0)  2,317; smp   3,670; end 170,618 LIMIT 179,754 (+9,136) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b11:   2,318       0 (0)  2,318; smp   3,669; end 173,855 LIMIT 179,830 (+5,975) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b12:   2,318       0 (0)  2,318; smp   3,669; end 185,509 LIMIT 179,906 (-5,603) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b13:   2,318       0 (0)  2,318; smp   3,669; end 166,016 LIMIT 179,983 (+13,967) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b14:   2,318       0 (0)  2,318; smp   3,670; end 151,888 LIMIT 180,058 (+28,170) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b15:   2,318       0 (0)  2,318; smp   3,670; end 171,498 LIMIT 180,134 (+8,636) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b16:   2,318       0 (0)  2,318; smp   3,669; end 152,817 LIMIT 180,210 (+27,393) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b17:   2,318       0 (0)  2,318; smp   3,669; end 178,041 LIMIT 180,286 (+2,245) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b18:   2,317       0 (0)  2,317; smp   3,670; end 169,679 LIMIT 179,962 (+10,283) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b19:   2,317       0 (0)  2,317; smp   3,671; end 185,893 LIMIT 180,037 (-5,856) route [0, 0, 0, 0] latched [None, None, None, None]
+   the stage's own time from block 2: 2,317 .. 2,318
+== steady count=14 after=TRX-CY samples=0 smear=0 (smear)
+  track 1: ran 12, of 12, notes heard 1, notes 1, first run 8
+  track 2: ran 12, of 12, notes heard 1, notes 1, first run 8
+  track 3: ran 12, of 12, notes heard 1, notes 1, first run 8
+  track 4: ran 11, of 12, notes heard 1, notes 1, first run 8
+  track 5: ran 11, of 12, notes heard 1, notes 1, first run 8
+  track 6: ran 8, of 12, notes heard 1, notes 1, first run 8
+  track 7: ran 7, of 12, notes heard 0, notes 1, first run 8
+  track 8: ran 7, of 12, notes heard 0, notes 1, first run 8
+  track 9: ran 7, of 12, notes heard 0, notes 1, first run 8
+  track 10: ran 8, of 12, notes heard 0, notes 1, first run 8
+  track 11: ran 10, of 12, notes heard 1, notes 1, first run 8
+  track 12: ran 10, of 12, notes heard 1, notes 1, first run 8
+  track 13: ran 10, of 12, notes heard 1, notes 1, first run 8
+  track 14: ran 10, of 12, notes heard 1, notes 1, first run 8
+  blocks 20, worst past LIMIT (14197, 9), peak load 1.171, sample voice-blocks left out 0, tail (367446,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (206521, 180037), blocks over a frame 1
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   3,890       0 (0)  3,890; smp   3,670; end 385,051 LIMIT 401,040 (+15,989) route [0, 0, 0, 0] latched [0, 0, 0, 0]
+   b 1:   5,198       0 (0)  5,198; smp   3,669; end 159,212 LIMIT 185,590 (+26,378) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 2:  20,986  16,302 (1)  4,684; smp   3,669; end 162,368 LIMIT 179,709 (+17,341) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 3:  22,897  18,428 (1)  4,469; smp   3,669; end 174,078 LIMIT 179,785 (+5,707) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 4:   4,905       0 (0)  4,905; smp   3,670; end 163,343 LIMIT 179,862 (+16,519) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 5:  25,690  21,221 (1)  4,469; smp   3,670; end 182,053 LIMIT 179,938 (-2,115) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 6:  31,720  27,252 (1)  4,468; smp   3,669; end 175,457 LIMIT 180,013 (+4,556) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 7:  34,535  30,067 (1)  4,468; smp   3,670; end 176,120 LIMIT 180,089 (+3,969) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 8:  37,704  33,236 (1)  4,468; smp   3,669; end 169,640 LIMIT 180,166 (+10,526) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b 9:   4,905       0 (0)  4,905; smp   3,670; end 151,453 LIMIT 180,242 (+28,789) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b10:  43,356  38,888 (1)  4,468; smp   3,669; end 175,476 LIMIT 179,740 (+4,264) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b11:   4,905       0 (0)  4,905; smp   3,670; end 136,176 LIMIT 179,816 (+43,640) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b12:   4,905       0 (0)  4,905; smp   3,670; end 147,712 LIMIT 179,891 (+32,179) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b13:   4,905       0 (0)  4,905; smp   3,670; end 160,488 LIMIT 179,967 (+19,479) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b14:  46,172  41,703 (1)  4,469; smp   3,671; end 201,617 LIMIT 180,043 (-21,574) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b15:  49,718  45,250 (1)  4,468; smp   3,670; end 165,941 LIMIT 180,120 (+14,179) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b16:  55,182  50,713 (1)  4,469; smp   3,670; end 168,852 LIMIT 180,196 (+11,344) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b17:   4,905       0 (0)  4,905; smp   3,670; end 119,718 LIMIT 180,272 (+60,554) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b18:  57,997  53,529 (1)  4,468; smp   3,670; end 182,367 LIMIT 179,949 (-2,418) route [0, 0, 0, 0] latched [0, 0, 0, 14400]
+   b19:  61,733       0 (0) 61,733; smp   3,671; end 165,700 LIMIT 180,025 (+14,325) route [0, 0, 0, 0] latched [None, None, None, None]
+   the stage's own time from block 2: 4,468 .. 61,733
+== steady count=14 after=TRX-CY samples=0 smear=1 (smear)
+  track 1: ran 6, of 12, notes heard 1, notes 1, first run 8
+  track 2: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 3: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 4: ran 4, of 12, notes heard 0, notes 1, first run 8
+  track 5: ran 2, of 12, notes heard 0, notes 1, first run 9
+  track 6: ran 3, of 12, notes heard 0, notes 1, first run 8
+  track 7: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 8: ran 3, of 12, notes heard 0, notes 1, first run 8
+  track 9: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 10: ran 9, of 12, notes heard 1, notes 1, first run 8
+  track 11: ran 8, of 12, notes heard 1, notes 1, first run 10
+  track 12: ran 8, of 12, notes heard 1, notes 1, first run 10
+  track 13: ran 6, of 12, notes heard 1, notes 1, first run 8
+  track 14: ran 6, of 12, notes heard 1, notes 1, first run 8
+  blocks 20, worst past LIMIT (21574, 14), peak load 1.174, sample voice-blocks left out 0, smear tracks {16: {'left out': [4, 9, 11, 12, 13, 17], 'cost': 53529, 'worst': 53529, 'sounding': True}}, tail (367393,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (206533, 180025), blocks over a frame 1

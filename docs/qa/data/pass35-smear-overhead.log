@@ -1,0 +1,66 @@
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   3,890       0 (0)  3,890; smp  10,883; end 187,965 LIMIT 401,040 (+213,075)
+   b 1:  20,987  16,303 (1)  4,684; smp  36,668; end  86,956 LIMIT 185,590 (+98,634)
+   b 2:  22,894  18,426 (1)  4,468; smp  35,145; end 116,235 LIMIT 181,030 (+64,795)
+   b 3:  25,679  21,211 (1)  4,468; smp  35,228; end 154,109 LIMIT 181,107 (+26,998)
+   b 4:  31,697  27,229 (1)  4,468; smp  35,421; end 153,352 LIMIT 181,182 (+27,830)
+   b 5:  34,507  30,038 (1)  4,469; smp  35,569; end 156,274 LIMIT 181,258 (+24,984)
+   b 6:  37,669  33,201 (1)  4,468; smp  35,531; end 159,138 LIMIT 181,334 (+22,196)
+   b 7:  43,312  38,843 (1)  4,469; smp  35,491; end 164,967 LIMIT 181,410 (+16,443)
+   b 8:  46,122  41,654 (1)  4,468; smp  35,412; end 153,611 LIMIT 181,487 (+27,876)
+   b 9:  49,659  45,191 (1)  4,468; smp  35,400; end 160,113 LIMIT 181,562 (+21,449)
+   b10:  55,114  50,646 (1)  4,468; smp  35,400; end 152,182 LIMIT 181,637 (+29,455)
+   b11:  57,921  53,453 (1)  4,468; smp  35,332; end 166,088 LIMIT 181,711 (+15,623)
+   b12:  61,650  57,181 (1)  4,469; smp  35,273; end 155,233 LIMIT 181,786 (+26,553)
+   b13:  61,682       0 (0) 61,682; smp  35,337; end 155,374 LIMIT 181,861 (+26,487)
+   the stage's own time from block 2: 4,468 .. 61,682
+== steady count=4 after=TRX-CY samples=4 smear=1 (smear)
+  track 1: ran 5, of 6, notes heard 1, notes 1, first run 9
+  track 2: ran 3, of 6, notes heard 1, notes 1, first run 8
+  track 3: ran 2, of 6, notes heard 0, notes 1, first run 8
+  track 4: ran 5, of 6, notes heard 1, notes 1, first run 8
+  blocks 14, worst past LIMIT (-15623, 11), peak load 0.879, sample voice-blocks left out 0, smear tracks {16: {'left out': [], 'cost': 57181, 'worst': 57181, 'sounding': True}}, tail (367270,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (204540, 181861), blocks over a frame 0, samples ended (on 1 -> 0) []
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   8,419       0 (0)  8,419; smp   3,670; end 184,683 LIMIT 401,040 (+216,357)
+   b 1:  78,202  16,303 (1) 61,899; smp   3,670; end 115,721 LIMIT 185,591 (+69,870)
+   b 2:  27,964  18,438 (1)  9,526; smp   3,670; end 116,701 LIMIT 182,335 (+65,634)
+   b 3:  30,761  21,233 (1)  9,528; smp   3,669; end 122,257 LIMIT 182,410 (+60,153)
+   b 4:  36,803  27,275 (1)  9,528; smp   3,670; end 126,068 LIMIT 182,486 (+56,418)
+   b 5:  39,624  30,098 (1)  9,526; smp   3,670; end 128,545 LIMIT 182,561 (+54,016)
+   b 6:  42,799  33,272 (1)  9,527; smp   3,670; end 131,900 LIMIT 182,635 (+50,735)
+   b 7:  48,462  38,936 (1)  9,526; smp   3,670; end 137,441 LIMIT 182,710 (+45,269)
+   b 8:  51,284  41,758 (1)  9,526; smp   3,670; end 140,429 LIMIT 182,786 (+42,357)
+   b 9:  54,837  45,310 (1)  9,527; smp   3,671; end 148,093 LIMIT 182,861 (+34,768)
+   b10:  60,312  50,786 (1)  9,526; smp   3,670; end 151,274 LIMIT 182,936 (+31,662)
+   b11:  63,131  53,605 (1)  9,526; smp   3,670; end 152,296 LIMIT 183,010 (+30,714)
+   b12:  66,875  57,349 (1)  9,526; smp   3,670; end 155,953 LIMIT 183,085 (+27,132)
+   b13:  66,907       0 (0) 66,907; smp   3,670; end 122,286 LIMIT 183,161 (+60,875)
+   the stage's own time from block 2: 9,526 .. 66,907
+== steady count=4 after=TRX-CY samples=0 smear=4 (smear)
+  track 1: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 2: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 3: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 4: ran 6, of 6, notes heard 1, notes 1, first run 8
+  blocks 14, worst past LIMIT (-27132, 12), peak load 0.874, sample voice-blocks left out 0, smear tracks {16: {'left out': [], 'cost': 57349, 'worst': 57349, 'sounding': True}, 15: {'left out': [], 'cost': 16302, 'worst': 16302, 'sounding': False}, 14: {'left out': [], 'cost': 16302, 'worst': 16302, 'sounding': False}, 13: {'left out': [], 'cost': 16303, 'worst': 16303, 'sounding': False}}, tail (367214,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (203242, 183161), blocks over a frame 0
+   block: stage, SMEAR cost words (ran), stage less them; samples' part; our end vs LIMIT
+   b 0:   2,379       0 (0)  2,379; smp  10,883; end 185,870 LIMIT 401,040 (+215,170)
+   b 1:   2,318       0 (0)  2,318; smp  36,668; end  75,939 LIMIT 185,591 (+109,652)
+   b 2:   2,317       0 (0)  2,317; smp  35,145; end 136,521 LIMIT 181,034 (+44,513)
+   b 3:   2,318       0 (0)  2,318; smp  35,229; end 123,135 LIMIT 181,110 (+57,975)
+   b 4:   2,318       0 (0)  2,318; smp  35,422; end 123,464 LIMIT 181,187 (+57,723)
+   b 5:   2,318       0 (0)  2,318; smp  35,569; end 123,131 LIMIT 181,263 (+58,132)
+   b 6:   2,318       0 (0)  2,318; smp  35,531; end 123,493 LIMIT 181,339 (+57,846)
+   b 7:   2,318       0 (0)  2,318; smp  35,491; end 123,157 LIMIT 181,415 (+58,258)
+   b 8:   2,318       0 (0)  2,318; smp  35,413; end 123,399 LIMIT 181,491 (+58,092)
+   b 9:   2,318       0 (0)  2,318; smp  35,400; end 127,355 LIMIT 181,566 (+54,211)
+   b10:   2,318       0 (0)  2,318; smp  35,401; end 125,107 LIMIT 181,640 (+56,533)
+   b11:   2,318       0 (0)  2,318; smp  35,333; end 123,343 LIMIT 181,716 (+58,373)
+   b12:   2,318       0 (0)  2,318; smp  35,273; end 123,055 LIMIT 181,791 (+58,736)
+   b13:   2,318       0 (0)  2,318; smp  35,337; end  78,263 LIMIT 181,866 (+103,603)
+   the stage's own time from block 2: 2,317 .. 2,318
+== steady count=4 after=TRX-CY samples=4 smear=0 (smear)
+  track 1: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 2: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 3: ran 6, of 6, notes heard 1, notes 1, first run 8
+  track 4: ran 6, of 6, notes heard 1, notes 1, first run 8
+  blocks 14, worst past LIMIT (-44513, 2), peak load 0.875, sample voice-blocks left out 0, tail (367198,), tail by stereo slots in use, from block 20 {}, guard's TAIL, LIMIT (204537, 181866), blocks over a frame 0, samples ended (on 1 -> 0) []
