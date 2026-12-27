@@ -1186,9 +1186,10 @@ int smp_fb_store __attribute__((section(".data"))) = -1;
 int smp_fb_last_store __attribute__((section(".data"))) = 0;   /* where the top's cursor lands (PROJECT RAM until +DRIVE is used) */
 #define FB_DRIVE (-4)
 #define FB_RAM (-5)
-/* v0.43: the +Drive library's folders (lib.c LIB_FOLDERS: 64 until v0.42, 128 since; a
+/* v0.43: the +Drive library's folders (lib.c LIB_FOLDERS: 64 until v0.42, 128 until v1.19, 250 since; a
  * static assert in lib.c holds the two together) */
-#define SMP_LIB_FOLDERS 128
+#define SMP_LIB_FOLDERS 250                     /* v1.20 */
+#define LF_WORDS ((SMP_LIB_FOLDERS + 31) / 32)
 #define LB_CAP 16384                            /* v0.45: the library's 16,384 (lib.c) */
 static u32 lb_marks[LB_CAP / 32] __attribute__((section(".data")));
 extern int smp_lib_used(int k), smp_lib_folder_of(int k), smp_lib_slot_of(int k);
@@ -1375,8 +1376,8 @@ static int fb_size_d(int folder, int *marked, int deep)
 {
     int n = 0, m = 0;
     if (smp_fb_store == 1) {                    /* v0.40: the folders it covers, then lib.c's */
-        u32 in[SMP_LIB_FOLDERS / 32];
-        for (int w_ = 0; w_ < SMP_LIB_FOLDERS / 32; w_++)
+        u32 in[LF_WORDS];
+        for (int w_ = 0; w_ < LF_WORDS; w_++)
             in[w_] = 0;                     /* counts and only the marked entries (each */
         for (int g = 0; g < SMP_LIB_FOLDERS; g++)            /* folder row asks this, each redraw) */
             if (deep ? smp_lib_folder_under(g, folder) : g == folder) {
@@ -1462,8 +1463,8 @@ void smp_fb_delete(int slot, int folder)
         /* v0.40: the folders that go, deepest first (lib.c refuses one that still holds a
          * sample or a folder, so a folder goes only once all inside it has gone: a power cut
          * between any two writes leaves every sample not yet deleted in a folder shown) */
-        u32 drop[SMP_LIB_FOLDERS / 32];
-        for (int w_ = 0; w_ < SMP_LIB_FOLDERS / 32; w_++)
+        u32 drop[LF_WORDS];
+        for (int w_ = 0; w_ < LF_WORDS; w_++)
             drop[w_] = 0;
         int chain[8], nc = 0;                   /* where the browser is, and the folders above */
         for (int g = smp_fb_folder; g >= 0 && nc < 8; g = smp_lib_folder_parent(g))

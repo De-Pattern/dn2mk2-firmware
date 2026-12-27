@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def table(recs):
-    t = bytearray(64 * 32)
+    t = bytearray(LT.FOLDERS * 32)
     for f, r in recs.items():
         t[32 * f:32 * f + 32] = r
     return bytes(t)
@@ -62,6 +62,15 @@ def test_whatever_the_records_hold_the_tree_is_sound_and_every_folder_in_it():
     assert LT.tree(bytes(badtag))[3] == -1
 
 
+def test_a_parent_past_127_and_what_an_older_build_makes_of_it():
+    recs = {k: LT.record(f"F{k}") for k in (5, 100, 128, 249)}
+    recs[6], recs[7], recs[8], recs[9] = (LT.record("IN", k) for k in (5, 100, 128, 249))
+    assert [r[31] for r in (recs[6], recs[7], recs[8], recs[9])] == [0x85, 0xE4, 1, 122]
+    par = LT.tree(table(recs))
+    assert [par[k] for k in (6, 7, 8, 9)] == [5, 100, 128, 249]
+    assert all(not recs[k][31] & 0x80 for k in (8, 9))               # (an older build's rule: a top-level folder)
+
+
 def test_six_levels_deep_at_most_a_deeper_chain_from_the_top():
     recs = {10: LT.record("L1")}
     for d in range(2, 9):                                           # L1 .. L8, each inside the last
@@ -85,10 +94,11 @@ def test_lib_c_is_the_model():
     c = (ROOT / "csrc/sampler/lib.c").read_text()
     assert re.search(r"#define LIB_DEPTH (\d+)", c).group(1) == str(LT.DEPTH)
     assert "#define FTAG(f) (FOLD[LIB_FOLDER_BYTES * (u32)(f) + LIB_FOLDER_BYTES - 1u])" in c
-    assert "p = (t & 0x3Fu) + ((t & 0xC0u) == 0xC0u ? 64u : 0u)" in c and "(t & 0x80u) && FNAMED(f)" in c
-    assert "0x80u | (u32)parent : 0xC0u | ((u32)parent - LIB_FOLDERS_LO)" in c
-    # v0.43: 128 folders, the browser's loops the same
-    assert re.search(r"#define LIB_FOLDERS (\d+)", c).group(1) == str(LT.FOLDERS) == "128"
+    assert "(t & 0x3Fu) + ((t & 0xC0u) == 0xC0u ? 64u : 0u)" in c and "t + 127u < LIB_FOLDERS ? (int)(t + 127u) : -1" in c
+    assert "0x80u | p : p < LIB_FOLDERS_MID ? 0xC0u | (p - LIB_FOLDERS_LO) : p - 127u" in c
+    # v0.43: 128 folders, v1.20: 250, the browser's loops the same
+    assert re.search(r"#define LIB_FOLDERS (\d+)", c).group(1) == str(LT.FOLDERS) == "250"
+    assert re.search(r"#define LIB_FOLDERS_MID (\d+)", c).group(1) == str(LT.MID)
     page = (ROOT / "csrc/sampler/smp_page.c").read_text()
     assert re.search(r"#define SMP_LIB_FOLDERS (\d+)", page).group(1) == str(LT.FOLDERS)
     assert "g < 64" not in page and "f < 64" not in page

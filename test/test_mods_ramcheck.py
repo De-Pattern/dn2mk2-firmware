@@ -74,7 +74,7 @@ def test_it_still_finds_inkeys_chunks_undeclared(applied):
     _, content = mods["waverider"]
     mine = {load for load, _ in inkey.chunks()}
     missing = [x for x in waverider.ram() if x.start not in mine]
-    found = ramcheck.undeclared(stock, content, missing, (), **_facts(waverider))
+    found = ramcheck.undeclared(stock, content, missing, waverider.NOT_RAM, **_facts(waverider))
     assert len(found) == 27 and {v & ~0xFFFF for _, v in found} == {0x467A0000, 0x467B0000}
 
 
@@ -116,3 +116,14 @@ def test_takes_long_by_encoding():
            0x52B9, 0x0680, 0x0C81, 0xB0B9, 0xD1FC, 0x2079]
     no = [0x4680, 0x4681, 0x4E75, 0x4E71, 0x2001, 0x4005, 0x46AD, 0x60FF, 0x61FF, 0x4A80, 0x2F00, 0xFF3C, 0x51FC]
     assert all(ramcheck.takes_long(x) for x in yes) and not any(ramcheck.takes_long(x) for x in no)
+
+
+def test_a_jump_and_its_filler_are_not_an_address_but_the_jump_is():
+    """v1.20: only the word at + 4 of our `jmp ADDRESS; nop` patches is left out; each one's target is still checked"""
+    from dnfw.mods import waverider
+    by = {e["va"]: bytes.fromhex(e["new"]) for e in waverider.SPEC["edits"]}
+    assert waverider.NOT_RAM
+    for at in waverider.NOT_RAM:
+        b = by[at - 4]
+        assert len(b) == 8 and b[:2] == b"\x4e\xf9" and b[6:] == b"\x4e\x71"
+        assert at - 2 not in waverider.NOT_RAM                       # (the jump's own address)

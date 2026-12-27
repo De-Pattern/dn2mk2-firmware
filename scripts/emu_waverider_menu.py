@@ -1087,8 +1087,17 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
               # (v0.43: and folders 64..127's header and four sectors, lib.c LIB_HI_AT, written
               # when the library is made; v0.45: the extension's header, lib.c LIB_X_AT, cleared then
               # so an older library's extension never counts again)
-              and all(s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF805
+              and all(s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF80E    # (v1.20: and 128..249's, LIB_H2_AT 0x6FF805: a header and eight sectors)
                       or 0x6F0000 <= s < 0x6F0701 for s in wrote))
+        # v1.20 (250 folders, not a multiple of the four or 64 a reply holds): the last replies end at 249, the rest empty
+        ends = {}
+        for name_, cmd_, at_, off_, step_ in (("FOLDERS", 23, 248, 0, 0), ("FTAILS", 35, 248, 0, 0), ("TREE", 31, 192, 1, 0)):
+            st_e, r_e = sx(cmd_, bytes([at_]))
+            ends[name_] = [st_e, len(r_e), r_e.hex() if cmd_ != 31 else r_e[1 + 58:].hex()]
+        out["last_folders"] = ends
+        ok = ok and ends["FOLDERS"] == [0, 96, "00" * 96] and ends["FTAILS"] == [0, 28, "00" * 28] and ends["TREE"] == [0, 65, "ff" * 6]
+        out["outside"] = [hex(s) for s in wrote if not (s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF805
+                                                        or 0x6F0000 <= s < 0x6F0701)]
         # LOAD TO PROJECT: SNARE B and HAT C into the first empty pool slots (no pool yet:
         # a directory made), each slot's frames on the +Drive's pool image and sent to the DSP
         lp_ok = False
