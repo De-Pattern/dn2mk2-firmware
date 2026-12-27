@@ -1,0 +1,9 @@
+# audit pass 36, F85: audit_link_offset.py on feat/smear-ui 2603c11f as built
+  a packet at word offset 0x9f0b8140 lands at 0x2e0500 (ping.asm: 0x2e0500, 46 words): 46 of ping's words changed, 46 hold the packet's data; the voice order's first 8 words: 0 hold it; the ordinary packet written: True; packets the DSP counted good: 2
+  PASS  (25 s; report: out/waverider/m5_report.json)
+LINK-OFFSET WRITES OVER CODE {'ran': True, 'offset': '0x9f0b8140', 'lands_at': '0x2e0500', 'ping_at': '0x2e0500', 'ping_words': 46, 'ping_words_changed': 46, 'ping_words_now_payload': 46, 'voice_order_words_payload': 0, 'ordinary_packet_written': True, 'packets_counted_good': 2}
+
+# the same on 2603c11f + trial AS (docs/qa/data/pass36-f85-trial-AS.patch, smp.asm regenerated)
+  a packet at word offset 0x9f0b8140 lands at 0x2e0500 (ping.asm: 0x2e0500, 46 words): 0 of ping's words changed, 0 hold the packet's data; the voice order's first 8 words: 0 hold it; the ordinary packet written: True; packets the DSP counted good: 1
+  PASS  (25 s; report: out/waverider/m5_report.json)
+LINK-OFFSET NOTHING OVER CODE {'ran': True, 'offset': '0x9f0b8140', 'lands_at': '0x2e0500', 'ping_at': '0x2e0500', 'ping_words': 46, 'ping_words_changed': 0, 'ping_words_now_payload': 0, 'voice_order_words_payload': 0, 'ordinary_packet_written': True, 'packets_counted_good': 1}
