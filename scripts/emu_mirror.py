@@ -226,7 +226,7 @@ def scenario_ctrlall(m, a, last):
             return u32(u32(0x42432AD4 + 16 * ty + 4)[0] + 8, 8)
         from dnfw.waverider import pages    # noqa: PLC0415
         n = ty - 8
-        return pages.PAGES[0] if ty == 5 else pages.SMP_PAGES[n] if 0 <= n < 6 else pages.MNM_PAGE
+        return pages.PAGES[0] if ty == 5 else pages.SMP_PAGES[n] if 0 <= n < 6 else pages.SMP_PAGES[7] if ty == 32 else pages.MNM_PAGE
     rec = lambda i: struct.unpack(">5i", m.read(0x401F7F94 + 60 * i, 20))                 # noqa: E731  (page, slot, low, high, default)
     TRK, TRIG = divmod(16 - 1, 8), lambda t: divmod(25 + t - 2, 8)                       # noqa: E731
     sym = {} if a.stock else json.loads((HERE.parent / "src/dnfw/mods/waverider_code.json").read_text())["layout"]
@@ -371,7 +371,9 @@ def main() -> int:
     try:
         call(m, SERIALISE, IMAGE, PROJECT, 0, 0xFFFFFFFF, progress)
         res["image_ok"] = (rd(0, 4).hex() == "beefbace" and rd(TRAILER_AT, 4).hex() == "bacef00c")
-        types = [-1] + list(range(0, last + 1))
+        # (2026-12-26: 21..31 are no machine here; -1, 0..20 and 32 are 23 types on 32 sounds)
+        from dnfw.waverider import coldfire as _cf   # noqa: PLC0415
+        types = [-1] + [t for t in range(0, last + 1) if t not in _cf.NO_MACHINE]
         want = {}
         for i in range(32):
             kit, tr = divmod(i, 16)

@@ -294,6 +294,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)"),
+       ("smearpage", "SMEAR's pages (ColdFire)"),
        ("fineknob", "STRT's knob against stock's fine FREQ (ColdFire)"),
        ("link16", "sample link (ColdFire)"),
        ("banks", "PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire)"),
@@ -872,9 +873,11 @@ def main() -> int:
         # FM Tone
         from dnfw.waverider import coldfire as _cf
         last = _cf.TYPES_LAST
+        # 2026-12-26: 0..20 and 32 (SMEAR) are kept; 21..31, the sibling's numbers, and 33 load as FM Tone
+        kept = [t for t in range(last + 1) if t not in _cf.NO_MACHINE]
         mtypes = sorted({5, 6, 7, 8, 12, 13, *range(14, last + 1), last + 1})
         types = ["--machine-type", "3"] + ([x for t in mtypes for x in ("--machine-type", str(t))]
-                                           + ["--machine-max", str(last)]
+                                           + ["--machine-max", str(last), "--machine-kept", ",".join(map(str, kept))]
                                            if dsp_changed else [])
         # v0.27: SHFT (7) and GRAN (8) removed: 7 and 8 load as Multi-Mode now; v0.45: PING (6)
         # removed too, so the LOAD bound is stock again and every type above 5 loads as Multi-Mode
@@ -2424,14 +2427,14 @@ def main() -> int:
                 pat_ok = all(int(str(mem[k].get("0x42c5a9a0")), 16) == vr for k in "defg")
                 back = {k: got[k][1] == 3 and got[k][0][1] == 1 for k in "defg"}     # on 1, then on the stock machine
                 from dnfw.mnm import machines as _mm                  # noqa: PLC0415
-                want = {t: int(t == 5 or t == 13 or t in _mm.TYPES) for t in _order}
+                want = {t: int(t in (5, 13, 32) or t in _mm.TYPES) for t in _order}        # (2026-12-26: 32, SMEAR)
                 rule = {t: (1 if cc[i] else 0) if cc[i] is not None else None for i, t in enumerate(_order)}
                 facts = {"A: before, track 1 and 2 on DYN": ca[0] == 0 and ca[1] == 0,
                          "A: MACHINE SEL to PERC": ta == 5,
                          "A: then track 1 on VOICES 1, track 2 still DYN": ca[2] == 1 and ca[3] == 0,
                          "B: a Monomachine track set to VOICES 3 by the page's setter": cb[0] == 0 and cb[1] == 3,
                          "B: MACHINE SEL on to the next Monomachine machine keeps VOICES 3": tb == 7 and cb[2] == 3,
-                         "C: the rule: one voice for PERC, SLICE and every Monomachine machine, none for any other": rule == want,
+                         "C: the rule: one voice for PERC, SLICE, SMEAR and every Monomachine machine, none for any other": rule == want,
                          "D to G: pattern 1 playing; a PERC track on VOICES 1, then a stock machine": pat_ok and all(back.values()),
                          "D: MACHINE SEL back to a stock machine gives back the 3 it had, once": got["d"][0][2] == 3 and kept["d"] == "ff",
                          "E: with nothing kept, it stays on VOICES 1": got["e"][0][2] == 1,
@@ -2800,7 +2803,7 @@ def main() -> int:
         # 0x40000000 by code that is not stock's fails, as does EXCEPTION (scripts/emu_machine_boot.py,
         # scripts/emu_machine_sweep.py)
         from dnfw.waverider import coldfire as _cfm     # noqa: PLC0415
-        mb_types = sorted(_cfm.NEW_TYPES, reverse=True)
+        mb_types = sorted(set(_cfm.NEW_TYPES) - set(_cfm.NO_MACHINE), reverse=True)[:16]     # (sixteen tracks: PERC, the lowest, is picked from the list)
         mb_snap, mb_js, ms_js = work / "machines-boot.snap", work / "machines-boot.json", work / "machines.json"
         stock_sec = work / "stock_section_3_MAIN_OS.bin"
         mb_cmd = [a.venv, "-u", "scripts/emu_machine_boot.py", "--build", bdir, "--stock", stock_sec,
@@ -4161,6 +4164,23 @@ def main() -> int:
                           f"entry back on WaveTone, every byte; stock's entry on ONESHOT fails it")
         later("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)",
               "SAMP's knob as the Digitakt II's (ColdFire)", [sk_cmd, sorted(EMU_ENV.items())], sk_body)
+
+        # 2026-12-26: SMEAR (type 32): its start, pages, words and knobs, stock's records back. Its control: stock's own commit
+        sm_js = work / "smearpage.json"
+        sm_cmd = [a.venv, "-u", "scripts/emu_smear_page.py", "--build", a.build, "--snapshot", snap, "--json", sm_js]
+
+        def sm_body(tdir):
+            rc, out = run("smear page", sm_cmd, logs, env=EMU_ENV, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0:
+                return False, "\n".join(l for l in out.splitlines() if l.startswith("FAIL"))[-900:] or out[-900:]
+            rc2, out2 = run("smear page --break", [*sm_cmd, "--break"], logs, env=EMU_ENV, trace=tdir)
+            if rc2 == 0 or "FAIL 1." not in out2:
+                return False, "the negative control (stock's commit) did not fail: " + out2[-500:]
+            return True, (f"{last}: SMEAR starts at its own controls, both pages carry its names and words, WIN's knob gives its "
+                          f"seven windows and FRZ's two, its sample stays through ONESHOT and back, stock's records back on WaveTone; "
+                          f"changed by stock's own commit it fails")
+        later("smearpage", "SMEAR's pages (ColdFire)", "SMEAR's pages (ColdFire)", [sm_cmd, sorted(EMU_ENV.items())], sm_body)
 
         # ... and STRT's knob: every knob step with the inputs of one of stock FREQ's makes
         # the same change (emu_fine_knob.py over emu_encoder_trace.py)
