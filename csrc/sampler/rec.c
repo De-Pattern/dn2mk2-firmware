@@ -67,7 +67,7 @@ enum { K_TRIG = 1, K_MOD = 6, K_PRESET = 7, K_SETTINGS = 8, K_YES = 10, K_UP = 1
 
 extern u32 smp_command(u32 cmd, u32 src, u32 chan, u32 thres, u32 dest_frames);
 extern int smp_status(u16 *out);
-extern void smp_save_recording(int slot, u32 off, u32 frames);
+extern void smp_save_recording(int slot, u32 off, u32 frames, u32 fmt);
 extern u32 smp_rec_place(int dest, u32 *room);
 extern int smp_slot_empty(int k);
 extern int smp_list_up(void *view);
@@ -188,10 +188,21 @@ int rec_visible(void)
 /* the DSP's source and channel: v0.33, SRC (IN, MAIN, TRK1..16: the DSP's 0, 1, 2 + t) and
  * CHAN (L+R, L, R) apart, as the DT2's newer OS */
 int rec_chan __attribute__((section(".data"))) = 0;
+/* CHAN STEREO (the owner, 2026-12-26: "we should have stereo implemented in sample recording, and resampling/flex recording as
+ * well"): both sides kept, 4 bytes a frame. A take keeps the kind it began as (rec_take_st); the DSP holds to the same rule */
+#define CH_STEREO 3
+static int rec_take_st __attribute__((section(".data"))) = 0;    /* the RECORDER's take under way, or the last, is stereo */
+/* the CHAN a turn of STEPS gives: never to or from STEREO while a take is armed or runs */
+static int chan_turn(int steps)
+{
+    int n = rec_chan + steps;
+    n = n < 0 ? 0 : n > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : n;
+    return (rec_state == 1 || rec_state == 2) && (n == CH_STEREO) != (rec_chan == CH_STEREO) ? rec_chan : n;
+}
 static void src_of(int s, u32 *src, u32 *chan)
 {
     *src = (u32)(s < 0 ? 0 : s);
-    *chan = (u32)(rec_chan < 0 ? 0 : rec_chan > 2 ? 2 : rec_chan);
+    *chan = (u32)(rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan);
 }
 
 /* the frames R.LEN asks for: MAX the most the DSP records (66 s), else that many sixteenth
@@ -292,8 +303,10 @@ static void send(int cmd)
         /* v0.41: never past the room found (v0.22..v0.40 sent R.LEN alone, and the DSP stops
          * only at the area's end: a long take in a fragmented area ran into the recording
          * after it, in the DSP's RAM, until the next power-on) */
-        if (len > rec_room / 2u)
-            len = (rec_room / 2u) & ~31u;
+        rec_take_st = chan == CH_STEREO;
+        u32 fb = rec_take_st ? 4u : 2u;
+        if (len > rec_room / fb)
+            len = (rec_room / fb) & ~31u;
     }
     extern int rt_quantised(void);
     extern void rt_cut(void);
@@ -542,10 +555,12 @@ void bn_save(void)
         bn_nothing_at = FRAMES | 1u;
         return;
     }
-    u32 frames = bytes / 2u;
+    extern int rt_take_stereo(u32 t);
+    int st = rt_take_stereo(UI_TRACK_B);
+    u32 frames = bytes / (st ? 4u : 2u);
     extern u32 smp_save_keep;
     smp_save_keep = 1;                               /* v0.63: kept as it lies, never normalised */
-    smp_save_recording(slot, place, frames);
+    smp_save_recording(slot, place, frames, st ? 2u : 1u);
     smp_push_slot(slot);
     rec_saved_slot = slot;
     rec_phase = PH_WORK;
@@ -717,7 +732,7 @@ void rec_poll(void)
         else if (was_recording) {
             was_recording = 0;
             if (rec_taken >= 0) {
-                smp_save_recording(rec_taken, rec_off, rec_frames);
+                smp_save_recording(rec_taken, rec_off, rec_frames, rec_take_st ? 2u : 1u);
                 rec_saved_slot = rec_taken;
                 rec_taken = -1;                     /* v0.87: saved once; never again by another take's end */
                 if (rec_overlay) {                  /* NORMALIZING, then TRIM, as the DT2 */
@@ -822,7 +837,7 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
         if (index == 1)
             rec_src = clamp(rec_src + rec_choice_step(1, delta), 0, SMP_REC_SOURCES - 1);
         else if (index == 2) {
-            rec_chan = clamp(rec_chan + rec_choice_step(2, delta), 0, 2);
+            rec_chan = chan_turn(rec_choice_step(2, delta));
             mon_known = 0;
         } else if (index == 6)
             rt_knob(5, delta);                  /* Q.REC: four detents a choice */
@@ -853,7 +868,7 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
     if (index == 1)
         rec_src = clamp(rec_src + rec_choice_step(1, delta), 0, SMP_REC_SOURCES - 1);
     else if (index == 2) {
-        rec_chan = clamp(rec_chan + rec_choice_step(2, delta), 0, 2);   /* v0.33: CHAN */
+        rec_chan = chan_turn(rec_choice_step(2, delta));   /* v0.33: CHAN */
         mon_known = 0;
     } else if (index == 4)
         rec_thres = clamp(rec_thres + delta, 0, 120);

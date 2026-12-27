@@ -299,7 +299,7 @@ REC_PAGE = ((252, "SRC", "Rec Source"), (259, "CHAN", "Rec Channel"), (0, "-", "
 # DSP's source numbers: 0, 1, 2 + t); CHAN MONO L+R, MONO L, MONO R for any of them (the DSP
 # records one channel; the DT2's STEREO L R is not here). Choice k of SRC is source k.
 SRC_NAMES = ("IN", "MAIN") + tuple(f"TRK{t}" for t in range(1, 17))
-CHAN_NAMES = ("L+R", "L", "R")
+CHAN_NAMES = ("L+R", "L", "R") + (("STEREO",) if STEREO else ())    # STEREO (3): both sides kept, a format 2 take
 RLEN_MAX = 0                               # R.LEN 0 is MAX, 1..127 steps of the sequencer
 
 # -- one detent a choice (v0.15) -------------------------------------------------------------
