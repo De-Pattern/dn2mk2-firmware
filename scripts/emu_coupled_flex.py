@@ -28,7 +28,7 @@ of each parameter (docs/ROADMAP.md item 11). Run raw, link 7 fails (measured 202
 Negative controls (--break), each measured 2026-11-11: notrig (no [TRIG 1]: fails at 1b),
 nosamp (track 1's voices' SAMP zeroed in the frame: fails at 6, silence), wrongbuf (the SAMP word
 one buffer on: fails at 6, silence: the next buffer is empty), v0.51 noclear (NO for CLEAR's
-YES: fails at 9b); v1.20 stalekit, still to be measured (the voice's sound pointer put back after the machine change: link 5).
+YES: fails at 9b); v1.20 stalekit, measured 2026-12-27 on 1.20-t1: fails at link 5, SAMP 0x0 (the voice's sound pointer put back after the machine change: link 5).
 
 v0.51, link 4d: FLEX REC's settings (the track's own, in its sound) changed while a take runs leave
 that take as it started. Links 9a..9c: CLEAR BUF n? (FUNC + NO on REC SETUP): NO keeps the take, YES empties the

@@ -184,7 +184,7 @@ def _track(p: Prog, S: SLayout) -> None:
             from ..perc import program as PPg
             _zero_out(p, V)                     # left out: OUT is silence, and the track's buffer after it
             m = PPg.MNM_SCRATCH
-            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=2, trig=m + PPg.TRIG_EFF_OFF,
+            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=SMR_GROW, trig=m + PPg.TRIG_EFF_OFF,
                      idle_floor=SMR_IDLE_FLOOR, owed=m + PPg.OWED_OFF, owed_ages=m + PPg.OWED_AGES_OFF, frame_trig=PPg.TRIG_WORD,
                      owed_keys=m + PPg.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PPg.owed_key(p)))
         p.ifz(0, "GT", play, lambda: _zero_out(p, V))
@@ -255,6 +255,10 @@ def _track(p: Prog, S: SLayout) -> None:
 # sibling v0.18: a VOC lane's worst block on the unit, cycles: instructions + 0.95 x (4 L2 + 10 DDR)
 # accesses, measured in the runner over a hop (scripts/sharc_waverider_m5.py step smrcost holds it)
 from .params import SMR_FLOOR, SMR_IDLE_FLOOR           # noqa: E402  (params: the guard's reserve reads them with no numpy)
+# audit trial AR (F81): let in at its last cost + 1/16 (GROW 4), where PERC's reserve still holds it at x 1.25 (+ the stage's
+# own time, trial AQ): a PERC voice that runs past its limit then eats the 3/16 first, not SMEAR's block (a block of silence),
+# as a ringing stereo sample voice is let in EX_SLACK under what it is held at. Before: GROW 2, admitted at what it was held at
+SMR_GROW = 4
 VOC_PEAK = 270_000
 
 

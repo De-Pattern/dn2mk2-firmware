@@ -926,7 +926,7 @@ wr_smr_loop_67.:
       R9 = R10 + R9;
       I5 = R9;
       R9 = DM(0, I5);                   // this slot's last cost
-      R10 = LSHIFT R9 BY -2;
+      R10 = LSHIFT R9 BY -4;
       R9 = R9 + R10;
       R10 = 0x7d00;
       R11 = DM(0x200a72d0);

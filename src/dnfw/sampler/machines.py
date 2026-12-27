@@ -205,7 +205,7 @@ TRK_BUF = 0x259F68                         # track t's audio, panned, the last b
 TRK_STRIDE = 0x100                         # + 0x100 k, R at + 0x80 (Overbridge's per-track source B),
 TRK_ROUTE = 0x257898                       # k = the s16 at TRK_ROUTE + 2t (the ColdFire's slot map)
 TRK_GAIN = 11.627                          # 0x1c244d's gain into that buffer, between triggers
-REC_STAGE = 0x2E0500                       # 64 floats of the block being recorded, L R a frame, or 32 mono (dnfw.waverider.dsp)
+REC_STAGE = 0x2E6900                       # 64 floats of the block being recorded, L R a frame, or 32 mono (dnfw.waverider.dsp)
 CHAN_STEREO = 3                            # the recorder's channel word: 0 L+R, 1 L, 2 R, 3 both kept (a format 2 take; stereo builds)
 CHAN_MAX = 3 if STEREO else 2
 REC_GAIN = 0x2E0080                        # v0.50: a FLEX take's GAIN index (0 none) and factor (dnfw.waverider.dsp)

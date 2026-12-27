@@ -5058,7 +5058,7 @@ def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=N
     each ringing voice holds its last cost x 1.25 (25,000), not FLOOR's 60,000; the cap still 3/4 of
     LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR).
     Audit trial AN (F77): and each voice's guard and wrappers (SMP_WRAP_RES), and the sample part's entry once
-    (SMP_ENTRY_RES). The scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, twelve
+    (SMP_ENTRY_RES). The scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, eight
     TRX-CY struck every 4 blocks (PERC over its limit, its voices left out), the runner's clock with real start
     times. No stereo note may be ended in BLOCKS blocks, and no frame lost. The control: the two terms 0, as before
     trial AN (a same-length swap of two constants), ends one at least."""
@@ -5100,7 +5100,7 @@ def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=N
         ring = _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks)
         rows["ring"] = ring
         b_, c_ = ring["build"], ring["control"]
-        checks[f"audit F77: four looping stereo notes beside twelve TRX-CY over PERC's limit: none ended in {blocks} blocks, "
+        checks[f"audit F77: four looping stereo notes beside eight TRX-CY over PERC's limit: none ended in {blocks} blocks, "
                f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
         checks["the control (trial AP undone: the two terms 0, the floor 12,000) ends one at least"] = bool(c_["ended"])
         print(f"    reserve ring: {ring}", flush=True)
@@ -5122,13 +5122,16 @@ def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
             ins(f"R11 = {G.SMP_ENTRY_RES:#x};") + ins("R10 = PASS R10;"): ins("R11 = 0x0;") + ins("R10 = PASS R10;")}
     # (2026-12-26, trial AP: its floor of 8,000 fixes the scene by itself, so the control puts the 12,000 back too: PERC's
     # reserve, and the samples' own admission, each the one such load in its object)
-    floors = {"perc": (ins(f"R12 = {G.SMP_IDLE_FLOOR:#x};"), ins("R12 = 0x2ee0;")), "smp": (ins(f"R10 = {G.SMP_IDLE_FLOOR:#x};"), ins("R10 = 0x2ee0;"))}
-    assert all(len(x) == len(y) for x, y in floors.values())
+    # (audit pass 35, F80: and the stereo voices' own floor, perc.program's second load of it (`R8 =`, their admission
+    # max(cost - EX_SLACK, floor) and their reserve max(cost x 17/16, floor)): left at 8,000, the control at 8 TRX-CY ended none)
+    floors = [("perc", ins(f"R12 = {G.SMP_IDLE_FLOOR:#x};"), ins("R12 = 0x2ee0;")), ("perc", ins(f"R8 = {G.SMP_IDLE_FLOOR:#x};"), ins("R8 = 0x2ee0;")),
+              ("smp", ins(f"R10 = {G.SMP_IDLE_FLOOR:#x};"), ins("R10 = 0x2ee0;"))]
+    assert all(len(x) == len(y) for _n, x, y in floors)
     assert all(len(x) == len(y) for x, y in swap.items()), "the F77 control changes an instruction's length"
     EC_ = LG.EC
     one, trx, strike = SM.TYPE_OF["ONESHOT"], EC_.perc("TRX-CY"), 3
     ssw = smp_words({SM.SAMP_REC: 5, SM.PLAY_REC: 64})
-    nst, nperc = 4, 12              # (eight until 2026-12-26: with SMEAR in the chain that control ended none; twelve ends one at block 9)
+    nst, nperc = 4, 8               # (audit pass 35, F80: F77's own scene; the control, the stereo floor back too, ends track 4 at block 9)
 
     def fb(b):
         f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=b == strike)
@@ -5160,10 +5163,10 @@ def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
             if label == "control":
                 def zero():
                     o = dict(real())
-                    for (a_, z_), n_ in zip(swap.items(), (2, 1), strict=True):     # (the wrappers' term: the samples' and SMEAR's)
-                        assert o["perc"].count(a_) == n_, "trial AN's terms are not in the PERC object, the wrappers' twice and the entry's once"
+                    for (a_, z_), n_ in zip(swap.items(), (1, 1), strict=True):     # (SMEAR's has its own term since trial AQ)
+                        assert o["perc"].count(a_) == n_, "trial AN's terms are not in the PERC object, the wrappers' once and the entry's once"
                         o["perc"] = o["perc"].replace(a_, z_)
-                    for n_, (a_, z_) in floors.items():
+                    for n_, a_, z_ in floors:
                         assert o[n_].count(a_) == 1, f"the samples' floor is not in the {n_} object once"
                         o[n_] = o[n_].replace(a_, z_)
                     return o

@@ -57,7 +57,7 @@ def _s24(v: int) -> int:
 
 PI_DELAY_STRIDE = 8192                   # v0.24: a slot's P-I delay lines, 2048 words (floats)
 PI_DELAY_WORDS = PI_DELAY_STRIDE // 4
-PI_SCRATCH_WORDS = 512                  # v0.75: the block scratch (Layout.pi)
+PI_SCRATCH_WORDS = 320                  # v0.75: the block scratch (Layout.pi); 512 until 2026-12-27: PI-RC uses the most, 290 (pi_rc NZ + 34 - XB)
 
 
 class Layout:

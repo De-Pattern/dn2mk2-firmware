@@ -1329,7 +1329,7 @@ wr_sm_else_111.:
 wr_sm_else_113.:
 .GLOBAL wr_sm_else_112.;
 wr_sm_else_112.:
-      R12 = 0x2e0500;
+      R12 = 0x2e6900;
       I4 = R12;
       R5 = 0x0;                         // 0.0
       R8 = DM(0x2df7e8);
@@ -1498,7 +1498,7 @@ wr_sm_else_129.:
 wr_sm_loop_130.:
       R6 = DM(0x2df73c);
       R7 = LSHIFT R6 BY 3;
-      R12 = 0x2e0500;
+      R12 = 0x2e6900;
       R7 = R12 + R7;
       I1 = R7;
       R3 = DM(0, I1);
@@ -1531,7 +1531,7 @@ wr_sm_loop_130.:
 wr_sm_loop_132.:
       R6 = DM(0x2df73c);
       R7 = LSHIFT R6 BY 3;
-      R12 = 0x2e0500;
+      R12 = 0x2e6900;
       R7 = R12 + R7;
       I1 = R7;
       R3 = DM(0, I1);

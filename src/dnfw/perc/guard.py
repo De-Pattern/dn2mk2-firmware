@@ -90,6 +90,10 @@ SMP_IDLE_FLOOR = 8_000            # audit trial AP (F79): 12,000 until now (a ri
 # (measured in v1.20's runner, 1 to 4 ringing voices, no PERC: 3,670 mono, 3,840 stereo-format) and each voice's
 # guard and wrappers (120 mono, 150 stereo-format), with a margin
 SMP_ENTRY_RES, SMP_WRAP_RES = 4_000, 250
+# audit trial AQ (F81): what SMEAR's stage spends beyond a sounding voice's cost word, most of it before that voice's
+# admission: its glue, its one-voice rule and track loop over the sixteen tracks (2,318 with no SMEAR voice at all), the
+# voice's own glue and copies (2,150 more), measured 4,468 with one voice (audit pass 35); held for each sounding voice
+SMR_WRAP_RES = 4_800
 # audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
 # higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
 PERC_IDLE_FLOOR = 12_000
@@ -415,7 +419,7 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.iconst(12, idle)
                 p.ifz(10, "NE", lambda: p.iconst(12, floor))
                 p.iop(13, 13, "MAX", 12)
-                p.iconst(12, SMP_WRAP_RES)
+                p.iconst(12, SMR_WRAP_RES)      # audit trial AQ (F81): the stage's own time, not the samples' 250
                 p.iop(13, 13, "+", 12)
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)

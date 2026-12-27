@@ -4758,7 +4758,7 @@ wr_pk_else_604.:
 .GLOBAL wr_pk_else_607.;
 wr_pk_else_607.:
       R13 = MAX(R13, R12);
-      R12 = 0xfa;
+      R12 = 0x12c0;
       R13 = R13 + R12;
       R8 = DM(0x2de0d4);
       R8 = R8 + R13;

@@ -61,6 +61,11 @@ def ours_by_address() -> list:
         OURS_BY_ADDRESS.extend([tuple(_dsp.REGION), (0x20088400, 0x20100000),
                                 (_dsp.SMP_POOL_DDR, _dsp.SMP_POOL_DDR + _sm.POOL_BYTES)])
     return OURS_BY_ADDRESS
+# audit pass 35, F83 (2026-12-27): nothing writes over our code or the 64 bytes of NOPs after it. The runner runs its own
+# decoded copy of the code, so a block of data staged on ping.asm (every block, 634dbe2d) passed every part; a unit would
+# have run the audio as instructions. Any write there, ours or stock's, fails the part (rc 7)
+CODE_BYTES: list[tuple[int, int, str]] = []       # [lo, hi) byte addresses, the object
+CODE_WRITES = {"writes": 0, "first": None}
 FRAME: list = [None]                              # I6 at the routine's entry, this call
 
 OURS: list[tuple[int, int, str]] = []            # (lo_sw, hi_sw, object)
@@ -109,6 +114,23 @@ def our_objects() -> list[tuple[int, int, str]]:
 
 
 _owner_cache: dict = {}
+
+
+def code_bytes(pad: int = 64) -> list[tuple[int, int, str]]:
+    """our objects as byte addresses, NOP padding included (an object whose next neighbour is nearer ends there)"""
+    def at(sw):
+        return 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
+    objs = [(at(lo), at(hi), n) for lo, hi, n in our_objects()]
+    out = []
+    for lo, hi, n in objs:
+        big = hi - lo > 32                        # a jump put on a stock site (a few words) has stock's code after it
+        end = hi + (pad if big else 0)
+        out.append((lo, min([end] + [l2 for l2, _h, _n in objs if l2 >= hi]), n))
+    return out
+
+
+def on_code(b: int, width: int) -> str | None:
+    return next((n for lo, hi, n in CODE_BYTES if b < hi and lo < b + max(1, width)), None)
 
 
 def owner(pc) -> str:
@@ -198,6 +220,13 @@ def install(runner_cls) -> None:
                 STACK["stock_writes_above_the_frame"] += 1
                 STACK["first"] = STACK["first"] or {"call": STACK["calls"], "pc": hex(pc), "address": hex(b),
                                                     "frame": hex(fr)}
+        if pc is not None:                            # audit F83
+            a = getattr(address, "value", address)
+            b = norm(a) if isinstance(a, int) else None
+            hit = on_code(b, width) if b is not None else None
+            if hit:
+                CODE_WRITES["writes"] += 1
+                CODE_WRITES["first"] = CODE_WRITES["first"] or {"pc": hex(pc), "by": owner(pc), "address": hex(b), "on": hit}
         note(state, address, width, True)
         return orig_w(state, address, width, value)
     r.__wrapped_memmap__ = orig_r
@@ -331,6 +360,7 @@ def main(argv=None) -> int:
                    help="no run: merge the raw traces of earlier runs (their --out files) and report")
     a, rest = p.parse_known_args(argv)
     OURS[:] = our_objects()
+    CODE_BYTES[:] = code_bytes()
     if a.runner_rc:
         NO_REVIEW.append(True)
     if a.merge:
@@ -350,6 +380,10 @@ def main(argv=None) -> int:
                 for k, n in (st.get("frames") or {}).items():
                     STACK.setdefault("frames", collections.Counter())[k] += n
                 STACK["first"] = STACK["first"] or (st.get("first") and dict(st["first"], part=f.name))
+            cw = json.loads(f.read_text()).get("code_writes")      # audit F83
+            if cw:
+                CODE_WRITES["writes"] += cw["writes"]
+                CODE_WRITES["first"] = CODE_WRITES["first"] or (cw["first"] and dict(cw["first"], part=f.name))
         rc = report(a.out, 0)
         if a.write_baseline:
             res = json.loads(a.out.read_text())
@@ -375,7 +409,7 @@ def main(argv=None) -> int:
         if isinstance(e.code, str):
             print(f"the runner stopped: {e.code}", flush=True)     # else its reason was lost (2026-12-23)
     verdict = report(a.out, rc)
-    bad_stack = 6 if stack_broken() else 0          # audit F53 (a): the runner's truth, not a review list
+    bad_stack = 7 if CODE_WRITES["writes"] else 6 if stack_broken() else 0          # audit F83, F53 (a): the runner's truth, not a review list
     return (rc or bad_stack) if a.runner_rc else (rc or bad_stack or verdict)
 
 
@@ -387,6 +421,7 @@ def report(out: pathlib.Path, rc: int) -> int:
     res = analyse()
     res["runner_rc"] = rc
     res["stack"] = dict(STACK)                    # audit F53 (a)
+    res["code_writes"] = dict(CODE_WRITES)        # audit F83
     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
     for w in sorted(touched):
         v = touched[w]
@@ -411,8 +446,9 @@ def report(out: pathlib.Path, rc: int) -> int:
     print(f"  stock's stack (audit F53): {STACK['calls']} calls of sw 0x1c2712, I6 = 0 after the third tail call "
           f"{STACK['i6_zero_after_third_tail_call']}, stock writes above the frame {STACK['stock_writes_above_the_frame']}"
           + (f", first {STACK['first']}" if STACK["first"] else ""))
+    print(f"  writes over our code (audit F83): {CODE_WRITES['writes']}" + (f", first {CODE_WRITES['first']}" if CODE_WRITES["first"] else ""))
     print(f"  written to {a_out}")
-    return 1 if res["clashes"] or res["new_footprint"] or stack_broken() or (res["stock_in_our_memory"] and not NO_REVIEW) else 0
+    return 1 if res["clashes"] or res["new_footprint"] or stack_broken() or CODE_WRITES["writes"] or (res["stock_in_our_memory"] and not NO_REVIEW) else 0
 
 
 if __name__ == "__main__":

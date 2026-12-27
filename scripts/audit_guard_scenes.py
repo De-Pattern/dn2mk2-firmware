@@ -193,6 +193,15 @@ def _fixups(hooks=None):
         if WATCH and BUFS and BUFS[-1] is None:
             BUFS[-1] = {t: _peak(r.state, t) for t in WATCH}
     h[dsp.SMP_SW] = at_smp
+    if ROUTE:                                               # voice t plays track t (the runner leaves the routing at 0: one track, and
+        disp = h.get(m3.DISPATCH)                           # SMEAR keeps one voice a track). At the dispatch: the block writes the map
+                                                            # after the unpack (audit pass 35, F82: written there, only the last voice stayed)
+        def at_dispatch(r):
+            for k in range(8):
+                m2.poke(r.state, SM.TRK_ROUTE + 4 * k, 2 * k | (2 * k + 1) << 16)
+            if disp:
+                disp(r)
+        h[m3.DISPATCH] = at_dispatch
     return _real_fixups(h)
 
 
@@ -212,9 +221,6 @@ def keep_smp(state, frame, i7=None):
     SMR.append([(m2.word(st, dsp.SMEAR_COST + 4 * t) or 0, m2.word(st, dsp.SMEAR_MBOX + 128 * t + 4 * MB_LATCH) or 0) for t in range(16)])
     VDONE.append(m2.word(st, P_LK["vdone"]) or 0)
     r = real_call(state, frame, i7=i7)
-    if ROUTE:                                               # voice t plays track t (the runner leaves the routing at 0: one track,
-        for k in range(8):                                  # and SMEAR keeps one voice a track)
-            m2.poke(r.state, SM.TRK_ROUTE + 4 * k, 2 * k | (2 * k + 1) << 16)
     if VERIFY and len(SMP_COSTS) - 1 == VERIFY[0]:         # as the ColdFire's loader asks after a sample: VERIFY n words
         a = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
         for k, w in enumerate((((m2.word(r.state, a) or 0) + 1) & 0xFFFFFFFF, SM.CMD_VERIFY, SM.DATA_OFFSET // 4, VERIFY[1])):

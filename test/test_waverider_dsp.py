@@ -671,3 +671,38 @@ def test_the_stereo_pass_and_the_batch_reader_have_their_l1_words_to_themselves(
             if f.stem == "perc" and what == "HOT":
                 hit = {h for h in hit if int(h, 16) >= ST.SAVE_IN and not ST.LADDR <= int(h, 16) < ST.LADDR + 16}   # (the guard's: the control words, the slots in use)
             assert not hit, (f.name, what, hit)
+
+
+def test_no_data_area_touches_our_code_or_another():
+    """audit pass 35, F83: the recorder's staging block lay on the shared tail's code"""
+    areas = sorted(dsp.data_areas(), key=lambda a: a[1])
+    for (w0, lo0, hi0), (w1, lo1, _hi1) in zip(areas, areas[1:]):
+        assert lo0 < hi0 <= lo1, f"{w0} ({lo0:#x}..{hi0:#x}) runs into {w1} ({lo1:#x})"
+    assert dsp.REGION[0] <= areas[0][1] and areas[-1][2] <= dsp.REGION[1]
+    from dnfw.sampler import machines as SM
+    from dnfw.md import pi_bd, pi_rc, pi_sd
+    assert SM.REC_STAGE == dsp.SMP_STAGE_DM and 4 * 64 <= dsp.SMP_STAGE_BYTES
+    # what each P-I machine reaches of the shared scratch, in words (its arrays' ends)
+    most = max(pi_rc.NZ + 34 - pi_rc.XB, pi_bd.SCR_MUL + 24 - pi_bd.SCR_H, pi_sd.COEF + 32)
+    assert most <= core_pi_words() and 4 * core_pi_words() <= dsp.PI_SCRATCH_BYTES
+
+
+def core_pi_words():
+    from dnfw.md import core
+    return core.PI_SCRATCH_WORDS
+
+
+def test_a_write_over_our_code_is_seen(monkeypatch):
+    """scripts/sharc_memmap.py's rule (audit F83): the old staging place is on ping.asm; the new one is on nothing"""
+    import importlib
+    import pathlib
+    import sys
+    monkeypatch.syspath_prepend(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+    M = importlib.import_module("sharc_memmap")
+    monkeypatch.setattr(M, "CODE_BYTES", M.code_bytes())
+    assert M.on_code(0x2E0500, 4) == M.on_code(0x2E0500 + len(dsp.objects()["ping"]) + 60, 4) == "ping"
+    assert M.on_code(dsp.PERC_L2_LOAD, 4) == "perc" and M.on_code(dsp.SMP_L2_LOAD, 4) == "smp"
+    for _what, lo, hi in dsp.data_areas():
+        if not _what.startswith("code"):
+            assert all(M.on_code(a, 4) is None for a in range(lo, hi, 4)), _what
+    del sys.modules["sharc_memmap"]

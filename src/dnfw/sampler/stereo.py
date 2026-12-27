@@ -87,7 +87,7 @@ DATA_BYTES = 0x3000              # v1.17: the slots' state copies alone (RST, LP
 # v1.17: everything else of the R pass in L1 (every word of it is read or written several times a block, and an L2 access
 # costs 3.6 cycles over its instruction on the gate's clock): in the zeros after the voice order's words (dsp.ORD_DM,
 # 0x2e0600..0x2e06d0) up to the Machinedrum slots (dsp.MD_STATE_L2, 0x2e1400), and the two starts of a voice in the
-# region's first 2 KB (free since v0.11). Both load as zeros (dsp.spans)
+# region's first 2 KB (free since v0.11; now full to 0x2ddda8: these, then sampler.program.FRAMES, RTICKS, their keys). Both load as zeros (dsp.spans)
 HOT, HOT_END = 0x2E0700, 0x2E1400
 HOT2, HOT2_END = 0x2DD600, 0x2DDE00
 

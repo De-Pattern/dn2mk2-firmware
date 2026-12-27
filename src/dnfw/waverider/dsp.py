@@ -124,8 +124,12 @@ PVMIX_L2_LOAD = 0x2009B400                   # v0.25: pvmix.asm (wr_pvmix), then
 PVMIX_SW = 0xB80000 + (PVMIX_L2_LOAD - 0x20000000) // 2
 SMP_STATE_DM, SMP_STATE_STRIDE = 0x2DEF00, 128  # 16 voices x 128 bytes (v0.15)
 SMP_SCRATCH_DM = 0x2DF700                    # after 16 x 128 bytes of state (v0.15)
-SMP_STAGE_DM = 0x2E0500                       # the recorder's block, L and R (dnfw.sampler.machines.REC_STAGE; 32 floats at SMP_SCRATCH_DM + 0x100
-#                                              until stereo takes): after the sampler's tick buffers (0x2e0500), before the voice order's words
+SMP_STAGE_DM, SMP_STAGE_BYTES = 0x2E6900, 0x100   # the recorder's block, L and R (dnfw.sampler.machines.REC_STAGE; 32 floats at
+#                                              SMP_SCRATCH_DM + 0x100 until stereo takes), after the P-I machines' scratch. Audit pass 35, F83:
+#                                              634dbe2d had it at 0x2e0500, on the shared tail's code (ping.asm), which every block runs: a DSP
+#                                              crash at power-on on a unit, unseen by the runner (it runs its own decoded copy). It has a span of
+#                                              its own (spans() refuses an overlap), data_areas() holds the whole layout apart, and every SHARC
+#                                              part fails on a write over our code (scripts/sharc_memmap.py)
 SMP_LINK_DM = SMP_SCRATCH_DM + 0x180            # the fast link's scratch, then its packet buffer (v0.16)
 SMP_POOL_DDR = 0x84000000                    # the pool's directory, then its frames
 # v0.18: the DT2 reader's coefficients (dnfw.sampler.program.tables_bytes, from the owner's
@@ -169,7 +173,6 @@ GRAN_STATE_DM, GRAN_STATE_STRIDE = SHFT_STATE_DM + 16 * SHFT_STATE_STRIDE, 128  
 # every Monomachine voice reads and writes it all through its block (SID about 7,000 accesses,
 # DDRW 6,800, docs/dsp-cost.md), and an L1 access costs no more than its instruction. The
 # bookkeeping (keys, costs, the voice order, rests, strikes) stays at MNM_SCRATCH_L2.
-assert SMP_STAGE_DM + 0x100 <= 0x2E0600       # ORD_DM
 # 2026-12-19 (audit pass 19): the voice order's words (perc.program.ORD_DM: KEYS .. SMP_I, 0xd0 bytes), after the shared
 # tail's code (ping.asm, 182 bytes at PING_CODE_DM) in its zero-padded span, so they load as zeros
 ORD_DM = 0x2E0600
@@ -191,7 +194,8 @@ SMP_DCOEF_L1 = True
 SMP_DCOEF_DM = DP_INTERP_DM + 640                            # 0x2e6350..0x2e6360
 assert SMP_DCOEF_DM + 16 <= MNM_RENDER_DM + MNM_RENDER_BYTES
 PI_SCRATCH_DM = MNM_RENDER_DM + MNM_RENDER_BYTES             # 0x2e6400
-PI_SCRATCH_BYTES = 0x800                                     # to 0x2e6c00
+PI_SCRATCH_BYTES = 0x500                                     # to 0x2e6900 (0x800 until 2026-12-27: PI-RC reaches 0x2e6888; md.core.PI_SCRATCH_WORDS)
+assert PI_SCRATCH_DM + PI_SCRATCH_BYTES <= SMP_STAGE_DM
 GRAN_TABLES_DDR = 0x81214000
 GRAN_BUF_DDR, GRAN_BUF_STRIDE = 0x81400000, 0x20000
 # v0.26: RESONATOR and CZ are gone (their types are the Monomachine machines', in PERC's
@@ -407,6 +411,36 @@ def link_tables(ours: bytes) -> bytes:
     return ours + bytes(SMEAR_TABLES_AT - len(ours)) + SD.table_bytes("vtables")
 
 
+CODE_PAD = 64                                # NOPs (zeros) after each code object: the fetch runs past its end
+CODE_L1 = (("idle_load", IDLE_DM), ("block_count", COUNT_DM), ("entry_mark", EMARK_DM), ("page_slip", SLIP_DM), ("ping", PING_CODE_DM))
+
+
+def data_areas() -> list[tuple[str, int, int]]:
+    """Every L1 area our code writes, [lo, hi), and our code there with its padding: (what, lo, hi). None may touch
+    another (test_waverider_dsp). Audit F83: a data block put "in a span's zeros" was on the span's code."""
+    from ..perc import program as PP
+    from ..sampler import stereo as ST
+    obj = objects()
+    return [(f"code: {n}.asm and its padding", at, at + len(obj[n]) + CODE_PAD) for n, at in CODE_L1] + [
+        ("the stereo reader's hot words and frames", ST.HOT2, ST.HOT2_END),
+        ("save area, PERC's scratch, the guard's words, idle_load's state", STATE_DM, STATE_DM + STATE_BYTES),
+        ("PERC's state", PERC_STATE_DM, PERC_STATE_DM + 16 * PERC_STATE_STRIDE),
+        ("the machine lookup", LOOKUP16_DM - 4, LOOKUP16_DM - 4 + len(lookup16())),
+        ("sample state", SMP_STATE_DM, SMP_STATE_DM + 16 * SMP_STATE_STRIDE),
+        ("sample scratch", SMP_SCRATCH_DM, SMP_SCRATCH_DM + 0x100),
+        ("the fast link", SMP_LINK_DM, SMP_LINK_DM + 0x500),
+        ("decimators", SMP_DEC_DM, SMP_DEC_DM + 16 * 48),
+        ("the recorder's GAIN, preview words, tick buffers", REC_GAIN_DM, 0x2E0500),
+        ("the voice order", ORD_DM, ORD_DM + PP.SMP_I - PP.ORD_FIRST + 4),
+        ("the stereo reader's words", ST.HOT, ST.HOT_END),
+        ("Machinedrum slots", MD_STATE_L2, MD_STATE_L2 + 16 * _md_core().MD_STRIDE),
+        ("Monomachine render scratch, DPRO's a's, the decimator's coefficients", MNM_RENDER_DM, MNM_RENDER_DM + MNM_RENDER_BYTES),
+        ("P-I scratch", PI_SCRATCH_DM, PI_SCRATCH_DM + PI_SCRATCH_BYTES),
+        ("the recorder's staging block", SMP_STAGE_DM, SMP_STAGE_DM + SMP_STAGE_BYTES),
+        ("the plate's words", *PLATE_WORDS_DM),
+        ("DPRO's b's", DP_INTERP_B_DM, DP_INTERP_B_DM + 640)]
+
+
 def spans() -> list[tuple[str, int, bytes]]:
     """(what, load address, payload) of every block this adds, in stream order.
 
@@ -415,7 +449,7 @@ def spans() -> list[tuple[str, int, bytes]]:
     at least 64 bytes of zeros (a zero word is a NOP)."""
     obj = objects()
     raw = [
-        ("free since v0.11 (Waverider's reader and osc 2; zeros)", REGION[0], b""),
+        ("the stereo reader's hot words, a block's frames and R's ticks (zeros; sampler.stereo.HOT2, sampler.program.FRAMES)", REGION[0], b""),
         ("state: save area, PERC scratch, idle_load's counters (zeros)", STATE_DM, bytes(STATE_BYTES)),
         ("PERC state: 16 voices x 128 bytes (zeros)", PERC_STATE_DM, bytes(16 * PERC_STATE_STRIDE)),
         ("idle_load.asm (wr_idle)", IDLE_DM, obj["idle_load"]),
@@ -425,7 +459,6 @@ def spans() -> list[tuple[str, int, bytes]]:
         ("machine lookup, 16 types ([-1] guard, then the table; v0.13)", LOOKUP16_DM - 4, lookup16()),
         ("sample machines' state: 16 voices x 128 bytes (zeros)", SMP_STATE_DM, bytes(16 * SMP_STATE_STRIDE)),
         ("sample machines' scratch (zeros)", SMP_SCRATCH_DM, bytes(0x100)),
-        # (the recorder's staging block, 64 floats at SMP_STAGE_DM, lies in the last span's zeros, below the voice order's words)
         ("the fast link's scratch and packet buffer (zeros; v0.16)", SMP_LINK_DM, bytes(0x500)),
         ("sample machines' decimators: 16 voices x 48 bytes (zeros; v0.18)", SMP_DEC_DM, bytes(16 * 48)),
         ("the recorder's GAIN: index, factor (zeros; v0.50)", REC_GAIN_DM, bytes(8)),
@@ -434,6 +467,7 @@ def spans() -> list[tuple[str, int, bytes]]:
         # machine of ours returns through it). PING's state span went with it; the stub pads
         # with zeros to REGION's end, so those bytes still load as zeros.
         ("ping.asm (wr_ping: the shared tail)", PING_CODE_DM, obj["ping"]),
+        ("the recorder's staging block, 64 floats (zeros; audit F83)", SMP_STAGE_DM, bytes(SMP_STAGE_BYTES)),
     ]
     out = []
     for k, (what, at, payload) in enumerate(raw):
