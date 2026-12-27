@@ -2209,7 +2209,10 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
     cases = ("steady after=VO-6 count=1 samples=6", "steady after=TRX-CH samples=6 link=1 verify=20000",
              "loops samples=8 after=TRX-CH len=100", "change after=TRX-SD samples=6",
              "steady after=TRX-CH samples=6 load=1 change=10", "steady after=TRX-CH samples=8 load=1 change=10",
-             "steady count=1 after=TRX-BD samples=8 again=24",
+             # (audit F78, 2026-12-26: at extra=0 no note is left out on its strike block any more, since a ringing sample costs
+             # a third of what it did; 40,000 more before our voices, about three more sounding stock voices, and two are)
+             "steady count=1 after=TRX-BD samples=8 again=24 extra=40000",
+             "steady count=1 after=TRX-BD samples=8 again=24 extra=60000",     # audit F79: the drum itself
              # (audit trial AA, F51. 2026-12-23: four VO-6, not one TRX-BD: with the batch reader even eight TRX-BD leave no
              # sample's note owed, and the check had nothing to judge. v1.10 strikes TRX-BD on tracks 11 and 12 here too)
              "steady count=4 after=VO-6 samples=8 again=24 become=9,10,11,12 to=TRX-BD at=26",
@@ -2248,6 +2251,7 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                 got[text] = {"tracks": res["tracks"], "ended": ended,
                              "samples left out": res["sample voice-blocks left out"],
                              "notes struck again": res.get("notes struck again"),     # (audit pass 15: the F40 check reads it)
+                             "sample notes left out on their strike block": res.get("sample notes left out on their strike block"),
                              "changed tracks": res.get("changed tracks"),             # (audit trial AA: the F51 check reads it)
                              "packets taken": S.LINK_SEEN[0],                         # (audit F56: the loader really ran)
                              "verify answered": bool(S.VDONE) and S.VDONE[-1] != S.VDONE[min(c.change, len(S.VDONE) - 1)]}
@@ -2289,7 +2293,12 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
                       for v in got[cases[3]]["tracks"].values()),
               "F51: a note owed on one machine is not struck on the next: sample to TRX-BD, TRX-BD to ONESHOT, TRX-BD to "
               "DPRO-DENS (v1.10: TRX-BD hits on tracks 11 and 12; ONESHOT notes on 5 to 8; DPRO-DENS notes on 5 and 6)":
-                  all(f51(c) for c in cases[7:10])}
+                  all(f51(c) for c in cases[8:11]),
+              "F40 bites (audit F78): sample notes left out on their strike block, so the owed path runs":
+                  any((got[cases[6]].get("sample notes left out on their strike block") or {}).values()),
+              "F79: a TRX-BD beside eight ringing samples and a long entry plays 5 of its 8 notes at least, no sample ended (v1.20 "
+              "before trial AP: none in 72 blocks)":
+                  got[cases[7]]["tracks"][1]["notes"] == 8 and got[cases[7]]["tracks"][1]["notes heard"] >= 5 and not got[cases[7]]["ended"]}
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
