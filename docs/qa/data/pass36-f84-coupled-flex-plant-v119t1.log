@@ -1,0 +1,5 @@
+[queue] cw-flex-plant start 18:12:30
+  coupled: ready in 9 s
+CODEWRITE PLANTED HIT: a write by ours counted at 0x2e0500, an executed instruction (after 18,477 DSP writes)
+[queue] stopped 20 s after its first FAIL
+[queue] cw-flex-plant end 18:13:10, 40 s

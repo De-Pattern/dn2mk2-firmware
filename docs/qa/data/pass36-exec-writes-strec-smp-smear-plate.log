@@ -1,0 +1,45 @@
+step 3b: the sample machines
+  PASS  every run returns every block
+  PASS  the sample machines are entered from PERC's tail, once a block
+  PASS  every rendered sample track's buffer and state, every block of every run, are bit-exact to dnfw.sampler.program run on the DSP's memory at its entry
+  PASS  v0.18: ONESHOT plays KICK from the pool as the DT2's reader does (max error < 2^-13)
+  PASS  TUNE +12 is higher (more zero crossings)
+  PASS  v0.51: TUNE's fraction reaches the rate: +0.50 plays at 2^(0.5/12), -0.01 at 2^(-3/256/12) (each within 0.1 %; v0.50 played 1 and 2^(-1/12))
+  PASS  in the mixed run, GRID's slice and the looping hat sound (peak > 0.05); the reversed snare, which starts at its quiet end, sounds (> 0.01) and grows
+  PASS  PERC beside them is bit-exact to its model and sounds
+  PASS  v0.15: WERP, STRETCH and REPITCH at 140 BPM sound (peak > 0.05), bit-exact (above)
+  PASS  v0.18: CFAD is gone (the DT2's ONESHOT has no such control): its record changes nothing; the loop sounds
+  PASS  v0.19: SLICE plays BEAT's own slices, by SLCE and by the note (peak > 0.05; bit-exact above)
+  PASS  v0.33: an entry outside the pool (below, above, too long, past its end, an unknown format, no frames) plays as an empty slot: silent, finite, bit-exact (above)
+  PASS  stereo: a format-2 sample renders L in the voice's block and R in its slot's R block, each bit for bit the int16 mono sample of that channel, and both sound
+  PASS  SAMP 0 (OFF), an empty slot and no trigger are silent
+  PASS  a second note restarts the sample
+  PASS  nothing non-finite or above 4.0 in any sample buffer
+step 3sr: stereo recording (CHAN STEREO)
+  PASS  CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer
+  PASS  a stereo take plays with its two sides apart, from a slot and from a buffer
+  PASS  CHAN turned while a take runs: the take keeps the kind it began as
+  PASS  a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given
+  PASS  negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before
+step 3sm: SMEAR (type 32)
+  PASS  PLAY alone: bit-exact, sounding; the block before never passes for it
+  PASS  PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding
+  PASS  FRZ beside a voice playing on: bit-exact, both sounding
+  PASS  note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12)
+  PASS  a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one
+  PASS  an empty slot: silence
+  PASS  two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control)
+  PASS  another machine for four blocks: the note does not come back
+  PASS  its densest grains beside four TRX-CY and four ringing samples: left out one block at most, no sample ended, our voices within LIMIT
+  PASS  the control (its cost not held back from PERC) leaves it out three blocks at least
+step 3p: the plate reverb in the stock core's place (v0.91)
+  PASS  silence in, the controls at 0: silence out, every block
+  PASS  the cost measured, a block of the plate's (and the stock core's)
+  PASS  noise through the plate: bit-exact to the model, every block
+  PASS  the longest pre-delay: bit-exact
+  PASS  the controls moving: bit-exact
+  PASS  the comparison tells a wrong program apart (negative control)
+  PASS  wr_plt runs once a block
+  PASS  (1366 s; report: out/waverider/m5_report.json)
+executed instructions: 23,540 (pcs); L1/L2 parcels written by instructions: 34,492; written parcels that are executed instructions' first parcels: 0
+EXEC-WRITES CLEAN
