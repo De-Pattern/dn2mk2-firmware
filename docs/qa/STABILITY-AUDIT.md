@@ -4883,6 +4883,7 @@ and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); w
 
 - **Step `reserve` with the F80 gate case** (`docs/qa/data/pass35-f80-gate-case.patch`; `docs/qa/data/pass35-reserve-step-f80.log`): **PASS, 7 of 7, 97 s.** Build: none ended, 58 PERC voice-blocks left out, no frame lost; control (AP's two terms 0, the floor 12,000 in all three loads): track 4 ended at block 9.
 - **Step `smear` on trial AR** (`docs/qa/data/pass35-trial-AR-smear-step.log`): **PASS, 11 of 11, 486 s.** Every bit-exact case as before; the crowd case 0 blocks left out (our end 21,529 under LIMIT); its control (`smear_unheld`) 5 left out, so it still bites under AR's admission.
+- All three patches (`pass35-f80-gate-case`, `pass35-f81-trial-AQ`, `-AR`) apply to `83f0bbff` and to `feat/smear-ui` `58036590` (`git apply --check`).
 - Not run on AQ or AR: `reserve` (its F77 control must first count the wrappers' term once, see F81's "Gate"), `scenes` (no SMEAR in its cases; AQ and AR change only SMEAR's own constants).
 
 ### Read: `feat/smear-ui`'s DSP-side changes since `83f0bbff` (VERSION 1.20-t1)
@@ -4899,3 +4900,14 @@ and at N = 12: the gate case's control ends track 4 at block 9 (134 left out); w
 - **Taken, being run by the build session:** F77, F79 (trial AP). **Agreed:** F78 (with the v1.20 merge).
 - **Accepted, in hand:** F69, F67, F61, F57, F53, F49. **Deferred:** F38 to January; F44.
 - **Handoffs:** `claude/HANDOFF-auditor-to-dn2mk2-URGENT-pass-35-f83-recorder-staging-on-shared-tail-code-2026-12-26.md` and `claude/HANDOFF-auditor-to-dn2mk2-pass-35-f80-control-f81-smear-left-out-f82-2026-12-26.md`.
+
+### Long task: the controls census, the ColdFire steps (continued from pass 34)
+
+On v1.19-t1's tree (`stab/v119` `f1c8c6e9`): 71 `later` steps; 22 of them mention a control in their gate code (`docs/qa/data/pass35-coldfire-steps-controls.txt`, a sort, not a verdict).
+
+**Read this pass, at the level of what each step's judge asks (49 without a control in the gate):**
+- **Positive checks that fail when their feature breaks**, each a named sequence of states, values or screens, several with a counter against an empty fact set: `unused`, `keepsamp`, `voices1`, `meter`, `recorder`, `recflow`, `alloc`, `samplist`, `multisel`, `drive`, `autopv`, `drivenav`, `question`, `dialogs` and `popup` (each with a contrast check, so equal-to-stock cannot pass with nothing drawn; `popup` records v0.79 failing it), `readout`, `flexpool`, `hooks`, `colsw`, `slice`, `pools` (16 facts or more), `erase` (35 checks or more), `tunerec`, `performrec`, `slicefine`, `perform`, `guardrail`, `link16-dead`, `machines`, `bootpoison`, `aniz`, `depack`, `slices-fold`, `engine`.
+- **One weak spot:** `keepsamp`'s "SAMP kept" passes as long as SAMP still reads 5 after MACHINE SEL. It shows our fix only if stock's commit still resets SAMP to OFF, and nothing in the step shows that it does (no stock-build run). Nit; not a finding.
+- **Next: the steps that pass on their script's own last line, with no control in the script** (`grep` for `--break`, "control" in each: none): `fuzz`, `jump`, `slides`, `flexcore`, `kbrec`, `cfframe`, `thres`, `flexplay`, `flexrestart`, `flexlag0`, `fineswap`. For each: does its script's judge fail when its feature is taken out? A break mode is cheap where it does not.
+
+**The hand-run controls on v1.19-t1's published build** (`f23304ee`; `ship_gate`'s `EMU_ENV`; queued one at a time, each stopped 20 s after its first FAIL): results in the log row, as far as they got in this pass.
