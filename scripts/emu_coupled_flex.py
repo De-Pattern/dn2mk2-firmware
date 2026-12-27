@@ -583,7 +583,7 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     """v0.87 (QA E, 2026-12-05): flex-ot's restart on the side that writes. Ordinary recorder trigs on
     steps 1 and 2 (the one-shot on step 1 made ordinary), R.LEN 2 steps, the pattern 4: step 1 starts a
     take, step 2's trig starts it again in the same place (rt_trig's restart, CMD_NOW with a new
-    sequence number while the DSP records). R1 both fired, none refused; R2 the DSP recorded on through
+    sequence number while the DSP records). R0 the buffer's room is planned before PLAY; R1 both fired, none refused; R2 the DSP recorded on through
     the restart and finished once, after it; R3 the entry holds two steps (the restarted take's
     length); R4 the take is the input from the restart (not from step 1), whole: its start and its end
     match the input at one lag. Negative controls, measured 2026-12-05: flex-ot at e6fe5579 (the DSP's
@@ -596,7 +596,19 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     c.call(lay["fx_set"], T, 2, 2)
     rep["setup"].append(("recorder trigs on steps 1 and 2, R.LEN 2", "direct: sl_lock_set, fx_set"))
     tap(12)                                                      # NO: the panel closed
-    c.periods(40)                                                # rt_poll plans R.LEN 2
+    # rt_poll plans a buffer's room every 150 frames (link 1h's note): a trig before the first plan is refused NO ROOM
+    # (why 3; 2026-12-27, 1.20-t1: PLAY came 40 periods on, and step 1's trig found no plan yet)
+    plan = [(c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"]))]
+    c.periods(40)
+    plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    while not (plan[-1][0] and plan[-1][1]) and len(plan) < 40:
+        c.periods(4)
+        plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    waited = 40 + 4 * (len(plan) - 2)
+    rep["numbers"]["plan"] = {"at_first": plan[0], "at_40": plan[1], "periods_waited": waited, "then": plan[-1]}
+    if not link("R0. buffer 1's room is planned within 160 frames of here (rt_poll's own 150)", plan[-1][1] > 0 and waited <= 160,
+                f"need, room {plan[0]} at first, {plan[1]} after 40 periods, {plan[-1]} after {waited}"):
+        return finish()
     fired0, ref0 = c.long(lay["rt_fired"]), c.long(lay["rt_refused"])
     tap(20)                                                      # PLAY
     fires, rec, trace = [], [], []
