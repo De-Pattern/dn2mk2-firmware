@@ -173,7 +173,7 @@ Emulators only; no unit has run it.
 
 1. SMEAR on one track with a sample you know: turn each knob on both pages. any clicks, dropouts, or a knob that does nothing?
 2. add SMEAR to a busy kit. which tracks cut out, if any, and on which machines?
-3. record something clearly different left and right with CHAN on STEREO, save it, and play it on ONESHOT: both sides there, the right way round?
+3. record something clearly different left and right with CHAN on STEREO, save it, and play it on ONESHOT: both sides there, the right way round? still there after a power off and on?
 4. the same with a FLEX track recording into a buffer
 5. SAMP's knob, slow and fast: does it land where you want? scroll past the end of a bank into the FLEX buffers
 6. your sample library: are all your folders and samples still there?
