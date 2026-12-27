@@ -85,7 +85,11 @@ SMP_FLOOR = 30_000
 # steady from block to block). Such a voice reserves its last cost x 1.25, at least SMP_IDLE_FLOOR;
 # only a voice struck this block (whose last cost says nothing of the new note) reserves
 # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
-SMP_IDLE_FLOOR = 12_000
+SMP_IDLE_FLOOR = 8_000            # audit trial AP (F79): 12,000 until now (a ringing ONESHOT costs 6,800 since the batch reader)
+# audit trial AN (F77): what the sample part spends that no voice's cost word holds, held in RESERVE: its entry, once
+# (measured in v1.20's runner, 1 to 4 ringing voices, no PERC: 3,670 mono, 3,840 stereo-format) and each voice's
+# guard and wrappers (120 mono, 150 stereo-format), with a margin
+SMP_ENTRY_RES, SMP_WRAP_RES = 4_000, 250
 # audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
 # higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
 PERC_IDLE_FLOOR = 12_000
@@ -340,14 +344,17 @@ def end_mark(p) -> None:
 
 
 def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig_word: int,
-               frame_type, special=None, special_at: int | None = None) -> None:
+               frame_type, special=None, special_at: int | None = None, smear=None) -> None:
     """v0.49, once a frame after entry(): RESERVE = the expected cost of every sample voice that
     is sounding (its state's ON word) or triggered this block (v0.91: struck this block, its last
     cost x 1.5, at least SMP_FLOOR; ringing on, x 1.25, at least SMP_IDLE_FLOOR), at most 3/4 of
     LIMIT; LIMIT_PERC = LIMIT - RESERVE.
     PERC's and the Monomachine's voices then give way first, and a sample voice (cheap) is not
     starved by them. A sample slot's new note clears its STRUCK bit. FRAME_TYPE(p, d, k2):
-    Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4."""
+    Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4.
+    SMEAR (2026-12-26) = (its type, slot 0's latched-frames word, slot 0's cost word, its floor on a struck block, its
+    floor ringing on): its voices are held for as the samples' are, at their last cost x 1.25 (measured: steady to 6,400
+    cycles from block to block, and a note over dense grains costs what the grains did)."""
     p.comment("v0.49: the sample voices' time held back from PERC's")
     if special is not None and hasattr(special, "begin"):
         special.begin(p)
@@ -379,6 +386,44 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
         for ty in smp_types:
             p.iconst(12, ty)
             p.if_(2, "EQ", 12, lambda: p.iconst(14, 1), kind="i")
+
+        def smear_one():
+            _ty, latched, costs, floor, idle = smear
+            p.ld(9, RES_I)
+            p.iconst(12, 1)
+            p.iop(9, 9, "-", 12)
+            p.lsh(12, 9, 7)                    # 128 bytes a mailbox
+            p.iconst(11, latched)
+            p.iop(12, 11, "+", 12)
+            p.seti(4, 12)
+            p.ldi(5, 0, 4, "sounding: the frames its note latched")
+            p.iconst(10, 1)
+            p.e("R10 = LSHIFT R10 BY R9;")
+            if p.run:
+                p.setR(10, 1 << (p.r[9] & 31))
+            p.iop(10, 10, "AND", 3)            # struck this block
+            p.iop(5, 5, "OR", 10)
+
+            def hold():
+                p.lsh(12, 9, 2)
+                p.iconst(11, costs)
+                p.iop(12, 11, "+", 12)
+                p.seti(4, 12)
+                p.ldi(13, 0, 4, "its last cost")
+                p.lsh(12, 13, -2)
+                p.iop(13, 13, "+", 12)
+                p.iconst(12, idle)
+                p.ifz(10, "NE", lambda: p.iconst(12, floor))
+                p.iop(13, 13, "MAX", 12)
+                p.iconst(12, SMP_WRAP_RES)
+                p.iop(13, 13, "+", 12)
+                p.ld(8, RESERVE)
+                p.iop(8, 8, "+", 13)
+                p.st(RESERVE, 8)
+            p.ifz(5, "NE", hold)
+        if smear is not None:
+            p.iconst(12, smear[0])
+            p.if_(2, "EQ", 12, smear_one, kind="i")    # (R14 is 0 for it, and stays 0)
 
         def sample():
             p.ld(9, RES_I)
@@ -436,6 +481,9 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                 p.iop(13, 13, "MAX", 12)
                 if special is not None:
                     special(p, RES_I)          # R10 (not 0: struck), R13 (the figure so far, may be replaced); keeps R3
+                # audit trial AN (F77): and its guard and wrappers, which its cost word does not hold
+                p.iconst(12, SMP_WRAP_RES)
+                p.iop(13, 13, "+", 12)
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)
                 p.st(RESERVE, 8)
@@ -447,6 +495,13 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
     p.lsh(10, 8, -2)
     p.iop(9, 9, "+", 10)                       # 3/4 LIMIT
     p.ld(10, RESERVE)
+    # audit trial AN (F77): the sample part's own entry, once, when a sample voice sounds or is struck
+    p.iconst(11, SMP_ENTRY_RES)
+
+    def entry_res():
+        p.iop(10, 10, "+", 11)
+        p.st(RESERVE, 10)
+    p.ifz(10, "NE", entry_res)
     p.iop(10, 10, "MIN", 9)
     p.e("R8 = R8 - R10;")
     if p.run:
@@ -508,8 +563,10 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
            owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None,
-           special_at: int | None = None, owed_keys: int | None = None, owed_key=None) -> None:
+           special_at: int | None = None, owed_keys: int | None = None, owed_key=None, grow: int = 1) -> None:
     """
+    GROW (2026-12-26, SMEAR): the margin over the slot's last cost, 1 / 2^GROW of it: a half, as ever, unless given.
+
     audit trial AA (F51): OWED_KEYS given (with OWED_KEY(), which leaves the slot's machine key in R8 from the slot in
     R9), a note owed also keeps the machine it was owed on, at OWED_KEYS[t]; PERC's entry drops it if the track's
     machine is another by the next block. Before, one owed bit carried no machine, so a sample note left out and the
@@ -548,8 +605,8 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.iop(9, 10, "+", 9)
     p.seti(5, 9)
     p.ldi(9, 0, 5, "this slot's last cost")
-    p.lsh(10, 9, -1)
-    p.iop(9, 9, "+", 10)                       # x 1.5
+    p.lsh(10, 9, -grow)
+    p.iop(9, 9, "+", 10)                       # x 1.5 (GROW 1)
     p.iconst(10, floor)                        # v0.91: FLOOR, or a sample voice's SMP_FLOOR
     if idle_floor is not None and trig is not None:
         # audit proposal (docs/qa/STABILITY-AUDIT.md, F3): a voice whose note is not struck this block

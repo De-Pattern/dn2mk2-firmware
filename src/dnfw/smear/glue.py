@@ -15,7 +15,7 @@ from ..sampler import machines as SM
 from ..sampler import program as SP
 from . import params as SPA
 
-MB_LATCH = 28                              # the mailbox's words 20..31 are spare
+from .params import MB_LATCH                # noqa: E402  (28: the mailbox's words 20..31 are spare)
 
 
 def knob(p: Prog, d: int, name: str) -> None:

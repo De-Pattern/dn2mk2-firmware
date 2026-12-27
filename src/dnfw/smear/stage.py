@@ -184,7 +184,7 @@ def _track(p: Prog, S: SLayout) -> None:
             from ..perc import program as PPg
             _zero_out(p, V)                     # left out: OUT is silence, and the track's buffer after it
             m = PPg.MNM_SCRATCH
-            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, trig=m + PPg.TRIG_EFF_OFF,
+            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=2, trig=m + PPg.TRIG_EFF_OFF,
                      idle_floor=SMR_IDLE_FLOOR, owed=m + PPg.OWED_OFF, owed_ages=m + PPg.OWED_AGES_OFF, frame_trig=PPg.TRIG_WORD,
                      owed_keys=m + PPg.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PPg.owed_key(p)))
         p.ifz(0, "GT", play, lambda: _zero_out(p, V))
@@ -254,8 +254,7 @@ def _track(p: Prog, S: SLayout) -> None:
 
 # sibling v0.18: a VOC lane's worst block on the unit, cycles: instructions + 0.95 x (4 L2 + 10 DDR)
 # accesses, measured in the runner over a hop (scripts/sharc_waverider_m5.py step smrcost holds it)
-SMR_FLOOR = 74_000                 # sibling v0.28: a SMEAR voice's least cost on its trigger block: GRN at DENS and OVLP 127, 70,438 (rcost), and 5 % (QA's review, C3)
-SMR_IDLE_FLOOR = 12_000            # DN2 mk2: ringing on: half a PLAY block (22,267); to be measured here
+from .params import SMR_FLOOR, SMR_IDLE_FLOOR           # noqa: E402  (params: the guard's reserve reads them with no numpy)
 VOC_PEAK = 270_000
 
 
@@ -482,6 +481,9 @@ def program(S: SLayout, next_sw: int, prefix: str = "smr") -> str:
     stage(p, S)
     for k, r in enumerate(("L0", "L3", "L5")):
         p.e(f"{r} = DM({S.LSAVE + 4 * k:#x});", "given back")
+    if S.COST is not None:
+        from ..perc import guard as G
+        G.end_mark(p)                           # our voices' time, for the guard's limit: SMEAR is the last of them
     p.e(f"JUMP {next_sw:#x};", "ping.asm's wr_ping (the shared tail, which restores)")
     p.emit_subs()
     p.raw(".wr_smr..end:")

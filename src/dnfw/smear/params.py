@@ -13,3 +13,8 @@ KNOB_RECORDS = dict(TUNE=238, SPD=254, BLND=255, SAMP=256, STRT=239, SIZE=258, D
                     WIN=262, LEV=241, FRZ=246)
 TOPS = {"STRT": 120, "SIZE": 120}          # (their records' setters keep a fine word to 0..120)
 FRZ_ON_RAW = 51                            # FRZ on its record's 0..100: OFF below (WaveTone's default, 50, is OFF), ON from it
+MB_LATCH = 28                              # the mailbox word that holds a sounding note's frames (dnfw.smear.glue)
+# the guard's figures, cycles (measured on the runner, 2026-12-26, probes/smear-cost.py: instructions + 4 L2 + 10 DDR):
+# a note's block 18,900 to 28,900, over dense grains no more than the grains themselves (63,900)
+SMR_FLOOR = 32_000
+SMR_IDLE_FLOOR = 12_000                    # ringing on: its last cost x 1.25 rules (17,700 at the least a block)

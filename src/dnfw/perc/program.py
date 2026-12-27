@@ -1277,10 +1277,12 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     from ..sampler import machines as SMx0
     G.entry(p, Chain if SMx0.STEREO else None)   # v0.27: the frame's length and the time our voices have
     from ..sampler import machines as SMx2
+    from ..smear.params import MB_LATCH as SMEAR_LATCH, SMEAR_TYPE, SMR_FLOOR, SMR_IDLE_FLOOR
     from ..sampler.program import V as SV
     from ..waverider import dsp as DSPx
     G.perc_limit(p, [SMx2.TYPE_OF[n] for n in SMx2.ENGINED], DSPx.SMP_STATE_DM, DSPx.SMP_STATE_STRIDE,
                  SV["on"], L.md.mnm.scratch + TRIG_EFF_OFF, lambda p, d, k: half(p, d, 148, k),   # (audit trial V, F40: an owed sample note too)
+                 smear=(SMEAR_TYPE, DSPx.SMEAR_MBOX + 4 * SMEAR_LATCH, DSPx.SMEAR_COST, SMR_FLOOR, SMR_IDLE_FLOOR),
                  **stereo_args())   # v0.49: the samples' time first
     p.iconst(0, 0)
     p.st(ordw(L, PERC_I), 0)

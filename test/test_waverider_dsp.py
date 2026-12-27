@@ -408,6 +408,12 @@ def test_smear_hands_on_to_ping_and_writes_only_saved_registers():
         assert lines[2 * k:2 * k + 2] == [f"DM({at + 4 * k:#x}) = {r};", f"{r} = 0;"]
         assert lines.count(f"{r} = DM({at + 4 * k:#x});") == 1
     end = lines.index(f"JUMP {dsp.PING_SW:#x};")
+    # and the guard's mark of our voices' end, SMEAR being the last (never in smp.asm as well: its time would be the stock's)
+    from dnfw.perc import guard as G
+    mark = f"DM({G.OURS_END:#x}) ="
+    marks = [k for k, ln in enumerate(lines) if ln.startswith(mark)]
+    assert marks and marks[-1] < end and not any(ln.startswith(mark) for ln in _code_lines("smp"))
+    end = max(k for k, ln in enumerate(lines) if ln == f"L5 = DM({at + 8:#x});") + 1
     assert lines[end - 3:end] == [f"{r} = DM({at + 4 * k:#x});" for k, r in enumerate(("L0", "L3", "L5"))]
     for ln in lines:
         m = re.match(r"(I|M|L|B)(\d+) =", ln)

@@ -3967,7 +3967,7 @@ def program(L: Layout, next_sw: int, prefix: str = "sm") -> str:
     p.iconst(12, 16)
     p.e("COMP(R0, R12);")
     p.jump("LT", top)
-    G.end_mark(p)                            # v0.32: our voices' time, for the guard's limit
+    # (v0.32's end mark, our voices' time for the guard's limit, is smear.asm's since 2026-12-26: SMEAR runs after this)
     p.e(f"JUMP {next_sw:#x};", "smear.asm's wr_smr, then ping.asm's wr_ping (which restores)")
     p.emit_subs()
     p.raw(".wr_smp..end:")
