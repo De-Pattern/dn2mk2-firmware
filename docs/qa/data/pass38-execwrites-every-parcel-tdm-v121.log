@@ -1,0 +1,18 @@
+
+step 3e: the fast link (TDM)
+  PASS  the run returns every block
+  PASS  9 good packets (both justifications) put their words in the pool, one a block; the bad check's and the one over the command block wrote nothing
+  PASS  VERIFY: the sums of the range, and its sequence, in both reply pages, checked
+  PASS  SEND: every word of the range back through slots 14..15, as the ColdFire decodes them
+  PASS  every sample track bit-exact to the model, every block
+  PASS  audit F85: a packet at word offset 0x9f0b8140 (pool + 4 x offset wraps onto ping.asm's code) wrote nothing
+  PASS  v0.97: the idle packets carry the guard's words, the windows in turn 0..4, each word as the guard holds it after the sample machines
+
+WAVs:
+
+  PASS  (140 s; report: out/waverider/m5_report.json)
+
+executed instructions: 12,756 (pcs); L1/L2 parcels written by instructions: 26,184; written parcels that are executed instructions' parcels (every parcel, pass 38): 0
+   (executed pcs in our objects: 5,910; parcels written by ours: 12,886; pc range 0x16f600..0xbef82f)
+EXEC-WRITES CLEAN
+exit=0

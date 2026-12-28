@@ -7,7 +7,7 @@ This runs one of them unchanged with two checks on the DSP's writes made by an i
 blocks are not counted):
 
 - over our code objects and their padding (`sharc_memmap.code_bytes()`, `on_code`), as the SHARC parts now are;
-- over any instruction the run executed, stock's or ours (`audit_exec_writes`: an executed instruction's first parcel).
+- over any instruction the run executed, stock's or ours (`audit_exec_writes`: every parcel of an executed instruction; its first parcel only until pass 38, F86).
 
     pypy scripts/audit_coupled_codewrite.py scripts/emu_coupled_flex.py --build B.syx --stock S.syx --snapshot SNAP ...
 
@@ -197,7 +197,7 @@ def pool_report() -> int:
 
 
 def report() -> int:
-    parcels = {EW.at(sw) >> 1 for sw in EW.EXECUTED}
+    parcels = EW.executed_parcels()                       # pass 38, F86: every parcel
     hit = sorted(g for g in EW.WRITES if g in parcels)
     print(f"\n[codewrite] DSP writes by instructions: {SEEN['dsp_writes']:,}; executed pcs: {len(EW.EXECUTED):,}; "
           f"over our code and its padding: {OURS_HITS['writes']}" + (f", first {OURS_HITS['first']}" if OURS_HITS["first"] else "")

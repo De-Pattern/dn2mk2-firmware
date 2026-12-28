@@ -29,6 +29,7 @@ sys.path.insert(0, str(HERE.parent / "src"))
 import sharc_memmap as MM                                 # noqa: E402
 
 EXECUTED: set[int] = set()                               # short-word pcs
+LENGTHS: dict[int, int] = {}                             # audit pass 38, F86: each executed pc's length in bytes (2, 4 or 6)
 WRITES: dict[int, int] = collections.defaultdict(int)    # parcel (byte address // 2) -> owners bits: 1 ours, 2 stock, 4 planted
 NAMES = {1: "ours", 2: "stock", 4: "ours (planted)"}
 PC = [None]
@@ -39,12 +40,19 @@ def at(sw: int) -> int:
     return 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
 
 
+def executed_parcels() -> set[int]:
+    """every 16-bit parcel of every executed instruction (pass 38, F86: pass 36's version held the first parcel only)"""
+    return {x for sw in EXECUTED for x in range(at(sw) >> 1, (at(sw) + LENGTHS.get(sw, 6)) >> 1)}
+
+
 def install(runner_cls) -> None:
     step = getattr(runner_cls.step, "__wrapped_exec__", runner_cls.step)
 
     def traced(self):
         pc = PC[0] = self.state.pc_sw
-        EXECUTED.add(pc)
+        if pc not in LENGTHS:                             # F86: every parcel of the instruction, not only its first
+            EXECUTED.add(pc)
+            LENGTHS[pc] = getattr(self._decode(pc), "length_bytes", None) or 6
         try:
             return step(self)
         finally:
@@ -99,11 +107,11 @@ def main() -> int:
         rc = r if isinstance(r, int) else 0
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-    parcels = {at(sw) >> 1 for sw in EXECUTED}
+    parcels = executed_parcels()
     hit = sorted(g for g in WRITES if g in parcels)
     by = collections.Counter(NAMES[k] for g in hit for k in NAMES if WRITES[g] & k)
     print(f"\nexecuted instructions: {len(EXECUTED):,} (pcs); L1/L2 parcels written by instructions: {len(WRITES):,}; "
-          f"written parcels that are executed instructions' first parcels: {len(hit)}" + (f", by {dict(by)}" if hit else ""))
+          f"written parcels that are executed instructions' parcels (every parcel, pass 38): {len(hit)}" + (f", by {dict(by)}" if hit else ""))
     for g in hit[:12]:
         print(f"   {2 * g:#x} written by {[NAMES[k] for k in NAMES if WRITES[g] & k]}")
     lo_ours = [(lo, hi) for lo, hi, _n in MM.OURS]
