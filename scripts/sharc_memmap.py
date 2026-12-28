@@ -97,6 +97,9 @@ def ix(o: str) -> int:
 where: dict[int, list] = collections.defaultdict(list)
 counts = collections.Counter()
 EXEC: list = [None]                               # the pc of the instruction executing, None between steps
+# audit pass 36, F84: every instruction the part executed, stock's and ours (short-word pcs). At the report a word written by
+# an instruction that holds an executed instruction's first parcel is a write over code too (rc 7), whoever's code it is
+EXECUTED: set = set()
 
 
 def our_objects() -> list[tuple[int, int, str]]:
@@ -123,8 +126,7 @@ def code_bytes(pad: int = 64) -> list[tuple[int, int, str]]:
     objs = [(at(lo), at(hi), n) for lo, hi, n in our_objects()]
     out = []
     for lo, hi, n in objs:
-        big = hi - lo > 32                        # a jump put on a stock site (a few words) has stock's code after it
-        end = hi + (pad if big else 0)
+        end = hi + pad                            # (audit F84: by size, entry_mark (28 bytes) and click (12) had none)
         out.append((lo, min([end] + [l2 for l2, _h, _n in objs if l2 >= hi]), n))
     return out
 
@@ -185,6 +187,7 @@ def install(runner_cls) -> None:
 
     def traced_step(self):
         pc = EXEC[0] = self.state.pc_sw
+        EXECUTED.add(pc)                              # audit F84
         if pc == UNPACK_SW or pc == TAIL3_RET_SW:      # audit F53 (a)
             i6 = getattr(self.state.uregs[16 + 6], "value", None)
             if pc == UNPACK_SW:
@@ -421,6 +424,15 @@ def report(out: pathlib.Path, rc: int) -> int:
     res = analyse()
     res["runner_rc"] = rc
     res["stack"] = dict(STACK)                    # audit F53 (a)
+    if EXECUTED:                                  # audit F84: a write over any instruction the part ran, stock's too
+        wbits = int("10" * 32, 2)
+        for sw in sorted(EXECUTED):
+            b = 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
+            if touched.get(b & ~3, 0) & wbits:
+                CODE_WRITES["writes"] += 1
+                CODE_WRITES["first"] = CODE_WRITES["first"] or {"executed_pc": hex(sw), "address": hex(b & ~3),
+                                                                "by": [e for e in where.get(b & ~3, []) if e[1] == "w"][:3]}
+        EXECUTED.clear()
     res["code_writes"] = dict(CODE_WRITES)        # audit F83
     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
     for w in sorted(touched):

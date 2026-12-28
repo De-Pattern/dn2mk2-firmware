@@ -3296,63 +3296,72 @@ def tdm_rx(p: Prog, L: Layout) -> None:
                     p.ipass(12, 8)
                     p.iop(8, 12, "+", 9)
                     p.st(K["off"], 8)
-                    p.ld(7, SM.LINK_BUF + 4 * 252)
-                    p.ipass(12, 8)
-                    p.iop(9, 12, "+", 7)          # its end
-                    # anywhere in the pool: wholly before the command block, wholly after
-                    # it, or (v0.20, the recorder's commands) starting at it and ending
-                    # within it; nothing that runs over it from one side
-                    lo = SM.CMD_OFFSET // 4
-                    hi = SM.CMD_OFFSET // 4 + 6
-                    top = SM.POOL_WORDS
-                    p.iconst(12, lo)
-                    p.e("COMP(R9, R12);")
+                    # audit pass 36, F85 (trial AS): the offset itself in the pool, unsigned. The tests below are signed and never
+                    # compared it with 0, so an offset with bit 31 set passed the first one (its end < 0) and pool + 4 x offset
+                    # wrapped: 0x9f0b8140 lands on ping.asm's code in L1 (0x2e0500). POOL_WORDS < 2^27: anything with a bit at
+                    # 27 or above writes nothing
+                    assert SM.POOL_WORDS <= 1 << 27
+                    p.lsh(12, 8, -27)
 
-                    def write():
-                        p.ld(8, K["off"])
-                        p.lsh(8, 8, 2)
-                        p.iconst(12, L.pool)
-                        p.iop(8, 12, "+", 8)
-                        p.seti(4, 8)
-                        p.iconst(12, SM.LINK_BUF + 16)
-                        p.seti(1, 12)
+                    def inside():
                         p.ld(7, SM.LINK_BUF + 4 * 252)
+                        p.ipass(12, 8)
+                        p.iop(9, 12, "+", 7)          # its end
+                        # anywhere in the pool: wholly before the command block, wholly after
+                        # it, or (v0.20, the recorder's commands) starting at it and ending
+                        # within it; nothing that runs over it from one side
+                        lo = SM.CMD_OFFSET // 4
+                        hi = SM.CMD_OFFSET // 4 + 6
+                        top = SM.POOL_WORDS
+                        p.iconst(12, lo)
+                        p.e("COMP(R9, R12);")
 
-                        def word():
-                            p.ldpost(5, 1)
-                            p.ldpost(6, 1)
-                            p.lsh(6, 6, 16)
-                            p.iop(5, 5, "OR", 6)
-                            p.stpost(4, 5)
-                        p.ifz(7, "GT", lambda: p.loop_r(7, None, word))
-                        p.ld(0, K["good"])
-                        p.iconst(12, 1)
-                        p.iop(0, 12, "+", 0)
-                        p.st(K["good"], 0)
-                        p.ld(0, SM.LINK_BUF + 4)
-                        p.st(K["lseq"], 0)
+                        def write():
+                            p.ld(8, K["off"])
+                            p.lsh(8, 8, 2)
+                            p.iconst(12, L.pool)
+                            p.iop(8, 12, "+", 8)
+                            p.seti(4, 8)
+                            p.iconst(12, SM.LINK_BUF + 16)
+                            p.seti(1, 12)
+                            p.ld(7, SM.LINK_BUF + 4 * 252)
 
-                    def above():
-                        p.ld(8, K["off"])
-                        p.iconst(12, hi)
-                        p.e("COMP(R8, R12);")
+                            def word():
+                                p.ldpost(5, 1)
+                                p.ldpost(6, 1)
+                                p.lsh(6, 6, 16)
+                                p.iop(5, 5, "OR", 6)
+                                p.stpost(4, 5)
+                            p.ifz(7, "GT", lambda: p.loop_r(7, None, word))
+                            p.ld(0, K["good"])
+                            p.iconst(12, 1)
+                            p.iop(0, 12, "+", 0)
+                            p.st(K["good"], 0)
+                            p.ld(0, SM.LINK_BUF + 4)
+                            p.st(K["lseq"], 0)
 
-                        def below_top():
-                            p.iconst(12, top)
-                            p.e("COMP(R9, R12);")
-                            p._branch(lambda: s32(p.r[9]) <= s32(p.r[12]), "LE", write, None)
-
-                        def command():            # v0.20: exactly the command block's words
-                            p.iconst(12, lo)
+                        def above():
+                            p.ld(8, K["off"])
+                            p.iconst(12, hi)
                             p.e("COMP(R8, R12);")
 
-                            def at_lo():
-                                p.iconst(12, hi)
+                            def below_top():
+                                p.iconst(12, top)
                                 p.e("COMP(R9, R12);")
                                 p._branch(lambda: s32(p.r[9]) <= s32(p.r[12]), "LE", write, None)
-                            p._branch(lambda: p.r[8] == p.r[12], "EQ", at_lo, None)
-                        p._branch(lambda: s32(p.r[8]) >= s32(p.r[12]), "GE", below_top, command)
-                    p._branch(lambda: s32(p.r[9]) <= s32(p.r[12]), "LE", write, above)
+
+                            def command():            # v0.20: exactly the command block's words
+                                p.iconst(12, lo)
+                                p.e("COMP(R8, R12);")
+
+                                def at_lo():
+                                    p.iconst(12, hi)
+                                    p.e("COMP(R9, R12);")
+                                    p._branch(lambda: s32(p.r[9]) <= s32(p.r[12]), "LE", write, None)
+                                p._branch(lambda: p.r[8] == p.r[12], "EQ", at_lo, None)
+                            p._branch(lambda: s32(p.r[8]) >= s32(p.r[12]), "GE", below_top, command)
+                        p._branch(lambda: s32(p.r[9]) <= s32(p.r[12]), "LE", write, above)
+                    p.ifz(12, "EQ", inside)
                 p._branch(lambda: s32(p.r[7]) <= s32(p.r[12]), "LE", counted, None)
 
             def failed():

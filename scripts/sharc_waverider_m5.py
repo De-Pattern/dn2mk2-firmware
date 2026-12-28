@@ -446,7 +446,11 @@ def norm(text: str) -> str:
     # unsigned (dm (0x84000000)): one 32-bit address either way
     t = re.sub(r"dm\((\s*)-0x([0-9a-f]{7,8})\)",
                lambda m: f"dm({(-int(m.group(2), 16)) & 0xFFFFFFFF:#x})", t)
-    return re.sub(r"\s+", "", t)
+    t = re.sub(r"\s+", "", t)
+    # selmap's own spellings: a register copy as PASS, a 32-bit immediate signed, ASTAT as ASTATX
+    t = re.sub(r"^r(\d+)=r(\d+)$", r"r\1=passr\2", t)
+    t = re.sub(r"^(r\d+=)0x([89a-f][0-9a-f]{7})$", lambda m: f"{m[1]}-0x{(1 << 32) - int(m[2], 16):x}", t)
+    return re.sub(r"\bastat\b", "astatx", t)
 
 
 def selmap_text(code: bytes, work: pathlib.Path) -> dict[int, tuple[int, str]]:
@@ -505,10 +509,16 @@ def sel_i3(insn: bytes, i: int, work: pathlib.Path) -> tuple[int, str]:
     return selmap_text((first - (i - 3) * 0x200).to_bytes(2, "little") + insn[2:] + b"\x01\x00" * 3, work).get(0, (0, "?"))
 
 
+# every object of ours in the image (v1.21: stereo, pvmix, plate, park, fxrest and the small ones were not read back until now)
+DECODED = ("perc", "smp", "smear", "block_count", "ping", "stereo", "pvmix", "plate", "park", "fxrest", "click", "page_slip",
+           "idle_load", "entry_mark")
+
+
 def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict:
     res = {}
-    for name, load_sw in (("perc", dsp.PERC_SW), ("smp", dsp.SMP_SW), ("smear", dsp.SMEAR_SW), ("block_count", dsp.COUNT_SW),
-                          ("ping", dsp.PING_SW)):                          # v0.28: GRAN removed
+    at = json.loads((ROOT / "src/dnfw/waverider/sharc_code.json").read_text(encoding="utf-8"))
+    assert {n for n, v in at.items() if isinstance(v, dict) and "load_sw" in v} == set(DECODED), "an object is not read back"
+    for name, load_sw in ((n, int(at[n]["load_sw"], 16)) for n in DECODED):
         spec = json.loads((SHARC / f"{name}.json").read_text(encoding="utf-8"))
         code = sharc_object.load_bytes(bytes.fromhex(spec["object_parcels_be"]))
         lines = [ln for ln in (SHARC / f"{name}.asm").read_text(encoding="utf-8").splitlines()
@@ -554,7 +564,7 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
     res["entry"] = {"type": entry.type_name, "fields": {k: v for k, v in fields.items()},
                     "len": entry.length_bytes, "nop": nop.type_name, "after": nxt.type_name}
     ok = all(not res[n]["disagreements"] and res[n]["source_sha256_matches"]
-             for n in ("perc", "smp", "smear", "block_count", "ping")) \
+             for n in DECODED) \
         and perc_links_ok() and no_gran_link() and entry.type_name.startswith("8a") \
         and entry.length_bytes == 6 and nop.length_bytes == 2
     return {"ok": ok, "detail": res}
@@ -6128,6 +6138,9 @@ def step_tdm(init, sound, machines, blocks) -> dict:
     cmd_at = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
     bad_at = 3                                        # the block whose packet's check is wrong
     cmd_blk = 5                                       # the block whose packet spans the command block
+    wrap_blk = 7                                      # audit F85: a packet whose offset has bit 31 set (onto ping.asm's code)
+    WRAP_OFF = (dsp.PING_CODE_DM - dsp.SMP_POOL_DDR) // 4 & 0x3FFFFFFF | 0x80000000
+    assert (dsp.SMP_POOL_DDR + 4 * WRAP_OFF) & 0xFFFFFFFF == dsp.PING_CODE_DM
     verify_from, send_from = n + 2, n + 30
     total = send_from + (SM.RX_WORDS * n) // SM.TX_WORDS + 6
     state = {"b": 0, "pg": [], "tx": []}
@@ -6148,6 +6161,8 @@ def step_tdm(init, sound, machines, blocks) -> dict:
                 u[255] = (u[255] + 1) & 0xFFFF
             if b == cmd_blk:
                 u = SL.rx_units(SM.CMD_OFFSET // 4 - 60, [0x5A5A5A5A] * SM.RX_WORDS, b)
+            if b == wrap_blk:
+                u = SL.rx_units(WRAP_OFF, [0xA5A5A5A5] * SM.RX_WORDS, b)
             for o, w in SL.rx_page(u, high=b % 2 == 0).items():
                 m2.poke(r.state, rx + o, w)
         else:
@@ -6184,11 +6199,14 @@ def step_tdm(init, sound, machines, blocks) -> dict:
     def pool_word(w):
         return (m2.word(st, dsp.SMP_POOL_DDR + 4 * w) or 0) & 0xFFFFFFFF
     want = list(words)
-    for blk in (bad_at, cmd_blk):                     # never written: the pool's zeros
+    for blk in (bad_at, cmd_blk, wrap_blk):           # never written: the pool's zeros
         for k in range(SM.RX_WORDS * blk, SM.RX_WORDS * (blk + 1)):
             want[k] = 0
     got = [pool_word(base_w + k) for k in range(len(words))] if ok else []
     cmd_clean = ok and all(pool_word(SM.CMD_OFFSET // 4 - 60 + k) != 0x5A5A5A5A for k in range(SM.RX_WORDS))
+    ping = dsp.objects()["ping"]
+    ping_w = list(struct.unpack(f"<{len(ping) // 4}I", ping[:len(ping) // 4 * 4]))
+    ping_clean = ok and [(m2.word(st, dsp.PING_CODE_DM + 4 * i) or 0) & 0xFFFFFFFF for i in range(len(ping_w))] == ping_w
     x = y = 0
     for w in want:
         x = (x + w) & 0xFFFFFFFF
@@ -6211,7 +6229,7 @@ def step_tdm(init, sound, machines, blocks) -> dict:
     run.pop("state", None)
     checks = {
         "the run returns every block": ok,
-        f"{n - 2} good packets (both justifications) put their words in the pool, one a block; "
+        f"{n - 3} good packets (both justifications) put their words in the pool, one a block; "
         "the bad check's and the one over the command block wrote nothing": ok and got == want and cmd_clean,
         "VERIFY: the sums of the range, and its sequence, in both reply pages, checked": ok and all(
             h[15] == (SM.LINK_SEED + sum(h[:15])) & 0xFFFF and h[14] == 21
@@ -6219,6 +6237,7 @@ def step_tdm(init, sound, machines, blocks) -> dict:
         "SEND: every word of the range back through slots 14..15, as the ColdFire decodes them":
             ok and back == want,
         "every sample track bit-exact to the model, every block": ok and exact[1] == exact[2] == 0,
+        f"audit F85: a packet at word offset {WRAP_OFF:#x} (pool + 4 x offset wraps onto ping.asm's code) wrote nothing": ping_clean,
     }
     # v0.97 (December stability plan): the idle packets carry the guard's words, window by window
     gw = state["gw"]
