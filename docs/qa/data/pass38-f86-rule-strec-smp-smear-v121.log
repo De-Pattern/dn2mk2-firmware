@@ -1,0 +1,65 @@
+
+step 3b: the sample machines
+    sample machines: 272 s
+  PASS  every run returns every block
+  PASS  the sample machines are entered from PERC's tail, once a block
+  PASS  every rendered sample track's buffer and state, every block of every run, are bit-exact to dnfw.sampler.program run on the DSP's memory at its entry
+  PASS  v0.18: ONESHOT plays KICK from the pool as the DT2's reader does (max error < 2^-13)
+  PASS  TUNE +12 is higher (more zero crossings)
+  PASS  v0.51: TUNE's fraction reaches the rate: +0.50 plays at 2^(0.5/12), -0.01 at 2^(-3/256/12) (each within 0.1 %; v0.50 played 1 and 2^(-1/12))
+  PASS  in the mixed run, GRID's slice and the looping hat sound (peak > 0.05); the reversed snare, which starts at its quiet end, sounds (> 0.01) and grows
+  PASS  PERC beside them is bit-exact to its model and sounds
+  PASS  v0.15: WERP, STRETCH and REPITCH at 140 BPM sound (peak > 0.05), bit-exact (above)
+  PASS  v0.18: CFAD is gone (the DT2's ONESHOT has no such control): its record changes nothing; the loop sounds
+  PASS  v0.19: SLICE plays BEAT's own slices, by SLCE and by the note (peak > 0.05; bit-exact above)
+  PASS  v0.33: an entry outside the pool (below, above, too long, past its end, an unknown format, no frames) plays as an empty slot: silent, finite, bit-exact (above)
+  PASS  stereo: a format-2 sample renders L in the voice's block and R in its slot's R block, each bit for bit the int16 mono sample of that channel, and both sound
+  PASS  SAMP 0 (OFF), an empty slot and no trigger are silent
+  PASS  a second note restarts the sample
+  PASS  nothing non-finite or above 4.0 in any sample buffer
+
+step 3sr: stereo recording (CHAN STEREO)
+  PASS  CHAN STEREO: both sides of IN, MAIN and a track recorded exactly (within one step of 16 bits), into a slot (format 2) and a FLEX buffer
+  PASS  a stereo take plays with its two sides apart, from a slot and from a buffer
+  PASS  CHAN turned while a take runs: the take keeps the kind it began as
+  PASS  a stereo take of 200 frames ends with its block (224), nothing past the 512-byte room it was given
+  PASS  negative control: CHAN L+R is refused by the same judge, and is the mean of the sides, as before
+      {'IN slot': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.49772265553474426, 'peak_r': 0.2153378427028656, 'same_sides': False}, 'MAIN buffer': {'ok': True, 'frames': 384, 'stereo': True, 'off': 0, 'past': 0, 'last_word_written': True, 'peak_l': 0.7888369560241699, 'peak_r': 0.3412875533103943, 'same_sides': False}, 'TRK6 slot': {'ok'
+
+step 3sm: SMEAR (type 32)
+    smear PLAY alone: bit-exact, sounding; the block before never passes for it: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.7541], 'peak0': 0.754119873046875}
+    smear PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': (0.754119873046875, 0.3142490088939667)}
+    smear FRZ beside a voice playing on: bit-exact, both sounding: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.7197, 1.0474]}
+    smear note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12): {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.754], 'ratio': 1.7314316034317017}
+    smear a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one: {'ok': True, 'blocks': 60, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 59, 'peaks': [0.2135], 'peak0': 0.213531494140625}
+    smear an empty slot: silence: {'ok': True, 'blocks': 12, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 2, 'peaks': [0.0]}
+    smear two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control): {'ok': True, 'blocks': 34, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 33, 'peaks': [0.7541, 0.7541]}
+    smear another machine for four blocks: the note does not come back: {'ok': True, 'blocks': 28, 'mismatches': 0, 'words': True, 'finite': True, 'shifted': 13, 'peaks': [0.7541]}
+    smear crowd: {'build': {'smear': {'left out': [], 'cost': 57216, 'worst': 57402, 'sounding': True}, 'past LIMIT': -22303, 'samples left out': 0, 'ended': []}, 'control': {'smear': {'left out': [15, 17, 19, 21], 'cost': 57181, 'worst': 57402, 'sounding': True}, 'past LIMIT': 2054, 'samples left out': 0, 'ended': []}}
+  PASS  PLAY alone: bit-exact, sounding; the block before never passes for it
+  PASS  PLAY with grains, and dense grains, on two tracks: bit-exact, both sounding
+  PASS  FRZ beside a voice playing on: bit-exact, both sounding
+  PASS  note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12)
+  PASS  a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one
+  PASS  an empty slot: silence
+  PASS  two voices of one track: the note before is gone after its fade, the new one sounds; on two tracks both sound (control)
+  PASS  another machine for four blocks: the note does not come back
+  PASS  its densest grains beside four TRX-CY and four ringing samples: left out one block at most, no sample ended, our voices within LIMIT
+  PASS  the control (its cost not held back from PERC) leaves it out three blocks at least
+
+WAVs:
+  /home/claude/dn2/v121/out/waverider/smp_0.wav  2.5 s, peak 0.03333 -- the sample machines, mixed run, track 0: SNARE reversed -- LOOPED from 256 rendered samples
+  /home/claude/dn2/v121/out/waverider/smp_1.wav  2.5 s, peak 0.7887 -- the sample machines, mixed run, track 1: GRID on BEAT -- LOOPED from 256 rendered samples
+  /home/claude/dn2/v121/out/waverider/smp_4.wav  2.5 s, peak 0.7239 -- the sample machines, mixed run, track 4: HAT looping -- LOOPED from 256 rendered samples
+
+  PASS  (1154 s; report: out/waverider/m5_report.json)
+audit_flag_site: R2 at sw 0x1c9a37 (FLOAT's input): {31: 861}; passes 861
+audit_flag_site: state at sw 0x1c9a40: {'AZ=1 AN=0': 861}
+
+memmap: {'harness': 13169052, 'ours write': 6493054, 'ours read': 7612491, 'stock write': 19848624, 'stock read': 29163463}
+  148 overlapping ranges, 148 not listed as shared:
+  stock wrote inside our memory (audit F53 (a), not listed as shared with stock; a part does not read the list, the merge judges): [('0x2e0780', '0x2e0800'), ('0x2e0c40', '0x2e0cc0')]
+  stock's stack (audit F53): 861 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 0
+  written to /home/claude/runs/v121-f86-strec-smp.json
+exit=0

@@ -1,0 +1,33 @@
+
+step 3st: stereo samples through stock's chain (stages 2b-4)
+  PASS  v0.76-t5: a stereo note on frame records 0, 4, 8 and 12 (the voices this runner carries to the pan stage), its PAN hard left and hard right, every other voice at centre: every voice's stereo buffer R side is the mono R sample's on that voice and pan, bit for bit, and the note sounds on the side it is panned to (t1..t4 took the R gain 0x38 apart from 0x254f90: another voice's, or past the s
+  PASS  v0.76-t4: the sum hook reads a stereo voice's track and fade where stock's own loop reads them (voices 0, 5, 9, 15, every voice a different track and fade): its R into that voice's own track
+  PASS  v0.76-t3: a stereo note on a high voice (9, 15): its L and R each the mono sample of that channel, bit for bit, in the sampler and in every track buffer (L halves the mono run's, R halves the R run's), and every voice's block after the pan stage the mono run's (t2 wrote voice 9's L into voice 5's block)
+  PASS  stereo: R = L leaves every voice's stereo buffer after the pan stage (the sends' and the main bus's source) bit for bit the mono run's, every block, every filter type; voice 0's sounds on both sides (> 0.00005)
+  PASS  stereo: R silent: voice 0's stereo buffer has the mono run's L side, and its R side is a silent mono sample's, bit for bit (nothing of L in R); every other voice's is the mono run's
+  PASS  stereo: R = -L/2: voice 0's R side sounds (> 0.00002) and is not its L side, which is the mono run's
+  PASS  stereo: a retrigger while the note sounds (block 4): R = L leaves every voice's stereo buffer and every track buffer bit for bit the mono run's, every block; R = -L/2 keeps the L side the mono run's
+  PASS  stereo: the stereo buffers' table is stock's after every block of every run
+  PASS  stereo: every run returns every block, every sample track bit-exact to the model (R's block included)
+  PASS  stereo: R = L renders L and R each bit for bit the mono sample, which sounds (peak > 0.05)
+  PASS  stereo: R = L leaves every track buffer after the sum (16 tracks, L and R halves) and the main mix bit for bit the mono run's, every block, with the parameters moving
+  PASS  stereo: R = L, every filter type (the comb filters through their own wrapper), random sounds moving: every track buffer after the sum and the main mix bit for bit mono's (track 0 sounding, > 0.0005), every block; no unrecognised change of L's block (ODD) on any filter type
+  PASS  stereo (v0.84-t7): each comb filter in stereo, on voices 0 and 8 (the comb state's stride): R = -L/2 gives the voice's stereo buffer (after the pan stage) its L side the mono L run's and its R side the mono R run's, bit for bit, every block, and every track's L half exact; R silent leaves the L side and L halves exact and track 0's R half unlike mono's (R's comb is live); no ODD
+  PASS  stereo: R silent leaves every track's L half the mono run's; track 0's R half differs (R's path is live)
+  PASS  stereo (v0.76-t2): a stereo note holds a slot while it plays and gives it back when its sample ends (64 frames: in use, then free, the slot table cleared, before the run's last block)
+  PASS  stereo: R = -L/2 renders R's slot block bit for bit the mono -L/2 sample (sounds, > 0.02)
+      {'tb_blocks': {'mono': 8, 'mono_r': 8, 'same': 8, 'lonly': 8, 'half': 8, 'mono_z': 8, 'mono_rt': 8, 'same_rt': 8, 'half_rt': 8, 'short': 8, 'hi9_mono': 8, 'hi9_mono_r': 8, 'hi9_half': 8, 'hi15_mono': 8, 'hi15_mono_r': 8, 'hi15_half': 8, 'mono_f1': 8, 'same_f1': 8, 'mono_f2': 8, 'same_f2': 8, 'mono_f3': 8, 'same_f3': 8, 'mono_f4': 8, 'same_f4': 8, 'mono_f5': 8, 'same_f5': 8, 'cmono_f3_v0': 8,
+
+WAVs:
+
+  PASS  (665 s; report: out/waverider/m5_report.json)
+audit_flag_site: R2 at sw 0x1c9a37 (FLOAT's input): {31: 496}; passes 496
+audit_flag_site: state at sw 0x1c9a40: {'unknown': 496}
+
+memmap: {'harness': 9139086, 'ours write': 3630444, 'ours read': 2942628, 'stock write': 11516562, 'stock read': 16889341}
+  534 overlapping ranges, 534 not listed as shared:
+  stock wrote inside our memory (audit F53 (a), not listed as shared with stock; a part does not read the list, the merge judges): [('0x2e0780', '0x2e0800'), ('0x2e0b80', '0x2e0c00'), ('0x2e0c40', '0x2e0cc0')]
+  stock's stack (audit F53): 496 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 0
+  written to /home/claude/runs/v121-stereo-flags.json
+exit=0

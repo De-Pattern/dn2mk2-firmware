@@ -5105,7 +5105,7 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 
 **Evidence.** `sharc_memmap.report` (F84 part 1) checks `touched.get(b & ~3)` for each executed pc, the 32-bit word of the first 16-bit parcel only. A 48-bit instruction spans two words (or three halves of two), and the word holding only its second and third parcels holds no first parcel unless another executed instruction starts there. Over stock's aligned instructions inside functions (digikit's database): 59,464 words of code, of which 11,062 (18.6 %) hold no instruction's first parcel. My pass-36 tool (`audit_exec_writes.py`, by parcel) had the same rule, so pass 36's and 37's "none on an executed instruction" counts were made with it too.
 
-**Control** (`scripts/audit_exec_span.py`, new; `docs/qa/data/pass38-f86-control-tdm-v121.log`): step `tdm` on `08865ef2` with the patch below, and one stock write planted before the report at `0x380e10`, the second word of the executed 48-bit stock instruction at sw 0x1c0706 (a word with no executed first parcel). F84's rule, computed on the same run: **0** writes over executed code. The patch: **1** (the plant), rc 7. Every other write of the run is clean under the patch, so it brings no false failure in this part.
+**Control** (`scripts/audit_exec_span.py`, new; `docs/qa/data/pass38-f86-control-tdm-v121.log`): step `tdm` on `08865ef2` with the patch below, and one stock write planted before the report at `0x380e10`, the second word of the executed 48-bit stock instruction at sw 0x1c0706 (a word with no executed first parcel). F84's rule, computed on the same run: **0** writes over executed code. The patch: **1** (the plant), rc 7. Every other write of the run is clean under the patch. Steps `strec,smp,smear` under the patch (`docs/qa/data/pass38-f86-rule-strec-smp-smear-v121.log`): PASS, writes over code **0**: no false failure there either.
 
 **Suggested fix** (`docs/qa/data/pass38-f86-memmap.patch`, applies to `rel/v121`): keep each executed pc with its own length (`self._decode(pc).length_bytes`, the runner's cached decode, once a pc) and check every word from the first parcel to its end. Both tools can take it; `audit_exec_writes.py` is mine and is superseded by the memory map's own check once this is in.
 
@@ -5135,15 +5135,31 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 
 **RIFT:** it is the sibling's F156; nothing to carry back.
 
-### F89. F155 at stereo's mid hook (sw 0x1c9a3a): "no fault" holds, but not because "a call follows": stock's CALL there is delayed and its first delay slot is `IF LT F8 = F8 + F1`, which reads the flags FLOAT set before the hook. The hook leaves LT false on both its exits, which is what stock has at every block (function, nit: no effect today; a later edit that ends the hook on a negative result would add 2^32 to the second ramp's length; `rel/v121` `0c253066`; read, and FLOAT's input measured)
+### F89. F155 at stereo's mid hook (sw 0x1c9a3a): "no fault" holds, but not because "a call follows": stock's CALL there is delayed and its first delay slot is `IF LT F8 = F8 + F1`, which reads the flags FLOAT set before the hook. The hook leaves LT false on both its exits, which is what stock has at every block (function, nit: no effect today; a later edit that ends the hook on a negative result would add 2^32 to the second ramp's length; `rel/v121` `0c253066`; read and measured)
 
 **Evidence.**
 - Stock, sw 0x1c9a34..0x1c9a43 (digikit's database): `R2 = R9 - 1`; `F8 = FLOAT R2` (sets AN, AZ); `R1 = 0x4f800000` (2^32, the displaced instruction, `MID_STOCK`); `CALL 0x1c06ba (DB)`; delay slots `IF LT F8 = F8 + F1` and `R4 = 0xbf800000`. That is an unsigned count turned into a float: when R2's top bit is set, FLOAT gives a negative number and the delay slot adds 2^32.
 - The hook (`stereo._mid_hook`) runs between the FLOAT and the delay slot. Its last flag-setting instruction is `R0 = PASS R0` with R0 = 0 (no stereo voice: AZ set, AN clear) or the slot loop's last `COMP(R12, R13)` with R12 = R13 (AZ set, AN clear). The restores are loads. So LT is false whenever the hook returns.
-- Stock's own LT there: R2 at sw 0x1c9a37 measured on `rel/v121` through step `stereo` (`scripts/audit_flag_site.py`, new): **31 at all 496 passes** (R9 is the block's 32 samples), so FLOAT gives 31.0 and LT is false. The two agree, so nothing differs. Step `stereo` PASS under the probe, writes over code 0.
+- Measured on `rel/v121` (`scripts/audit_flag_site.py`, new): R2 at sw 0x1c9a37 is **31 at every pass** (R9 is the block's 32 samples), so stock's FLOAT gives 31.0 and LT false; and at sw 0x1c9a40, after the hook, the emulator's ASTATX holds **AZ = 1, AN = 0 at every pass**. Step `stereo` (496 passes, `docs/qa/data/pass38-flag-site-stereo-v121.log`) and steps `strec,smp,smear` (861 passes): PASS. The two agree, so nothing differs.
 - The same holds for every release with the hook: the saves were MMASK from the start, so the flags were never put back there.
 - The other three sites are as the build session says: at sw 0x1c9ad2 `COMP(R9, R11)` at 0x1c9ad8 sets the flags before anything reads them, the two before it being a NOP and a load; at 0x1c2512 and 0x1c2557 stock sets the flags (`R2 = R2 + R2`, LEFTZ) before its first `IF SV`. The CJUMP wrappers sit at C calls.
 
 **Suggested fix (6 bytes):** end `wr_st_smid` with stock's own `F8 = FLOAT R2;` after the restore, before the displaced instruction. R2 and F8 are restored, so F8 is unchanged and the flags are FLOAT's, by construction, whatever the hook does before. And correct the comment in `stereo.py` (`0x1c9a3a: a call`): the call is delayed, its delay slot reads LT. Or, if the bytes are wanted elsewhere: a runner check (as the probe) that AN at sw 0x1c9a40 equals FLOAT R2's sign.
 
 **RIFT:** only if it hooks the same site.
+
+### Read, no issue
+
+- **`f782d31f`** (the RECORDER's own SRC, CHAN, R.LEN, GAIN, Q.REC, ARM, MUTE kept while FLEX REC shows a track's, given back by `fx_back`): `fx_back` runs from `rec_poll`, from the knob handler and from `rec_yes` before a command goes, so a YES in the same poll FLEX REC closed sends the RECORDER's own settings (the sibling's one-poll gap in its port is not here). `on_boundary`'s PER TRACK INF case: a bar, as described.
+- **PERFORM recording** (`perf.c` `pf_record`, `78e3be91`..`b73377db`): stock's own lock routine, one call a UI pass; track, slot, record id and the record's slot all checked before it; the value clamped to the record's range in whole steps, the low byte the sound's. The maximum side is handled; the minimum side holds because every parameter record 1..320 in stock's table (`0x401F7F94`, read from DN2 1.11's main OS image) has a minimum whose low byte is 0, so `whole << 8 | low` is never below it. A MIDI track is skipped. No stability issue.
+- **`2e0d2b90`** (hwrules: a negative shift count without its upper bits, beside a move too): the ledger finds no such shift in any object of v1.20-t1 or `rel/v121`.
+- **`jump.c`** (`kh_close == 2` passes only that NO to the PTN view): right.
+
+### Where the findings stand
+
+- **New this pass:** F86 (gate tooling, low; my miss), F87 (gate tooling, low), F88 (test gap, low), F89 (function, nit). None is a unit risk.
+- **Waiting for a decision:** F86, F87, F88, F89, F73 (F55 held; F84 part 3 "for later"). Five; the limit is eight.
+- **Checked as taken:** F84 parts 1 and 2, F85 (trial AS and its gate case), on `rel/v121`.
+- **Accepted, in hand:** F69, F67, F61, F57, F53, F49; F77, F79; F78. **Deferred:** F38 to January; F44.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-38-v121-loops-no-new-shapes-f86-f89-2026-12-28.md`.
+- **Not run here:** the full gate on v1.21-t1 (the build session's); the coupled steps under F86's rule; the chip.
