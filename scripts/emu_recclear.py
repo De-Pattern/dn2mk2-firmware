@@ -36,6 +36,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SITE, STOCK = 0x40054850, bytes.fromhex("4feffff048d7041c")
 SETTER = 0x40054690
+LIVE_ON, SEQ_OBJ = 0x40055DEC, 0x447683F0     # stock: LIVE RECORDING on and playing? of its sequencer object (this snapshot's)
 BASE = 0x40000400
 COMPARED = ((0x41000000, 0x42000000, "the patterns: step words, locks, notes"),
             (0x80000000, 0x80100000, "the kit"))
@@ -94,7 +95,33 @@ def layout(sec3: bytes) -> dict[str, int]:
     mask = code.index(bytes.fromhex("48787801"), o)             # pea 0x7801
     if mask - o > 0x80:
         raise SystemExit("FAIL: the batch's mask is not where rc_batch is")
-    return {"rc_batched": struct.unpack(">I", code[at + 2:at + 6])[0], "rc_mask": load + mask + 2}
+    return {"rc_batched": struct.unpack(">I", code[at + 2:at + 6])[0], "rc_mask": load + mask + 2,
+            # the recorded note's own first call, setter(obj, step, 1, 1): its mask, the second `pea 1`
+            "rc_note_mask": load + code.index(bytes.fromhex("4878000148780001"), o) + 6}
+
+
+def span_diffs(x: dict[int, bytes], y: dict[int, bytes], lo: int, hi: int) -> list[tuple[int, int, int]]:
+    """every byte that differs: (address, x's, y's)"""
+    out = []
+    for base in sorted(x):
+        if base not in y:
+            continue
+        a, b = max(lo, base), min(hi, base + len(x[base]))
+        if a < b:
+            p, q = x[base][a - base:b - base], y[base][a - base:b - base]
+            if p != q:
+                out += [(a + i, p[i], q[i]) for i in range(len(p)) if p[i] != q[i]]
+    return out
+
+
+def is_micro(mem: dict[int, bytes], at: int, p: int, q: int) -> bool:
+    """a recorded note's micro-timing, one tick apart: the sixth byte of its record in the pattern (step u16, note, velocity,
+    length, micro-timing), whose other five bytes read as such"""
+    base = max(b for b in mem if b <= at)
+    rec = mem[base][at - 5 - base:at - base]
+    s8 = lambda v: v - 256 if v > 127 else v                    # noqa: E731
+    return (len(rec) == 5 and int.from_bytes(rec[:2], "big") < 128 and rec[2] < 128 and 0 < rec[3] < 128
+            and abs(s8(p) - s8(q)) == 1)
 
 
 def main() -> int:
@@ -104,6 +131,11 @@ def main() -> int:
     p.add_argument("--venv", default=str(ROOT.parent / "digikit/.venv/bin/python"))
     p.add_argument("--break", dest="brk", action="store_true")
     p.add_argument("--json", default=None)
+    p.add_argument("--take", choices=("grid", "live"), default="grid",
+                   help="grid: GRID RECORDING with keyboard notes (what this check ran until 2026-12-27, thinking it live: the "
+                        "harness let RECORD go when PLAY was pressed); live: RECORD held + PLAY, real LIVE RECORDING")
+    p.add_argument("--stock-twice", action="store_true",
+                   help="live: stock against itself, the audio interrupt 1%% apart: what timing alone changes")
     a = p.parse_args()
 
     sec3 = (pathlib.Path(a.build) / "section_3_MAIN_OS.bin").read_bytes()
@@ -114,19 +146,24 @@ def main() -> int:
     counters = lay["rc_batched"]
     work = pathlib.Path(tempfile.mkdtemp(prefix="recclear-"))
     hooked, control = bytearray(sec3), bytearray(sec3)
+    if a.stock_twice:
+        hooked[SITE - BASE:SITE - BASE + 8] = STOCK
     control[SITE - BASE:SITE - BASE + 8] = STOCK
     runs = {}
     for name, image in (("hooked", hooked), ("control", control)):
         d = work / name
         d.mkdir()
         (d / "section_3_MAIN_OS.bin").write_bytes(bytes(image))
-        steps = ["wait:6", "tap:18", "wait:4", "press:19", "wait:2", "tap:20", "wait:2", "release:19",
-                 "wait:4", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
+        start = (["press:19", "wait:3", "tap:20", "wait:3", "release:19"] if a.take == "live"
+                 else ["tap:19", "wait:2", "tap:20", "wait:2"])
+        steps = ["wait:6", "tap:18", "wait:4", *start,
+                 "wait:4", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
         if a.brk and name == "hooked":
-            steps.insert(0, f"poke:{lay['rc_mask']:#x}:7800")      # `pea 0x7801` -> `pea 0x7800`
+            # grid: `pea 0x7801` -> `pea 0x7800` (held-step maintenance's batch); live: the recorded note's trig bit not set
+            steps.insert(0, f"poke:{lay['rc_note_mask']:#x}:0002" if a.take == "live" else f"poke:{lay['rc_mask']:#x}:7800")
         cmd = [a.venv, "-u", str(HERE / "emu_waverider_menu.py"), "--root", str(ROOT), "--build", str(d),
                "--snapshot", a.snapshot, "--steps", ",".join(steps), "--count", hex(SITE),
-               "--count", hex(SETTER), "--isr-frame", "75000", "--png-dir", str(work),
+               "--count", hex(SETTER), "--isr-frame", "75750" if a.stock_twice and name == "hooked" else "75000", "--png-dir", str(work),
                "--json", str(work / f"{name}.json")]
         r = subprocess.run(cmd, capture_output=True, text=True, env=os.environ.copy())
         if r.returncode != 0 or not (work / f"{name}.json").exists():
@@ -144,6 +181,8 @@ def main() -> int:
     facts["2 the step clear as often, the setter fewer times than stock's"] = (
         hs[hex(SITE)] == cs[hex(SITE)] and hs[hex(SETTER)] < cs[hex(SETTER)],
         f"step clear {hs[hex(SITE)]} / {cs[hex(SITE)]}, setter {hs[hex(SETTER)]} / {cs[hex(SETTER)]}")
+    live = [next(x["d0"] for x in run_["direct_calls"] if x["fn"] == f"{LIVE_ON:#x}") & 0xFF for run_ in (h, c)]
+    facts["0 the recording mode asked for"] = (live == ([1, 1] if a.take == "live" else [0, 0]), f"LIVE RECORDING on: {live}")
     dh, dc = load_dump(work / "hooked.ram"), load_dump(work / "control.ram")
     bad = []
     for lo, hi, what in COMPARED:
@@ -153,6 +192,18 @@ def main() -> int:
     nofault = not h["faults"] and not c["faults"] and not h["fault_reports"] and not c["fault_reports"]
     facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
         not bad and nofault, "; ".join(bad) or ("identical" if nofault else "a fault"))
+    if a.take == "live":
+        # the two images run a different number of instructions, so a note can fall in the next tick: its micro-timing may be
+        # one tick apart, nothing else (--stock-twice: stock against itself with the clock 1% apart does the same)
+        d_ = [(at, p_, q_) for lo, hi, _ in COMPARED for at, p_, q_ in span_diffs(dc, dh, lo, hi)]
+        other = [f"{at:#x}: {p_} -> {q_}" for at, p_, q_ in d_ if not is_micro(dc, at, p_, q_)]
+        facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
+            not other and nofault, f"{len(d_)} note(s) one tick apart in micro-timing, nothing else" if not other and nofault
+            else f"{len(other)} other byte(s): {other[:4]}" if other else "a fault")
+        facts["1 the hook ran: calls batched, the others handed back to stock"] = (
+            batched > 0 or a.stock_twice, f"{batched} batched, {native} to stock")
+        if a.stock_twice:
+            del facts["2 the step clear as often, the setter fewer times than stock's"]
     ok = True
     for k, (good, why) in facts.items():
         print(f"{'PASS' if good else 'FAIL'}  {k}: {why}")
