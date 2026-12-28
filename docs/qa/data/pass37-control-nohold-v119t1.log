@@ -1,0 +1,34 @@
+  coupled: ready in 9 s
+  [settle] 4/4 periods, 2.7 ms of audio (block 7), 12 s, 3.0 s a period, about 0.0 min left (fast)
+  ok    0. track 1 is FLEX -- type 17
+  ok    0b. v0.54: switching to FLEX sets the track's trig LEN to INF (127); track 0 (not switched) keeps its own -- track 1 127, track 0 14
+  ok    1a. the FLEX REC panel is up -- bn_active 1
+  ok    1b. [TRIG 1] put a one-shot recorder trig on step 1 (the lock store: 2) -- rt_trig_get 2
+  ok    1c. a fresh FLEX track is on BUF 01 -- rt_buf_of 0
+  ok    1e. v0.50: knob C turns BUF (01 -> 02 in four detents, the sound's slot 35 with it; back to 01) -- rt_buf_of 1 (slot 35 13), back 0
+  ok    1f. v0.50: knob G is GAIN (+3 after three detents, back to 0; v0.51: kept in the track's sound) -- rec_gain 3, back 0; the sound's 0
+  ok    1g. v0.53: FUNC + D moves R.LEN a bar a detent, onto the bars (20 -> 32 -> 16 -> MAX); D alone a step -- 20 -> 32 -> 16 -> 0; alone 1
+  ok    1d. NO closes FLEX REC -- rec_overlay 0
+  [take] period 21/320, 14 ms of audio, 60 s, step 0, fired 0, recording 2, status [23042, 9]
+  [take] period 46/320, 31 ms of audio, 122 s, step 0, fired 0, recording 2, status [23042, 9]
+  [take] period 71/320, 47 ms of audio, 183 s, step 0, fired 0, recording 2, status [23042, 9]
+  [take] period 97/320, 65 ms of audio, 245 s, step 0, fired 0, recording 2, status [23042, 9]
+  [take] period 122/320, 81 ms of audio, 307 s, step 0, fired 0, recording 2, status [23042, 9]
+  [take] period 147/320, 98 ms of audio, 369 s, step 0, fired 0, recording 2, status [23042, 10]
+  [take] period 172/320, 115 ms of audio, 431 s, step 0, fired 0, recording 2, status [23042, 10]
+  [take] period 197/320, 131 ms of audio, 491 s, step 0, fired 0, recording 2, status [23042, 10]
+  [take] period 222/320, 148 ms of audio, 553 s, step 0, fired 0, recording 2, status [23042, 11]
+  [take] period 246/320, 164 ms of audio, 613 s, step 1, fired 0, recording 2, status [23042, 12]
+  [take] period 271/320, 181 ms of audio, 676 s, step 1, fired 0, recording 2, status [23042, 12]
+  ok    2. the step fired the trig (rt_fired) -- after 0 periods; refused 0 (why 0)
+  ok    3. the DSP recorded (status recording, then done) -- recording from period 2 to 279; status [23043, 12, 139, 8190]
+  ok    4a. buffer 1's directory entry holds the take (address, frames) -- entry [2315255808, 8896, 32769]; others []
+  ok    4b. the take is the input -- 8896 frames, corr 1.0000 at input sample 4128
+  ok    4c. the one-shot is spent (3) -- rt_trig_get 3
+  ok    4d. v0.51: settings changed mid-take (R.LEN 3, SRC MAIN): the take keeps its own R.LEN (one step) and SRC (4b) -- 8896 frames, one step 8888
+  ok    P0. track 2 is ONESHOT on B1 -- type 8
+  ok    P1. the frame sends the ONESHOT voice buffer 1's playing half (SAMP 129) -- SAMP words ['0x100', '0x8100'], want 0x8100
+  ok    P2. the DSP renders it -- peak 0.3971 (voice 3)
+  ok    P3. the render is the take at the note's pitch, from its start (within 8 frames) -- note 0.0 then 60.0, TUNE -1.77 to +2.36 semitones over the note, followed block by block (0 blocks late); corr 0.9947, head 0.0; at a fixed pitch 0.8306, a semitone up 0.1935
+  ok    M1. MUTE SRC ON, a take, track 1 silent: track 2 not muted -- ms_mask 0x0, playing 0x0
+  FAIL  M2. a note on track 1 sounding its take: track 2 muted (ms_mask), track 1 playing -- ms_mask 0x0, playing 0x0

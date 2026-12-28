@@ -5034,7 +5034,7 @@ So the two stereo record paths of the published build write nothing over code, s
 
 ### Long task: the controls census, closed (ColdFire steps, passes 34 to 37)
 
-The last hand-run control, `flex --pool --break nohold` on v1.19-t1's published build (`f23304ee`; `ship_gate`'s `EMU_ENV`; the `v119` worktree, `f1c8c6e9`, with the `_g13` DSP snapshot; stopped 20 s after its first FAIL; `docs/qa/data/pass37-control-nohold-v119t1.log`): running at the time of writing (P0..P3 passed as they must; M2 comes after 500 periods of rest, about 20 minutes); its result is added below when it ends.
+The last hand-run control, `flex --pool --break nohold` on v1.19-t1's published build (`f23304ee`; `ship_gate`'s `EMU_ENV`; the `v119` worktree, `f1c8c6e9`, with the `_g13` DSP snapshot; stopped 20 s after its first FAIL; `docs/qa/data/pass37-control-nohold-v119t1.log`): **FAIL M2** as documented (`ms_mask 0x0, playing 0x0`, where the build passes with track 2 muted and track 1 playing); every link before it passes (1a..4d, P0..P3, M1), so it fails on its own link and nothing earlier (2,611 s).
 
 **The census in one place.** The gate's ColdFire and coupled steps (71 `later` steps on `stab/v119`, plus `stalekit`, `flexst`, `reclive`, `stcycle` since):
 
@@ -5044,10 +5044,10 @@ The last hand-run control, `flex --pool --break nohold` on v1.19-t1's published 
 | a negative-control fact in the same run (stock's behaviour with the feature off) | `kbhold`, `midiarp`, `inkey`/`tune` | bite (pass 36) |
 | the script's own judge, a contrast built in | `slides`, `jump`, `flexcore`, `thres`, `kbrec`, `fineswap`, `cfframe`, `flexplay`, `flexrestart`, `flexlag0`, `fuzz` | bite, by their checks or a past build that failed them; the fuzz's detectors other than the stack free have no recorded control (nit, pass 36) |
 | positive checks with named states and a contrast | 34 steps (pass 35's list) | fail when their feature breaks; one weak spot, `keepsamp` (nit, pass 35) |
-| a control named in the docs but run only by hand: the ten below | `flex` (notrig, nosamp, wrongbuf, noclear, poolsamp, nohold), `mute` (nomute, notake, noplay), `fineknob` (offby1) | 9 of 10 confirmed to still bite; `nohold` running |
+| a control named in the docs but run only by hand: the ten below | `flex` (notrig, nosamp, wrongbuf, noclear, poolsamp, nohold), `mute` (nomute, notake, noplay), `fineknob` (offby1) | **all 10 confirmed to still bite on v1.19-t1**, each at its documented link |
 | a control named only as a past build's measurement | `flexlag` (v0.75), `stfmt` (a build without stereo), `stroute` (v0.54-t1) | not re-runnable on a current build; read as such |
 
-The ten hand-run controls on v1.19-t1, each against its docstring: `flex --break notrig` FAIL 1b and `fineknob --break offby1` (pass 34); `flex --break nosamp` FAIL 6, `wrongbuf` FAIL 6, `noclear` FAIL 9b, `mute --break nomute` FAIL 1, `notake` FAIL 1d (pass 35); `mute --break noplay` FAIL 1d, `flex --pool --break poolsamp` FAIL P1 (pass 36); `flex --pool --break nohold` (pass 37, running). `stalekit` (new in v1.20) was measured by the build session on 1.20-t1 (link 5).
+The ten hand-run controls on v1.19-t1, each against its docstring: `flex --break notrig` FAIL 1b and `fineknob --break offby1` (pass 34); `flex --break nosamp` FAIL 6, `wrongbuf` FAIL 6, `noclear` FAIL 9b, `mute --break nomute` FAIL 1, `notake` FAIL 1d (pass 35); `mute --break noplay` FAIL 1d, `flex --pool --break poolsamp` FAIL P1 (pass 36); `flex --pool --break nohold` FAIL M2 (pass 37). `stalekit` (new in v1.20) was measured by the build session on 1.20-t1 (link 5).
 
 **What the census leaves for the build session, all small:** the hand-run controls are 10 runs of 2 to 27 minutes that nothing re-runs, so a later fix can cover one quietly (as `link16`'s `saverace0` was, pass 33's reply); a `ship_gate --controls` mode that runs them in turn, each judged by its documented link, would keep them honest at a release's gate for about three hours of machine time. And the panel fix (above) changes what some steps' presses mean, so every control that presses two keys of one row is worth one run on the new panel: the `flex` and `mute` ones do not (their presses are direct and never two of a row).
 
