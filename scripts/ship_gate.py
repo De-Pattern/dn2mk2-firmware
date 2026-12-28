@@ -277,6 +277,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("tunerec", "microtuning: each project's tuning record (ColdFire)"),
        ("perform", "PERFORM: [MOD] + [FX], the macros, MODULATION SETUP, PERF MUTE (ColdFire)"),
        ("performrec", "PERFORM: the offsets and each project's macros record (ColdFire)"),
+       ("perfrec", "PERFORM: a macro's move in LIVE RECORDING written as parameter locks, and its control (ColdFire)"),
        ("performwalk", "PERFORM: MODULATION SETUP on every track of a mixed kit, and names it cannot trust refused (ColdFire)"),
        ("guardrail", "the voice/load guardrail: MACHINE SEL refuses a kit past its DSP limit (ColdFire)"),
        ("slicefine", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)"),
@@ -4102,6 +4103,25 @@ def main() -> int:
         later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               [rc_cmd, sorted(EMU_ENV.items())], rc_body)
+        # v1.21 (owner, 2026-12-27: "recording Perform moves into a pattern"; csrc/sampler/perf.c pf_record): the real panel in
+        # LIVE RECORDING; what stock's lock writer is given. --break nolive (PLAY alone) must fail facts 1 to 3
+        if "pf_set" in lay:
+            pr_cmd = [a.venv, "-u", "scripts/emu_perfrec.py", "--build", bdir, "--snapshot", snap, "--png-dir", work / "perfrec"]
+
+            def pr_body(tdir):
+                rc, out = run("perfrec", pr_cmd, logs, env=EMU_ENV, trace=tdir)
+                if rc != 0 or "each fact passed" not in out:
+                    return False, out[-1500:]
+                rcb, outb = run("perfrec --break", pr_cmd + ["--break", "nolive"], logs, env=EMU_ENV, trace=tdir)
+                if rcb == 0 or not all(f"FAIL  {k} " in outb for k in (1, 2, 3)):
+                    return False, "the negative control (LIVE RECORDING off) did not fail facts 1 to 3: " + outb[-600:]
+                return True, ("a macro turned on PERFORM in LIVE RECORDING: locks on its target's track and slot, the sound's own value "
+                              "plus what the move added, inside the parameter's range; another macro on the cell not counted; the macro "
+                              "back where it stood after a rest; nothing with PERF MUTE, on a MIDI track, or out of LIVE RECORDING")
+            later("perfrec", "PERFORM: a macro's move in LIVE RECORDING written as parameter locks, and its control (ColdFire)",
+                  "PERFORM: a macro's move in LIVE RECORDING written as parameter locks, and its control (ColdFire)",
+                  [pr_cmd, sorted(EMU_ENV.items())], pr_body)
+
         # v1.21: the same in LIVE RECORDING. Until 2026-12-27 the harness let RECORD go as PLAY was pressed (both keys in one
         # row), so the step above has always been a grid recording; the live take reaches the recorded note's own path
         # (caller 0x4004523a). Its control leaves the note's trig bit unset and must fail fact 3. Stock against itself on a

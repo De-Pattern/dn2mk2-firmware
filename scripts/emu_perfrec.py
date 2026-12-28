@@ -48,14 +48,12 @@ def main() -> int:
     pf, pf_set = lay["pf"], lay["pf_set"]
     snd = lambda t: 0                                            # noqa: E731 (read through the kit pointer: see `kit`)
     del snd
-    clock = [0x00100000]
 
     def set_macro(m, val, trk=TRK, depth=DEPTH):
         return f"call:{pf_set:#x}:{m}:{val}:0:{trk}:{SLOT}:{depth}"
 
     def later(by=0x4000):                        # the clock moved on by hand: the emulator's runs too slowly for a rest
-        clock[0] += by
-        return f"poke:{NOW:#x}:{clock[0]:08x}"
+        return f"addl:{NOW:#x}:{by}"             # (onto what it reads: set outright it could go back, a long rest to the recorder)
 
     steps = ["wait:6", "press:6", "wait:3", "tap:5", "wait:3", "release:6", "wait:6", f"mem:{lay['pf_ui']:#x}:4", set_macro(0, 0), "wait:2"]
     steps += ["tap:20", "wait:6"] if a.brk else ["press:19", "wait:3", "tap:20", "wait:3", "release:19", "wait:4"]
@@ -102,13 +100,13 @@ def main() -> int:
     facts = {
         "0 PERFORM open; LIVE RECORDING on for 1 to 5, off for 6": (mem[0] == b"\0\0\0\x01" and live == [1, 1, 1, 1, 1, 1, 0], f"{live}"),
         "1 turned from 0: locks on its track and slot, the last the sound's own plus the offset; back at 0 after the rest":
-            (only(cuts[0]) and val[0][0] > 0 and val[0][1] == 0 and cuts[0][-1][2] == lock_of(off(val[0][0]), own) and len({s for s, *_ in cuts[0]}) > 1,
+            (only(cuts[0]) and val[0] == (20, 0) and cuts[0][-1][2] == lock_of(off(val[0][0]), own) and len({s for s, *_ in cuts[0]}) > 1,
              say(0) + f"; the sound's own {own:#x}, want {lock_of(off(val[0][0]), own):#x}"),
         "2 turned from 30: the locks hold what the move added; back at 30":
-            (only(cuts[1]) and val[1][0] > 30 and val[1][1] == 30 and cuts[1][-1][2] == lock_of(off(val[1][0]) - off(30), own),
+            (only(cuts[1]) and val[1] == (50, 30) and cuts[1][-1][2] == lock_of(off(val[1][0]) - off(30), own),
              say(1) + f"; want {lock_of(off(val[1][0]) - off(30), own):#x}"),
         "3 another macro on the same cell is not counted":
-            (only(cuts[2]) and val[2][1] == 0 and cuts[2][-1][2] == lock_of(off(val[2][0]), own), say(2)),
+            (only(cuts[2]) and val[2] == (20, 0) and cuts[2][-1][2] == lock_of(off(val[2][0]), own), say(2)),
         "8 a move past the top of the range: the lock is the parameter's maximum, 0x7f00":
             (only(cuts[6]) and cuts[6][-1][2] == 0x7F00, say(6)),
         "4 PERF MUTE: nothing written, the macro stays": (not cuts[3] and val[3][0] == val[3][1] > 0, say(3)),
