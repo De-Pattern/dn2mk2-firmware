@@ -53,16 +53,18 @@ def main() -> int:
     def set_macro(m, val, trk=TRK, depth=DEPTH):
         return f"call:{pf_set:#x}:{m}:{val}:0:{trk}:{SLOT}:{depth}"
 
-    def later():                                 # the clock moved on by hand: the emulator's runs too slowly for a rest
-        clock[0] += 0x4000
+    def later(by=0x4000):                        # the clock moved on by hand: the emulator's runs too slowly for a rest
+        clock[0] += by
         return f"poke:{NOW:#x}:{clock[0]:08x}"
 
     steps = ["wait:6", "press:6", "wait:3", "tap:5", "wait:3", "release:6", "wait:6", f"mem:{lay['pf_ui']:#x}:4", set_macro(0, 0), "wait:2"]
     steps += ["tap:20", "wait:6"] if a.brk else ["press:19", "wait:3", "tap:20", "wait:3", "release:19", "wait:4"]
     marks = []
 
-    def case(name, before, turns=("spin:0:10", "seq:3", "spin:0:10", "seq:3")):
-        steps.extend([*before, "wait:2", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", *turns, f"mem:{pf + 10:#x}:1", later(), "wait:6",
+    def case(name, before, turns=None):
+        # (100 of the clock's 1,500 a second pass after each turn, over the recorder's 90 between two locks on one step)
+        turns = turns or ("spin:0:10", "seq:4", later(100), "spin:0:10", "seq:4")
+        steps.extend([*before, later(100), "wait:2", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", *turns, later(100), "wait:6", f"mem:{pf + 10:#x}:1", later(), "wait:6",
                       f"mem:{pf + 10:#x}:1", "seq:2", "wait:2", f"argcount:{LOCK:#x}"])
         marks.append(name)
     # (AMP VOL starts at its maximum: put low, or every value would only show the ceiling)
