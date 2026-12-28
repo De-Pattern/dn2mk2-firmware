@@ -187,7 +187,7 @@ Emulators only; no unit has run it.
 - on an older build a SMEAR track opens as FM TONE, and CHAN set to STEREO reads as R
 - on an older build, samples in folders past 128 show under INCOMING. they come back to their folders on this one
 - the rest of v1.19-t1's list: USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
-- saving a stereo take to the +Drive, then powering off and loading it back, was not run through both processors in the emulator: test 3 covers it on a unit
+- a stereo take saved, powered off and loaded back is exact in the emulator (checked after the gate, on this file); test 3 covers it on a unit
 - everything else listed for v1.19-t1, except the long stereo sample that stopped early, which is fixed here
 
 ## v1.19-t1 — LIGHT DRUMS (TEST build)
