@@ -218,7 +218,8 @@ int jmp_key(void *view, void *ev)
     u32 code = *(u32 *)((u8 *)ev + 12);
     if (kh_close == 2) {                        /* v0.64: rec.c's NO after PTN + KEYBOARD: stock's */
         kh_close = 0;
-        return PTN_VIEW_KEY(view, ev);
+        if (code == K_NO && EV_PRESSED(ev))     /* v1.21: that NO and no other key */
+            return PTN_VIEW_KEY(view, ev);
     }
     if ((code == K_YES || code == K_NO) && EV_PRESSED(ev) && !EV_FUNC(ev)
         && KEY_HELD(K_PTN) && !KEY_HELD(K_FUNC)) {

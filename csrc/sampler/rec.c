@@ -2053,6 +2053,7 @@ u32 smp_knob_n __attribute__((section(".data"))) = 0;        /* v0.80: knob even
 #define SUSTAIN ((void (*)(u32, u32))0x40126D4Au)            /* (track, on): stock's CC 64 */
 u32 kh_on __attribute__((section(".data"))) = 0;
 static u32 kh_pend __attribute__((section(".data"))) = 0;
+static u32 kh_key __attribute__((section(".data"))) = 0;     /* v1.21: the KEYBOARD press that made the combo, still down */
 static u8 kh_press[KH_ITEM] __attribute__((section(".data")));
 
 void kh_set(u32 on)                             /* PTN + KEYBOARD */
@@ -2105,6 +2106,17 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
             kh_set(!kh_on);
             jmp_hold_say(kh_on);
             kh_close = 1;
+            kh_key = 1;
+            it[0] = IT_DROP;
+            return (u32)it;
+        }
+        /* v1.21: and that KEYBOARD's repeats and its release, which stock saw without the press: the release closed the PTN
+         * view under a PTN still held, so the NO below went to the screen behind it and kh_close stayed 2 (the next key in
+         * the PTN view, PTN + YES or NO, then did nothing of ours). Hidden until 2026-12-27: the harness let PTN go as
+         * KEYBOARD was pressed (one row) */
+        if (code == 18 && kh_key) {
+            if (!down)
+                kh_key = 0;
             it[0] = IT_DROP;
             return (u32)it;
         }
