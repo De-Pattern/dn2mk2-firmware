@@ -128,16 +128,6 @@ def _sat(p: Prog, x: int) -> None:
         K.sat(p, x)
 
 
-def _run_to_wrap(p: Prog, left: int, *ri: int) -> None:
-    """R0 = min(R(LEFT), 512 - each index): the samples before the first line wraps; R(LEFT) less them. Clobbers R12, R13."""
-    p.ipass(0, left)
-    for k in ri:
-        p.iconst(12, 512)
-        p.iop(13, 12, "-", k)
-        p.iop(0, 13, "MIN", 0)
-    p.iop(left, left, "-", 0)
-
-
 def _line(p: Prog, L: K.Layout, j: int, pos: int, tap: int | None, ri: int, rb: int) -> None:
     """Rri = line j's index (state POS + state TAP, mod 512), Rrb = line j's address."""
     s(p, ri, pos)
@@ -207,7 +197,7 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
             p.iconst(1, 32)
 
             def part():                            # to the line's wrap, or the block's end
-                _run_to_wrap(p, 1, 10)
+                K.run_to_wrap(p, 1, 10)
                 p.lsh(12, 10, 2)
                 p.iop(13, 12, "+", 11)
                 p.seti(2, 13)
@@ -707,7 +697,7 @@ class _PI:
             s(p, 4, 20)
             s(p, 5, 21)
             s(p, 6, 22)
-            _run_to_wrap(p, 1, 4, 5, 6)
+            K.run_to_wrap(p, 1, 4, 5, 6)
             for ri, j, i in ((4, 0, 2), (5, 1, 1), (6, 2, 0)):
                 p.lsh(12, ri, 2)
                 p.iop(13, 11, "+", 12)
@@ -882,13 +872,18 @@ class _PI:
             p.iconst(12, 4 * (X40 - X60))
             p.iop(0, 12, "+", 0)
             p.seti(0, 0)
+            p.iconst(12, -4)
+            p.iop(0, 12, "+", 0)
+            p.seti(3, 0)                       # I3, the slot's words, put back below
             p.ldpost(4, 1)
             p.ldpost(5, 1)
             p.ldpost(6, 1)
             p.ldpost(12, 1)
             p.ldi(8, 0, 2)
             p.ldi(0, 1, 2)
-            K.resonate(p, 5, 0, 15)
+            K.resonate(p, 5, 0, 15, yw=3)
+            p.ld(12, C["mdb"])
+            p.seti(3, 12)
             K.sat_r(p, 8, 13, 14)
             p.sti(0, 2, 8)
             p.sti(1, 2, 0)

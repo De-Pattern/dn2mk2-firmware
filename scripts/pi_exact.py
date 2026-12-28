@@ -1,16 +1,16 @@
-"""v1.21: P-I SD's and RS's faster loops (dnfw.md.pi_sd.FAST) against the code before, in the model: the same inputs, hits and
+"""v1.21: the P-I drums' faster loops (FAST, core.RES4) against the code before, in the model: the same inputs, hits and
 blocks on both, every output word and every state word compared. Needs the owner's Machinedrum OS (dnfw.md.rom), as test_md.
 Usage: PYTHONPATH=src python3 scripts/pi_exact.py [cases]. --break: one coefficient's sign turned, which must be seen."""
 import random
 import sys
 
 sys.path[:0] = ["src"]
-from dnfw.md import bench as B, core as K, machines as MM, pi_sd         # noqa: E402
+from dnfw.md import bench as B, core as K, machines as MM, pi_bd, pi_sd  # noqa: E402
 
 cases = next((int(a) for a in sys.argv[1:] if a.isdigit()), 12)
 brk = "--break" in sys.argv
 bad = 0
-for name in ("PI-SD", "PI-RS"):
+for name in ("PI-SD", "PI-RS", "PI-MT", "PI-BD"):
     M = MM.MACHINES[MM.NAMES.index(name)]
     steps = {True: 0, False: 0}
     peak = {True: 0, False: 0}
@@ -23,7 +23,7 @@ for name in ("PI-SD", "PI-RS"):
                 ev[b] = ([rnd.choice((0, 16383, rnd.randrange(16384))) for _ in range(8)], b == 0 or rnd.random() < .7)
         out = {}
         for fast in (True, False):
-            pi_sd.FAST = fast
+            pi_sd.FAST = K.RES4 = pi_bd.FAST = fast
             b = B.Bench(M)
             rows = []
             for k in range(blocks):

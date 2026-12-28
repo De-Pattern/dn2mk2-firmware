@@ -403,14 +403,14 @@ class Prog:
     # -- one cycle, several operations (2026-12-23) --------------------------------------
     def par(self, *ops, note: str = "") -> None:
         """One instruction doing several of these at once, as the SHARC does and stock's own loops are written: a compute
-        (or F0..3 * F4..7 with F8..11 + or - F12..15) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
+        (or F0..3 * F4..7 with F8..11 +, -, MIN or MAX F12..15: PRM's Fm, Fa forms) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
         ("stpost", i, s), ("ldi", d, k, i) with k in -32..31. Every source is read before anything is written."""
         comps, moves, names = [o for o in ops if o[0] == "fop"], [o for o in ops if o[0] != "fop"], set()
         assert ops and len(comps) <= 2 and len(moves) <= 1, ops
         if len(comps) == 2:
             m, a = comps
             assert m[3] == "*" and m[2] in range(0, 4) and m[4] in range(4, 8), ("multiplier's registers", m)
-            assert a[3] in "+-" and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
+            assert a[3] in ("+", "-", "MIN", "MAX") and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
         dests = [o[1] for o in ops if o[0] != "stpost"]
         assert len(set(dests)) == len(dests), ("two writes of one register", ops)
         for o in moves:

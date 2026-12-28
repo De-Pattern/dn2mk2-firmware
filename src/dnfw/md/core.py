@@ -158,12 +158,43 @@ def sat_bounds(p: Prog, top: int, bot: int) -> None:
         p.fconst(bot, -1.0)
 
 
-def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32) -> None:
+RES4 = True                                    # v1.21: resonate() four samples a turn; False: the loop before
+
+
+def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32, yw: int | None = None) -> None:
     """v1.18 (the budget): one mode over N samples, added into the output, for PI-BD's, PI-SD's and PI-RS's resonators. Each
     sample: s = sat(a); a = a + u c1 + s c2 + x c3, in that order; u = s; y = sat(y + a). a F8, u F0, c1..c3 F4..F6, the bounds
     F13 and F14 (sat_bounds); x read from I(XI), y read and written back through I(YI), both stepping; R(COUNT) the count.
-    Clobbers F2, F9, F12. The registers are the ones the multiplier and the adder may use in one cycle: 11 cycles a sample
+    Clobbers F2, F9, F12 (RES4: and R1, F10, R11, F15, not R(COUNT); I(YW), one word before the output). The registers are the ones the multiplier and the adder may use in one cycle: 11 cycles a sample
     where the loops took 18 and 15; the same operations on the same values in the same order."""
+    if RES4:
+        # v1.21 (the budget): eight cycles a sample instead of twelve, four samples a turn. The output of one sample is limited
+        # and stored inside the next one, each product is used two cycles after it is made (the PRM: a product read by the
+        # adder in the next cycle stalls), and MIN stands beside a multiply (its Fm = Fx * Fy, Fa = MIN). The same operations
+        # on the same values, the sums in the same order. The first store has no sample yet: the word before the output is
+        # kept in R11 and put back.
+        assert n % 4 == 0 and yw is not None and yw not in (xi, yi)
+        if p.run:
+            assert p.i[yw] == p.i[yi] - 4, "resonate: I(YW) starts one word before the output"
+        p.ldi(11, 0, yw)
+        p.fconst(9, 0.0)
+
+        def four():
+            for _ in range(4):
+                p.par(("fop", 12, 0, "*", 4), ("fop", 0, 8, "MIN", 13), ("ldpost", 2, xi))    # u c1; s; x
+                p.par(("fop", 0, 0, "MAX", 14), ("ldpost", 10, yi))                           # s, the next sample's u; y
+                p.par(("fop", 15, 0, "*", 5), ("fop", 8, 8, "+", 12))                         # s c2; a + u c1
+                p.par(("fop", 12, 2, "*", 6), ("fop", 9, 9, "MIN", 13))                       # x c3; the output before
+                p.fop(8, 8, "+", 15)
+                p.fop(8, 8, "+", 12)
+                p.fop(9, 9, "MAX", 14)
+                p.par(("fop", 9, 10, "+", 8), ("stpost", yw, 9))                              # y + a; the output before
+        p.loop_r(1, n // 4, four)
+        sat_r(p, 9, 13, 14)
+        p.sti(0, yw, 9)
+        p.sti(-n, yw, 11)
+        return
+
     def one():
         p.par(("fop", 12, 0, "*", 4), ("ldpost", 2, xi))                       # u c1; x
         p.fop(0, 8, "MIN", 13)
@@ -175,6 +206,16 @@ def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32) -> None:
         sat_r(p, 9, 13, 14)
         p.sti(-1, yi, 9)
     p.loop_r(count, n, one)
+
+
+def run_to_wrap(p: Prog, left: int, *ri: int) -> None:
+    """R0 = min(R(LEFT), 512 - each index): the samples before the first line wraps; R(LEFT) less them. Clobbers R12, R13."""
+    p.ipass(0, left)
+    for k in ri:
+        p.iconst(12, 512)
+        p.iop(13, 12, "-", k)
+        p.iop(0, 13, "MIN", 0)
+    p.iop(left, left, "-", 0)
 
 
 def sat_r(p: Prog, x: int, top: int, bot: int, t: int = 12) -> None:
