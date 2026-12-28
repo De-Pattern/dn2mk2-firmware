@@ -5092,7 +5092,7 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 - PERC sets I3 to the slot's words and writes the same value to `mdb` at the slot's entry (`perc/program.py` 485-489); nothing else writes `mdb` (its only other writers are the two benches). Both borrowed spans call nothing and read nothing through I3 (`_carrier_fast`'s one `vw` comes before `_consts`), and both end with `I3 = DM(mdb)`. Right.
 - RES4 post-modifies I3 (`DM(I3, M6) = F9`), where I3 was only ever pre-modified before: that needs L3 = 0. Stock's handler at sw 0x1c02a4 sets L0..L5 to 0 at entry (sw 0x1c0435..0x1c043f) and puts them back at exit; inside functions stock writes L3 only as 0 or from such a save (six places). So L3 is 0 wherever PERC runs, the same assumption the other post-modified pointers (I0, I1, I2, I4, I5) have always made.
 - An interrupt taken inside a borrowed span saves and restores what it uses; nothing in stock keeps a value in I3 across one.
-- pi_bd borrows I5 (RES4's `yw`): "the coefficients are read" is right, nothing after reads I5 before setting it.
+- pi_bd borrows I5 (RES4's `yw`): "the coefficients are read" is right: each of the eight resonator turns sets I5 to its coefficients again first.
 
 **The other points, read:**
 - `fm._ramped_fast` and `_decimate_fast` set I0 (the constants' pointer); `ramped()` and `decimate()` say they clobber `I1, I2, I5, I12` and `I2, I5, I12`. No caller holds I0 across them (`carrier()` already clobbers it in every FM half), so nothing changes; the two docstrings should name I0 (nit).
