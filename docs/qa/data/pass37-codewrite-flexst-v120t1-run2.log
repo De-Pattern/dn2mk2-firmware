@@ -1,0 +1,66 @@
+  coupled: ready in 9 s
+  ok    0a. v1.20: track 1 played a note on its stock machine (a voice holds its kit) -- voices [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  [settle] 4/4 periods, 2.7 ms of audio (block 235), 10 s, 2.5 s a period, about 0.0 min left (fast)
+  ok    0. track 1 is FLEX -- type 17
+  ok    0b. v0.54: switching to FLEX sets the track's trig LEN to INF (127); track 0 (not switched) keeps its own -- track 1 127, track 0 14
+  ok    1a. the FLEX REC panel is up -- bn_active 1
+  ok    1b. [TRIG 1] put a one-shot recorder trig on step 1 (the lock store: 2) -- rt_trig_get 2
+  ok    1c. a fresh FLEX track is on BUF 01 -- rt_buf_of 0
+  ok    1f. v0.50: knob G is GAIN (+3 after three detents, back to 0; v0.51: kept in the track's sound) -- rec_gain 3, back 0; the sound's 0
+  ok    1g. v0.53: FUNC + D moves R.LEN a bar a detent, onto the bars (20 -> 32 -> 16 -> MAX); D alone a step -- 20 -> 32 -> 16 -> 0; alone 1
+  ok    1s. v1.21: knob B puts the track's CHAN on STEREO -- CHAN 3
+  ok    1d. NO closes FLEX REC -- rec_overlay 0
+  ok    1h. buffer 1's room is planned within 160 frames of here (rt_poll's own 150) -- need, room (17920, 32505856) at first, (35840, 32505856) after 120 periods
+  [take] period 24/320, 16 ms of audio, 61 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 48/320, 32 ms of audio, 122 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 72/320, 48 ms of audio, 183 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 96/320, 64 ms of audio, 244 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 121/320, 81 ms of audio, 307 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 145/320, 97 ms of audio, 368 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 169/320, 113 ms of audio, 429 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 193/320, 129 ms of audio, 490 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 217/320, 145 ms of audio, 551 s, step 0, fired 0, recording 0, status [23042, 32769]
+  [take] period 242/320, 161 ms of audio, 612 s, step 1, fired 0, recording 0, status [23042, 32769]
+  [take] period 267/320, 178 ms of audio, 674 s, step 1, fired 0, recording 0, status [23042, 32769]
+  ok    2. the step fired the trig (rt_fired) -- after 0 periods; refused 0 (why 0)
+  ok    3. the DSP recorded (status recording, then done) -- recording from period 0 to 272; status [23043, 32769, 139, 8190]
+  ok    4a. buffer 1's directory entry holds the take (address, frames) -- entry [2315255808, 8896, 98305]; others []
+  ok    4b. the take is the input -- 8896 frames, corr 1.0000 at input sample 15552
+  ok    4s. v1.21: the take is marked stereo and its right side is IN's right, at the left's place -- entry word 0x18001, corr 1.0000 at 15552, the left's 15552
+  ok    4c. the one-shot is spent (3) -- rt_trig_get 3
+  ok    4d. v0.51: settings changed mid-take (R.LEN 3, SRC MAIN): the take keeps its own R.LEN (one step) and SRC (4b) -- 8896 frames, one step 8888
+  ok    5. the frame selects buffer 1 on track 1's voice (SAMP 129) -- SAMP words ['0x0', '0x8100'], want 0x8100
+  ok    5b. the FLEX note's voice is one that held the stock machine's kit -- voice 4, held [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] after 17 notes
+  ok    6. the DSP renders the FLEX voice -- peak 0.4005 over 60 blocks (voice 4; track 1's voices' peaks {0: 0.5039, 1: 0.0, 4: 0.4005, 5: 0.0, 6: 0.0, 7: 0.0, 8: 0.0, 9: 0.0, 10: 0.0, 11: 0.0, 12: 0.0, 13: 0.0, 14: 0.0, 15: 0.0})
+  ok    7. the render is the take at the note's pitch, from its start -- note 24.0, TUNE +0: rate 0.125; corr 1.0000 with the head 1.75 frames in
+  ok    7s. v1.21: the note's right side is the take's right, in step with its left, and is not the left -- stereo place 0 [334.78, 0.0, 0.0, 0.0], corr 0.9998 with the right, -0.0142 with the left
+PASS
+
+[codewrite] DSP writes by instructions: 33,655,607; executed pcs: 18,633; over our code and its padding: 0; over an executed instruction: 0 parcels
+CODEWRITE CLEAN
+
+[poolwrite] DSP writes by instructions into the pool: 33,097; written ranges (bytes into the pool): 6
+  0x00000e00..0x00000e40 (64 bytes) directory page
+  0x00000f00..0x00000f40 (64 bytes) directory page
+  0x06000000..0x06008b00 (35,584 bytes) recordings' area +0x0..+0x8b00
+  0x07f60000..0x07f76000 (90,112 bytes) elsewhere
+  0x07fdfe00..0x07fe0000 (512 bytes) elsewhere
+  0x08f00000..0x08f00400 (1,024 bytes) elsewhere
+  writes outside L1/L2 and the pool, by 64 KB page: 0x280000: 1,081,380, 0x2f0000: 8,931,333, 0x940000: 105, 0xf8240000: 108
+    by stock, outside the memmap EXEMPT ranges: 0x284856..0x2852dc
+    by stock, inside EXEMPT 0x2f0000..0x300000: 0x2ffc6c..0x2fffb4
+    by stereo, inside EXEMPT 0x2f0000..0x300000: 0x2ffd54..0x2ffd7c
+    by stock, outside the memmap EXEMPT ranges: 0x940580..0x9406c0
+    by stock, outside the memmap EXEMPT ranges: 0xf824ee80..0xf824ee84
+  DDR outside the pool, written by perc: 497 writes in 0x81216040..0x81216804
+  DDR outside the pool, written by plate: 327,308 writes in 0x800587f8..0x826d4100
+  DDR outside the pool, written by smp: 26,368 writes in 0x804ad010..0x804ad210
+  DDR outside the pool, written by stereo: 5,952 writes in 0x804ad190..0x804ad210
+  DDR outside the pool, written by stock: 8,174,369 writes in 0x80000028..0x804ad790
+  DDR outside the pool written by our code: 360,125
+  take: 0x06000000..0x06008b00 (35,584 bytes) buffer half 0 stereo
+  take: 0x06000000..0x06008ae0 (35,552 bytes) ColdFire plan, half 0
+  recordings' area ranges outside every take: 0
+  its control (every recordings'-area write also counted 0x10000 bytes on): 1 ranges outside, first 0x6010000..0x6018b00
+POOLWRITE CONTROL HIT
+POOLWRITE OURS IN STOCK'S DDR

@@ -52,7 +52,11 @@ OURS_HITS = {"writes": 0, "first": None}
 SEEN = {"dsp_writes": 0}
 PLANT_SAID = [False]
 POOL = {"on": False, "plant": 0x10000, "granules": set(), "planted": set(), "writes": 0, "other": {}, "other_ranges": {},
-        "ddr_other": {}, "coupled": []}
+        "ddr_other": {}, "ddr_new": {}, "ddr_new_first": {}, "coupled": []}
+try:
+    FOOT = MM.footprint_baseline() or {}
+except Exception:                                         # noqa: BLE001
+    FOOT = {}
 ALIAS_LO = getattr(MM, "ALIAS", 0x28000000)
 POOL_DDR = 0x84000000
 
@@ -96,6 +100,11 @@ def install(runner_cls) -> None:
                     who = MM.owner(pc)
                     r = POOL["ddr_other"].setdefault(who, [a, a + width, 0])
                     r[0], r[1], r[2] = min(r[0], a), max(r[1], a + width), r[2] + 1
+                    if who != "stock":                  # ours: inside the object's reviewed footprint (docs/memmap-footprint.json)?
+                        sp = FOOT.get(who, ())
+                        if not any(lo <= a and a + width <= hi for lo, hi in sp):
+                            POOL["ddr_new"][who] = POOL["ddr_new"].get(who, 0) + 1
+                            POOL["ddr_new_first"].setdefault(who, (hex(pc), hex(a)))
                 elif MM.norm(a) is None:
                     k = a >> 16
                     POOL["other"][k] = POOL["other"].get(k, 0) + 1
@@ -140,8 +149,11 @@ def pool_report() -> int:
                   f"{lo:#x}..{hi:#x}", flush=True)
     for who, (lo, hi, n) in sorted(POOL["ddr_other"].items()):
         print(f"  DDR outside the pool, written by {who}: {n:,} writes in {lo:#x}..{hi:#x}", flush=True)
-    ours_ddr = sum(n for who, (_l, _h, n) in POOL["ddr_other"].items() if who != "stock")
-    print(f"  DDR outside the pool written by our code: {ours_ddr:,}", flush=True)
+    ours_all = sum(n for who, (_l, _h, n) in POOL["ddr_other"].items() if who != "stock")
+    ours_ddr = sum(POOL["ddr_new"].values()) if FOOT else ours_all
+    print(f"  DDR outside the pool written by our code: {ours_all:,}; outside each object's reviewed footprint "
+          f"(docs/memmap-footprint.json{'' if FOOT else ': NOT FOUND, every write counted'}): {ours_ddr:,}"
+          + (f" {POOL['ddr_new']}, first {POOL['ddr_new_first']}" if POOL["ddr_new"] else ""), flush=True)
     takes = []
     if POOL["coupled"]:
         c = POOL["coupled"][-1]
