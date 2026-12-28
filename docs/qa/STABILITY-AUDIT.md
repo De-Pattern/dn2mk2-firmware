@@ -4990,3 +4990,11 @@ With passes 34 and 35, **9 of the 10 hand-run ColdFire controls the gate never r
 3. **The coupled steps:** `DNFW_CODEWRITE=1` in `ship_gate`'s `EMU_ENV`, and in `emu_coupled.Coupled._dsp_setup`, after `M.fx.bind`, the two rules installed on `M.fx.sr.Runner` (as `audit_coupled_codewrite.install` does), a hit stopping the run with a message (a `SystemExit` with a reason: every coupled body already fails on a non-zero exit). Its cost with the executed set kept per instruction: 2,047 s here for the whole step, against 1,140 s for pass 35's `noclear` run, which stopped at 9b; the rule on our objects alone costs one range test a write.
 
 **Applies to the sibling firmware:** its memory map, if it has this rule, and its coupled steps the same way.
+
+### Where the findings stand
+
+- **New this pass:** F84 (gate tooling, medium: the write-over-code rule misses stock's code, pads by size, and the coupled steps run without it; patch and coupled tool offered), F85 (DSP hardening, low, a crash if ever hit: the fast link's signed bounds; trial AS with a gate case, both run).
+- **Checked as taken:** F83 (its fix), F80, F81 (trial AR with AQ), F82.
+- **Waiting for a decision:** F84, F85, F73, F55 (held). Four; the limit is eight.
+- **Accepted, in hand:** F69, F67, F61, F57, F53, F49; F77, F79 (trial AP, run by the build session on 1.20-t1); F78 (with the v1.20 merge). **Deferred:** F38 to January; F44.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-36-f84-code-writes-f85-link-offset-2026-12-27.md`.
