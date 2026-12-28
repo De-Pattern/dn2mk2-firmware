@@ -552,8 +552,30 @@ def _limits(p: Prog) -> None:
     p.fconst(12, 2.0 ** -22)
 
 
+MOVES = True                                 # v1.21 (the budget): each section's loads and stores beside its arithmetic, one
+                                             # instruction for both; the same operations on the same values. False: v1.18's
+
+
 def _hp1_sec(p: Prog, b: int, x: int, y: int) -> None:
     """_hp1f_body at I1 + B, whole coefficients: Rx the input (kept) -> Ry. Clobbers R4..R7."""
+    if MOVES:
+        assert 8 <= y <= 15 and x not in (4, 5, 6, 7, y)
+        p.ldi(4, b + 4, 1)                                             # y[-2]
+        p.par(("float0", 6, 4), ("ldi", 5, b, 1))
+        p.par(("fop", 5, 5, "*", 6), ("ldi", 4, b + 5, 1))             # cb y[-2]
+        p.par(("float0", 6, 4), ("ldi", 7, b + 2, 1))
+        p.par(("fop", 7, 7, "*", 6), ("sti", b + 4, 1, 4))             # g y[-1]
+        p.par(("fop", 5, 5, "+", 7), ("ldi", 4, b + 6, 1))
+        p.par(("fop", 5, 5, "*", 12), ("ldi", 6, b + 7, 1))
+        p.par(("trunc", y, 5), ("sti", b + 6, 1, 6))
+        p.par(("iop", y, y, "+", 4), ("sti", b + 7, 1, x))             # + u[-2]
+        p.iop(y, y, "-", 6)
+        p.iop(y, y, "-", 6)                                            # - 2 u[-1]
+        p.iop(y, y, "+", x)                                            # + u
+        p.iop(y, y, "MIN", 8)
+        p.iop(y, y, "MAX", 13)
+        p.sti(b + 5, 1, y)
+        return
     p.ldi(5, b, 1)
     p.ldi(4, b + 4, 1)
     p.float0(6, 4)
@@ -581,6 +603,21 @@ def _hp1_sec(p: Prog, b: int, x: int, y: int) -> None:
 
 def _res2_sec(p: Prog, b: int, x: int, y: int) -> None:
     """_res2f_body at I1 + B: Rx the input -> Ry (may be Rx). Clobbers R3..R7."""
+    if MOVES:
+        p.par(("float0", 3, x), ("ldi", 4, b + 6, 1))                  # x; y[-2]
+        p.par(("float0", 6, 4), ("ldi", 5, b, 1))
+        p.par(("fop", 5, 5, "*", 6), ("ldi", 4, b + 7, 1))             # c1 y[-2]
+        p.par(("float0", 6, 4), ("ldi", 7, b + 2, 1))
+        p.par(("fop", 7, 7, "*", 6), ("sti", b + 6, 1, 4))             # g y[-1]
+        p.par(("fop", 5, 5, "+", 7), ("ldi", 7, b + 4, 1))
+        p.fop(7, 7, "*", 3)                                            # c0 x
+        p.fop(5, 5, "+", 7)
+        p.fop(5, 5, "*", 12)
+        p.trunc(y, 5)
+        p.iop(y, y, "MIN", 8)
+        p.iop(y, y, "MAX", 13)
+        p.sti(b + 7, 1, y)
+        return
     p.float0(3, x)
     p.ldi(5, b, 1)
     p.ldi(4, b + 6, 1)

@@ -1,16 +1,17 @@
-"""v1.21: the P-I drums' faster loops (FAST, core.RES4) against the code before, in the model: the same inputs, hits and
+"""v1.21: the P-I drums' faster loops (FAST, core.RES4) and the TRX filters' (trx2.MOVES) against the code before, in the model: the same inputs, hits and
 blocks on both, every output word and every state word compared. Needs the owner's Machinedrum OS (dnfw.md.rom), as test_md.
-Usage: PYTHONPATH=src python3 scripts/pi_exact.py [cases]. --break: one coefficient's sign turned, which must be seen."""
+Usage: PYTHONPATH=src python3 scripts/pi_exact.py [cases] [machine...]. --break: one coefficient's sign turned, which must be seen."""
 import random
 import sys
 
 sys.path[:0] = ["src"]
-from dnfw.md import bench as B, core as K, machines as MM, pi_bd, pi_sd  # noqa: E402
+from dnfw.md import bench as B, core as K, machines as MM, pi_bd, pi_sd, trx2  # noqa: E402
 
 cases = next((int(a) for a in sys.argv[1:] if a.isdigit()), 12)
 brk = "--break" in sys.argv
 bad = 0
-for name in ("PI-SD", "PI-RS", "PI-MT", "PI-BD"):
+NAMES = [a for a in sys.argv[1:] if a in MM.NAMES] or ["PI-SD", "PI-RS", "PI-MT", "PI-BD", "TRX-CY", "TRX-SD", "TRX-MA", "TRX-S2", "TRX-CH", "TRX-OH"]
+for name in NAMES:
     M = MM.MACHINES[MM.NAMES.index(name)]
     steps = {True: 0, False: 0}
     peak = {True: 0, False: 0}
@@ -23,7 +24,7 @@ for name in ("PI-SD", "PI-RS", "PI-MT", "PI-BD"):
                 ev[b] = ([rnd.choice((0, 16383, rnd.randrange(16384))) for _ in range(8)], b == 0 or rnd.random() < .7)
         out = {}
         for fast in (True, False):
-            pi_sd.FAST = K.RES4 = pi_bd.FAST = fast
+            pi_sd.FAST = K.RES4 = pi_bd.FAST = trx2.MOVES = fast
             b = B.Bench(M)
             rows = []
             for k in range(blocks):
