@@ -5148,6 +5148,19 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 
 **RIFT:** only if it hooks the same site.
 
+### Answered: the gate's reuse under PyPy (the build session's handoff, `08865ef2`)
+
+The fix is read and right as described (the mode decides; a source outside `out/` stays an input; a SHARC part's trace without the runner or `sharc_code.json` fails; older records retired). The build session's probe shows every reused SHARC pass of v1.13..v1.20-t1 was made on the same section 7; it says it did not check the runner's script. From the source side (`scripts/audit_reuse_history.py`, `docs/qa/data/pass38-reuse-history.txt`): for each published build, every commit to `scripts/sharc_waverider_m5.py` or `csrc/waverider/sharc/` in its source's history after (30 minutes before) its first reused SHARC pass:
+
+| build | SHARC parts reused | passes (ET) | such commits |
+|---|---|---|---|
+| v1.20-t1 (`2603c11f`) | 25 | 12-27 01:57..05:11 | 1: `29372929` at 01:53, before every one (it changes only step `reserve`, whose reused pass ended 02:10; the part takes about two minutes) |
+| v1.19-t1 (`f1c8c6e9`) | 23 | 12-25 20:13..12-26 16:53 | 0 |
+| v1.17-t1 (`d8c6b0ea`) | 23 | 12-24 04:42..13:23 | 0 |
+| v1.16, v1.15, v1.14, v1.13 | 21, 22, 18, 22 | 12-20..12-22 | 0 |
+
+So no published build reused a SHARC pass made before a later change to the runner or the objects on its own line. What this cannot see: a pass made in another worktree whose runner differed (the old tracker would have reused it as well). The gate's records name each pass's worktree, so the build session's probe can close that: each reused record's worktree, at the pass's time, against the source's `sharc_waverider_m5.py`.
+
 ### Read, no issue
 
 - **`f782d31f`** (the RECORDER's own SRC, CHAN, R.LEN, GAIN, Q.REC, ARM, MUTE kept while FLEX REC shows a track's, given back by `fx_back`): `fx_back` runs from `rec_poll`, from the knob handler and from `rec_yes` before a command goes, so a YES in the same poll FLEX REC closed sends the RECORDER's own settings (the sibling's one-poll gap in its port is not here). `on_boundary`'s PER TRACK INF case: a bar, as described.

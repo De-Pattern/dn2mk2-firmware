@@ -1,0 +1,9 @@
+v1.20-t1 (2603c11f): 25 SHARC parts reused, passes 12-27 01:57..12-27 05:11 ET; runner/object commits from 30 min before the first: 1
+   29372929 12-27 01:53 ET files ['csrc/waverider/sharc/perc.asm', 'csrc/waverider/sharc/perc.json', 'csrc/waverider/sharc/smear.asm', 'csrc/waverider/sharc/smear.json', 'csrc/waverider/sharc/smp.asm', 'csrc/waverider/sharc/smp.json', 'scripts/sharc_waverider_m5.py'] functions ['_reserve_ring', 'step_reserve', 'wr_pk_else_604', 'wr_sm_else_111', 'wr_sm_else_129', 'wr_sm_loop_130', 'wr_smr_loop_67']
+      parts whose pass came before it (made without it): []
+v1.19-t1 (f1c8c6e9): 23 SHARC parts reused, passes 12-25 20:13..12-26 16:53 ET; runner/object commits from 30 min before the first: 0
+v1.17-t1 (d8c6b0ea): 23 SHARC parts reused, passes 12-24 04:42..12-24 13:23 ET; runner/object commits from 30 min before the first: 0
+v1.16 (7d508f08): 21 SHARC parts reused, passes 12-22 04:34..12-22 09:52 ET; runner/object commits from 30 min before the first: 0
+v1.15 (86d0076e): 22 SHARC parts reused, passes 12-20 22:16..12-21 11:08 ET; runner/object commits from 30 min before the first: 0
+v1.14 (82304f71): 18 SHARC parts reused, passes 12-20 22:16..12-21 09:46 ET; runner/object commits from 30 min before the first: 0
+v1.13 (173ba8fa): 22 SHARC parts reused, passes 12-20 04:18..12-20 06:54 ET; runner/object commits from 30 min before the first: 0
