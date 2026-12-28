@@ -1,0 +1,56 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index 86613e11..e48d1e15 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -6128,6 +6128,9 @@ def step_tdm(init, sound, machines, blocks) -> dict:
+     cmd_at = dsp.SMP_POOL_DDR + SM.CMD_OFFSET
+     bad_at = 3                                        # the block whose packet's check is wrong
+     cmd_blk = 5                                       # the block whose packet spans the command block
++    wrap_blk = 7                                      # audit F85: a packet whose offset has bit 31 set (onto ping.asm's code)
++    WRAP_OFF = (dsp.PING_CODE_DM - dsp.SMP_POOL_DDR) // 4 & 0x3FFFFFFF | 0x80000000
++    assert (dsp.SMP_POOL_DDR + 4 * WRAP_OFF) & 0xFFFFFFFF == dsp.PING_CODE_DM
+     verify_from, send_from = n + 2, n + 30
+     total = send_from + (SM.RX_WORDS * n) // SM.TX_WORDS + 6
+     state = {"b": 0, "pg": [], "tx": []}
+@@ -6148,6 +6151,8 @@ def step_tdm(init, sound, machines, blocks) -> dict:
+                 u[255] = (u[255] + 1) & 0xFFFF
+             if b == cmd_blk:
+                 u = SL.rx_units(SM.CMD_OFFSET // 4 - 60, [0x5A5A5A5A] * SM.RX_WORDS, b)
++            if b == wrap_blk:
++                u = SL.rx_units(WRAP_OFF, [0xA5A5A5A5] * SM.RX_WORDS, b)
+             for o, w in SL.rx_page(u, high=b % 2 == 0).items():
+                 m2.poke(r.state, rx + o, w)
+         else:
+@@ -6184,11 +6189,14 @@ def step_tdm(init, sound, machines, blocks) -> dict:
+     def pool_word(w):
+         return (m2.word(st, dsp.SMP_POOL_DDR + 4 * w) or 0) & 0xFFFFFFFF
+     want = list(words)
+-    for blk in (bad_at, cmd_blk):                     # never written: the pool's zeros
++    for blk in (bad_at, cmd_blk, wrap_blk):           # never written: the pool's zeros
+         for k in range(SM.RX_WORDS * blk, SM.RX_WORDS * (blk + 1)):
+             want[k] = 0
+     got = [pool_word(base_w + k) for k in range(len(words))] if ok else []
+     cmd_clean = ok and all(pool_word(SM.CMD_OFFSET // 4 - 60 + k) != 0x5A5A5A5A for k in range(SM.RX_WORDS))
++    ping = dsp.objects()["ping"]
++    ping_w = list(struct.unpack(f"<{len(ping) // 4}I", ping[:len(ping) // 4 * 4]))
++    ping_clean = ok and [(m2.word(st, dsp.PING_CODE_DM + 4 * i) or 0) & 0xFFFFFFFF for i in range(len(ping_w))] == ping_w
+     x = y = 0
+     for w in want:
+         x = (x + w) & 0xFFFFFFFF
+@@ -6211,7 +6219,7 @@ def step_tdm(init, sound, machines, blocks) -> dict:
+     run.pop("state", None)
+     checks = {
+         "the run returns every block": ok,
+-        f"{n - 2} good packets (both justifications) put their words in the pool, one a block; "
++        f"{n - 3} good packets (both justifications) put their words in the pool, one a block; "
+         "the bad check's and the one over the command block wrote nothing": ok and got == want and cmd_clean,
+         "VERIFY: the sums of the range, and its sequence, in both reply pages, checked": ok and all(
+             h[15] == (SM.LINK_SEED + sum(h[:15])) & 0xFFFF and h[14] == 21
+@@ -6219,6 +6227,7 @@ def step_tdm(init, sound, machines, blocks) -> dict:
+         "SEND: every word of the range back through slots 14..15, as the ColdFire decodes them":
+             ok and back == want,
+         "every sample track bit-exact to the model, every block": ok and exact[1] == exact[2] == 0,
++        f"audit F85: a packet at word offset {WRAP_OFF:#x} (pool + 4 x offset wraps onto ping.asm's code) wrote nothing": ping_clean,
+     }
+     # v0.97 (December stability plan): the idle packets carry the guard's words, window by window
+     gw = state["gw"]

@@ -1,0 +1,27 @@
+# mm-patched-ping
+  a packet at word offset 0x9f0b8140 lands at 0x2e0500 (ping.asm: 0x2e0500, 46 words): 46 of ping's words changed, 46 hold the packet's data; the voice order's first 8 words: 0 hold it; the ordinary packet written: True; packets the DSP counted good: 2
+  PASS  (23 s; report: out/waverider/m5_report.json)
+  29 overlapping ranges, 0 not listed as shared:
+  NEW memory for smp: [('0x2e0500', '0x2e0680')]
+  stock's stack (audit F53): 8 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 93, first {'pc': '0xbd81a2', 'by': 'smp', 'address': '0x2e0500', 'on': 'ping'}
+  written to out/mm_ping.json
+
+# mm-patched-stock
+  a packet at word offset 0x9f0e1389 lands at 0x384e24 (ping.asm: 0x2e0500, 46 words): 0 of ping's words changed, 0 hold the packet's data; the voice order's first 8 words: 0 hold it; the ordinary packet written: True; packets the DSP counted good: 2
+  PASS  (23 s; report: out/waverider/m5_report.json)
+  25 overlapping ranges, 0 not listed as shared:
+  NEW memory for smp: [('0x384e24', '0x385014')]
+  stock's stack (audit F53): 8 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 82, first {'executed_pc': '0x1c2712', 'address': '0x384e24', 'by': [('smp', 'w', 12419490)]}
+  written to out/mm_stock.json
+
+# mm-tree-stock
+  a packet at word offset 0x9f0e1389 lands at 0x384e24 (ping.asm: 0x2e0500, 46 words): 0 of ping's words changed, 0 hold the packet's data; the voice order's first 8 words: 0 hold it; the ordinary packet written: True; packets the DSP counted good: 2
+  PASS  (22 s; report: out/waverider/m5_report.json)
+  25 overlapping ranges, 0 not listed as shared:
+  NEW memory for smp: [('0x384e24', '0x385014')]
+  stock's stack (audit F53): 8 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 0
+  written to out/mm_stock.json
+

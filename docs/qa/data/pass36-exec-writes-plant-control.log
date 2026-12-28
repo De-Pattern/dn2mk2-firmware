@@ -1,0 +1,5 @@
+# audit_exec_writes.py --steps tdm --plant 0x2e0500 on 2603c11f (the control, after the owner-name fix)
+executed instructions: 12,759 (pcs); L1/L2 parcels written by instructions: 26,188; written parcels that are executed instructions' first parcels: 1, by {'ours (planted)': 1}
+   0x2e0500 written by ['ours (planted)']
+   (executed pcs in our objects: 5,913; parcels written by ours: 12,888; pc range 0x16f600..0xbef6f5; planted parcel 0x2e0500: written True, its pc 0x170280 executed True)
+EXEC-WRITES HIT
