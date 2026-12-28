@@ -438,6 +438,36 @@ def main() -> int:
     faults = getattr(machine.m, "faults", [])[faults0:]
     check("no memory faults", not faults, faults[:3])
 
+    # ---- v1.21: a PLEN take with a per-track pattern whose master length is INF ------------------
+    def plen_fires(mode, length, counts):
+        """the counts at which a take waiting for PLEN goes, the master counter run over COUNTS"""
+        mode0, len0 = machine.read(pat + PAT_MODE, 1), machine.read(pat + PAT_LENGTH, 2)
+        machine.write(pat + PAT_MODE, bytes([mode]))
+        machine.write(pat + PAT_LENGTH, struct.pack(">h", length))
+        setv("rt_qrec", 8)
+        put32(SEQ_PLAYING, 1)
+        qw = machine.alloc(24)
+        machine.write(qw, struct.pack(">6I", 0x0101, 2, 1, 0, 33, 5 << 24 | 4800))
+        went = []
+        for c in counts:
+            put16(A(0x42C5A91C), c)
+            f0 = L("rt_qfired")
+            put32(FRAMES, machine.long(FRAMES) + 200)
+            frame()
+            if L("rt_qfired") != f0:
+                went.append(c)
+            if L("q_gen") in (L("q_fire"), L("q_cancel")):                   # none waiting: the next is asked for
+                call(lay["rt_q_set"], qw)
+        setv("q_cancel", L("q_gen"))
+        put32(SEQ_PLAYING, 0)
+        setv("rt_qrec", 0)
+        machine.write(pat + PAT_MODE, mode0)
+        machine.write(pat + PAT_LENGTH, len0)
+        return went
+    inf, twelve = plen_fires(1, 1, range(18, 52)), plen_fires(1, 12, range(18, 52))
+    check("v1.21: Q.REC PLEN, per-track pattern: master length INF goes every bar (it waited for ever), 12 every 12",
+          inf == [32, 48] and twelve == [24, 36, 48], f"INF {inf}, 12 {twelve}")
+
     # ---- the RECORDER through the panel (last: it changes the UI) ----------------------------
     if a.png_dir:
         from emulib.panel import Panel                         # noqa: PLC0415
@@ -467,12 +497,22 @@ def main() -> int:
                 got = leds()
             return got
         led_stock = leds_whole()
+        # v1.21 (the owner's report): the RECORDER's own settings, and a FLEX track's that differ in every one
+        SETS = ("rec_src", "rec_chan", "rec_rlen", "rec_gain", "rt_qrec", "rt_arm", "bn_mute")
+        MINE, FLEX = (2, 1, 32, 6, 0, 1, 0), (1, 2, 16, 0, 8, 0, 1)     # Q.REC 8: PLEN
+        fx_was = [call(lay["fx_get"], T, k)[0] for k in range(7)]
+        for n_, v_ in zip(SETS, MINE):
+            put32(lay[n_], v_)
+        for k_, v_ in enumerate(FLEX):
+            call(lay["fx_set"], T, k_, v_)
+        sets = lambda: tuple(L(n_) for n_ in SETS)          # noqa: E731
         call(lay["rec_combo"])                              # FUNC + VOICE on the FLEX track
         panel.settle(10_000_000)
         panel.screen("flex_rec")
         check("FUNC + VOICE on the FLEX track opens FLEX REC",
               L("rec_overlay") == 1 and L("rec_phase") == 0 and call(lay["bn_active"])[0] & 0xFF == 1,
               f"overlay {L('rec_overlay')}, phase {L('rec_phase')}, bn_active {call(lay['bn_active'])[0]}")
+        check("v1.21: FLEX REC shows the FLEX track's settings", sets() == FLEX, f"{sets()}")
         led_up = leds_whole()
         check(".. and the trig LEDs show its recorder trigs (not stock's)", led_up != led_stock,
               f"{led_up[:4]} vs {led_stock[:4]}")
@@ -506,6 +546,26 @@ def main() -> int:
         call(lay["rec_combo"])                              # FUNC + VOICE again: closes
         panel.settle(10_000_000)
         check("FUNC + VOICE again closes it", L("rec_overlay") == 0)
+        check("v1.21: FLEX REC closed: the RECORDER's own SRC, CHAN, R.LEN, GAIN are back and it waits for no Q.REC",
+              sets() == MINE, f"{sets()}, want {MINE}")
+        call(lay["rec_combo"])                              # up again on the FLEX track, and its machine changes under it
+        panel.settle(10_000_000)
+        up_ = sets()
+        type_put(T, 8)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        check("v1.21: the machine changed with FLEX REC up: the same", up_ == FLEX and sets() == MINE, f"{up_} then {sets()}")
+        q0_ = L("q_gen")
+        put32(lay["rec_link"], 0xFFFFFFFF)
+        put32(SEQ_PLAYING, 1)
+        panel.tap(key(10))                                  # YES on the normal track, the sequencer playing
+        panel.settle(3_000_000)
+        put32(SEQ_PLAYING, 0)
+        panel.screen("recorder_yes_after_flex")
+        check("v1.21: YES on the normal track starts the take at once: sent, nothing queued for FLEX's Q.REC",
+              L("q_gen") == q0_ and L("rec_link") != 0xFFFFFFFF, f"queued +{L('q_gen') - q0_}, link {L('rec_link'):#x}")
+        for k_, v_ in enumerate(fx_was):
+            call(lay["fx_set"], T, k_, v_)
         # (v0.50: FLEX REC's knobs C and G, and the SYN page's BUF, are emu_coupled_flex.py's links 1e,
         # 1f, 8: here a knob turned on a FLEX track sent the UI task through this harness's SENTINEL
         # -- stock's event loop jumped to 0x46a20400, the crash dump -- on v0.49's build as on v0.50's,

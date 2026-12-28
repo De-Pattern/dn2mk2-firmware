@@ -173,8 +173,14 @@ static int on_boundary(int q, int pos)          /* QSTEPS index Q */
     u32 n = QSTEPS[q < 0 ? 0 : q >= NQ ? NQ - 1 : q];
     if (n == 0)
         return 1;
-    if (n == 0xFFFF)
+    if (n == 0xFFFF) {
+        /* v1.21 (the owner's report): a per-track pattern whose master length is INF counts on without
+         * end: its position is 0 once, at PLAY, and a PLEN take waited for ever. A bar, as master_len */
+        const u8 *p = (const u8 *)SEQ_PATTERN;
+        if (p && p[PAT_MODE] != 0 && *(const s16 *)(p + PAT_LENGTH) <= 1)
+            return pos % 16 == 0;
         return pos == 0;
+    }
     return (u32)pos % n == 0;
 }
 

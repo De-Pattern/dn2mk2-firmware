@@ -501,8 +501,10 @@ void bn_open(void)                              /* the screen opened: the page s
     bn_clear_ask = 0;
 }
 
+static void fx_back(void);
 void rec_yes(void)
 {
+    fx_back();                                  /* the RECORDER's own settings, if FLEX REC was up this pass */
     extern int rt_q_waiting(void);
     extern void rt_q_cancel(void);
     if (rt_q_waiting()) {                       /* v0.41: a QREC take waiting: YES again cancels it */
@@ -635,9 +637,41 @@ extern void fx_set(u32 t, int k, int v);
 extern int fx_valid(u32 t);
 extern int rt_qrec, rt_arm;
 int bn_mute __attribute__((section(".data"))) = 0;     /* v0.52: H MUTE SRC (FX_MUTE) as the panel shows it */
+/* v1.21 (the owner's report: RECORDER said WAITING / Q.REC PLEN on a normal track and never recorded):
+ * the panel shows the FLEX track's settings in the RECORDER's own variables, and nothing put the
+ * RECORDER's back when it closed. They are kept here while a FLEX track's are shown, and come back the
+ * first moment the panel is not a FLEX track's (closed, another track, another machine, another project).
+ * Q.REC is OFF in the RECORDER's own: its YES never waits */
+static int own[FX_N] __attribute__((section(".data"))) = {0, 0, 0, 0, 0, 1, 0};
+static int own_kept __attribute__((section(".data"))) = 0;
+static void fx_back(void)
+{
+    if (!own_kept || bn_active())
+        return;
+    own_kept = 0;
+    rec_src = own[FX_SRC];
+    rec_chan = own[FX_CHAN];
+    rec_rlen = own[FX_RLEN];
+    rec_gain = own[FX_GAIN];
+    rt_qrec = own[FX_QREC];
+    rt_arm = own[FX_ARM];
+    bn_mute = own[FX_MUTE];
+    mon_known = 0;                              /* the meter's MONITOR for the RECORDER's own source */
+    smp_overlay_dirty = 1;
+}
 static void fx_load(void)
 {
     u32 t = UI_TRACK_B;
+    if (!own_kept) {
+        own_kept = 1;
+        own[FX_SRC] = rec_src;
+        own[FX_CHAN] = rec_chan;
+        own[FX_RLEN] = rec_rlen;
+        own[FX_GAIN] = rec_gain;
+        own[FX_QREC] = rt_qrec;
+        own[FX_ARM] = rt_arm;
+        own[FX_MUTE] = bn_mute;
+    }
     rec_src = fx_get(t, FX_SRC);
     rec_chan = fx_get(t, FX_CHAN);
     rec_rlen = fx_get(t, FX_RLEN);
@@ -687,6 +721,7 @@ void rec_poll(void)
     smp_fb_load_poll();                         /* v0.84: LOAD TO PROJECT past the queue's 16 */
     extern void rt_poll(void);
     extern int rt_manual, rt_q_waiting(void);
+    fx_back();
     if (bn_active()) {                          /* v0.51: FLEX REC shows the track's own settings */
         int was[FX_N] = {rec_src, rec_chan, rec_rlen, rec_gain, rt_qrec, rt_arm, bn_mute};
         fx_load();
@@ -832,6 +867,7 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
     extern void rt_knob(int index, int delta);
     if (index == 8 && sl_rec_knob(delta))
         return;
+    fx_back();
     if (bn_active()) {                          /* v0.49 FLEX REC (both pages): A SRC, B CHAN, D R.LEN, E ARM, F Q.REC; v0.52 H MUTE SRC */
         fx_load();                              /* v0.51: the track's own, then kept in its sound */
         if (index == 1)
