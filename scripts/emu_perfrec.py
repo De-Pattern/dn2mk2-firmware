@@ -100,10 +100,11 @@ def main() -> int:
     facts = {
         "0 PERFORM open; LIVE RECORDING on for 1 to 5, off for 6": (mem[0] == b"\0\0\0\x01" and live == [1, 1, 1, 1, 1, 1, 0], f"{live}"),
         "1 turned from 0: locks on its track and slot, the last the sound's own plus the offset; back at 0 after the rest":
-            (only(cuts[0]) and val[0] == (20, 0) and cuts[0][-1][2] == lock_of(off(val[0][0]), own) and len({s for s, *_ in cuts[0]}) > 1,
+            (only(cuts[0]) and val[0] == (20, 0) and cuts[0][-1][2] == lock_of(off(val[0][0]), own),
              say(0) + f"; the sound's own {own:#x}, want {lock_of(off(val[0][0]), own):#x}"),
-        "2 turned from 30: the locks hold what the move added; back at 30":
-            (only(cuts[1]) and val[1] == (50, 30) and cuts[1][-1][2] == lock_of(off(val[1][0]) - off(30), own),
+        "2 turned from 30, over more than one step: the locks hold what the move added; back at 30":
+            (only(cuts[1]) and val[1] == (50, 30) and cuts[1][-1][2] == lock_of(off(val[1][0]) - off(30), own)
+             and len({s for s, *_ in cuts[1]}) > 1,           # (case 1 runs on PLAY's first step)
              say(1) + f"; want {lock_of(off(val[1][0]) - off(30), own):#x}"),
         "3 another macro on the same cell is not counted":
             (only(cuts[2]) and val[2] == (20, 0) and cuts[2][-1][2] == lock_of(off(val[2][0]), own), say(2)),
