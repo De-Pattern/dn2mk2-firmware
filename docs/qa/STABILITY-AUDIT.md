@@ -5031,3 +5031,31 @@ The coupled scripts are where the DSP's stores take their places and lengths fro
 **The take's length against the plan.** The DSP's take is 8,896 frames where the ColdFire's plan says 8,888 (35,584 bytes against `rt_rbytes` 35,552): the recorder writes whole 32-frame blocks. It stays inside the 512-byte boundary where the next placement can start: every place is a multiple of 512, and the smallest multiple of 32 x 2 (or x 4) bytes at or above a take's bytes is never past the next multiple of 512, since 512 is a multiple of both. The recordings' area's end (`REC_BYTES`, `0x1f00000`) is a multiple of 512 too, so the DSP's own cap (`rmax` = the room left / 2 or 4 bytes) is a multiple of 32 frames there. Not a finding.
 
 So the two stereo record paths of the published build write nothing over code, stock's or ours, and nothing in the recordings' area but their own take.
+
+### Long task: the controls census, closed (ColdFire steps, passes 34 to 37)
+
+The last hand-run control, `flex --pool --break nohold` on v1.19-t1's published build (`f23304ee`; `ship_gate`'s `EMU_ENV`; the `v119` worktree, `f1c8c6e9`, with the `_g13` DSP snapshot; stopped 20 s after its first FAIL; `docs/qa/data/pass37-control-nohold-v119t1.log`): running at the time of writing (P0..P3 passed as they must; M2 comes after 500 periods of rest, about 20 minutes); its result is added below when it ends.
+
+**The census in one place.** The gate's ColdFire and coupled steps (71 `later` steps on `stab/v119`, plus `stalekit`, `flexst`, `reclive`, `stcycle` since):
+
+| kind | steps | verdict |
+|---|---|---|
+| a negative control run inside the gate, matched to its own failure line | `recclear` (and `reclive` since), `fastpaths`, `sampknob`, `smearpage`, `mirror`, `heaptrap`, `link16` (`saverace0`, `dropload0`; `stcycle0` since), `banks`, `stockname`, the preflight's `overbridge` | each fails on its own line, never on "anything went wrong" (pass 36) |
+| a negative-control fact in the same run (stock's behaviour with the feature off) | `kbhold`, `midiarp`, `inkey`/`tune` | bite (pass 36) |
+| the script's own judge, a contrast built in | `slides`, `jump`, `flexcore`, `thres`, `kbrec`, `fineswap`, `cfframe`, `flexplay`, `flexrestart`, `flexlag0`, `fuzz` | bite, by their checks or a past build that failed them; the fuzz's detectors other than the stack free have no recorded control (nit, pass 36) |
+| positive checks with named states and a contrast | 34 steps (pass 35's list) | fail when their feature breaks; one weak spot, `keepsamp` (nit, pass 35) |
+| a control named in the docs but run only by hand: the ten below | `flex` (notrig, nosamp, wrongbuf, noclear, poolsamp, nohold), `mute` (nomute, notake, noplay), `fineknob` (offby1) | 9 of 10 confirmed to still bite; `nohold` running |
+| a control named only as a past build's measurement | `flexlag` (v0.75), `stfmt` (a build without stereo), `stroute` (v0.54-t1) | not re-runnable on a current build; read as such |
+
+The ten hand-run controls on v1.19-t1, each against its docstring: `flex --break notrig` FAIL 1b and `fineknob --break offby1` (pass 34); `flex --break nosamp` FAIL 6, `wrongbuf` FAIL 6, `noclear` FAIL 9b, `mute --break nomute` FAIL 1, `notake` FAIL 1d (pass 35); `mute --break noplay` FAIL 1d, `flex --pool --break poolsamp` FAIL P1 (pass 36); `flex --pool --break nohold` (pass 37, running). `stalekit` (new in v1.20) was measured by the build session on 1.20-t1 (link 5).
+
+**What the census leaves for the build session, all small:** the hand-run controls are 10 runs of 2 to 27 minutes that nothing re-runs, so a later fix can cover one quietly (as `link16`'s `saverace0` was, pass 33's reply); a `ship_gate --controls` mode that runs them in turn, each judged by its documented link, would keep them honest at a release's gate for about three hours of machine time. And the panel fix (above) changes what some steps' presses mean, so every control that presses two keys of one row is worth one run on the new panel: the `flex` and `mute` ones do not (their presses are direct and never two of a row).
+
+### Where the findings stand
+
+- **New this pass:** none.
+- **Waiting for a decision:** F84, F85, F73, F55 (held). Four; the limit is eight. An optional addition to F84's third part, from this pass: the pool-range rule in the coupled steps too (the recordings' area written only inside the DSP's own takes; `audit_coupled_codewrite.py --pool`, its control in the same run, and our DDR writes against `docs/memmap-footprint.json`).
+- **Checked as taken:** none new (no reply to pass 36 yet).
+- **Accepted, in hand:** F69, F67, F61, F57, F53, F49; F77, F79; F78. **Deferred:** F38 to January; F44.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-37-stereo-takes-write-clean-panel-callers-census-closed-2026-12-28.md`.
+- **A candidate area for a later pass (Q-D-47, a newly sent stereo file mono until a restart; the build session checks it before the release after 1.20-t1):** read, not run. Ruled out by reading: the library's index (a send's entry is written whole at `w_end`, format included), LOAD TO PROJECT's slot entry (`put_le32(e + 12, smp_lib_fmt)`), the live entry to the DSP (all 16 bytes), and the DSP's choice (every note reads the slot's format word, `note_is_stereo`; `start` again). Left: the four stereo places (`stereo.SLOTS`) under the guard's leave-out and steal paths (a slot is freed in `stereo_voice`'s `ended()` when the body runs with `on` 0, or in the dispatch's `other` path when the voice leaves the sample machines; a voice that rests after a steal holds its place until its body runs again), and which slot the browser assigns when an older mono copy of the same name is in the pool (`smp_lib_slot_of` needs frames, rate and format to match, so a stereo resend loads into a new slot; whether the track is pointed at it is the question). A runner scene that leaves out and steals stereo voices and then checks `ST.ANY` returns to 0 would settle the first.
