@@ -73,6 +73,7 @@ _Static_assert(PF_AT >= 0x6E0500u && PF_END <= 0x6E0600u, "the free range betwee
 enum { K_FX = 5, K_MOD = 6, K_YES = 10, K_UP = 11, K_NO = 12, K_LEFT = 13, K_DOWN = 14, K_RIGHT = 15,
        K_FUNC = 17, K_ENC_A = 41, K_ENC_H = 48 };
 
+#include "banks.h"
 extern int smp_er_lock;
 extern int smp_overlay_dirty;
 extern int smp_func_held;
@@ -971,15 +972,26 @@ static void pf_record(void)
                 }
         if (!first)
             continue;
-        u16 v = (u16)clamp(was + sum, 0, 0x7FFF);
-        u8 st = TRACK_STEP(t->trk);
-        if (st == rl_step[m][k] && (v == rl_val[m][k] || NOW - rl_at[m][k] < REC_AGAIN))
-            continue;
         void *set = pset(t->trk);
         if (!set || !dest_ok(set, t->slot))
             continue;
         int rid = slot_rid(set, t->slot);
-        if (rid <= 0 || REC_SLOT((u32)rid) != t->slot)
+        if (rid <= 0 || rid > 320 || REC_SLOT((u32)rid) != t->slot)
+            continue;
+        /* in whole steps, as the knob turns, and never outside the parameter's own range (its record's minimum and
+         * maximum, value << 8): a lock out of range would be stored. The low byte stays the sound's own: a sample
+         * track's SAMP keeps its bank there; elsewhere it is the fine part, dropped where it would pass the maximum */
+        const volatile int *R = (const volatile int *)(PARAM_TABLE + 60u * (u32)rid);
+        int lo = R[2] >> 8, hi = R[3] >> 8;
+        if (hi <= lo)
+            continue;
+        int whole = clamp((was >> 8) + ((sum + 128) >> 8), lo, hi);
+        u16 v = (u16)(whole << 8 | (was & 0xFF));
+        int ty = *(volatile signed char *)(SOUND_AT(t->trk) + 0xDEu);
+        if ((int)v > R[3] && !(t->slot == 43 && smp_type_samples(ty)))
+            v = (u16)(whole << 8);
+        u8 st = TRACK_STEP(t->trk);
+        if (st == rl_step[m][k] && (v == rl_val[m][k] || NOW - rl_at[m][k] < REC_AGAIN))
             continue;
         rl_step[m][k] = st;
         rl_val[m][k] = v;
