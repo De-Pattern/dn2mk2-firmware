@@ -52,7 +52,7 @@ OURS_HITS = {"writes": 0, "first": None}
 SEEN = {"dsp_writes": 0}
 PLANT_SAID = [False]
 POOL = {"on": False, "plant": 0x10000, "granules": set(), "planted": set(), "writes": 0, "other": {}, "other_ranges": {},
-        "coupled": []}
+        "ddr_other": {}, "coupled": []}
 ALIAS_LO = getattr(MM, "ALIAS", 0x28000000)
 POOL_DDR = 0x84000000
 
@@ -92,11 +92,15 @@ def install(runner_cls) -> None:
                         g.add(x)
                     if REC_LO <= off < REC_HI:
                         POOL["planted"].add((off + POOL["plant"]) >> 6)
+                elif 0x80000000 <= a < 0xA0000000:      # DDR outside the pool: stock's; by whom
+                    who = MM.owner(pc)
+                    r = POOL["ddr_other"].setdefault(who, [a, a + width, 0])
+                    r[0], r[1], r[2] = min(r[0], a), max(r[1], a + width), r[2] + 1
                 elif MM.norm(a) is None:
                     k = a >> 16
                     POOL["other"][k] = POOL["other"].get(k, 0) + 1
                     ex = next((i for i, (lo, hi) in enumerate(MM.EXEMPT) if lo <= a < hi), None)
-                    r = POOL["other_ranges"].setdefault(ex, [a, a + width])
+                    r = POOL["other_ranges"].setdefault((ex, a >> 16, MM.owner(pc)), [a, a + width])
                     r[0], r[1] = min(r[0], a), max(r[1], a + width)
         return inner(state, address, width, value)
     w.__wrapped_exec__ = getattr(inner, "__wrapped_exec__", inner)
@@ -131,9 +135,13 @@ def pool_report() -> int:
     if POOL["other"]:
         print("  writes outside L1/L2 and the pool, by 64 KB page: "
               + ", ".join(f"{k << 16:#x}: {n:,}" for k, n in sorted(POOL["other"].items())[:12]), flush=True)
-        for ex, (lo, hi) in POOL["other_ranges"].items():
-            print(f"    {'outside every harness range' if ex is None else f'inside the harness range {MM.EXEMPT[ex][0]:#x}..{MM.EXEMPT[ex][1]:#x}'}: "
+        for (ex, _pg, who), (lo, hi) in sorted(POOL["other_ranges"].items(), key=lambda kv: kv[1][0]):
+            print(f"    by {who}, {'outside the memmap EXEMPT ranges' if ex is None else f'inside EXEMPT {MM.EXEMPT[ex][0]:#x}..{MM.EXEMPT[ex][1]:#x}'}: "
                   f"{lo:#x}..{hi:#x}", flush=True)
+    for who, (lo, hi, n) in sorted(POOL["ddr_other"].items()):
+        print(f"  DDR outside the pool, written by {who}: {n:,} writes in {lo:#x}..{hi:#x}", flush=True)
+    ours_ddr = sum(n for who, (_l, _h, n) in POOL["ddr_other"].items() if who != "stock")
+    print(f"  DDR outside the pool written by our code: {ours_ddr:,}", flush=True)
     takes = []
     if POOL["coupled"]:
         c = POOL["coupled"][-1]
@@ -170,8 +178,8 @@ def pool_report() -> int:
     print(f"  its control (every recordings'-area write also counted {POOL['plant']:#x} bytes on): {len(ctl)} ranges outside"
           + (f", first {ctl[0][0]:#x}..{ctl[0][1]:#x}" if ctl else ""), flush=True)
     print("POOLWRITE CONTROL " + ("HIT" if ctl else "MISSED"), flush=True)
-    bad = bool(outside) or not takes or not gs or not ctl
-    print("POOLWRITE " + ("OUTSIDE" if outside else "NO TAKE FOUND" if not takes else "NOTHING WRITTEN" if not gs
+    bad = bool(outside) or not takes or not gs or not ctl or ours_ddr
+    print("POOLWRITE " + ("OUTSIDE" if outside else "OURS IN STOCK'S DDR" if ours_ddr else "NO TAKE FOUND" if not takes else "NOTHING WRITTEN" if not gs
                           else "CONTROL MISSED" if not ctl else "CLEAN"), flush=True)
     return 8 if bad else 0
 

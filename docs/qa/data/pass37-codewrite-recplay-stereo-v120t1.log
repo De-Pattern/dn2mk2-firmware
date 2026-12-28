@@ -1,0 +1,56 @@
+  coupled: ready in 9 s
+  ok    0. track 1 on ONESHOT -- type 8
+  ok    1s. knob B turned up: CHAN is on STEREO -- rec_chan 3
+  ok    1. the RECORDER is up -- overlay 1
+  [recording] period 25 (at most 400), 17 ms of audio, 62 s, status [23042, 5], started 16
+  [recording] period 50 (at most 400), 33 ms of audio, 124 s, status [23042, 5], started 16
+  [recording] period 75 (at most 400), 50 ms of audio, 185 s, status [23042, 5], started 16
+  [recording] period 100 (at most 400), 67 ms of audio, 246 s, status [23042, 5], started 16
+  [recording] period 125 (at most 400), 83 ms of audio, 307 s, status [23042, 5], started 16
+  [recording] period 149 (at most 400), 99 ms of audio, 367 s, status [23042, 5], started 16
+  [recording] period 173 (at most 400), 115 ms of audio, 427 s, status [23042, 6], started 16
+  [recording] period 197 (at most 400), 131 ms of audio, 488 s, status [23042, 6], started 16
+  [recording] period 222 (at most 400), 148 ms of audio, 550 s, status [23042, 6], started 16
+  [recording] period 246 (at most 400), 164 ms of audio, 610 s, status [23042, 8], started 16
+  [recording] period 271 (at most 400), 181 ms of audio, 672 s, status [23042, 8], started 16
+  ok    2. the DSP records (its status: recording, then done) -- started after 16 periods, ended after 293; status [23043, 8, 139, 8187]; ColdFire commands 4 -> 8, packets delivered 249
+  ok    3a. the DSP's directory holds the take in the RECORDER's slot (address, frames) -- rec_dest 0; entries with frames [(0, '0x8a000000', 8896), (1, '0x84003f00', 3600), (2, '0x84005b40', 1440), (3, '0x84006680', 14400)]
+  ok    3b. its length is R.LEN's (1 step at the tempo) -- 8896 frames; R.LEN 1 step at 81.0 BPM: 8888
+  ok    3c. the take's frames are the input (normalised correlation > 0.99) -- corr 1.0000 at input sample 2112 (format 2)
+  ok    3s. the take is stereo (format 2) and its right side is IN's right, at the same place as the left -- format 2, corr 1.0000 at 2112, the left's 2112
+  [SAVING] 10/10 periods, 6.7 ms of audio (block 326), 25 s, 2.5 s a period, about 0.0 min left (fast)
+  [SAVING] 10/10 periods, 6.7 ms of audio (block 336), 24 s, 2.4 s a period, about 0.0 min left (fast)
+  [SAVING] 10/10 periods, 6.7 ms of audio (block 346), 25 s, 2.5 s a period, about 0.0 min left (fast)
+  [NORMALIZING] 6/6 periods, 4.0 ms of audio (block 352), 15 s, 2.4 s a period, about 0.0 min left (fast)
+  ok    4. SAVING, TRIM, FILE NAME, ASSIGN: track 1's SAMP is the take -- phases [4, 4, 4, 4, 1, 5, 3, 0], SAMP 1, the take's slot 0 (SAMP 1)
+  ok    5. STRT moved by a fraction -- STRT 0x0034 (0.20)
+  the DSP's pool head at the note: ['0x31504d53', '0x4'], want 0x31504d53
+  the ColdFire's directory at the note: known 0, slot 0 ['0x0', '0x0', '0x0', '0x0'], the DSP's ['0x8a000000', '0x22c0', '0x3f800000', '0x2']
+  the voices' peaks before the chain [0.25, 0.0, 0.0, 0.0, 0.186, 0.0, 0.0, 0.0, 0.187, 0.0, 0.0, 0.0, 0.175, 0.0, 0.0, 0.0], after it [0.0048, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  the DSP's pool head after it: ['0x31504d53', '0x4'], loader state 3
+  after it: known 1, slot 0 ['0x8a000000', '0x22c0', '0x3f800000', '0x2']
+  ok    6a. the frame selects the take (its SAMP word, on a voice of track 1's) -- track 1's voices [0]; their SAMP words [(0, 256)]; want 0x100
+  ok    6b. the DSP renders track 1 -- peak 0.2503
+  ok    6c. no other voice sounds after the chain -- [0.00484, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  ok    7. the audio is the take from STRT's place (within its first block, 32 frames, corr > 0.98) -- STRT 0.20 of 8896 frames: lo 15; the render 256 frames in matches take frame 248 (want 271), corr 0.9998
+  ok    7s. the right side is heard on the right: the take's right frames, at the left's place -- peak 0.1794, frame 247 (the left 248), corr 1.0000
+PASS: 15 links, recording to playback
+
+[codewrite] DSP writes by instructions: 14,074,459; executed pcs: 15,598; over our code and its padding: 0; over an executed instruction: 0 parcels
+CODEWRITE CLEAN
+
+[poolwrite] DSP writes by instructions into the pool: 32,474; written ranges (bytes into the pool): 6
+  0x00000000..0x00000040 (64 bytes) directory page
+  0x00000f00..0x00000f40 (64 bytes) directory page
+  0x06000000..0x06008b00 (35,584 bytes) recordings' area +0x0..+0x8b00
+  0x07f60000..0x07f76000 (90,112 bytes) elsewhere
+  0x07fdfe00..0x07fe0000 (512 bytes) elsewhere
+  0x08f00000..0x08f00400 (1,024 bytes) elsewhere
+  writes outside L1/L2 and the pool, by 64 KB page: 0x280000: 567,590, 0x2f0000: 5,141,471, 0x940000: 5
+    inside the harness range 0x2f0000..0x300000: 0x2ffc6c..0x2fffb4
+    outside every harness range: 0x284856..0x940594
+  take: 0x06000000..0x06008b00 (35,584 bytes) slot 0 fmt 2
+  recordings' area ranges outside every take: 0
+  its control (every recordings'-area write also counted 0x10000 bytes on): 1 ranges outside, first 0x6010000..0x6018b00
+POOLWRITE CONTROL HIT
+POOLWRITE CLEAN
