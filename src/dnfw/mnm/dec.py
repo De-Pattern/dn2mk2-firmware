@@ -128,6 +128,78 @@ def _body(p: Prog, L: C.Layout) -> None:
         p.sti(k, 2, XS[k])
 
 
+# v1.21 (the budget): the decimator as what it computes, not step by step as the 56300 did it. For each input v:
+#   g = v x1;  A = sat(g - 2 (c0 X0 + c2 X1));  B = sat(g - 2 (c4 X2 + c6 X3));  C = sat(g - 2 c8 X4)
+#   X0, X1, X2, X3, X4 = X1, A, X3, B, C
+# and before the last of an output's four inputs moves them, out = sat((c1 X0 + c3 X1 + c5 X2 + c7 X3 + c9 X4) shift).
+# (traced from _body symbolically, 2026-12-28.) The doubled coefficients are exact, -(p) - q is -(p + q) exactly, and every
+# sum keeps its order: the same words. X0/X1 and X2/X3 change places instead of being copied. FAST4 False: _body.
+FAST4 = True
+
+
+def _four(p: Prog, L: C.Layout) -> None:
+    """Four inputs an output (WAVE's, and SID's: OS 4, `inner` 8). As _body: I5 the input, I4 the output, I2 the state,
+    I1 the coefficients (words 0 and 2 are written over: the gain and the shift), F11 the gain, `shift`.
+    F0-F3 X0..X3, F4-F7 2 c0, 2 c2, 2 c4, 2 c6, F9 X4, F13 2 c8, F14, F15 the limiter's bounds, R11 the count;
+    F8, F10, F12 work. The input is read no further than its end."""
+    for k, r in ((0, 4), (2, 5), (4, 6), (6, 7), (8, 13)):
+        p.ldi(r, k, 1)
+        p.fop(r, r, "+", r)
+    p.sti(0, 1, 11)
+    p.ld(12, L.W["shift"])
+    p.sti(2, 1, 12)
+    for k, r in enumerate((0, 1, 2, 3, 9)):
+        p.ldi(r, k, 2)
+    p.fconst(14, C.TOP)
+    p.fconst(15, -1.0)
+
+    def step(x0, x1, x2, x3, nxt):
+        """one input: F10 the input, F12 the gain, F8 = 2 c0 X0 (made in the step before); NXT: the next one's loads, or
+        the sum's first coefficient, stand beside the limiters"""
+        p.fop(10, 10, "*", 12)                                      # g
+        p.fop(12, x1, "*", 5)
+        p.par(("fop", 8, x2, "*", 6), ("fop", 12, 8, "+", 12))
+        p.par(("fop", 12, x3, "*", 7), ("fop", x0, 10, "-", 12))    # A, where X0 was
+        p.fop(12, 8, "+", 12)
+        p.fop(x2, 10, "-", 12)                                      # B, where X2 was
+        p.fop(12, 9, "*", 13)
+        p.par(("fop", 8, x1, "*", 4), ("fop", 9, 10, "-", 12))      # the next 2 c0 X0; C
+        loads = {"in": (("ldpost", 10, 5), ("ldi", 12, 0, 1)), "sum": (("ldi", 12, 1, 1),), "": ()}[nxt]
+        ops = [("fop", x0, x0, "MIN", 14), ("fop", x0, x0, "MAX", 15), ("fop", x2, x2, "MIN", 14),
+               ("fop", x2, x2, "MAX", 15), ("fop", 9, 9, "MIN", 14), ("fop", 9, 9, "MAX", 15)]
+        for k, o in enumerate(ops):
+            p.par(o, loads[k]) if k < len(loads) else p.fop(*o[1:])
+
+    p.fop(8, 0, "*", 4)
+
+    def one():
+        p.ldpost(10, 5)
+        p.ldi(12, 0, 1)
+        step(0, 1, 2, 3, "in")
+        step(1, 0, 3, 2, "in")
+        step(0, 1, 2, 3, "sum")
+        # X0..X3 are F1, F0, F3, F2 here
+        p.par(("fop", 10, 1, "*", 12), ("ldi", 12, 3, 1))
+        for x, k in ((0, 5), (3, 7), (2, 9), (9, 2)):
+            p.fop(12, x, "*", 12)
+            p.par(("fop", 10, 10, "+", 12), ("ldi", 12, k, 1))
+        p.fop(10, 10, "*", 12)
+        p.fop(10, 10, "MIN", 14)
+        p.fop(10, 10, "MAX", 15)
+        p.stpost(4, 10)
+        p.ldpost(10, 5)
+        p.ldi(12, 0, 1)
+        step(1, 0, 3, 2, "")
+    p.loop_r(11, 16, one)
+    for k, r in enumerate((0, 1, 2, 3, 9)):
+        p.sti(k, 2, r)
+
+
+def decimate4(p: Prog, L: C.Layout) -> None:
+    """The same for `inner` 8 (four inputs an output). Clobbers R0-R15, I4, I5, `inner`'s coefficients at I1."""
+    p.call("mnm_dec4", lambda: _four(p, L))
+
+
 def decimate(p: Prog, L: C.Layout) -> None:
     """Run the decimator (I1, I2, I4, I5, `inner`, `shift` set). Clobbers R0-R15 (v0.42: R15 too), I1, I4, I5."""
     p.call("mnm_dec", lambda: _body(p, L))

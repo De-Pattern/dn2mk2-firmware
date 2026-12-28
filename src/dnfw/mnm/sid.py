@@ -432,4 +432,4 @@ def half(p: Prog, L: C.Layout) -> None:
     p.iconst(12, 4 * (K.S0 + S_DEC))
     p.iop(13, 12, "+", 14)
     p.seti(2, 13)
-    dec.decimate(p, L)
+    (dec.decimate4 if dec.FAST4 and OS == 4 else dec.decimate)(p, L)
