@@ -35,8 +35,16 @@ def install(runner_cls) -> None:
             v = getattr(self.state.uregs[2], "value", None)
             R2[v] += 1
         elif pc == COND_SW:
-            v = getattr(self.state.uregs[0x76], "value", None)    # ASTATX (stock's code 0x76): AZ bit 0, AN bit 2
-            AT["unknown" if not isinstance(v, int) else f"AZ={v & 1} AN={v >> 2 & 1}"] += 1
+            from sharc_core.encoding import UREG_CODES    # noqa: PLC0415  (the emulator's own register numbers)
+            v = self.state.uregs[UREG_CODES["ASTATX"]]
+            val = getattr(v, "value", v)
+            mask, bits = (getattr(v, "mask", None), getattr(v, "bits", None))
+            if isinstance(val, int):
+                mask, bits = 0xFFFFFFFF, val
+            if mask is None:
+                AT[f"unknown ({type(v).__name__})"] += 1
+            else:                                      # AZ bit 0, AN bit 2; '?' where the emulator does not know the bit
+                AT[" ".join(f"{n}={(bits >> k) & 1 if mask >> k & 1 else '?'}" for n, k in (("AZ", 0), ("AN", 2)))] += 1
         return inner(self)
     step.__wrapped_memmap__ = getattr(inner, "__wrapped_memmap__", inner)
     runner_cls.step = step

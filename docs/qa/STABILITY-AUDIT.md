@@ -5134,3 +5134,16 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 **Suggested fix (0 DSP bytes):** a committed list of stock's shape names and counts (no stock bytes: 1,300 lines of text, made once from digikit's database in about 30 s) and a reviewed list of ours (the 20 above, each with a line on why it is safe), beside `docs/memmap-footprint.json`; in `hwrules`, a shape of ours in neither list fails. Adding one means its bytes were set beside stock's nearest instruction. The control is the t17 shift, as in the tool. The tool needs digikit's database at the gate (or the committed stock list and digikit's decoder alone).
 
 **RIFT:** it is the sibling's F156; nothing to carry back.
+
+### F89. F155 at stereo's mid hook (sw 0x1c9a3a): "no fault" holds, but not because "a call follows": stock's CALL there is delayed and its first delay slot is `IF LT F8 = F8 + F1`, which reads the flags FLOAT set before the hook. The hook leaves LT false on both its exits, which is what stock has at every block (function, nit: no effect today; a later edit that ends the hook on a negative result would add 2^32 to the second ramp's length; `rel/v121` `0c253066`; read, and FLOAT's input measured)
+
+**Evidence.**
+- Stock, sw 0x1c9a34..0x1c9a43 (digikit's database): `R2 = R9 - 1`; `F8 = FLOAT R2` (sets AN, AZ); `R1 = 0x4f800000` (2^32, the displaced instruction, `MID_STOCK`); `CALL 0x1c06ba (DB)`; delay slots `IF LT F8 = F8 + F1` and `R4 = 0xbf800000`. That is an unsigned count turned into a float: when R2's top bit is set, FLOAT gives a negative number and the delay slot adds 2^32.
+- The hook (`stereo._mid_hook`) runs between the FLOAT and the delay slot. Its last flag-setting instruction is `R0 = PASS R0` with R0 = 0 (no stereo voice: AZ set, AN clear) or the slot loop's last `COMP(R12, R13)` with R12 = R13 (AZ set, AN clear). The restores are loads. So LT is false whenever the hook returns.
+- Stock's own LT there: R2 at sw 0x1c9a37 measured on `rel/v121` through step `stereo` (`scripts/audit_flag_site.py`, new): **31 at all 496 passes** (R9 is the block's 32 samples), so FLOAT gives 31.0 and LT is false. The two agree, so nothing differs. Step `stereo` PASS under the probe, writes over code 0.
+- The same holds for every release with the hook: the saves were MMASK from the start, so the flags were never put back there.
+- The other three sites are as the build session says: at sw 0x1c9ad2 `COMP(R9, R11)` at 0x1c9ad8 sets the flags before anything reads them, the two before it being a NOP and a load; at 0x1c2512 and 0x1c2557 stock sets the flags (`R2 = R2 + R2`, LEFTZ) before its first `IF SV`. The CJUMP wrappers sit at C calls.
+
+**Suggested fix (6 bytes):** end `wr_st_smid` with stock's own `F8 = FLOAT R2;` after the restore, before the displaced instruction. R2 and F8 are restored, so F8 is unchanged and the flags are FLOAT's, by construction, whatever the hook does before. And correct the comment in `stereo.py` (`0x1c9a3a: a call`): the call is delayed, its delay slot reads LT. Or, if the bytes are wanted elsewhere: a runner check (as the probe) that AN at sw 0x1c9a40 equals FLOAT R2's sign.
+
+**RIFT:** only if it hooks the same site.
