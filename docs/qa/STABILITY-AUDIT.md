@@ -5125,6 +5125,8 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 2. Delete plate's two lines (-12 bytes, bit-exact by construction: they do nothing now), as stereo's and pvmix's were; or route through R0 (`R0 = ASTAT; DM(a) = R0;`, the short move, which the assembler numbers right) if the flags are ever wanted.
 3. F88's list then carries "direct-address move of a group-7 register" as not allowed.
 
+The same gap, smaller: for the 6-byte `compute, DM(I4, M6)` / `compute, DM(k, I5)` forms that selmap reads short (`MISREAD`), the decode part re-reads the bytes with I3 put in the pointer field and puts `i3` in the source's place, so those instructions' pointer register is held to nothing there (the runner's model compare covers them where a scene runs them). Fix 1 done for every operand, with digikit's reading, closes both.
+
 **RIFT:** the assembler fault is its F155; whether its decode part holds system registers to selmap only, I have not read.
 
 ### F88. The gate holds no list of instruction shapes; a ledger finds 20 shapes of ours that stock never uses (1,339 instructions on `rel/v121`), none new since v1.20-t1 (test gap, low: the class the sibling's unit stop came from; this firmware's copy of the sibling's F156, measured here; `scripts/audit_shapes.py`)
