@@ -1505,6 +1505,86 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         uc.hook_del(hs)
         out["recstore"] = facts
         out["ok"] = all(facts.values())
+    elif scenario in ("stcycle", "stcycle0"):
+        # v1.21 (the owner's stereo recording): a stereo take saved, the power cycled, the project's samples loaded
+        # again: "recstore" shows the save exact and "stereo" a power-on load of an image made here, nothing joined the
+        # two. The mod's RAM goes back to what it held before the save (nothing the save left there can help the load),
+        # the DSP's memory is empty and its RAM check not run. Then the loader has to give the DSP every byte of the
+        # stereo take and of the mono one beside it, and the directory with their formats, from the +Drive alone.
+        # stcycle0, the control: the take's format on the +Drive reads mono after the save (the directory's sum put
+        # right, so the image is taken): the check must fail
+        # (the parts of the mod's RAM the emulator has mapped)
+        ram0 = [(max(a_, 0x46000000), min(z_ + 1, 0x48000000)) for a_, z_, _p in uc.mem_regions()
+                if z_ >= 0x46000000 and a_ < 0x48000000]
+        ram0 = [(a_, bytes(machine.read(a_, z_ - a_))) for a_, z_ in ram0]
+        assert any(a_ <= SM.MIRROR < a_ + len(m_) for a_, m_ in ram0) and any(
+            a_ <= syms["smp_booted"] < a_ + len(m_) for a_, m_ in ram0)
+        facts = {}
+
+        def until(cond, n):
+            for _ in range(n):
+                period()
+                call("smp_boot")
+                if cond():
+                    return True
+            return False
+
+        def adler_c(b):
+            a_, b_ = 1, 0
+            for x in b:
+                a_ = (a_ + x) & 0xFFFFFFFF
+                b_ = (b_ + a_) & 0xFFFFFFFF
+            return (b_ << 16 ^ a_) & 0xFFFFFFFF
+        status_out()
+        until(lambda: long("smp_booted") == 2, 200)
+        takes = {42: (8 << 20, [rng.randrange(1 << 32) for _ in range(40000)], 2),      # 40,000 stereo frames
+                 43: (12 << 20, [rng.randrange(1 << 32) for _ in range(5000)], 1)}       # 10,000 mono frames
+        for slot, (place, words, fmt) in takes.items():
+            for k, x in enumerate(words):
+                pool[(SM.REC_OFFSET + place) // 4 + k] = x
+            call("smp_save_recording", slot, place, len(words) * (1 if fmt == 2 else 2), fmt)
+            facts[f"slot {slot} saved"] = until(lambda: long("smp_saved") != 0, 3000)
+            until(lambda: False, 300)
+        if scenario == "stcycle0":
+            n_dir = SM.DATA_OFFSET
+            d = bytearray(b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(n_dir // 512)))
+            struct.pack_into("<I", d, 8 + 16 * 42 + 12, 1)
+            for k in range(n_dir // 512):
+                disk[STORE_SECTOR + 1 + k] = bytes(d[512 * k:512 * k + 512])
+            h = list(struct.unpack(">5I", disk[STORE_SECTOR][:20]))
+            h[3] = adler_c(bytes(d))
+            h[4] = (~h[0] ^ h[2] ^ h[3]) & 0xFFFFFFFF
+            disk[STORE_SECTOR] = struct.pack(">5I", *h) + disk[STORE_SECTOR][20:]
+        for a_, m_ in ram0:                     # the power off and on
+            machine.write(a_, m_)
+        machine.write(syms["smp_booted"], bytes(4))
+        pool.clear()
+        last.clear()
+        dsp.update(seq=None, state=0, vdone=0, vsum=0, vsum2=0, send=None, sseq=0, ram=0)
+        status_out()
+        went = [long("smp_lstate") != 4]
+
+        def loaded():
+            went[0] = went[0] or long("smp_lstate") != 4
+            return went[0] and long("smp_lstate") == 4 and long("smp_booted") == 2
+        facts["the loader ran and finished after the power cycle"] = until(loaded, 6000)
+        until(lambda: False, 100)
+        for slot, (place, words, fmt) in takes.items():
+            lo = SM.REC_OFFSET + place
+            wrong = sum(1 for k, x in enumerate(words) if pool.get(lo // 4 + k) != x)
+            ent = [pool.get((8 + 16 * slot) // 4 + k) for k in range(4)]
+            fr = len(words) * (1 if fmt == 2 else 2)
+            call("smp_slot_fmt", slot)
+            facts[f"slot {slot} on the DSP: every word, its frames and its format"] = (
+                wrong == 0 and ent[0] == base + lo and ent[1] == fr and ent[3] == fmt)
+            facts[f"slot {slot}'s format as the pages read it"] = returned_d0() == fmt
+            out[f"slot{slot}"] = {"words_wrong": wrong, "entry": [hex(x) if x is not None else None for x in ent]}
+        facts["the frame's routing words stock's"] = not route.get("changed")
+        out["stcycle"] = facts
+        ok = all(facts.values())
+        out["ok"] = ok if scenario == "stcycle" else (not ok and facts["the loader ran and finished after the power cycle"]
+                                                      and not facts["slot 42 on the DSP: every word, its frames and its format"]
+                                                      and facts["slot 43 on the DSP: every word, its frames and its format"])
     elif scenario == "nest":
         # v0.40: folders inside folders over the link (csrc/sampler/lib.c): scripts/emu_lib_nest.py
         sys.path.insert(0, str(HERE))

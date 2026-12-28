@@ -923,6 +923,8 @@ def main() -> int:
                 scen += ("nest",)               # v0.40: folders inside folders over the link, power cuts
             if "smp_rs_done" in lay:
                 scen += ("recstore",)           # v0.46: a recording into +DRIVE > RECORDED: exact, power cuts, no room
+            if "smp_rs_done" in lay and "smp_slot_fmt" in lay:
+                scen += ("stcycle", "stcycle0")   # v1.21: a stereo take saved, the power cycled, loaded back; its control
             if "smp_saved" in lay:
                 scen += ("norm",)              # v0.41: takes normalised to full scale (last: it leaves takes in the pool)
             if "smp_save_skip" in lay:
