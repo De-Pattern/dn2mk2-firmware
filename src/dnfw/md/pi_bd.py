@@ -278,6 +278,19 @@ def _trig(p: Prog, L: K.Layout, cfg: _Cfg) -> None:
     ss(p, 2, 0)
 
 
+# v1.21 (the budget): loop counts in R0, not a scratch word, and the three lines read by a post-incremented pointer, a block
+# cut where the line wraps. The same operations on the same values (scripts/pi_exact.py: FAST off against on, bit for bit)
+FAST = True
+
+
+def _loop(p: Prog, C, n: int, body) -> None:
+    """a loop whose body leaves R0 alone"""
+    if FAST:
+        p.loop_r(0, n, body)
+    else:
+        p.loop(C["n1"], n, body)
+
+
 def _render(p: Prog, L: K.Layout) -> None:
     """Both machines' render, one code: what differs is in the state words init sets
     (CF..: the machine, its constants and its excitation table)."""
@@ -324,6 +337,8 @@ def _render(p: Prog, L: K.Layout) -> None:
     w(p, 5, 4)                                 # HAMR
     _dbase(p, L, 0, SCR_H)
     p.seti(1, 0)
+    if FAST:
+        p.ld(1, C["h"])                        # the table's end
 
     def exc():
         p.iop(7, 9, "+", 7)                    # the fraction
@@ -331,8 +346,11 @@ def _render(p: Prog, L: K.Layout) -> None:
         p.iop(7, 7, "AND", 10)
         p.iop(6, 8, "+", 6)                    # the offset, and the carry
         p.iop(6, 13, "+", 6)
-        p.ld(12, C["h"])                       # past the table's end it is all zeros
-        p.iop(13, 6, "MIN", 12)
+        if FAST:                               # past the table's end it is all zeros
+            p.iop(13, 6, "MIN", 1)
+        else:
+            p.ld(12, C["h"])
+            p.iop(13, 6, "MIN", 12)
         p.lsh(13, 13, 2)
         p.iop(13, 11, "+", 13)
         p.seti(2, 13)
@@ -352,7 +370,7 @@ def _render(p: Prog, L: K.Layout) -> None:
         p.fop(14, 14, "-", 13)
         p.fop(14, 5, "*", 14)
         p.fop(4, 4, "+", 14)
-    p.loop(C["n1"], 32, exc)
+    _loop(p, C, 32, exc)
     ss(p, 3, 4)
     s(p, 12, CF + 3)
     p.if_(6, "GE", 12, lambda: (p.ipass(6, 12), p.iconst(7, 0)), kind="i")
@@ -417,7 +435,28 @@ def _render(p: Prog, L: K.Layout) -> None:
             p.iconst(12, 1)
             p.iop(6, 12, "+", 6)
             p.iop(6, 6, "AND", 10)
-        p.loop(C["n1"], 32, damp)
+        def damp_r():
+            p.ldpost(14, 2)
+            p.fop(13, 4, "MIN", 2)
+            p.fop(13, 13, "MAX", 3)
+            p.fop(14, 14, "-", 13)
+            p.par(("fop", 14, 5, "*", 14), ("stpost", 1, 13))
+            p.fop(4, 4, "+", 14)
+
+        def part():                            # to the line's wrap, or the block's end
+            K.run_to_wrap(p, 7, 6)
+            p.lsh(12, 6, 2)
+            p.iop(13, 11, "+", 12)
+            p.seti(2, 13)
+            p.ipass(12, 6)
+            p.iop(6, 12, "+", 0)
+            p.iop(6, 6, "AND", 10)
+            p.loop_r(0, None, damp_r)
+        if FAST:
+            p.iconst(7, 32)
+            p.again(7, part)
+        else:
+            p.loop(C["n1"], 32, damp)
         ss(p, 4 + i, 4)
     # -- the junction, back into the lines
     _dbase(p, L, 0, SCR_H)
@@ -453,7 +492,7 @@ def _render(p: Prog, L: K.Layout) -> None:
         p.fop(13, 13, "+", 15)
         _clamp(p, 13, 2, 3)
         p.stpost(0, 13)
-    p.loop(C["n1"], 32, junction)
+    _loop(p, C, 32, junction)
     s(p, 6, 9)
     p.iconst(12, 32)
     p.iop(6, 12, "+", 6)
@@ -495,7 +534,7 @@ def _render(p: Prog, L: K.Layout) -> None:
         p.fop(5, 5, "MAX", 3)
         p.fop(15, 7, "*", 5)
         p.fop(4, 4, "+", 15)
-    p.loop(C["n1"], 32, hp)
+    _loop(p, C, 32, hp)
     ss(p, 7, 4)
     ss(p, 8, 5)
     # -- MT: the multipliers, interpolated by TUNE (frequency) and POS (curve, gain)
@@ -629,10 +668,13 @@ def _render(p: Prog, L: K.Layout) -> None:
         p.iconst(12, 4 * K.OUT0)
         p.iop(1, 12, "+", 1)
         p.seti(2, 1)
+        p.iconst(12, -4)
+        p.iop(1, 12, "+", 1)
+        p.seti(5, 1)                           # (the coefficients are read: I5 is free)
         p.fconst(13, TOP)
         p.fconst(14, -1.0)
         p.ipass(0, 9)
-        K.resonate(p, 1, 2, 15)
+        K.resonate(p, 1, 2, 15, yw=5)
         _clamp(p, 8, 13, 14)                   # stored through the limiter
         p.sti(0, 0, 8)
         p.sti(1, 0, 0)
