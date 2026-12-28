@@ -1,0 +1,21 @@
+
+step 3e: the fast link (TDM)
+  PASS  the run returns every block
+  PASS  9 good packets (both justifications) put their words in the pool, one a block; the bad check's and the one over the command block wrote nothing
+  PASS  VERIFY: the sums of the range, and its sequence, in both reply pages, checked
+  PASS  SEND: every word of the range back through slots 14..15, as the ColdFire decodes them
+  PASS  every sample track bit-exact to the model, every block
+  PASS  audit F85: a packet at word offset 0x9f0b8140 (pool + 4 x offset wraps onto ping.asm's code) wrote nothing
+  PASS  v0.97: the idle packets carry the guard's words, the windows in turn 0..4, each word as the guard holds it after the sample machines
+
+WAVs:
+
+  PASS  (159 s; report: out/waverider/m5_report.json)
+audit_exec_span: planted a stock write at 0x380e10, the second word of the executed 48-bit instruction at sw 0x1c0706; F84's first-parcel rule sees 0 write(s) over executed code
+
+memmap: {'harness': 1571501, 'ours write': 976035, 'ours read': 1436820, 'stock write': 2273799, 'stock read': 3346857}
+  25 overlapping ranges, 25 not listed as shared:
+  stock's stack (audit F53): 99 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 1, first {'executed_pc': '0x1c0706', 'address': '0x380e10', 'by': [('stock', 'w', 'planted')]}
+  written to /home/claude/runs/v121-tdm-f86plant.json
+exit=7

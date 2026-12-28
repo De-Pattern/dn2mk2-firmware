@@ -1,0 +1,30 @@
+stock: 51688 aligned instructions inside functions, 1300 shapes
+  immediate shifts by stock: 667, DATAEX not as its sign wants: 0
+
+v1.20-t1 (2603c11f): 42882 instructions, 153 shapes, 21 not in stock (1369 instructions); undecoded 0
+  2a_short: F = float(F)  x647 (perc 605, smp 42): perc+18744 8c0140a4 'F4 = float(F4)'; perc+18872 8c0140a5 'F5 = float(F4)'; perc+18974 8c0140a5 'F5 = float(F4)'
+  8a_abs: JUMP IF GE non-delayed target=#  x288 (perc 179, smp 71, smear 22, plate 6, idle_load 3, fxrest 2, park 2, stereo 2, pvmix 1): fxrest+224 2206bd00ffc9 'JUMP IF GE non-delayed  target=0xbdc9ff'; fxrest+314 2206bd007eca 'JUMP IF GE non-delayed  target=0xbdca7e'; idle_load+70 220616003df5 'JUMP IF GE non-delayed  target=0x16f53d'
+  8a_abs: JUMP IF LT non-delayed target=#  x234 (perc 113, smp 81, smear 26, pvmix 7, fxrest 2, park 2, stereo 2, plate 1): fxrest+440 0206bd0082ca 'JUMP IF LT non-delayed  target=0xbdca82'; fxrest+454 0206bd0082ca 'JUMP IF LT non-delayed  target=0xbdca82'; park+564 0206bd00acc3 'JUMP IF LT non-delayed  target=0xbdc3ac'
+  8a_abs: JUMP IF LE non-delayed target=#  x110 (perc 69, smp 19, smear 16, pvmix 4, plate 2): perc+380 0406be00ca00 'JUMP IF LE non-delayed  target=0xbe00ca'; perc+566 0406be002701 'JUMP IF LE non-delayed  target=0xbe0127'; perc+1002 0406be00fa01 'JUMP IF LE non-delayed  target=0xbe01fa'
+  14a: DM(#) = MMASK  x18 (stereo 16, plate 1, pvmix 1): plate+168 73110a20f0ff 'DM(0x200afff0) = MMASK'; pvmix+42 73112d0088f7 'DM(0x2df788) = MMASK'; stereo+242 73112e005009 'DM(0x2e0950) = MMASK'
+  2a: IF LT R = inc(R)  x16 (perc 16): perc+14096 020102008098 'IF LT R8 = inc(R8)'; perc+14110 020102008098 'IF LT R8 = inc(R8)'; perc+14124 020102008098 'IF LT R8 = inc(R8)'
+  14a: MMASK = DM(#)  x12 (stereo 10, plate 1, pvmix 1): plate+3370 73100a20f0ff 'MMASK = DM(0x200afff0)'; pvmix+1802 73102d0088f7 'MMASK = DM(0x2df788)'; stereo+4776 73102e005009 'MMASK = DM(0x2e0950)'
+  4a: R = max(R, R); R = DM(I + #)  x10 (perc 5, smp 5): perc+18536 3e6486d00120 'R0 = max(R0, R1); R1 = DM(I2 + 26)'; perc+18544 3e6486d80120 'R0 = max(R0, R1); R1 = DM(I2 + 27)'; perc+18552 3e6486e00120 'R0 = max(R0, R1); R1 = DM(I2 + 28)'
+  4a: R = R * R (MOD1 SSF, high word); DM(I + #) = R  x6 (perc 6): perc+55928 be6217327d87 'R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4'; perc+56078 be6217327d87 'R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4'; perc+56658 be6217227d87 'R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 4) = R4'
+  3a: R = or(R, R); R = DM(I, M) u=#  x4 (perc 4): perc+14710 be5904069c19 'R9 = or(R9, R12); R12 = DM(I4, M6) u=1'; perc+14716 be5904069c19 'R9 = or(R9, R12); R12 = DM(I4, M6) u=1'; perc+14722 be5904069c19 'R9 = or(R9, R12); R12 = DM(I4, M6) u=1'
+  2a: IF GE R = sub(R, R)  x4 (perc 4): perc+15180 220100008b28 'IF GE R8 = sub(R8, R11)'; perc+15190 220100008b28 'IF GE R8 = sub(R8, R11)'; perc+15200 220100008b28 'IF GE R8 = sub(R8, R11)'
+  4a: R = R * R (MOD1 SSF, high word); R = DM(I + #)  x4 (perc 4): perc+62868 3e66175b5684 'R4 = R5 * R6  (MOD1 SSF, high word); R6 = DM(I3 + 11)'; perc+66542 3e6697325684 'R4 = R5 * R6  (MOD1 SSF, high word); R5 = DM(I3 + 6)'; perc+84642 3e66170aef82 'R2 = R14 * R15  (MOD1 SSF, high word); R4 = DM(I3 + 1)'
+  2a_short: R = xor(R, R)  x3 (fxrest 2, park 1): fxrest+356 84011222 'R2 = xor(R1, R2)'; fxrest+384 84010121 'R1 = xor(R0, R1)'; park+632 84015027 'R7 = xor(R5, R0)'
+  14a: DM(#) = L  x3 (smear 3): smear+0 30110a202818 'DM(0x200a1828) = L0'; smear+10 33110a202c18 'DM(0x200a182c) = L3'; smear+20 35110a203018 'DM(0x200a1830) = L5'
+  14a: L = DM(#)  x3 (smear 3): smear+8612 30100a202818 'L0 = DM(0x200a1828)'; smear+8618 33100a202c18 'L3 = DM(0x200a182c)'; smear+8624 35100a203018 'L5 = DM(0x200a1830)'
+  4a: R = min(R, R); R = DM(I + #)  x2 (perc 1, smp 1): perc+67486 3e6606a11c11 'R1 = min(R1, R12); R2 = DM(I3 + 20)'; smp+30646 3e64066cbc1b 'R11 = min(R11, R12); R8 = DM(I2 + 13)'
+  4a: R = dec(R); DM(I + #) = R  x1 (perc 1): perc+85750 be64822470a7 'R7 = dec(R7); DM(I2 + 4) = R9'
+  2a: IF GE R = xor(R, R)  x1 (perc 1): perc+125962 220104008828 'IF GE R8 = xor(R8, R8)'
+  6a_mem: DM(I, M) = R [parallel R = lshift(R, -#)] {dataex NOT as stock: 0 for a negative count}  x1 (perc+control 1): perc+control+0 be83808198f8 'DM(I1, M6) = R3  [parallel R9 = lshift(R8, -8)]'
+  4a: R = R * R (MOD1 SSI); DM(I + #) = R  x1 (smp 1): smp+18078 be641722580c 'R12 = R5 * R8  (MOD1 SSI); DM(I2 + 4) = R4'
+  4a: R = lshift(R, R); DM(I + #) = R  x1 (smp 1): smp+18084 be642032c70c 'R12 = lshift(R12, R7); DM(I2 + 6) = R4'
+  control (83be8180f898 added): LISTED: 6a_mem: DM(I, M) = R [parallel R = lshift(R, -#)] {dataex NOT as stock: 0 for a negative count}
+
+rel/v121 (08865ef2): 42963 instructions, 153 shapes, 20 not in stock (1339 instructions); undecoded 0
+  not in stock and new since v1.20-t1 (2603c11f): 0; gone: 1
+    - 6a_mem: DM(I, M) = R [parallel R = lshift(R, -#)] {dataex NOT as stock: 0 for a negative count}

@@ -1,0 +1,1093 @@
+{
+ "stock_shapes": 1300,
+ "trees": {
+  "v1.20-t1 (2603c11f)": {
+   "instructions": 42882,
+   "shapes": 153,
+   "undecoded": [],
+   "not_in_stock": {
+    "14a: DM(#) = L": {
+     "count": 3,
+     "objects": {
+      "smear": 3
+     },
+     "examples": [
+      [
+       "smear",
+       0,
+       "0xbdd000",
+       "30110a202818",
+       "DM(0x200a1828) = L0"
+      ],
+      [
+       "smear",
+       10,
+       "0xbdd005",
+       "33110a202c18",
+       "DM(0x200a182c) = L3"
+      ],
+      [
+       "smear",
+       20,
+       "0xbdd00a",
+       "35110a203018",
+       "DM(0x200a1830) = L5"
+      ]
+     ]
+    },
+    "14a: DM(#) = MMASK": {
+     "count": 18,
+     "objects": {
+      "plate": 1,
+      "pvmix": 1,
+      "stereo": 16
+     },
+     "examples": [
+      [
+       "plate",
+       168,
+       "0xbd5854",
+       "73110a20f0ff",
+       "DM(0x200afff0) = MMASK"
+      ],
+      [
+       "pvmix",
+       42,
+       "0xbcda15",
+       "73112d0088f7",
+       "DM(0x2df788) = MMASK"
+      ],
+      [
+       "stereo",
+       242,
+       "0xbcc279",
+       "73112e005009",
+       "DM(0x2e0950) = MMASK"
+      ]
+     ]
+    },
+    "14a: L = DM(#)": {
+     "count": 3,
+     "objects": {
+      "smear": 3
+     },
+     "examples": [
+      [
+       "smear",
+       8612,
+       "0xbde0d2",
+       "30100a202818",
+       "L0 = DM(0x200a1828)"
+      ],
+      [
+       "smear",
+       8618,
+       "0xbde0d5",
+       "33100a202c18",
+       "L3 = DM(0x200a182c)"
+      ],
+      [
+       "smear",
+       8624,
+       "0xbde0d8",
+       "35100a203018",
+       "L5 = DM(0x200a1830)"
+      ]
+     ]
+    },
+    "14a: MMASK = DM(#)": {
+     "count": 12,
+     "objects": {
+      "plate": 1,
+      "pvmix": 1,
+      "stereo": 10
+     },
+     "examples": [
+      [
+       "plate",
+       3370,
+       "0xbd5e95",
+       "73100a20f0ff",
+       "MMASK = DM(0x200afff0)"
+      ],
+      [
+       "pvmix",
+       1802,
+       "0xbcdd85",
+       "73102d0088f7",
+       "MMASK = DM(0x2df788)"
+      ],
+      [
+       "stereo",
+       4776,
+       "0xbccb54",
+       "73102e005009",
+       "MMASK = DM(0x2e0950)"
+      ]
+     ]
+    },
+    "2a: IF GE R = sub(R, R)": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       15180,
+       "0xbe1da6",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ],
+      [
+       "perc",
+       15190,
+       "0xbe1dab",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ],
+      [
+       "perc",
+       15200,
+       "0xbe1db0",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ]
+     ]
+    },
+    "2a: IF GE R = xor(R, R)": {
+     "count": 1,
+     "objects": {
+      "perc": 1
+     },
+     "examples": [
+      [
+       "perc",
+       125962,
+       "0xbef605",
+       "220104008828",
+       "IF GE R8 = xor(R8, R8)"
+      ]
+     ]
+    },
+    "2a: IF LT R = inc(R)": {
+     "count": 16,
+     "objects": {
+      "perc": 16
+     },
+     "examples": [
+      [
+       "perc",
+       14096,
+       "0xbe1b88",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ],
+      [
+       "perc",
+       14110,
+       "0xbe1b8f",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ],
+      [
+       "perc",
+       14124,
+       "0xbe1b96",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ]
+     ]
+    },
+    "2a_short: F = float(F)": {
+     "count": 647,
+     "objects": {
+      "perc": 605,
+      "smp": 42
+     },
+     "examples": [
+      [
+       "perc",
+       18744,
+       "0xbe249c",
+       "8c0140a4",
+       "F4 = float(F4)"
+      ],
+      [
+       "perc",
+       18872,
+       "0xbe24dc",
+       "8c0140a5",
+       "F5 = float(F4)"
+      ],
+      [
+       "perc",
+       18974,
+       "0xbe250f",
+       "8c0140a5",
+       "F5 = float(F4)"
+      ]
+     ]
+    },
+    "2a_short: R = xor(R, R)": {
+     "count": 3,
+     "objects": {
+      "fxrest": 2,
+      "park": 1
+     },
+     "examples": [
+      [
+       "fxrest",
+       356,
+       "0xbdca32",
+       "84011222",
+       "R2 = xor(R1, R2)"
+      ],
+      [
+       "fxrest",
+       384,
+       "0xbdca40",
+       "84010121",
+       "R1 = xor(R0, R1)"
+      ],
+      [
+       "park",
+       632,
+       "0xbdc13c",
+       "84015027",
+       "R7 = xor(R5, R0)"
+      ]
+     ]
+    },
+    "3a: R = or(R, R); R = DM(I, M) u=#": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       14710,
+       "0xbe1cbb",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ],
+      [
+       "perc",
+       14716,
+       "0xbe1cbe",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ],
+      [
+       "perc",
+       14722,
+       "0xbe1cc1",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSF, high word); DM(I + #) = R": {
+     "count": 6,
+     "objects": {
+      "perc": 6
+     },
+     "examples": [
+      [
+       "perc",
+       55928,
+       "0xbe6d3c",
+       "be6217327d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4"
+      ],
+      [
+       "perc",
+       56078,
+       "0xbe6d87",
+       "be6217327d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4"
+      ],
+      [
+       "perc",
+       56658,
+       "0xbe6ea9",
+       "be6217227d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 4) = R4"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSF, high word); R = DM(I + #)": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       62868,
+       "0xbe7aca",
+       "3e66175b5684",
+       "R4 = R5 * R6  (MOD1 SSF, high word); R6 = DM(I3 + 11)"
+      ],
+      [
+       "perc",
+       66542,
+       "0xbe81f7",
+       "3e6697325684",
+       "R4 = R5 * R6  (MOD1 SSF, high word); R5 = DM(I3 + 6)"
+      ],
+      [
+       "perc",
+       84642,
+       "0xbea551",
+       "3e66170aef82",
+       "R2 = R14 * R15  (MOD1 SSF, high word); R4 = DM(I3 + 1)"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSI); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "smp": 1
+     },
+     "examples": [
+      [
+       "smp",
+       18078,
+       "0xbda34f",
+       "be641722580c",
+       "R12 = R5 * R8  (MOD1 SSI); DM(I2 + 4) = R4"
+      ]
+     ]
+    },
+    "4a: R = dec(R); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "perc": 1
+     },
+     "examples": [
+      [
+       "perc",
+       85750,
+       "0xbea77b",
+       "be64822470a7",
+       "R7 = dec(R7); DM(I2 + 4) = R9"
+      ]
+     ]
+    },
+    "4a: R = lshift(R, R); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "smp": 1
+     },
+     "examples": [
+      [
+       "smp",
+       18084,
+       "0xbda352",
+       "be642032c70c",
+       "R12 = lshift(R12, R7); DM(I2 + 6) = R4"
+      ]
+     ]
+    },
+    "4a: R = max(R, R); R = DM(I + #)": {
+     "count": 10,
+     "objects": {
+      "perc": 5,
+      "smp": 5
+     },
+     "examples": [
+      [
+       "perc",
+       18536,
+       "0xbe2434",
+       "3e6486d00120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 26)"
+      ],
+      [
+       "perc",
+       18544,
+       "0xbe2438",
+       "3e6486d80120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 27)"
+      ],
+      [
+       "perc",
+       18552,
+       "0xbe243c",
+       "3e6486e00120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 28)"
+      ]
+     ]
+    },
+    "4a: R = min(R, R); R = DM(I + #)": {
+     "count": 2,
+     "objects": {
+      "perc": 1,
+      "smp": 1
+     },
+     "examples": [
+      [
+       "perc",
+       67486,
+       "0xbe83cf",
+       "3e6606a11c11",
+       "R1 = min(R1, R12); R2 = DM(I3 + 20)"
+      ],
+      [
+       "smp",
+       30646,
+       "0xbdbbdb",
+       "3e64066cbc1b",
+       "R11 = min(R11, R12); R8 = DM(I2 + 13)"
+      ]
+     ]
+    },
+    "6a_mem: DM(I, M) = R [parallel R = lshift(R, -#)] {dataex NOT as stock: 0 for a negative count}": {
+     "count": 1,
+     "objects": {
+      "perc+control": 1
+     },
+     "examples": [
+      [
+       "perc+control",
+       0,
+       "0xbe0000",
+       "be83808198f8",
+       "DM(I1, M6) = R3  [parallel R9 = lshift(R8, -8)]"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF GE non-delayed target=#": {
+     "count": 288,
+     "objects": {
+      "fxrest": 2,
+      "idle_load": 3,
+      "park": 2,
+      "perc": 179,
+      "plate": 6,
+      "pvmix": 1,
+      "smear": 22,
+      "smp": 71,
+      "stereo": 2
+     },
+     "examples": [
+      [
+       "fxrest",
+       224,
+       "0xbdc9f0",
+       "2206bd00ffc9",
+       "JUMP IF GE non-delayed  target=0xbdc9ff"
+      ],
+      [
+       "fxrest",
+       314,
+       "0xbdca1d",
+       "2206bd007eca",
+       "JUMP IF GE non-delayed  target=0xbdca7e"
+      ],
+      [
+       "idle_load",
+       70,
+       "0x16f523",
+       "220616003df5",
+       "JUMP IF GE non-delayed  target=0x16f53d"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF LE non-delayed target=#": {
+     "count": 110,
+     "objects": {
+      "perc": 69,
+      "plate": 2,
+      "pvmix": 4,
+      "smear": 16,
+      "smp": 19
+     },
+     "examples": [
+      [
+       "perc",
+       380,
+       "0xbe00be",
+       "0406be00ca00",
+       "JUMP IF LE non-delayed  target=0xbe00ca"
+      ],
+      [
+       "perc",
+       566,
+       "0xbe011b",
+       "0406be002701",
+       "JUMP IF LE non-delayed  target=0xbe0127"
+      ],
+      [
+       "perc",
+       1002,
+       "0xbe01f5",
+       "0406be00fa01",
+       "JUMP IF LE non-delayed  target=0xbe01fa"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF LT non-delayed target=#": {
+     "count": 234,
+     "objects": {
+      "fxrest": 2,
+      "park": 2,
+      "perc": 113,
+      "plate": 1,
+      "pvmix": 7,
+      "smear": 26,
+      "smp": 81,
+      "stereo": 2
+     },
+     "examples": [
+      [
+       "fxrest",
+       440,
+       "0xbdca5c",
+       "0206bd0082ca",
+       "JUMP IF LT non-delayed  target=0xbdca82"
+      ],
+      [
+       "fxrest",
+       454,
+       "0xbdca63",
+       "0206bd0082ca",
+       "JUMP IF LT non-delayed  target=0xbdca82"
+      ],
+      [
+       "park",
+       564,
+       "0xbdc11a",
+       "0206bd00acc3",
+       "JUMP IF LT non-delayed  target=0xbdc3ac"
+      ]
+     ]
+    }
+   },
+   "control": [
+    "6a_mem: DM(I, M) = R [parallel R = lshift(R, -#)] {dataex NOT as stock: 0 for a negative count}"
+   ]
+  },
+  "rel/v121 (08865ef2)": {
+   "instructions": 42963,
+   "shapes": 153,
+   "undecoded": [],
+   "not_in_stock": {
+    "14a: DM(#) = L": {
+     "count": 3,
+     "objects": {
+      "smear": 3
+     },
+     "examples": [
+      [
+       "smear",
+       0,
+       "0xbdd000",
+       "30110a202818",
+       "DM(0x200a1828) = L0"
+      ],
+      [
+       "smear",
+       10,
+       "0xbdd005",
+       "33110a202c18",
+       "DM(0x200a182c) = L3"
+      ],
+      [
+       "smear",
+       20,
+       "0xbdd00a",
+       "35110a203018",
+       "DM(0x200a1830) = L5"
+      ]
+     ]
+    },
+    "14a: DM(#) = MMASK": {
+     "count": 1,
+     "objects": {
+      "plate": 1
+     },
+     "examples": [
+      [
+       "plate",
+       168,
+       "0xbd5854",
+       "73110a20f0ff",
+       "DM(0x200afff0) = MMASK"
+      ]
+     ]
+    },
+    "14a: L = DM(#)": {
+     "count": 3,
+     "objects": {
+      "smear": 3
+     },
+     "examples": [
+      [
+       "smear",
+       8612,
+       "0xbde0d2",
+       "30100a202818",
+       "L0 = DM(0x200a1828)"
+      ],
+      [
+       "smear",
+       8618,
+       "0xbde0d5",
+       "33100a202c18",
+       "L3 = DM(0x200a182c)"
+      ],
+      [
+       "smear",
+       8624,
+       "0xbde0d8",
+       "35100a203018",
+       "L5 = DM(0x200a1830)"
+      ]
+     ]
+    },
+    "14a: MMASK = DM(#)": {
+     "count": 1,
+     "objects": {
+      "plate": 1
+     },
+     "examples": [
+      [
+       "plate",
+       3370,
+       "0xbd5e95",
+       "73100a20f0ff",
+       "MMASK = DM(0x200afff0)"
+      ]
+     ]
+    },
+    "2a: IF GE R = sub(R, R)": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       15180,
+       "0xbe1da6",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ],
+      [
+       "perc",
+       15190,
+       "0xbe1dab",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ],
+      [
+       "perc",
+       15200,
+       "0xbe1db0",
+       "220100008b28",
+       "IF GE R8 = sub(R8, R11)"
+      ]
+     ]
+    },
+    "2a: IF GE R = xor(R, R)": {
+     "count": 1,
+     "objects": {
+      "perc": 1
+     },
+     "examples": [
+      [
+       "perc",
+       126590,
+       "0xbef73f",
+       "220104008828",
+       "IF GE R8 = xor(R8, R8)"
+      ]
+     ]
+    },
+    "2a: IF LT R = inc(R)": {
+     "count": 16,
+     "objects": {
+      "perc": 16
+     },
+     "examples": [
+      [
+       "perc",
+       14096,
+       "0xbe1b88",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ],
+      [
+       "perc",
+       14110,
+       "0xbe1b8f",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ],
+      [
+       "perc",
+       14124,
+       "0xbe1b96",
+       "020102008098",
+       "IF LT R8 = inc(R8)"
+      ]
+     ]
+    },
+    "2a_short: F = float(F)": {
+     "count": 646,
+     "objects": {
+      "perc": 604,
+      "smp": 42
+     },
+     "examples": [
+      [
+       "perc",
+       18744,
+       "0xbe249c",
+       "8c0140a4",
+       "F4 = float(F4)"
+      ],
+      [
+       "perc",
+       18872,
+       "0xbe24dc",
+       "8c0140a5",
+       "F5 = float(F4)"
+      ],
+      [
+       "perc",
+       18974,
+       "0xbe250f",
+       "8c0140a5",
+       "F5 = float(F4)"
+      ]
+     ]
+    },
+    "2a_short: R = xor(R, R)": {
+     "count": 3,
+     "objects": {
+      "fxrest": 2,
+      "park": 1
+     },
+     "examples": [
+      [
+       "fxrest",
+       356,
+       "0xbdca32",
+       "84011222",
+       "R2 = xor(R1, R2)"
+      ],
+      [
+       "fxrest",
+       384,
+       "0xbdca40",
+       "84010121",
+       "R1 = xor(R0, R1)"
+      ],
+      [
+       "park",
+       632,
+       "0xbdc13c",
+       "84015027",
+       "R7 = xor(R5, R0)"
+      ]
+     ]
+    },
+    "3a: R = or(R, R); R = DM(I, M) u=#": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       14710,
+       "0xbe1cbb",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ],
+      [
+       "perc",
+       14716,
+       "0xbe1cbe",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ],
+      [
+       "perc",
+       14722,
+       "0xbe1cc1",
+       "be5904069c19",
+       "R9 = or(R9, R12); R12 = DM(I4, M6) u=1"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSF, high word); DM(I + #) = R": {
+     "count": 6,
+     "objects": {
+      "perc": 6
+     },
+     "examples": [
+      [
+       "perc",
+       55928,
+       "0xbe6d3c",
+       "be6217327d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4"
+      ],
+      [
+       "perc",
+       56078,
+       "0xbe6d87",
+       "be6217327d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 6) = R4"
+      ],
+      [
+       "perc",
+       56658,
+       "0xbe6ea9",
+       "be6217227d87",
+       "R7 = R7 * R13  (MOD1 SSF, high word); DM(I1 + 4) = R4"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSF, high word); R = DM(I + #)": {
+     "count": 4,
+     "objects": {
+      "perc": 4
+     },
+     "examples": [
+      [
+       "perc",
+       62866,
+       "0xbe7ac9",
+       "3e66175b5684",
+       "R4 = R5 * R6  (MOD1 SSF, high word); R6 = DM(I3 + 11)"
+      ],
+      [
+       "perc",
+       66540,
+       "0xbe81f6",
+       "3e6697325684",
+       "R4 = R5 * R6  (MOD1 SSF, high word); R5 = DM(I3 + 6)"
+      ],
+      [
+       "perc",
+       85074,
+       "0xbea629",
+       "3e66170aef82",
+       "R2 = R14 * R15  (MOD1 SSF, high word); R4 = DM(I3 + 1)"
+      ]
+     ]
+    },
+    "4a: R = R * R (MOD1 SSI); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "smp": 1
+     },
+     "examples": [
+      [
+       "smp",
+       18092,
+       "0xbda356",
+       "be641722580c",
+       "R12 = R5 * R8  (MOD1 SSI); DM(I2 + 4) = R4"
+      ]
+     ]
+    },
+    "4a: R = dec(R); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "perc": 1
+     },
+     "examples": [
+      [
+       "perc",
+       86182,
+       "0xbea853",
+       "be64822470a7",
+       "R7 = dec(R7); DM(I2 + 4) = R9"
+      ]
+     ]
+    },
+    "4a: R = lshift(R, R); DM(I + #) = R": {
+     "count": 1,
+     "objects": {
+      "smp": 1
+     },
+     "examples": [
+      [
+       "smp",
+       18098,
+       "0xbda359",
+       "be642032c70c",
+       "R12 = lshift(R12, R7); DM(I2 + 6) = R4"
+      ]
+     ]
+    },
+    "4a: R = max(R, R); R = DM(I + #)": {
+     "count": 10,
+     "objects": {
+      "perc": 5,
+      "smp": 5
+     },
+     "examples": [
+      [
+       "perc",
+       18536,
+       "0xbe2434",
+       "3e6486d00120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 26)"
+      ],
+      [
+       "perc",
+       18544,
+       "0xbe2438",
+       "3e6486d80120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 27)"
+      ],
+      [
+       "perc",
+       18552,
+       "0xbe243c",
+       "3e6486e00120",
+       "R0 = max(R0, R1); R1 = DM(I2 + 28)"
+      ]
+     ]
+    },
+    "4a: R = min(R, R); R = DM(I + #)": {
+     "count": 2,
+     "objects": {
+      "perc": 1,
+      "smp": 1
+     },
+     "examples": [
+      [
+       "perc",
+       67484,
+       "0xbe83ce",
+       "3e6606a11c11",
+       "R1 = min(R1, R12); R2 = DM(I3 + 20)"
+      ],
+      [
+       "smp",
+       30660,
+       "0xbdbbe2",
+       "3e64066cbc1b",
+       "R11 = min(R11, R12); R8 = DM(I2 + 13)"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF GE non-delayed target=#": {
+     "count": 288,
+     "objects": {
+      "fxrest": 2,
+      "idle_load": 3,
+      "park": 2,
+      "perc": 179,
+      "plate": 6,
+      "pvmix": 1,
+      "smear": 22,
+      "smp": 71,
+      "stereo": 2
+     },
+     "examples": [
+      [
+       "fxrest",
+       224,
+       "0xbdc9f0",
+       "2206bd00ffc9",
+       "JUMP IF GE non-delayed  target=0xbdc9ff"
+      ],
+      [
+       "fxrest",
+       314,
+       "0xbdca1d",
+       "2206bd007eca",
+       "JUMP IF GE non-delayed  target=0xbdca7e"
+      ],
+      [
+       "idle_load",
+       70,
+       "0x16f523",
+       "220616003df5",
+       "JUMP IF GE non-delayed  target=0x16f53d"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF LE non-delayed target=#": {
+     "count": 110,
+     "objects": {
+      "perc": 69,
+      "plate": 2,
+      "pvmix": 4,
+      "smear": 16,
+      "smp": 19
+     },
+     "examples": [
+      [
+       "perc",
+       380,
+       "0xbe00be",
+       "0406be00ca00",
+       "JUMP IF LE non-delayed  target=0xbe00ca"
+      ],
+      [
+       "perc",
+       566,
+       "0xbe011b",
+       "0406be002701",
+       "JUMP IF LE non-delayed  target=0xbe0127"
+      ],
+      [
+       "perc",
+       1002,
+       "0xbe01f5",
+       "0406be00fa01",
+       "JUMP IF LE non-delayed  target=0xbe01fa"
+      ]
+     ]
+    },
+    "8a_abs: JUMP IF LT non-delayed target=#": {
+     "count": 234,
+     "objects": {
+      "fxrest": 2,
+      "park": 2,
+      "perc": 113,
+      "plate": 1,
+      "pvmix": 7,
+      "smear": 26,
+      "smp": 81,
+      "stereo": 2
+     },
+     "examples": [
+      [
+       "fxrest",
+       440,
+       "0xbdca5c",
+       "0206bd0082ca",
+       "JUMP IF LT non-delayed  target=0xbdca82"
+      ],
+      [
+       "fxrest",
+       454,
+       "0xbdca63",
+       "0206bd0082ca",
+       "JUMP IF LT non-delayed  target=0xbdca82"
+      ],
+      [
+       "park",
+       564,
+       "0xbdc11a",
+       "0206bd00acc3",
+       "JUMP IF LT non-delayed  target=0xbdc3ac"
+      ]
+     ]
+    }
+   }
+  }
+ }
+}
