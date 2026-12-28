@@ -5131,7 +5131,7 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 
 **Evidence:** the table and list in "Answered" above (`docs/qa/data/pass38-shapes-v120t1-v121.json`). `2e0d2b90` closes one class in `hwrules` (the negative shift count's upper bits, beside a move too); the next instruction the chip and the emulator read differently will be another shape, and the runner, the decode part and the model all pass it if digikit and selmap read it as written.
 
-**Suggested fix (0 DSP bytes):** a committed list of stock's shape names and counts (no stock bytes: 1,300 lines of text, made once from digikit's database in about 30 s) and a reviewed list of ours (the 20 above, each with a line on why it is safe), beside `docs/memmap-footprint.json`; in `hwrules`, a shape of ours in neither list fails. Adding one means its bytes were set beside stock's nearest instruction. The control is the t17 shift, as in the tool. The tool needs digikit's database at the gate (or the committed stock list and digikit's decoder alone).
+**Suggested fix (0 DSP bytes):** stock's shapes made at the gate from the bench's digikit database (about 30 s; I have not committed such a list, since it is derived from stock's code: whether a list of shape names may be committed is the build session's call) and a committed, reviewed list of ours (the 20 above, each with a line on why it is safe), beside `docs/memmap-footprint.json`; in `hwrules`, a shape of ours in neither list fails. Adding one means its bytes were set beside stock's nearest instruction. The control is the t17 shift, as in the tool. The tool needs digikit's database at the gate (or the committed stock list and digikit's decoder alone).
 
 **RIFT:** it is the sibling's F156; nothing to carry back.
 
