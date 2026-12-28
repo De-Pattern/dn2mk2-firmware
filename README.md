@@ -130,7 +130,9 @@ Monomachine track is a Digitone II track, so each note takes its own voices from
 - **PERFORM** ([MOD] + [FX]): eight macros, A..D on the top row and E..H below, after the
   Analog Four MKII's performance mode. Each moves up to five parameters on any tracks,
   each with its own depth, as an offset on top of the sound (its LFOs and p-locks stay).
-  BIPOLAR, renaming, PERF MUTE, and saved with the project.
+  BIPOLAR, renaming, PERF MUTE, and saved with the project. Turn a macro while live
+  recording and its move is written into the pattern as parameter locks, on every track it
+  reaches (not MIDI tracks).
 - **Direct Jump** (hold [PTN], [YES] on / [NO] off): a new pattern starts at once, not at
   the end of the current one.
 - **Parameter slides** (TRIG page 2: SLD and SLEN): a trig's locks glide in, for a set

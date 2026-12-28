@@ -1,7 +1,7 @@
 # PERFORM (v0.69): Analog Four MKII-style performance macros
 
 Owner, 2026-11-21. The design and decisions: the Project doc `claude/perf-mode-design.md`
-(offset, per project, [MOD] + [FX], no recording yet), modelled on the A4 MKII manual §9.3
+(offset, per project, [MOD] + [FX]; its moves are recorded into the pattern since v1.21), modelled on the A4 MKII manual §9.3
 (OS 1.56: PERFORMANCE mode, SETUP, CONFIGURE, RENAME, TRACK MUTE, BIPOLAR, PERF MUTE).
 
 ## Research notes (stock DN2 OS 1.11)
