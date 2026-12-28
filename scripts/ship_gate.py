@@ -517,7 +517,7 @@ def main() -> int:
         # after it has opened the script it was given, so a step's own script (the SHARC runner's
         # sharc_waverider_m5.py among them) was never traced: an edit to it reused the old pass. The marker in
         # the key retires every record made without them
-        key = [gate_cache.norm_cmd(c, work) for c in cmds] + [["inputs: argv scripts (v0.91)"]]
+        key = [gate_cache.norm_cmd(c, work) for c in cmds] + [["inputs: argv scripts (v0.91), PyPy's reads (v1.21)"]]
         def argv_hashes():
             out = {}
             for c in cmds:
@@ -563,6 +563,12 @@ def main() -> int:
             if any(after.get(k) != v for k, v in argv_files.items() if k not in outs):
                 return ok, detail               # (the pass stands; its record is not kept)
             ins.update(after)
+            # 2026-12-28: the SHARC runner's record must hold the runner and the DSP code it ran, or it is no record: PyPy's
+            # reads were noted as writes, and both were missing from every one
+            if any("sharc_memmap.py" in str(x) for c in cmds if isinstance(c, (list, tuple)) for x in c):
+                gone = [f for f in ("scripts/sharc_waverider_m5.py", "src/dnfw/waverider/sharc_code.json") if str(ROOT / f) not in ins]
+                if gone:
+                    return False, f"the trace of a SHARC part does not hold {gone}: its pass could be reused after they change"
             gate_cache.store(ROOT, name, key, ins, detail, sha)
         return ok, detail
 

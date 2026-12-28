@@ -55,8 +55,12 @@ if _dir:
                 path = os.path.abspath(str(path))
                 if path.startswith(_dir):
                     return
-                writes = (mode is not None and any(c in str(mode) for c in "wax+")) or \
-                    (flags is not None and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC))
+                # 2026-12-28: open()'s own mode decides when there is one; the flags are os.open's (its mode is None).
+                # PyPy passes flags 1 (O_WRONLY's value) with every open(), 'r' included, so each file a PyPy step read
+                # by itself (the SHARC runner's script, sharc_code.json, the .asm objects) was noted as written, and
+                # gate_cache dropped it: an edit to it reused the old pass
+                writes = any(c in str(mode) for c in "wax+") if mode is not None else \
+                    bool(flags is not None and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC))
                 _note("w" if writes else "r", path)
             elif event in ("os.listdir", "os.scandir"):
                 path = args[0] if args else "."
