@@ -24,6 +24,25 @@ def wrong(obj: dict, disasm) -> list:
     return out
 
 
+# 2026-12-28 (from the sibling firmware, whose test build stopped a unit's DSP): a shift by a negative number keeps the count's
+# sign in four bits (14..11 of the second parcel) that selas leaves 0 and stock always sets. fix_shift_imm repairs the plain
+# form (6b, 02 3e); beside a memory move (6a, first four bits 1000) nothing does, and the emulator ignores the bits. The controls:
+# the instruction that stopped the unit, and stock's own right one (sw 0x1cb78e)
+SHORT_BAD, SHORT_GOOD = "83be8180f898", "8b7e7c00f8c4"
+
+
+def short_count(obj: dict) -> list:
+    b, offs = bytes.fromhex(obj["object_parcels_be"]), obj["instruction_offsets"]
+    out = []
+    for at, end in zip(offs, offs[1:] + [len(b)]):
+        i = b[at:end]
+        if len(i) != 6 or not (i[0] >> 4 == 8 or i[:2] == b"\x02\x3e"):
+            continue
+        if i[4] & 0x80 and (i[2] >> 3) & 15 != 15:
+            out.append((at, i.hex()))
+    return out
+
+
 def main() -> int:
     dk = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "digikit-wt-sharcemu")
     sys.path.insert(0, str(dk))
@@ -33,6 +52,11 @@ def main() -> int:
     if not wrong(BAD, D):
         print("  the control (two short adds the emulator reads as one) was not found: this check sees nothing")
         bad = 1
+    if not short_count({"object_parcels_be": SHORT_BAD, "instruction_offsets": [0]}) or \
+            short_count({"object_parcels_be": SHORT_GOOD, "instruction_offsets": [0]}):
+        print("  the control (a short negative shift count) was not told from stock's: this check sees nothing")
+        bad += 1
+    image = (ROOT / "src/dnfw/waverider/sharc_code.json").read_text().lower()
     for p in sorted((ROOT / "csrc/waverider/sharc").glob("*.json")):
         o = json.loads(p.read_text())
         if "object_parcels_be" not in o or "instruction_offsets" not in o:
@@ -40,7 +64,11 @@ def main() -> int:
             bad += 1
             continue
         w = wrong(o, D)
-        bad += len(w)
+        shipped = o["object_parcels_be"].lower() in image       # (reader.json, m3's prototype, is in no build)
+        short = short_count(o) if shipped else []
+        bad += len(w) + len(short)
+        for at, h in short[:12]:
+            print(f"  {p.name} +{at}: {h}: a negative shift count without its upper bits (stops the DSP on a unit)")
         base = int(str(o.get("load_sw", "0")), 16)
         print(f"  {p.name}: {len(o['instruction_offsets'])} instructions, {len(w)} read at another width", *[
             f"\n      sw {base + a // 2:#x}: assembler {x} bytes, emulator {n} ({t}) {h}" for a, x, n, t, h in w[:12]])
