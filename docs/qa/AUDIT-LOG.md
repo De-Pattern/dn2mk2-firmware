@@ -887,7 +887,7 @@ scripts into it untracked.
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-36-f84-code-writes-f85-link-offset-2026-12-27.md`. **Owner:** no message (no unit risk, no decision); his page: the F83 hold lifted for gate-cleared builds from `29372929` on, and a pass-36 note.
 - **Traps:**
   - `sharc_memmap.owner(pc)` returns an object's name ("smp", "perc", ...) or "stock", never "ours": test `!= "stock"`. My first plant controls were void for that (the overlap verdicts were not: they take every write).
-  - A coupled run under both rules takes about 1.8 times as long; `emu_coupled_mute.py` forks a copy for link 1d, so a control failing at 1d takes about 27 minutes.
+  - A coupled run under both rules is slower (`flex`: 2,047 s whole; pass 35's `noclear`, stopped at 9b, 1,140 s); `emu_coupled_mute.py` forks a copy for link 1d, so a control failing at 1d takes about 27 minutes.
   - `pkill -f` with a pattern that also appears in the watcher's own command line kills the watcher: write the pattern as `nohol[d]`.
   - The 2-minute Bash timeout stops a foreground `sleep 120`: wait in steps of 115 s or less.
 - **Long task under way: the controls census.** Done but one: `flex --pool --break nohold` on v1.19-t1 (expect M2; about 20 minutes, `ship_gate`'s `EMU_ENV`, the `v119` worktree with the `_g13` snapshot). After it the census is closed; write its summary table (all 10 hand-run controls, the 22 in-gate, the own-judge scripts) in one place.
