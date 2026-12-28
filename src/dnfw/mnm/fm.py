@@ -212,6 +212,212 @@ def _st(p: Prog, k: int, r: int) -> None:
     p.sti(k, 2, r)
 
 
+# v1.21 (the budget): the four loops below with their constants in registers, or read beside the arithmetic from a few words
+# at a pointer (KW: the sine's address, 1/4, 2^30, the decimator's four coefficients), and the states that were copied
+# changing places instead, two samples a turn. The same operations on the same values, each sum in its order: bit for bit
+# (scripts/fm_exact.py, FAST off against on; its --break is seen). FAST False: the loops of v0.59.
+FAST = True
+KW = ("b", "bs", "u", "hf", "sh", "msk", "boff")     # DPRO's words, consecutive in the scratch: no FM machine uses them
+K_SINE, K_QUARTER, K_2P30 = 0, 1, 2
+
+
+def _consts(p: Prog, L: C.Layout, i: int, values: dict) -> None:
+    """I(I) = the constants' words, VALUES (index -> int or float) in them. Clobbers R12."""
+    at = [L.W[w] for w in KW]
+    assert at == list(range(at[0], at[0] + 4 * len(at), 4))
+    for k, v in values.items():
+        p.iconst(12, v) if isinstance(v, int) else p.fconst(12, v)
+        p.st(at[k], 12)
+    p.iconst(12, at[0])
+    p.seti(i, 12)
+
+
+def _slot_back(p: Prog, L: C.Layout) -> None:
+    """I3 = the slot's words again. Clobbers R12."""
+    p.ld(12, L.md.C["mdb"])
+    p.seti(3, 12)
+
+
+def _ramped_fast(p: Prog, L: C.Layout) -> None:
+    PH, RMP, DP, LP, FBP = range(5)
+    _ld(p, 9, RMP)
+    _st(p, RMP, 1)
+    p.iop(0, 1, "-", 9)
+    p.ash(0, 0, -5)                              # R0 the increment's step
+    _ld(p, 8, PH)
+    _ld(p, 15, DP)
+    _ld(p, 7, LP)
+    _ld(p, 10, FBP)
+    p.ld(4, L.W["c"])
+    p.ld(12, L.W["fb"])
+    p.st(L.W[KW[1]], 12)
+    _consts(p, L, 0, {K_SINE: L.FM["sine"]})
+    p.iconst(1, FRAC)
+    p.iconst(2, -SH)
+    p.fconst(5, TOP)
+    p.fconst(6, -1.0)
+
+    def step(s, dp, lp, fbp, first):
+        p.par(("iop", 9, 9, "+", 0), ("ldi", 13, K_SINE, 0))
+        p.lsh(12, 8, -SH)
+        p.lsh(12, 12, 2)
+        p.iop(12, 12, "+", 13)
+        p.seti(1, 12)
+        p.iop(14, 8, "AND", 1)
+        p.iop(8, 8, "+", 9)
+        p.float_(14, 14, 2)
+        p.ldi(s, 0, 1)
+        p.ldi(12, 1, 1)
+        p.fop(12, 12, "-", s)
+        p.fop(12, 12, "*", 14)
+        p.fop(s, s, "+", 12)
+        p.par(("fop", 12, s, "-", dp), ("ldi", 13, 1, 0))     # differentiated; 16 fb
+        p.fop(12, 12, "MIN", 5)
+        p.fop(12, 12, "MAX", 6)
+        p.fop(14, fbp, "*", 13)
+        p.fop(12, 12, "-", lp)
+        p.fop(12, 12, "*", 4)
+        p.fop(14, 14, "+", lp)                   # the lowpass's last state + 16 fb x the one before
+        p.fop(fbp, lp, "+", 12)                  # its new state, where the one before was
+        p.fop(14, 14, "MIN", 5)
+        p.fop(14, 14, "MAX", 6)
+        p.stpost(5, 14)
+    p.loop_r(3, 16, lambda: (step(11, 15, 7, 10, True), step(15, 11, 10, 7, False)))
+    _st(p, PH, 8)
+    _st(p, DP, 15)
+    p.fpass(5, 7)
+    floor23(p, 5)
+    _st(p, LP, 5)
+    _st(p, FBP, 10)
+
+
+def _feedback_fast(p: Prog, L: C.Layout) -> None:
+    PH, OFF, DP, LP = range(4)
+    p.ipass(10, 1)
+    _ld(p, 8, PH)
+    _ld(p, 11, OFF)
+    _ld(p, 4, DP)
+    _ld(p, 5, LP)
+    p.ld(6, L.W["c"])
+    p.iconst(1, L.FM["sine"])
+    p.fconst(2, TOP)
+    p.fconst(3, -1.0)
+
+    def step(s, dp):
+        p.iop(8, 8, "+", 10)
+        p.iop(12, 11, "+", 8)
+        p.lsh(12, 12, -SH)
+        p.lsh(12, 12, 2)
+        p.iop(12, 12, "+", 1)
+        p.seti(1, 12)
+        p.ldi(s, 0, 1)
+        p.fop(11, s, "*", 7)
+        p.fop(12, s, "-", dp)
+        p.trunc(11, 11)
+        p.fop(12, 12, "MIN", 2)
+        p.fop(12, 12, "MAX", 3)
+        p.par(("fop", 12, 12, "-", 5), ("stpost", 5, 5))
+        p.fop(12, 12, "*", 6)
+        p.fop(5, 5, "+", 12)
+    p.loop_r(0, 16, lambda: (step(9, 4), step(4, 9)))
+    _st(p, PH, 8)
+    _st(p, OFF, 11)
+    _st(p, DP, 4)
+    floor23(p, 5)
+    _st(p, LP, 5)
+
+
+def _carrier_fast(p: Prog, L: C.Layout, n_ops: int) -> None:
+    PH, RMP, LP = range(3)
+    C.vw(p, 1, "i1")
+    _ld(p, 9, RMP)
+    _st(p, RMP, 1)
+    p.iop(0, 1, "-", 9)
+    p.ash(0, 0, -5)
+    _ld(p, 10, PH)
+    _ld(p, 4, LP)
+    p.ld(7, L.W["c"])
+    p.iconst(12, L.IN + 4 * 32)                  # I0 at the second operator: the others within a short offset
+    p.seti(0, 12)
+    p.iconst(12, L.IN + 4 * 96)
+    p.seti(5, 12)
+    _consts(p, L, 3, {K_SINE: L.FM["sine"], K_QUARTER: 0.25, K_2P30: 2.0 ** 30})
+    p.iconst(1, FRAC)
+    p.iconst(2, -SH)
+    p.fconst(11, TOP)
+    p.fconst(15, -1.0)
+
+    def one():
+        p.ldi(12, -32, 0)
+        p.ldpost(13, 0)
+        p.fop(12, 12, "*", 5)
+        p.fop(13, 13, "*", 6)
+        p.fop(12, 12, "+", 13)
+        p.fop(12, 12, "MIN", 11)
+        if n_ops == 3:
+            p.par(("fop", 12, 12, "MAX", 15), ("ldi", 13, 31, 0))
+            p.fop(13, 13, "*", 8)
+            p.fop(12, 12, "+", 13)
+            p.fop(12, 12, "MIN", 11)
+        p.par(("fop", 12, 12, "MAX", 15), ("ldi", 14, K_2P30, 3))
+        p.fop(14, 4, "*", 14)                    # the mix's lowpass: its last state moves the phase
+        p.fop(12, 12, "-", 4)
+        p.fop(12, 12, "*", 7)
+        p.trunc(14, 14)
+        p.par(("fop", 4, 4, "+", 12), ("ldi", 13, K_SINE, 3))
+        p.lsh(12, 10, -SH)
+        p.lsh(12, 12, 2)
+        p.iop(12, 12, "+", 13)
+        p.seti(1, 12)
+        p.iop(13, 10, "AND", 1)
+        p.iop(9, 9, "+", 0)
+        p.float_(13, 13, 2)
+        p.par(("iop", 10, 10, "+", 9), ("ldi", 12, 0, 1))
+        p.par(("iop", 10, 10, "+", 14), ("ldi", 14, 1, 1))
+        p.fop(14, 14, "-", 12)
+        p.fop(14, 14, "*", 13)
+        p.par(("fop", 12, 12, "+", 14), ("ldi", 13, K_QUARTER, 3))
+        p.fop(12, 12, "*", 13)
+        p.stpost(5, 12)
+    p.loop_r(3, 32, one)
+    _slot_back(p, L)
+    _st(p, PH, 10)
+    floor23(p, 4)
+    _st(p, LP, 4)
+
+
+def _decimate_fast(p: Prog, L: C.Layout) -> None:
+    for k in range(6):
+        _ld(p, 1 + k, k)                         # F1 e, F2 o, F3 A, F4 B, F5 C, F6 D
+    _consts(p, L, 0, {k: cc * C.Q23 for k, cc in enumerate(DEC)})
+    p.fconst(7, TOP)
+    p.fconst(8, -1.0)
+    p.fconst(9, 0.25)
+    p.iconst(12, L.IN + 4 * 96)
+    p.seti(5, 12)
+
+    def step(e, x, o, y, a, a2, b, b2):
+        """E, O, A, B the states; X, Y, A2, B2 where the new ones go"""
+        def pole(d, u, z, k, w):                 # Fd = sat(w + c_k (u - z)), Fd may be z
+            p.par(("fop", 12, u, "-", z), ("ldi", 13, k, 0))
+            p.fop(12, 12, "*", 13)
+            p.fop(d, 12, "+", w)
+            p.fop(d, d, "MIN", 7)
+            p.fop(d, d, "MAX", 8)
+        p.ldpost(x, 5)
+        pole(a2, x, a, 0, e)
+        p.ldpost(y, 5)
+        pole(b2, y, b, 1, o)
+        pole(5, a2, 5, 2, a)
+        pole(6, b2, 6, 3, b)
+        p.fop(12, 5, "+", 6)
+        p.fop(12, 12, "*", 9)
+        p.stpost(4, 12)
+    p.loop_r(0, 8, lambda: (step(1, 10, 2, 11, 3, 14, 4, 15), step(10, 1, 11, 2, 14, 3, 15, 4)))
+    for k in range(6):
+        _st(p, k, 1 + k)
+
+
 # The operators, the carrier and the decimator are leaf subroutines, one copy each for the
 # three machines (PERC's L2 span): their state at I2 (state_ptr), their output at I5.
 def ramped(p: Prog, L: C.Layout, s: int, out: int) -> None:
@@ -221,7 +427,7 @@ def ramped(p: Prog, L: C.Layout, s: int, out: int) -> None:
     state_ptr(p, L, s)
     p.iconst(12, out)
     p.seti(5, 12)
-    p.call("fm_ramped", lambda: _ramped(p, L))
+    p.call("fm_ramped", lambda: (_ramped_fast if FAST else _ramped)(p, L))
 
 
 def _ramped(p: Prog, L: C.Layout) -> None:
@@ -272,7 +478,7 @@ def feedback(p: Prog, L: C.Layout, s: int, out: int, fbk: int) -> None:
     state_ptr(p, L, s)
     p.iconst(12, out)
     p.seti(5, 12)
-    p.call("fm_feedback", lambda: _feedback(p, L))
+    p.call("fm_feedback", lambda: (_feedback_fast if FAST else _feedback)(p, L))
 
 
 def _feedback(p: Prog, L: C.Layout) -> None:
@@ -312,7 +518,7 @@ def carrier(p: Prog, L: C.Layout, s: int, n_ops: int) -> None:
     again), lowpassed (W["c"]), moving the carrier's phase on by 2^30 of it; state words s..
     (the carrier's phase, ramp, the mix's lowpass). Clobbers R0-R4, R7, R9-R15, I0-I2, I5, I12."""
     state_ptr(p, L, s)
-    p.call(f"fm_carrier{n_ops}", lambda: _carrier(p, L, n_ops))
+    p.call(f"fm_carrier{n_ops}", lambda: (_carrier_fast if FAST else _carrier)(p, L, n_ops))
 
 
 def _carrier(p: Prog, L: C.Layout, n_ops: int) -> None:
@@ -367,7 +573,7 @@ def decimate(p: Prog, L: C.Layout, s: int) -> None:
     first-order allpasses (y = x[-1] + c (x - y[-1]), saturated), the output (C + D) / 4; state
     words s.. (the last even and odd inputs, A, B, C, D). Clobbers R0-R15, I2, I5, I12."""
     state_ptr(p, L, s)
-    p.call("fm_decimate", lambda: _decimate(p, L))
+    p.call("fm_decimate", lambda: (_decimate_fast if FAST else _decimate)(p, L))
 
 
 def _decimate(p: Prog, L: C.Layout) -> None:
