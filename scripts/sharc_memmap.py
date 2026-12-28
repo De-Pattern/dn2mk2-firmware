@@ -123,10 +123,14 @@ def code_bytes(pad: int = 64) -> list[tuple[int, int, str]]:
     """our objects as byte addresses, NOP padding included (an object whose next neighbour is nearer ends there)"""
     def at(sw):
         return 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
+    sys.path[:0] = [str(ROOT / "src")]
+    from dnfw.waverider import dsp                # noqa: PLC0415
     objs = [(at(lo), at(hi), n) for lo, hi, n in our_objects()]
     out = []
     for lo, hi, n in objs:
-        end = hi + pad                            # (audit F84: by size, entry_mark (28 bytes) and click (12) had none)
+        # (audit F84: by size, entry_mark (28 bytes) and click (12) had none.) click.asm has a room of 64 bytes, code and zeros
+        # together (dsp.CLICK_ROOM); stereo's own words begin where it ends (sampler.stereo.DATA_L2)
+        end = lo + dsp.CLICK_ROOM if n == "click" else hi + pad
         out.append((lo, min([end] + [l2 for l2, _h, _n in objs if l2 >= hi]), n))
     return out
 
