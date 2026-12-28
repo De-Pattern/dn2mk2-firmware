@@ -5100,3 +5100,37 @@ Setup: a fresh container, the bench's `setup.sh` (`bench_selfcheck` 162 OK); wor
 - VO-6's RES_OVER reads one word past its input: the input is EXC, UNV or C30 (16 words each in `L.IN` at words 0, 16, 32), so the extra read is UNV's, C30's or RAMP's first word, inside the same buffer, and its value is used for nothing.
 - RES4 writes 0.0 over the word before the output for the length of the loop and puts it back from R11 (`sti(-n, yw, 11)`): single-threaded, so nothing sees it.
 - `dec._four` reads no further than its input's end, as it says.
+
+### F86. F84's rule watches only the word that holds an executed instruction's first parcel: 18.6 % of stock's code words are not watched at all (gate tooling, low: a write over the later parcels of an executed stock instruction passes every part; no such write is known; my miss in pass 36, in `audit_exec_writes.py` and in the patch; `rel/v121` `0d698323`; measured, with a control)
+
+**Evidence.** `sharc_memmap.report` (F84 part 1) checks `touched.get(b & ~3)` for each executed pc, the 32-bit word of the first 16-bit parcel only. A 48-bit instruction spans two words (or three halves of two), and the word holding only its second and third parcels holds no first parcel unless another executed instruction starts there. Over stock's aligned instructions inside functions (digikit's database): 59,464 words of code, of which 11,062 (18.6 %) hold no instruction's first parcel. My pass-36 tool (`audit_exec_writes.py`, by parcel) had the same rule, so pass 36's and 37's "none on an executed instruction" counts were made with it too.
+
+**Control** (`scripts/audit_exec_span.py`, new; `docs/qa/data/pass38-f86-control-tdm-v121.log`): step `tdm` on `08865ef2` with the patch below, and one stock write planted before the report at `0x380e10`, the second word of the executed 48-bit stock instruction at sw 0x1c0706 (a word with no executed first parcel). F84's rule, computed on the same run: **0** writes over executed code. The patch: **1** (the plant), rc 7. Every other write of the run is clean under the patch, so it brings no false failure in this part.
+
+**Suggested fix** (`docs/qa/data/pass38-f86-memmap.patch`, applies to `rel/v121`): keep each executed pc with its own length (`self._decode(pc).length_bytes`, the runner's cached decode, once a pc) and check every word from the first parcel to its end. Both tools can take it; `audit_exec_writes.py` is mine and is superseded by the memory map's own check once this is in.
+
+**RIFT:** applies if its memory map took F84's rule as written.
+
+### F87. The decode part's new rule reads the source's `ASTAT` as selmap's `ASTATX`; the bytes are register 0x73, MMASK to the emulator and in stock's own coding, so plate's two "ASTAT" lines pass as read back while they move MMASK. selmap shares the assembler's numbering, so this class of assembler error cannot fail the decode part (gate tooling, low: no fault today, plate's two lines save and restore MMASK unchanged; a trap for the next system-register move; `rel/v121` `0d698323`; measured)
+
+**Evidence.**
+- `decode_check` compares each source line with **selmap's** text only; digikit (the runner's decoder) is asked for the kind and the length, not the text. `0d698323`'s `norm()` adds `astat -> astatx`.
+- plate's `DM(0x200afff0) = ASTAT;` (+168) and `ASTAT = DM(0x200afff0);` (+3370), bytes `73110a20f0ff` / `73100a20f0ff`: selmap reads `dm (0x200afff0)=astatx`, digikit reads `DM(0x200afff0) = MMASK`. Stock's own coding agrees with digikit: it saves ASTATX as 0x76 (`DM(I6 - 0x75) = ASTATX`, `ad76ffffff8b`, sw 0xb8b168) and loads MMASK as 0x73 (`MMASK = 0xe0b003`, sw 0x1c0ecf). The sibling's F155 found the assembler's direct-address move uses its own number for group 7; selmap, from the same project, prints that number back under the same name. So source and selmap agree whatever the chip does.
+- Every system-register or DAG-length operand in our objects (selmap, all 14 objects): SMEAR's L0, L3, L5 saves and restores (6, digikit reads them the same), stereo's `BIT CLR MODE1` (stock's displaced instruction, form 18a, read the same), and plate's two. So plate's are the only ones the rule changes.
+
+**Effect today:** none. plate saves MMASK and writes the same MMASK back; stock writes MMASK only in its start-up code by my reading (sw 0x1c0ecf, 0xb8b3c8). And the flags are not needed there (a C call). But the decode part now declares two lines "read as their source" that are not, and a future `MODE1 = DM(a)` or `IMASK = DM(a)` from the same assembler would pass it the same way (the sibling: `MODE1` comes out as USTAT1's number, `MMASK` as IMASKP's).
+
+**Suggested fix:**
+1. In `decode_check`, compare the source's register names with **digikit's** reading for every system-register operand (or at least: a group-7 register in the source must be the same register to digikit). Drop the `astat -> astatx` rule.
+2. Delete plate's two lines (-12 bytes, bit-exact by construction: they do nothing now), as stereo's and pvmix's were; or route through R0 (`R0 = ASTAT; DM(a) = R0;`, the short move, which the assembler numbers right) if the flags are ever wanted.
+3. F88's list then carries "direct-address move of a group-7 register" as not allowed.
+
+**RIFT:** the assembler fault is its F155; whether its decode part holds system registers to selmap only, I have not read.
+
+### F88. The gate holds no list of instruction shapes; a ledger finds 20 shapes of ours that stock never uses (1,339 instructions on `rel/v121`), none new since v1.20-t1 (test gap, low: the class the sibling's unit stop came from; this firmware's copy of the sibling's F156, measured here; `scripts/audit_shapes.py`)
+
+**Evidence:** the table and list in "Answered" above (`docs/qa/data/pass38-shapes-v120t1-v121.json`). `2e0d2b90` closes one class in `hwrules` (the negative shift count's upper bits, beside a move too); the next instruction the chip and the emulator read differently will be another shape, and the runner, the decode part and the model all pass it if digikit and selmap read it as written.
+
+**Suggested fix (0 DSP bytes):** a committed list of stock's shape names and counts (no stock bytes: 1,300 lines of text, made once from digikit's database in about 30 s) and a reviewed list of ours (the 20 above, each with a line on why it is safe), beside `docs/memmap-footprint.json`; in `hwrules`, a shape of ours in neither list fails. Adding one means its bytes were set beside stock's nearest instruction. The control is the t17 shift, as in the tool. The tool needs digikit's database at the gate (or the committed stock list and digikit's decoder alone).
+
+**RIFT:** it is the sibling's F156; nothing to carry back.
