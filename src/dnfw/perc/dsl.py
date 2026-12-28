@@ -403,7 +403,8 @@ class Prog:
     # -- one cycle, several operations (2026-12-23) --------------------------------------
     def par(self, *ops, note: str = "") -> None:
         """One instruction doing several of these at once, as the SHARC does and stock's own loops are written: a compute
-        (or F0..3 * F4..7 with F8..11 +, -, MIN or MAX F12..15: PRM's Fm, Fa forms) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
+        (or F0..3 * F4..7 with F8..11 + or - F12..15; the PRM has MIN and MAX there too, but selas drops them
+        without a word and the emulator does not know them: 2026-12-28, caught by the decode part) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
         ("stpost", i, s), ("ldi", d, k, i) or (v1.21) ("sti", k, i, s) with k in -32..31. v1.21: the one compute may also be an
         ("iop", d, a, op, b), ("float0", d, a), ("trunc", d, a) or ("ipass", d, a). Every source is read before anything is written."""
         units = ("fop", "iop", "float0", "trunc", "ipass")
@@ -413,7 +414,7 @@ class Prog:
         if len(comps) == 2:
             m, a = comps
             assert m[3] == "*" and m[2] in range(0, 4) and m[4] in range(4, 8), ("multiplier's registers", m)
-            assert a[3] in ("+", "-", "MIN", "MAX") and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
+            assert a[3] in ("+", "-") and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
         stores = ("stpost", "sti")
         dests = [o[1] for o in ops if o[0] not in stores]
         assert len(set(dests)) == len(dests), ("two writes of one register", ops)

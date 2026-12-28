@@ -1329,6 +1329,7 @@ def _res_body(p: Prog, L: C.Layout, parallel: bool) -> None:
 # where the SHARC multiplies and adds in one cycle. The same float operations in the same order: the same words, bit for bit
 # (scripts/mnm_identity.py). RES_RAMP = False: _res_body and its table.
 RES_RAMP = True
+RES_OVER = True                              # v1.21: its samples overlapped (False: the loop of v1.18)
 
 
 def _res_ramp(p: Prog, L: C.Layout, parallel: bool) -> None:
@@ -1338,6 +1339,33 @@ def _res_ramp(p: Prog, L: C.Layout, parallel: bool) -> None:
     p.ldi(2, 0, 0)
     p.ldi(3, 1, 0)
     K.sat_bounds(p, 14, 15)
+    if RES_OVER:
+        # a sample's first products are made inside the sample before it, each beside a sum: eight cycles a sample (parallel:
+        # ten) where the loop below takes twelve and sixteen. The input is read one word past its end (used for nothing). The
+        # same operations on the same values, each sum in its order.
+        p.ldpost(1, 5)
+        p.fop(11, 1, "*", 4)                                                    # c1 x
+        p.fop(12, 2, "*", 5)                                                    # c2 y1
+        p.par(("fop", 13, 3, "*", 6), ("fop", 8, 11, "-", 12))                  # R y2
+
+        def over(y1, y2):
+            p.par(("fop", 8, 8, "-", 12), ("ldpost", 1, 5))                     # the next x
+            p.fop(4, 4, "+", 0)
+            p.par(("fop", 11, 1, "*", 4), ("fop", 8, 8, "-", 13))               # the next c1 x
+            p.par(("fop", 5, 5, "+", 7), ("ldi", 13, 0, 2)) if parallel else p.fop(5, 5, "+", 7)
+            p.fop(y2, 8, "MIN", 14)
+            p.fop(y2, y2, "MAX", 15)                                            # y, the next sample's y1
+            if parallel:
+                p.par(("fop", 12, y2, "*", 5), ("fop", 9, 8, "+", 13))          # the next c2 y1; the sum
+                K.sat_r(p, 9, 14, 15)
+                p.par(("fop", 13, y1, "*", 6), ("fop", 8, 11, "-", 12), ("stpost", 2, 9))
+            else:
+                p.par(("fop", 12, y2, "*", 5), ("stpost", 2, y2))
+                p.par(("fop", 13, y1, "*", 6), ("fop", 8, 11, "-", 12))
+        p.loop_r(10, 8, lambda: (over(2, 3), over(3, 2)), one=9)     # (R12 is live round the turn)
+        p.sti(0, 0, 2)
+        p.sti(1, 0, 3)
+        return
 
     def sample(y1, y2):
         p.ldpost(1, 5)

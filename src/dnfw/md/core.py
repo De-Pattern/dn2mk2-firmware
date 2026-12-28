@@ -169,27 +169,28 @@ def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32, yw: int | None 
     where the loops took 18 and 15; the same operations on the same values in the same order."""
     if RES4:
         # v1.21 (the budget): eight cycles a sample instead of twelve, four samples a turn. The output of one sample is limited
-        # and stored inside the next one, each product is used two cycles after it is made (the PRM: a product read by the
-        # adder in the next cycle stalls), and MIN stands beside a multiply (its Fm = Fx * Fy, Fa = MIN). The same operations
-        # on the same values, the sums in the same order. The first store has no sample yet: the word before the output is
-        # kept in R11 and put back.
+        # and stored inside the next one, and each product stands beside a sum and is used two cycles or more after it is made
+        # (the PRM: a product read by the adder in the next cycle stalls). The same operations on the same values, the sums in
+        # the same order. The first store has no sample yet: the word before the output is kept in R11 and put back.
         assert n % 4 == 0 and yw is not None and yw not in (xi, yi)
         if p.run:
             assert p.i[yw] == p.i[yi] - 4, "resonate: I(YW) starts one word before the output"
         p.ldi(11, 0, yw)
         p.fconst(9, 0.0)
 
+        p.fop(12, 0, "*", 4)                                                   # u c1
+
         def four():
             for _ in range(4):
-                p.par(("fop", 12, 0, "*", 4), ("fop", 0, 8, "MIN", 13), ("ldpost", 2, xi))    # u c1; s; x
-                p.par(("fop", 0, 0, "MAX", 14), ("ldpost", 10, yi))                           # s, the next sample's u; y
-                p.par(("fop", 15, 0, "*", 5), ("fop", 8, 8, "+", 12))                         # s c2; a + u c1
-                p.par(("fop", 12, 2, "*", 6), ("fop", 9, 9, "MIN", 13))                       # x c3; the output before
-                p.fop(8, 8, "+", 15)
-                p.fop(8, 8, "+", 12)
+                p.par(("fop", 0, 8, "MIN", 13), ("ldpost", 2, xi))             # s; x
+                p.par(("fop", 0, 0, "MAX", 14), ("ldpost", 10, yi))            # (the next sample's u); y
+                p.par(("fop", 15, 0, "*", 5), ("fop", 8, 8, "+", 12))          # s c2; a + u c1
+                p.fop(9, 9, "MIN", 13)                                         # the output before
+                p.par(("fop", 12, 2, "*", 6), ("fop", 8, 8, "+", 15))          # x c3; + s c2
                 p.fop(9, 9, "MAX", 14)
-                p.par(("fop", 9, 10, "+", 8), ("stpost", yw, 9))                              # y + a; the output before
-        p.loop_r(1, n // 4, four)
+                p.par(("fop", 12, 0, "*", 4), ("fop", 8, 8, "+", 12))          # the next u c1; + x c3
+                p.par(("fop", 9, 10, "+", 8), ("stpost", yw, 9))               # y + a; the output before
+        p.loop_r(1, n // 4, four, one=15)        # (R12 is live round the turn)
         sat_r(p, 9, 13, 14)
         p.sti(0, yw, 9)
         p.sti(-n, yw, 11)
