@@ -5068,7 +5068,7 @@ def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=N
     each ringing voice holds its last cost x 1.25 (25,000), not FLOOR's 60,000; the cap still 3/4 of
     LIMIT. Then one voice struck this block: max(x 1.5, SMP_FLOOR).
     Audit trial AN (F77): and each voice's guard and wrappers (SMP_WRAP_RES), and the sample part's entry once
-    (SMP_ENTRY_RES). The scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, eight
+    (SMP_ENTRY_RES). The scene: four looping stereo ONESHOT notes (the pool's fifth slot) struck at block 3, twelve
     TRX-CY struck every 4 blocks (PERC over its limit, its voices left out), the runner's clock with real start
     times. No stereo note may be ended in BLOCKS blocks, and no frame lost. The control: the two terms 0, as before
     trial AN (a same-length swap of two constants), ends one at least."""
@@ -5110,7 +5110,7 @@ def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=N
         ring = _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks)
         rows["ring"] = ring
         b_, c_ = ring["build"], ring["control"]
-        checks[f"audit F77: four looping stereo notes beside eight TRX-CY over PERC's limit: none ended in {blocks} blocks, "
+        checks[f"audit F77: four looping stereo notes beside twelve TRX-CY over PERC's limit: none ended in {blocks} blocks, "
                f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
         checks["the control (trial AP undone: the two terms 0, the floor 12,000) ends one at least"] = bool(c_["ended"])
         print(f"    reserve ring: {ring}", flush=True)
@@ -5141,7 +5141,9 @@ def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
     EC_ = LG.EC
     one, trx, strike = SM.TYPE_OF["ONESHOT"], EC_.perc("TRX-CY"), 3
     ssw = smp_words({SM.SAMP_REC: 5, SM.PLAY_REC: 64})
-    nst, nperc = 4, 8               # (audit pass 35, F80: F77's own scene; the control, the stereo floor back too, ends track 4 at block 9)
+    # (audit pass 35, F80: F77's own scene had 8 TRX-CY, the control ending track 4 at block 9. 2026-12-28, v1.21: TRX-CY is lighter
+    # (6,878 instructions a block, 7,070) and at 8 the control ended none; at 10 it ends one, at 12 two, the build none at any)
+    nst, nperc = 4, 12
 
     def fb(b):
         f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=b == strike)
