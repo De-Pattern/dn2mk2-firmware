@@ -282,6 +282,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("slicefine", "SLICE editor: live edits, zero-crossing snap, deep zoom, a played slice picked (ColdFire)"),
        ("thres", "THRES on both processors (coupled)"),
        ("flex", "FLEX: a recorder trig's take played by a note, on both processors (coupled)"),
+       ("flexst", "FLEX in stereo: recorded and played with its two sides, on both processors (coupled)"),
        ("flexplay", "FLEX buffers played by a ONESHOT track, on both processors (coupled)"),
        ("flexrestart", "FLEX: a recorder trig restarts the running take, on both processors (coupled)"),
        ("flexlag", "FLEX: a take plays back on the step, the sequencer's own notes, on both processors (coupled)"),
@@ -3915,6 +3916,25 @@ def main() -> int:
         later("flex", "FLEX: a recorder trig's take played by a note, on both processors (coupled)",
               "FLEX: a recorder trig's take played by a note, on both processors (coupled)",
               [fx_cmd, sorted(EMU_ENV.items())], fx_body)
+
+        # v1.21 (owner, 2026-12-26: "stereo implemented in sample recording, and resampling/flex recording as well"): the
+        # same with IN's two sides different and CHAN on STEREO (emu_coupled_flex.py --stereo, links 1s, 4s, 7s). Its
+        # control, --break crossed (the left's sound expected on the right), fails at 4s, measured 2026-12-27
+        if "rt_take_stereo" in lay:
+            fst_cmd = [a.coupled_py, "-u", "scripts/emu_coupled_flex.py", "--build", a.build, "--stock", a.stock,
+                       "--snapshot", snap, "--stereo", "--json", work / "flexst.json"]
+
+            def fst_body(tdir):
+                rc, out = run("flexst coupled", fst_cmd, logs, env=EMU_ENV, trace=tdir)
+                last = out.strip().splitlines()[-1] if out.strip() else ""
+                if rc != 0 or not last.startswith("PASS") or not re.search(r"^  ok    7s\.", out, re.M):
+                    return False, out[-900:]
+                return True, ("on the ColdFire and the DSP together: CHAN STEREO by its knob; the take in buffer 1 is marked "
+                              "stereo, its left and right are the input's, sample for sample; a FLEX note plays the left on "
+                              "the left and the right on the right, in step")
+            later("flexst", "FLEX in stereo: recorded and played with its two sides, on both processors (coupled)",
+                  "FLEX in stereo: recorded and played with its two sides, on both processors (coupled)",
+                  [fst_cmd, sorted(EMU_ENV.items())], fst_body)
 
         # v0.55 (owner: the FLEX buffers in every sample machine): the take recorded as in flex,
         # then a ONESHOT track on SAMP B1 plays it (emu_coupled_flex.py --pool, links P0..P3)
