@@ -2482,9 +2482,11 @@ def main() -> int:
     # the long arguments of the last entry to each --args-at VA, for `call:` to reuse
     # (`argN@VA`): MACHINE SEL's model object, say, which no fixed address holds
     entry_args: dict[int, tuple] = {}
+    args_log: dict[str, list] = {f"{A(int(va, 0)):#x}": [] for va in a.args_at}
     for va in a.args_at:
         def took(uc_, address, size, user):
             entry_args[address] = tuple(arg(4 * n) & 0xFFFFFFFF for n in range(1, 6))
+            args_log.setdefault(f"{address:#x}", []).append(entry_args[address])     # v1.21: every entry, in order
         uc.hook_add(UC_HOOK_CODE, took, begin=A(int(va, 0)), end=A(int(va, 0)))
 
     track_getter5: dict[str, int] = {}
@@ -2833,6 +2835,17 @@ def main() -> int:
             _, va, data = step.split(":")
             machine.write(A(int(va, 0)), bytes.fromhex(data))
             print(f"  poke {va} = {data}")
+        elif step.startswith("argcount:"):       # how often an --args-at VA has been entered so far
+            va = f"{A(int(step[9:], 0)):#x}"
+            mems[f"{step}@{len(mems)}"] = f"{len(args_log[va]):08x}"
+        elif step.startswith("sndpoke:") or step.startswith("sndmem:"):
+            # sndpoke:T:OFF:HEX, sndmem:T:OFF:N -- track T's sound, OFF bytes in
+            kind, trk, o, x = step.split(":")
+            at = machine.long(KIT_POINTER) + 52 + SOUND_STRIDE * int(trk) + int(o, 0)
+            if kind == "sndpoke":
+                machine.write(at, bytes.fromhex(x))
+            else:
+                mems[f"{step}@{len(mems)}"] = machine.read(at, int(x, 0)).hex()
         elif step.startswith("onpc:"):
             # v0.45: onpc:PC:VA:HEX: the next time PC runs, write HEX at VA, once (as code there
             # would have: the stock modulation apply's offset on SAMP, written where it adds it)
@@ -2955,7 +2968,7 @@ def main() -> int:
               "track_getter_type5_callers": track_getter5, "regs_at": regs_at, "stacks": stacks,
               "setter_writes": writes,
               "mirror_type_writes": mirror_writes, "type_writes": type_writes,
-              "direct_calls": calls_made,
+              "direct_calls": calls_made, "args_log": args_log,
               "frames": frames, "memory": mems, "untils": untils, "labels": labels, "pixel_callers": pixels, "access": access, "counts": counts,
               "screen_frames": panel.frames() - frames_at_reset[0],
               "panel_writers": panel_writers, "items": items,
