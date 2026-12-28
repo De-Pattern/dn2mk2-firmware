@@ -100,19 +100,33 @@ class Panel:
     # --- input --------------------------------------------------------------
     def tap(self, key, after=SETTLE):
         channel, bit = key
-        self.m.pc = self.panelin.press(self.m.m, self.profile, channel, bit)
+        held = self.held_in(channel) & ~(1 << bit)
+        self.m.pc = self.panelin.press(self.m.m, self.profile, channel, bit, held)
         self.settle(TAP)
-        self.m.pc = self.panelin.release(self.m.m, self.profile, channel, bit)
+        self.m.pc = self.panelin.release(self.m.m, self.profile, channel, bit, held)
+        self.down[channel] = held
         return self.settle(after)
+
+    # The panel sends a row of eight keys as one byte, so a key pressed beside another held in its row must carry that one too,
+    # or the firmware reads it as let go. Until 2026-12-27 it did not: RECORD (19) held, PLAY (20) tapped, both in row 2, gave
+    # grid recording and never LIVE RECORDING, and trig keys "held together" were held one at a time.
+    @property
+    def down(self):
+        return self.__dict__.setdefault("_down", {})
+
+    def held_in(self, channel):
+        return self.down.get(channel, 0)
 
     def hold(self, key, instructions=SETTLE):
         channel, bit = key
-        self.m.pc = self.panelin.press(self.m.m, self.profile, channel, bit)
+        self.m.pc = self.panelin.press(self.m.m, self.profile, channel, bit, self.held_in(channel))
+        self.down[channel] = self.held_in(channel) | 1 << bit
         return self.settle(instructions)
 
     def let_go(self, key, after=SETTLE):
         channel, bit = key
-        self.m.pc = self.panelin.release(self.m.m, self.profile, channel, bit)
+        self.m.pc = self.panelin.release(self.m.m, self.profile, channel, bit, self.held_in(channel))
+        self.down[channel] = self.held_in(channel) & ~(1 << bit)
         return self.settle(after)
 
     def push_and_turn(self, encoder, delta, times=2, dwell=SETTLE // 2):
