@@ -27,14 +27,17 @@ import struct
 # has cost), inside the P/8 (83,333) the limit keeps clear before the frame's end (guard.tail_limit). Until v1.16: 30,577 against 53,895 at note 120.
 # 2026-12-25 (v1.18): all of them again, the same way, after the products on the core's multiplier, the machines with no calls in their
 # sample loops and PI-ML in words: sum 630,519 -> 554,073. DENS at note 50 and VO-6 at note 108 as above (32,294 at 120).
+# 2026-12-28 (v1.21): all of them again, the same way, after WAVE's and SID's decimator, FM+'s loops, the P-I drums' resonators and
+# the TRX filters' paired moves: sum 554,073 -> 525,960. The machines whose code did not change measured the same to the cycle.
+# DENS (unchanged code) keeps note 50's figure; VO-6 is note 108's as above.
 HEAVIEST = {
-    "TRX-BD": 6145, "TRX-B2": 8753, "TRX-SD": 9998, "TRX-XT": 6197, "TRX-CP": 14516, "TRX-RS": 9714, "TRX-CB": 9889,
-    "TRX-CH": 14144, "TRX-OH": 14192, "TRX-CY": 17577, "TRX-MA": 12790, "TRX-CL": 8403, "TRX-XC": 6224, "TRX-S2": 13066,
+    "TRX-BD": 6145, "TRX-B2": 8753, "TRX-SD": 9998, "TRX-XT": 6197, "TRX-CP": 14516, "TRX-RS": 9714, "TRX-CB": 9761,
+    "TRX-CH": 14048, "TRX-OH": 14096, "TRX-CY": 17321, "TRX-MA": 12598, "TRX-CL": 8403, "TRX-XC": 6224, "TRX-S2": 12938,
     "EFM-BD": 9998, "EFM-SD": 13044, "EFM-XT": 11478, "EFM-CP": 11583, "EFM-RS": 15287, "EFM-CB": 14540, "EFM-HH": 12378,
-    "EFM-CY": 15958, "GND-SN": 6083, "GND-NS": 5593, "GND-IM": 5370, "PI-BD": 17512, "PI-SD": 19750, "PI-MT": 19365,
-    "PI-ML": 12335, "PI-MA": 10482, "PI-RS": 19404, "PI-RC": 18219, "PI-CC": 19291, "PI-HH": 17826, "SID 6581": 11107,
-    "DPRO-WAVE": 16273, "DPRO-DDRW": 13374, "DPRO-DENS": 20936, "VO-6": 24737, "FM+STAT": 11618, "FM+PAR": 17215,
-    "FM+DYN": 11709,
+    "EFM-CY": 15958, "GND-SN": 6083, "GND-NS": 5593, "GND-IM": 5370, "PI-BD": 16280, "PI-SD": 16974, "PI-MT": 18133,
+    "PI-ML": 12335, "PI-MA": 10482, "PI-RS": 16628, "PI-RC": 18219, "PI-CC": 19291, "PI-HH": 17826, "SID 6581": 7089,
+    "DPRO-WAVE": 8632, "DPRO-DDRW": 13374, "DPRO-DENS": 20936, "VO-6": 24289, "FM+STAT": 9626, "FM+PAR": 14105,
+    "FM+DYN": 9717,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
 MNM_BASE = 128               # 128 + frame type: a Monomachine machine
