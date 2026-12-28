@@ -292,6 +292,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("cfframe", "the firmware's own frames, played on the DSP (ColdFire + SHARC)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
+       ("reclive", "live recording's step clear in real LIVE RECORDING: the take identical to stock's, and its control (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
        ("fineswap", "STRT/LEN/LOOP fine records swapped in and out (ColdFire)"),
        ("sampknob", "SAMP's knob as the Digitakt II's (ColdFire)"),
@@ -4101,6 +4102,23 @@ def main() -> int:
         later("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)",
               [rc_cmd, sorted(EMU_ENV.items())], rc_body)
+        # v1.21: the same in LIVE RECORDING. Until 2026-12-27 the harness let RECORD go as PLAY was pressed (both keys in one
+        # row), so the step above has always been a grid recording; the live take reaches the recorded note's own path
+        # (caller 0x4004523a). Its control leaves the note's trig bit unset and must fail fact 3. Stock against itself on a
+        # clock 1 % apart (--stock-twice) moves whole notes, so one tick of a note's micro-timing is allowed, nothing else
+        rl_cmd = rc_cmd + ["--take", "live"]
+
+        def rl_body(tdir):
+            rc, out = run("reclive", rl_cmd, logs, env=EMU_ENV, trace=tdir)
+            if rc != 0 or "each fact passed" not in out or "PASS  0 the recording mode asked for: LIVE RECORDING on: [1, 1]" not in out:
+                return False, out[-900:]
+            rcb, outb = run("reclive --break", rl_cmd + ["--break"], logs, env=EMU_ENV, trace=tdir)
+            if rcb == 0 or "FAIL  3 " not in outb or "PASS  0 " not in outb:
+                return False, "the negative control (a recorded note's trig bit not set) did not fail fact 3: " + outb[-600:]
+            return True, "; ".join(ln.split(": ", 1)[1] for ln in out.splitlines() if ln.startswith("PASS")) + "; a trig bit left unset fails it"
+        later("reclive", "live recording's step clear in real LIVE RECORDING: the take identical to stock's, and its control (ColdFire)",
+              "live recording's step clear in real LIVE RECORDING: the take identical to stock's, and its control (ColdFire)",
+              [rl_cmd, sorted(EMU_ENV.items())], rl_body)
 
         # v0.96: Ericxgao's compiled checks (PR #6; v0.79's one-scan lock lookup, PERFORM's and tuning's
         # idle paths): the real slide.c, perf.c and tune.c run in unicorn. They were never in the unit

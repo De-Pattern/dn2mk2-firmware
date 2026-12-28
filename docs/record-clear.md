@@ -56,6 +56,18 @@ batch, so bit 0 (the step's trig) is never cleared, and fact 3 must fail.
 
 ## Not covered
 
-A recorded note's step (caller `0x4004523a`) was not reached by the emulator's live recording;
-it is checked by reading the stock code above, not by a run. Key-to-sound latency on a unit is
-not measured.
+Key-to-sound latency on a unit is not measured.
+
+## Correction, 2026-12-27: what the runs above were
+
+The harness sent one key of a panel row at a time, so with RECORD held, PLAY let RECORD go: every
+"live recording" described above was GRID RECORDING with keyboard notes, and keys "held together"
+were held in turn (`scripts/emulib/panel.py`, fixed in 783cf384). The step `recclear` keeps that take,
+now asked for by name (`--take grid`). The new step `reclive` (`--take live`) is real LIVE RECORDING:
+4 step clears, all from a recorded note's step (`0x4004523a`, never reached before), the patterns and
+the kit identical to stock's. Its control leaves the note's trig bit unset and fails fact 3.
+
+A live take follows the clock: stock against itself with the audio interrupt 1 % apart
+(`--stock-twice`) moves whole notes to other steps. Ours runs fewer instructions than stock, so a note
+may fall one tick away in micro-timing (seen once in the first runs, not in the gate's); fact 3 allows
+that byte, by one, and nothing else.
