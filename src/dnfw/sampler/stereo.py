@@ -23,7 +23,7 @@ stereo voice it:
 
 Each extra call pushes the ARGS words above our frame again (the body's arguments, where the stage
 reads them) and makes its own frame, so every call and return pairs as stock's do. Each wrapper
-saves R0..R15, I1, I3, I4 and ASTAT where it needs them. Test mode (DUP): the first
+saves R0..R15, I1, I3 and I4 where it needs them. Test mode (DUP): the first
 stage's wrapper copies L's block, as the machine rendered it, into R's before L's call, so R's
 pass must come out bit for bit L's (the runner's check of the whole pass).
 """
@@ -144,7 +144,7 @@ SLOT_NEEDS = 46_000              # (v1.17; 80,000) what one more slot takes of t
 EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 23_000, 42_000, 23_000, 36_000
 EX_SLACK = 8_000                 # how far past LIMIT a ringing stereo voice may end
 EX_MIX_FIRST, EX_MIX_AGAIN = 24_000, 42_000    # past the four slots: the mix
-SAVE_IN = HOT + 0x200        # 21 words: R0..R15, I0, I1, I3, I4, ASTAT as the body called
+SAVE_IN = HOT + 0x200        # 20 words: R0..R15, I0, I1, I3, I4 as the body called
 SAVE_OUT = HOT + 0x280       # the same, as L's call returned
 SAVE_SUM = HOT + 0x300       # the sum hooks' register save
 DMEM = HOT + 0x380           # [slot][stage]: the last scale recognised (0 none, j: CONSTS[j - 1])
@@ -240,7 +240,10 @@ DIAG = 0                         # 1: the owner's diagnostic build (audit F43: i
 DIAG_WORDS = 230                 # w0..101, then each peak's integer 128 words on (w186..229)
 DIAG_DECAY = 0x3F7FDF3B          # 0.9995 a block: a peak held about a second
 
-SAVED = [f"R{r}" for r in range(16)] + ["I0", "I1", "I3", "I4", "ASTAT"]
+# v1.21: the flags are not saved. "DM(address) = ASTAT" was assembled as MMASK (RIFT's auditor, F155), so they never were; and
+# nothing needs them: at the CJUMP sites a C call ends their life, and at the other three stock sets them before it reads
+# them (0x1c9a3a: a call; 0x1c9ad2: COMP(R9, R11) before the IF EQ; 0x1c2512, 0x1c2557: R2 = R2 + R2 and LEFTZ before IF SV)
+SAVED = [f"R{r}" for r in range(16)] + ["I0", "I1", "I3", "I4"]
 
 
 def laddr(slot: int, k: int) -> int:
@@ -992,7 +995,7 @@ def _pre_hook(a: _Asm) -> None:
     hook; v0.54-t1 made them here, after the pan stage had read them)."""
     a.label("wr_st_spre")
     if DIAG:
-        DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1", "ASTAT"]   # what _diag_peaks uses
+        DG_REGS = ["R0", "R1", "R2", "R3", "R4", "R12", "R13", "R15", "I1"]   # what _diag_peaks uses
         for k_, r_ in enumerate(DG_REGS):            # stereo-diag: the held peaks, then stock's own path
             a.e(f"DM({SAVE_SUM + 4 * k_:#x}) = {r_};")
         _diag_peaks(a)

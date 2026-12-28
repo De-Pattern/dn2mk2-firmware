@@ -4068,7 +4068,7 @@ def run_voice(L: Layout, read, t: int, mtype: int, mem=None):
 # wr_pvmix adds the preview's next 32 frames to both sides of the mix, then performs the
 # displaced call itself: its last three instructions are the stock's own, copied in by the
 # build over PVMIX_TAIL (dsp.pvmix_object), so the call, its pushes and its return are the
-# stock's. Every register it uses is saved first and restored after, ASTAT included.
+# stock's. Every register it uses is saved first and restored after (the flags die at the call: v1.21).
 PVMIX_TAIL = (0x5A5A0001, 0x5A5A0002, 0x5A5A0003)    # `R0 = TAIL[k];`: 48-bit placeholders
 PVMIX_SAVE = (0, 1, 2, 3, 12, 13)
 
@@ -4515,9 +4515,7 @@ def pvmix_program(L: Layout, prefix: str = "pv") -> str:
     for r in PVMIX_SAVE:
         p.st(C[f"pvs{r}"], r)
     p.e(f"DM({C['pvsi']:#x}) = I1;")
-    p.e(f"DM({C['pvsa']:#x}) = ASTAT;")
     pvmix(p, L)
-    p.e(f"ASTAT = DM({C['pvsa']:#x});")
     p.e(f"I1 = DM({C['pvsi']:#x});")
     for r in PVMIX_SAVE:
         p.ld(r, C[f"pvs{r}"])
