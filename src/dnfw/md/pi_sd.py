@@ -99,6 +99,45 @@ def _each(p: Prog, L: K.Layout, body) -> None:
     p.loop(L.C["n1"], 32, one)
 
 
+# v1.21 (the budget): a loop's count in R0, not a scratch word; the limiter's bounds kept in R2 and R3 over a loop; and the
+# three delay lines walked by post-incremented pointers, a block cut where a line wraps (`again`), instead of an index
+# masked and turned into an address for every sample. The same operations on the same values in the same order: bit for
+# bit (test_md.py's goldens; scripts/pi_exact.py against the code before, FAST = False)
+FAST = True
+
+
+def _each_r(p: Prog, L: K.Layout, body) -> None:
+    """_each with the count in R0 and the limiter's bounds in R2, R3 (BODY leaves the three alone)."""
+    if not FAST:
+        _each(p, L, body)
+        return
+    _i5(p, L)
+    K.sat_bounds(p, 2, 3)
+
+    def one():
+        body()
+        p.ldpost(12, 5)
+    p.loop_r(0, 32, one)
+
+
+def _sat(p: Prog, x: int) -> None:
+    """the limiter inside _each_r and _onepole"""
+    if FAST:
+        K.sat_r(p, x, 2, 3)
+    else:
+        K.sat(p, x)
+
+
+def _run_to_wrap(p: Prog, left: int, *ri: int) -> None:
+    """R0 = min(R(LEFT), 512 - each index): the samples before the first line wraps; R(LEFT) less them. Clobbers R12, R13."""
+    p.ipass(0, left)
+    for k in ri:
+        p.iconst(12, 512)
+        p.iop(13, 12, "-", k)
+        p.iop(0, 13, "MIN", 0)
+    p.iop(left, left, "-", 0)
+
+
 def _line(p: Prog, L: K.Layout, j: int, pos: int, tap: int | None, ri: int, rb: int) -> None:
     """Rri = line j's index (state POS + state TAP, mod 512), Rrb = line j's address."""
     s(p, ri, pos)
@@ -150,7 +189,37 @@ def _onepole(p: Prog, L: K.Layout, st: int, coef, src, dst: int, extra=None) -> 
         if extra:
             extra()
     K.sat_bounds(p, 2, 3)
-    _each(p, L, body)
+    if FAST:
+        def one(read):
+            read()
+            p.fpass(7, 4)
+            K.sat_r(p, 7, 2, 3)
+            p.sti(dst, 5, 7)
+            p.fop(13, 8, "*", 6)
+            p.fop(4, 4, "+", 13)
+            p.fop(13, 8, "*", 7)
+            p.fop(4, 4, "-", 13)
+            if extra:
+                extra()
+            p.ldpost(12, 5)
+        _i5(p, L)
+        if line:
+            p.iconst(1, 32)
+
+            def part():                            # to the line's wrap, or the block's end
+                _run_to_wrap(p, 1, 10)
+                p.lsh(12, 10, 2)
+                p.iop(13, 12, "+", 11)
+                p.seti(2, 13)
+                p.iop(10, 10, "+", 0)
+                p.iconst(12, 511)
+                p.iop(10, 10, "AND", 12)
+                p.loop_r(0, None, lambda: one(lambda: p.ldpost(6, 2)))
+            p.again(1, part)
+        else:
+            p.loop_r(0, 32, lambda: one(lambda: p.ldi(6, src, 5)))
+    else:
+        _each(p, L, body)
     K.sat(p, 4)
     ss(p, st, 4)
 
@@ -434,9 +503,9 @@ class _PI:
                 p.fop(15, 15, "*", 9)
                 p.fop(15, 15, "+", 14)
                 p.fop(15, 15, "+", 15)
-                K.sat(p, 15)
+                _sat(p, 15)
                 p.fop(15, 15, "*", 7)
-                K.sat(p, 15)
+                _sat(p, 15)
                 p.sti(X40, 5, 15)
             else:
                 p.lsh(9, 5, -1)
@@ -450,7 +519,7 @@ class _PI:
                 p.fop(11, 11, "*", 14)
                 p.fop(10, 10, "*", 15)
                 p.fop(11, 11, "-", 10)
-                K.sat(p, 11)
+                _sat(p, 11)
                 p.sti(E, 5, 11)
             p.ipass(12, 6)
             p.iop(5, 12, "+", 5)
@@ -458,7 +527,7 @@ class _PI:
             p.iop(4, 12, "+", 4)
             p.iconst(12, 0xFFFFFF)
             p.iop(5, 5, "AND", 12)
-        _each(p, L, strike)
+        _each_r(p, L, strike)
 
         # the block's envelopes, the waveguide's gain, the lowpasses' coefficient
         s(p, 4, 38)
@@ -518,7 +587,7 @@ class _PI:
         def integ():
             p.ldi(9, N, 5)
             p.fpass(14, 5)
-            K.sat(p, 14)
+            _sat(p, 14)
             p.sti(N, 5, 14)
             p.fop(5, 5, "+", 9)
             p.fconst(15, (0xD9999A - (1 << 24)) * Q)
@@ -559,14 +628,14 @@ class _PI:
                 p.fop(4, 4, "+", 4)
                 p.fop(6, 9, "*", 5)
             p.fop(4, 4, "+", 6)
-            K.sat(p, 4)
+            _sat(p, 4)
             p.sti(X40, 5, 4)
             p.ldi(4, X60, 5)
             p.fop(6, 8, "*", 5)
             p.fop(4, 4, "+", 6)
-            K.sat(p, 4)
+            _sat(p, 4)
             p.sti(X60, 5, 4)
-        _each(p, L, mix)
+        _each_r(p, L, mix)
 
         # the junction: the lines written back
         p.fconst(8, 0x7EB852 * Q)
@@ -611,10 +680,57 @@ class _PI:
             p.fop(15, 15, "+", 4)
             K.sat(p, 15)
             put(1, 0, 15)
-        _each(p, L, junction)
-        ss(p, 20, 1)
-        ss(p, 21, 2)
-        ss(p, 22, 3)
+        def junction_r():
+            """junction, the three lines written through I0, I1, I2 (lines 2, 1, 0)"""
+            p.ldi(4, X60, 5)
+            p.ldi(5, X80, 5)
+            p.ldi(6, XA0, 5)
+            p.ldi(7, XC0, 5)
+            p.fop(14, 8, "*", 4)
+            p.fop(15, 9, "*", 5)
+            p.fop(15, 14, "+", 15)
+            K.sat_r(p, 15, 2, 3)
+            p.stpost(0, 15)
+            p.fop(4, 10, "*", 7)
+            p.fop(5, 10, "*", 6)
+            p.fop(15, 14, "+", 5)
+            p.fop(15, 15, "+", 4)
+            K.sat_r(p, 15, 2, 3)
+            p.stpost(1, 15)
+            p.fop(15, 14, "-", 5)
+            p.fop(15, 15, "+", 4)
+            K.sat_r(p, 15, 2, 3)
+            p.stpost(2, 15)
+            p.ldpost(12, 5)
+
+        def part():                                # to the first line's wrap, or the block's end
+            s(p, 4, 20)
+            s(p, 5, 21)
+            s(p, 6, 22)
+            _run_to_wrap(p, 1, 4, 5, 6)
+            for ri, j, i in ((4, 0, 2), (5, 1, 1), (6, 2, 0)):
+                p.lsh(12, ri, 2)
+                p.iop(13, 11, "+", 12)
+                if j:
+                    p.iconst(12, 2048 * j)
+                    p.iop(13, 12, "+", 13)
+                p.seti(i, 13)
+                p.ipass(12, ri)                        # (integer adds take R8..R15 first)
+                p.iop(ri, 12, "+", 0)
+                p.iconst(12, 511)
+                p.iop(ri, ri, "AND", 12)
+                ss(p, 20 + j, ri)
+            p.loop_r(0, None, junction_r)
+        if FAST:
+            _i5(p, L)
+            K.sat_bounds(p, 2, 3)
+            p.iconst(1, 32)
+            p.again(1, part)
+        else:
+            _each(p, L, junction)
+            ss(p, 20, 1)
+            ss(p, 21, 2)
+            ss(p, 22, 3)
 
         # the lines' sum, highpassed by a leaky integrator, onto the body (SD) or as the
         # modes' input (RS)
@@ -634,18 +750,18 @@ class _PI:
             else:
                 p.ldi(9, X40, 5)
                 p.fop(9, 9, "+", 6)
-                K.sat(p, 9)
+                _sat(p, 9)
                 p.sti(X40, 5, 9)
             p.fpass(10, 4)
-            K.sat(p, 10)
+            _sat(p, 10)
             p.fop(4, 4, "-", 5)
             p.fop(4, 4, "+", 7)
             p.fop(11, 8, "*", 10)
             p.fop(4, 4, "-", 11)
             p.fpass(6, 10)
             p.fpass(5, 7)
-            K.sat(p, 5)
-        _each(p, L, hp)
+            _sat(p, 5)
+        _each_r(p, L, hp)
         K.sat(p, 4)
         ss(p, 32, 4)
         ss(p, 33, 5)
