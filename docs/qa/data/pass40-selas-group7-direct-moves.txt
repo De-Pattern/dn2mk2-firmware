@@ -1,0 +1,23 @@
+Stability audit, pass 40: selas's direct-address move (form 14a) of a group-7 register, read three ways
+(selas js216/selache 2b26d3b as the bench builds it; selmap from the same project; digikit-wt-sharcemu's
+sharc_core.sequencer.decode_at, the runner's decoder, whose register table is stock's own coding: stock saves
+ASTATX as 0x76, sw 0xb8b168, and loads MMASK as 0x73, sw 0x1c0ecf, pass 38's F87)
+
+source line                    ureg field   selmap prints            digikit (the chip's coding)
+DM(0x200afff0) = ASTAT;        0x73         dm (0x200afff0)=astatx   DM(..) = MMASK
+DM(0x200afff0) = ASTATX;       0x73         dm (0x200afff0)=astatx   DM(..) = MMASK
+DM(0x200afff0) = MODE1;        0x70         dm (0x200afff0)=mode1    DM(..) = USTAT1
+MODE1 = DM(0x200afff0);        0x70         mode1=dm (0x200afff0)    USTAT1 = DM(..)
+DM(0x200afff0) = MODE2;        0x71         dm (0x200afff0)=mode2    DM(..) = USTAT2
+DM(0x200afff0) = IMASK;        0x79         dm (0x200afff0)=imask    DM(..) = STKYY
+IMASK = DM(0x200afff0);        0x79         imask=dm (0x200afff0)    STKYY = DM(..)
+DM(0x200afff0) = MMASK;        0x7c         dm (0x200afff0)=mmask    DM(..) = IMASKP
+DM(0x200afff0) = STKY;         0x75         dm (0x200afff0)=stkyx    DM(..) = FLAGS
+DM(0x200afff0) = USTAT1;       0x00, L=1    dm (0x200afff0)=ustat1   fields l=1, ureg 0: a long-word move of R0
+R0 = MODE1; (the short move)   -            r0=mode1                 (not this form)
+
+The decode part (fix/pass38 4d750adb, its norm() without `astat -> astatx`), with lines planted at plate's end:
+  MODE1 = DM(0x200afff0); IMASK = DM(0x200afff0);   PASS  (digikit: USTAT1, STKYY)
+  DM(0x200afff0) = ASTAT;                            FAIL  "+3700 selmap 6B 'dm (0x200afff0)=astatx' vs source 'DM(0x200afff0) = ASTAT;'"
+hwrules: no rule on form 14a or on group-7 registers (grep).
+scripts/audit_sysreg_moves.py: rel/v121 6b20a090 lists plate +168, +3370 (14a, MMASK); fix/pass38 4d750adb lists none.

@@ -1,0 +1,35 @@
+diff --git a/scripts/gen_fxrest_asm.py b/scripts/gen_fxrest_asm.py
+index 07198566..69a0d372 100644
+--- a/scripts/gen_fxrest_asm.py
++++ b/scripts/gen_fxrest_asm.py
+@@ -121,8 +121,16 @@ def emit() -> str:
+     a(f"      R0 = DM({FX.SAVE_R8:#x});")
+     a("      I0 = R0;")
+     a(f"      R12 = DM({FX.R_COUNT}, I4);")
++    # audit trial AT (F93): the tempo as stock's delay follows it (a float, BPM), not the table word FX.TEMPO_OLD. A move of
++    # 2^13 or more in its bits (0.05 to 0.1 %) counts; the record keeps the value it last counted, so a followed clock's
++    # wander wakes nothing and a slow drift wakes it once it has moved that far
+     a(f"      R1 = DM({FX.TEMPO:#x});")
+     a(f"      R2 = DM({FX.R_TEMPO}, I4);")
++    a("      R0 = R1 - R2;")
++    a("      R0 = ABS R0;")
++    a("      R0 = LSHIFT R0 BY -13;")
++    a("      R0 = PASS R0;")
++    a("      IF EQ R1 = PASS R2;              // under 2^13: not moved, the last one kept")
+     a(f"      DM({FX.R_TEMPO}, I4) = R1;")
+     a("      R2 = R1 XOR R2;")
+     a(f"      R0 = DM({FX.THIS:#x});")
+diff --git a/src/dnfw/waverider/fxrest.py b/src/dnfw/waverider/fxrest.py
+index 9781bb18..c9c7a4c4 100644
+--- a/src/dnfw/waverider/fxrest.py
++++ b/src/dnfw/waverider/fxrest.py
+@@ -28,7 +28,8 @@ REVERB = Effect("reverb", 0x1C1D11, 0xB836BC, 0x25B268, 0x25B368, 0x800587F8, 7,
+ EFFECTS = (CHORUS, DELAY, REVERB)          # the order the engine calls them in
+ CHORUS_TO_DELAY, CHORUS_TO_REVERB, DELAY_TO_REVERB = 0x257A6C, 0x257A70, 0x257A20     # sends between them
+ INPUT_SENDS = (0x257A8C, 6)                # the external inputs' sends: three pairs
+-TEMPO = 0x26C3B8
++TEMPO_OLD = 0x26C3B8                       # (a table's first entry: stock's 0xb81418 loads it as a base)
++TEMPO = 0x257E80                           # audit trial AT (F93): the tempo, float BPM, as stock's delay reads it (the frame's word 216, stored by sw 0x1c302a)
+ # 2^-25: the engine's tracks run at 1/46 of full scale (x 14.125 x 3.2768 to the outputs), so this is -117 dBFS
+ QUIET_EXP = -25
+ QUIET_BITS = struct.unpack("<I", struct.pack("<f", 2.0 ** QUIET_EXP))[0]
