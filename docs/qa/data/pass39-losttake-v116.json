@@ -11,6 +11,7 @@
    "B (item 6): the take, saved (1), is in no slot and not in RECORDED; the word still 1 (SAVED n)": true,
    "C (item 6): a sample loaded (done) while a take records goes from the project when the take is saved": true,
    "D (item 2): a refused save leaves smp_saved 1 (rec.c: TRIM, SAVED n)": true,
+   "F (item 3): a failed save (-1) is read as saved; its RECORDED copy is not the take": true,
    "E (item 1): a send begun and never ended holds the take's copy and LOAD TO PROJECT (6 s; lib.c has no time-out)": true
   }
  },
@@ -72,9 +73,25 @@
    "while_saving": 1,
    "slot63_empty": 1
   },
+  "F": {
+   "slot": 3,
+   "saved": -1,
+   "entry_ram": [
+    "0x8a200000",
+    "0x4e20",
+    "0x3f800000",
+    "0x1"
+   ],
+   "take_addr": "0x8a200000",
+   "dir_on_drive": "0000000000000000",
+   "in_recorded": true,
+   "copy_exact": false,
+   "copy_zero_bytes": 40000,
+   "rs_last": 1
+  },
   "E": {
    "begin": 0,
-   "slot": 3,
+   "slot": 4,
    "rs_done": 0,
    "lp_done": 0,
    "libid": "0x0",

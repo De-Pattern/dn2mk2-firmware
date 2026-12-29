@@ -1,8 +1,18 @@
 diff --git a/scripts/emu_waverider_menu.py b/scripts/emu_waverider_menu.py
-index 1eb1343b..cc19e3e0 100644
+index 1eb1343b..1e5ad35a 100644
 --- a/scripts/emu_waverider_menu.py
 +++ b/scripts/emu_waverider_menu.py
-@@ -2088,6 +2088,224 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
+@@ -215,7 +215,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
+                 y = (y + x) & 0xFFFFFFFF
+             dsp.update(vsum=x, vsum2=y, vdone=seq)
+         elif cmd == SM.CMD_SEND:
+-            dsp["send"] = [a0, a0 + a1]
++            if not dsp.get("nosend"):           # (losttake F: a DSP that answers no SEND)
++                dsp["send"] = [a0, a0 + a1]
+         elif cmd == SM.CMD_PROBE:               # v0.22: the RAM check's verdict, at once
+             dsp["ram"] = dsp["ram_answer"]
+         elif cmd == SM.CMD_PREVIEW:             # v0.39: (src, first, end) as asked
+@@ -2088,6 +2089,251 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                           and got_room >= 4 * n_take and place % 512 == 0)
          else:                                    # the control passes when the old loader spoils the take, as it did
              out["ok"] = out["loading_at_drop"] and spoiled > 0 and out["dropped"] == 0
@@ -15,7 +25,9 @@ index 1eb1343b..cc19e3e0 100644
 +        #    then the load's end writes its entry. The take: in no slot, not in RECORDED, smp_saved 1, the word 1 (SAVED n).
 +        # C. item 6, the other order: the load ends while the take records; the take's save writes over it.
 +        # D. item 2: a refused save leaves the last save's answer (rec.c opens TRIM on smp_saved != 0).
-+        # E. item 1: a computer's send begun and never ended: a take's copy and a LOAD TO PROJECT wait (no time-out in lib.c).
++        # F. item 3: a save that fails (-1, the DSP answering no SEND) is read as saved; its RECORDED copy is not the take.
++        # E. item 1 (last: it leaves the library held): a computer's send begun and never ended: a take's copy and a LOAD TO
++        #    PROJECT wait (no time-out in lib.c).
 +        sys.path.insert(0, str(HERE.parent / "tools"))
 +        from dn2probe import pack7, unpack7     # noqa: PLC0415
 +        buf = SENTINEL + 0x1000
@@ -101,7 +113,7 @@ index 1eb1343b..cc19e3e0 100644
 +            call("rec_combo")
 +            return sval(long("rec_dest"))
 +
-+        def save_take(slot, place, frames):
++        def save_take(slot, place, frames, n=6000):
 +            """a take at PLACE in the recordings' area, saved into SLOT as rec.c saves one at its end"""
 +            rec_off = SM.REC_OFFSET + place
 +            for k in range(frames // 2):
@@ -109,7 +121,7 @@ index 1eb1343b..cc19e3e0 100644
 +            call("smp_count_cover", slot)
 +            machine.write(syms["smp_saved"], bytes(4))
 +            call("smp_save_recording", slot, place, frames, 1)
-+            got = run_until(lambda: long("smp_saved") != 0, 6000)
++            got = run_until(lambda: long("smp_saved") != 0, n)
 +            return got, base + rec_off
 +
 +        def take_named(slot, name, at):
@@ -207,6 +219,31 @@ index 1eb1343b..cc19e3e0 100644
 +                         "slot63_empty": fn("smp_slot_empty", 63)}
 +            faults["D (item 2): a refused save leaves smp_saved 1 (rec.c: TRIM, SAVED n)"] = (
 +                d_frames == 1 and d_store == 1 and d_busy == 1 and diag["D"]["slot63_empty"] == 1)
++            # F. item 3: a save that fails (the DSP answers no SEND: three tries, then -1) -> smp_saved -1, which rec.c reads as
++            #    saved (TRIM); the slot's entry is in RAM (written as the save starts), the +Drive's directory never names it,
++            #    and the take's RECORDED copy, if FILE NAME queues it, is the pool image's bytes, never written
++            dsp["nosend"] = True
++            sF = rec_slot()
++            rsF = long("smp_rs_done")
++            okF, addrF = save_take(sF, 2 << 20, 20000, 16000)   # (four 3,000-period waits)
++            savedF = sval(long("smp_saved"))
++            dsp["nosend"] = False
++            wantF = struct.pack("<10000I", *[pool[(SM.REC_OFFSET + (2 << 20)) // 4 + k] & 0xFFFFFFFF for k in range(10000)])
++            dirF = disk.get(STORE_SECTOR + 1 + (8 + 16 * sF) // 512, bytes(512))[(8 + 16 * sF) % 512:][:8]
++            take_named(sF, b"TAKEF", 0x3300)
++            run_until(lambda: long("smp_rs_done") > rsF, 3000)
++            run_until(lambda: False, 200)
++            rowF = [r for r in lib_rows() if r[3] == "TAKEF"]
++            gotF = b""
++            if rowF:
++                sec = disk.get(0x700001 + rowF[0][0] // 8, bytes(512))
++                atF = struct.unpack_from("<I", sec, 64 * (rowF[0][0] % 8))[0]
++                gotF = b"".join(disk.get(atF + k, bytes(512)) for k in range(80))[:40000]
++            diag["F"] = {"slot": sF, "saved": savedF, "entry_ram": [hex(x) for x in entry_of(sF)], "take_addr": hex(addrF),
++                         "dir_on_drive": dirF.hex(), "in_recorded": bool(rowF), "copy_exact": gotF == wantF,
++                         "copy_zero_bytes": gotF.count(0), "rs_last": long("smp_rs_last")}
++            faults["F (item 3): a failed save (-1) is read as saved; its RECORDED copy is not the take"] = (
++                savedF == -1 and entry_of(sF)[0] == addrF and bool(rowF) and gotF != wantF)
 +            # E. item 1: a send from the computer that never ends
 +            st_e, _ = sx(18, struct.pack("<IBBI", 1000, 1, fold, 0x3F800000) + b"HALFWAY")
 +            sE = rec_slot()
