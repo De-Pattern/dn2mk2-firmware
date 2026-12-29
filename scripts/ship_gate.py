@@ -919,7 +919,7 @@ def main() -> int:
                    "DNFW_HEAPTRAP": "1"}  # 2026-12-05: and bad frees (emulib/heaptrap.py)
         if "smp_tdm_sent" in lay:
             syms = work / "link16_syms.json"
-            syms.write_text(json.dumps({k: v for k, v in lay.items() if k.startswith("smp_")}))
+            syms.write_text(json.dumps(lay))            # every name (2026-12-29: losttake opens the recorder, rec_*; it had the smp_ names alone)
             scen = ("save", "fast", "dead", "high", "lowram") if "smp_ram" in lay else ("save", "fast", "dead")
             if "smp_slices_set" in lay:
                 scen += ("slices",)             # v0.23: the slice editor's reading and saving
