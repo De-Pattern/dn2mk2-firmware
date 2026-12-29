@@ -1,0 +1,132 @@
+SETTLED: 120 BPM, nothing sent
+  settle block 0/300 (9 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=18676.8516 target=1500.0
+  settle block 50/300 (73 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=15161.7852 target=1500.0
+  settle block 100/300 (126 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=11785.9707 target=1500.0
+  settle block 150/300 (182 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=9244.3174 target=1500.0
+  settle block 200/300 (237 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=7330.7046 target=1500.0
+  settle block 250/300 (283 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=5889.9434 target=1500.0
+settled: time 4824.0068 target 1500.0: time set to the target
+REST
+  rest block 0/234 (329 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  rest block 50/234 (377 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1119092736 bpm=440.0 bpm_b=90.0 bpm_c=90.0 time=1612.7124 target=2000.0
+  rest block 100/234 (441 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1119092736 bpm=440.0 bpm_b=90.0 bpm_c=90.0 time=1708.4106 target=2000.0
+  rest block 150/234 (489 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1119092736 bpm=440.0 bpm_b=90.0 bpm_c=90.0 time=1780.4626 target=2000.0
+  rest block 200/234 (536 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1119092736 bpm=440.0 bpm_b=90.0 bpm_c=90.0 time=1834.71 target=2000.0
+WANDER
+  wander block 0/64 (568 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  wander block 50/64 (617 s) ran [] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.05 bpm_c=120.05 time=1500.0 target=1500.0
+STILL
+  still block 0/234 (632 s) ran [0, 1, 2] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  still block 50/234 (681 s) ran [] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  still block 100/234 (732 s) ran [] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  still block 150/234 (780 s) ran [] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+  still block 200/234 (819 s) ran [1] fx_tempo=1065342239 rec_tempo=1123024896 bpm=440.0 bpm_b=120.0 bpm_c=120.0 time=1500.0 target=1500.0
+SUMMARY {
+ "args": {
+  "image": "/home/claude/dn2/p38/00_Resources/00_Firmware/Digitone_II_OS1.11_dist.zip",
+  "digikit": "../digikit-wt-sharcemu",
+  "settle": 300,
+  "move": 4,
+  "hit": 154,
+  "echo": 80,
+  "to": 90,
+  "only": "rest,wander,still",
+  "json": "/home/claude/runs/tempo/p38.json",
+  "scan": false,
+  "probe": ""
+ },
+ "rest": {
+  "delay ran in blocks (first 12)": [
+   0,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "delay ran, blocks": 229,
+  "delay ran between MOVE and HIT": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "fx_tempo word, block 0 / MOVE+2 / HIT": [
+   1065342239,
+   1065342239,
+   1065342239
+  ],
+  "bpm float, block 0 / MOVE+2 / HIT": [
+   440.0,
+   440.0,
+   440.0
+  ],
+  "time at HIT (smoothed)": 1785.3912,
+  "target at HIT": 2000.0,
+  "time at HIT+10, +30, +60": [
+   1797.2341,
+   1818.9951,
+   1847.337
+  ],
+  "first loud output block after the burst": 211,
+  "rms after the burst": 0.0015526212615050332
+ },
+ "wander": {
+  "delay ran after MOVE": [],
+  "frame tempo words seen": [
+   14400,
+   14406
+  ],
+  "tempo float seen at 0x257E80": [
+   120.0,
+   120.05
+  ]
+ },
+ "still": {
+  "delay ran in blocks (first 12)": [
+   0,
+   154,
+   155,
+   156,
+   157,
+   158,
+   159,
+   160,
+   161,
+   162,
+   163,
+   164
+  ],
+  "delay ran, blocks": 81,
+  "delay ran between MOVE and HIT": [],
+  "fx_tempo word, block 0 / MOVE+2 / HIT": [
+   1065342239,
+   1065342239,
+   1065342239
+  ],
+  "bpm float, block 0 / MOVE+2 / HIT": [
+   440.0,
+   440.0,
+   440.0
+  ],
+  "time at HIT (smoothed)": 1500.0,
+  "target at HIT": 1500.0,
+  "time at HIT+10, +30, +60": [
+   1500.0,
+   1500.0,
+   1500.0
+  ],
+  "first loud output block after the burst": 200,
+  "rms after the burst": 0.0018665964448434994
+ },
+ "seconds": 845
+}
+EXIT 0
