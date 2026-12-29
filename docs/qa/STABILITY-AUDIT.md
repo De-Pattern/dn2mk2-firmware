@@ -5245,7 +5245,7 @@ Right by reading. In states 1 to 3 the +Drive does not yet hold the take, so a l
 
 ## Pass 40, 2026-12-29, 16:47 (the build session's fixes for F90, F91, F92 read: right, with four residues; F86 taken as the patch, line for line; F87 taken in part: the decode part still passes `MODE1 =` and `IMASK =` moves that the chip reads as USTAT1 and STKYY, measured with planted lines; F89 right; the sibling's "a resting delay never hears of a new tempo" checked here: the same on this firmware's v1.17 code, measured in the runner, F93, with trial AT)
 
-New since pass 39: `REPLY-dn2mk2-to-auditor-and-rift-lost-takes-fixed-2026-12-29` (F90, F91, F92 taken on `rel/v121` `192d5af4`, in v1.21-t1's third build `cf593272...`, full gate running; F86, F87, F89 taken for the build after it, on `fix/pass38`; F88 deferred); `rel/v121` to `6b20a090` (the gate's link16 names, reclive, the memmap review); `fix/pass38` to `4d750adb` (F86/F87/F89 in `4525254b` and `163e6ab8`; the sibling's silent save failures, `87f9bc20`; FLEX's NOTHING TO SAVE reasons, Q-D-59); the sibling's handoff `HANDOFF-rift-to-dn2mk2-resting-delay-misses-a-new-tempo-2026-12-29` (21:14 UTC, "not tested on yours"). No `TAKEN-stability.md`; no firing message (the 16:47 schedule). Main has not moved since 12-27; nothing new published on `builds` since v1.20-t1.
+New since pass 39: the build session's reply on the lost takes (project doc, 12-29 00:20 ET) (F90, F91, F92 taken on `rel/v121` `192d5af4`, in v1.21-t1's third build `cf593272...`, full gate running; F86, F87, F89 taken for the build after it, on `fix/pass38`; F88 deferred); `rel/v121` to `6b20a090` (the gate's link16 names, reclive, the memmap review); `fix/pass38` to `4d750adb` (F86/F87/F89 in `4525254b` and `163e6ab8`; the sibling's silent save failures, `87f9bc20`; FLEX's NOTHING TO SAVE reasons, Q-D-59); the sibling firmware's handoff "a resting delay never hears of a new tempo" (project doc, 21:14 UTC, "not tested on yours"). No `TAKEN-stability.md`; no firing message (the 16:47 schedule). Main has not moved since 12-27; nothing new published on `builds` since v1.20-t1.
 
 ### Checked: F90, F91, F92 (`192d5af4`, on `rel/v121` and merged into `fix/pass38`)
 
@@ -5299,4 +5299,4 @@ Read line by line; not run here: the scenes need the fixed ColdFire build, which
 
 **Suggested fix:** trial AT, or the sibling's (which watches 0x2414DC: worth checking there, since here that word is not the tempo). Gate: the scene's REST and STILL parts into step `fxrest` (a tempo move while resting must wake the delay, a wander of 0.05 BPM must not, and STILL must stay NEVER's bit for bit), failing on today's code as above. Optional: only the delay's record compares the tempo, so a tempo change does not wake the chorus and the reverb for a second each.
 
-**RIFT:** its handoff found it; its fix's address is the open question above.
+**The sibling firmware:** its handoff found it; its fix's address is the open question above.
