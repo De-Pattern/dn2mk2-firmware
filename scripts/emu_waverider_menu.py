@@ -2472,6 +2472,42 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             go = returned_d0() == 1
             io.pop("wrefuse")
         facts["G: a project switch waits for one refusal, not for two"] = held and go
+        # H. FUNC + YES on FLEX REC says why nothing was saved (Q-D-59: "NOTHING TO SAVE" with bank A full). No take 0; a
+        # take still recording 2; bank A full 1; a slot free: saved, nothing said; asked again while that save runs 3
+        if "bn_nothing_why" in syms:
+            def put(name, v, n=4):
+                machine.write(syms[name], v.to_bytes(n, "big"))
+
+            def asked():
+                put("bn_nothing_at", 0)
+                call("bn_save")
+                return long("bn_nothing_why") if long("bn_nothing_at") else "saved"
+            until(lambda: False, 600)
+            tb = machine.read(0x42431A6C, 1)[0]
+            call("rt_buf_of", tb)
+            ix = 2 * returned_d0() + machine.read(syms["rt_play"] + returned_d0(), 1)[0]
+            keep = machine.read(SM.MIRROR + 8, 16 * 123)
+            put("rt_on", 1)
+            put("rt_cur", 0xFFFFFFFF)
+            machine.write(syms["rt_rbytes"] + 4 * ix, bytes(4))
+            why = [asked()]
+            machine.write(syms["rt_rbytes"] + 4 * ix, (40000).to_bytes(4, "big"))
+            machine.write(syms["rt_rplace"] + 4 * ix, (12 << 20).to_bytes(4, "big"))
+            put("rec_state", 2)
+            why.append(asked())
+            put("rec_state", 0)
+            full = struct.pack("<4I", 0x84000000 + SM.REC_OFFSET + (12 << 20), 20000, 1, 0)     # (the DSP's order; link.c smp_slot_empty)
+            machine.write(SM.MIRROR + 8, full * 123)
+            why.append(asked())
+            machine.write(SM.MIRROR + 8 + 16 * 100, bytes(32))
+            why.append(asked())
+            why.append(asked())
+            facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = why == [0, 2, 1, "saved", 3]
+            diag["why"] = why
+            until(lambda: long("smp_saved") != 0, 6000)
+            machine.write(SM.MIRROR + 8, keep)
+        else:
+            facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = False
         diag.update(rs_fails=cnt("smp_rs_fails") - f0, rs_done=long("smp_rs_done") - d0_, tries=tries, stale=stale, free=free)
         uc.hook_del(h_w)
         out["notcopied"] = facts
