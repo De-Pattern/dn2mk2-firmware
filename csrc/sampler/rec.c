@@ -67,9 +67,10 @@ enum { K_TRIG = 1, K_MOD = 6, K_PRESET = 7, K_SETTINGS = 8, K_YES = 10, K_UP = 1
 
 extern u32 smp_command(u32 cmd, u32 src, u32 chan, u32 thres, u32 dest_frames);
 extern int smp_status(u16 *out);
-extern void smp_save_recording(int slot, u32 off, u32 frames, u32 fmt);
+extern int smp_save_recording(int slot, u32 off, u32 frames, u32 fmt);
 extern u32 smp_rec_place(int dest, u32 *room);
 extern int smp_slot_empty(int k);
+extern int smp_slot_open(int k);                /* v1.21 (F90): empty, and no LOAD TO PROJECT copying into it */
 extern int smp_list_up(void *view);
 extern int smp_lst_open;
 extern void smp_list_hold(void);
@@ -174,7 +175,12 @@ static u32 sent_at __attribute__((section(".data"))) = 0;
 static int mon_known __attribute__((section(".data"))) = 0;
 static int mon_src __attribute__((section(".data"))) = -1;
 static u16 st[16] __attribute__((section(".data")));
-static int rec_taken __attribute__((section(".data"))) = -1;   /* the slot the recording goes into */
+int rec_taken __attribute__((section(".data"))) = -1;   /* the slot the recording goes into */
+/* v1.21 (F90): LOAD TO PROJECT keeps off it (a cancelled ARM keeps it until the next take: a load skips one slot) */
+int smp_rec_holds(int k) { return k >= 0 && k == rec_taken; }
+/* v1.21 (audit pass 39): a take saved and not named on the screen (the RECORDER closed while it ran, or before FILE NAME) was
+ * never copied into RECORDED: it is now, under the name it has. -1 none waits */
+int rec_store_due __attribute__((section(".data"))) = -1;
 static u32 rec_off __attribute__((section(".data"))) = 0;      /* .. its place in the area */
 static int was_recording __attribute__((section(".data"))) = 0;
 static u32 eaten __attribute__((section(".data"))) = 0;        /* keys whose press we took: their release too */
@@ -239,7 +245,7 @@ static int next_empty(int from)
 {
     for (int j = 0; j < REC_FIRST; j++) {
         int k = (from + j) % REC_FIRST;
-        if (smp_slot_empty(k))
+        if (smp_slot_open(k))
             return k;
     }
     return from % REC_FIRST;
@@ -279,7 +285,7 @@ static void send(int cmd)
         if (smp_save_mark() || smp_pl_busy())   /* v0.33: the last take still saving: */
             return;                             /* not a new one into a slot it may take (v0.38: nor during a project switch) */
         rec_dest = next_empty(0);
-        if (!smp_slot_empty(rec_dest)) {
+        if (!smp_slot_open(rec_dest)) {
             rec_room = 0;
             return;
         }
@@ -535,6 +541,16 @@ static void rec_arm_turn(int delta)
     arm_at = now ? now : 1u;
 }
 
+extern void smp_rec_store_named(int k, const char *name);
+u32 rec_not_saved __attribute__((section(".data"))) = 0;     /* NOT SAVED said (the gate reads it) */
+static void not_saved(void)
+{
+    u32 p = *(volatile u32 *)0x446478C8u;                    /* stock's pop-up, as POOL FULL's (link.c) */
+    if (p)
+        ((void (*)(u32, const char *, ...))0x400562E6u)(p, "%s", "RECORDING NOT SAVED");
+    rec_not_saved++;
+}
+
 /* v0.44 BOUNCE, FUNC + YES on its RECORDER: the buffer's playing take into the next empty
  * pool slot. The slot takes the take's frames where they lie (no copy: the buffer goes on
  * playing them, its next take goes elsewhere), and the take is saved to the +Drive and
@@ -553,7 +569,7 @@ void bn_save(void)
         return;
     }
     int slot = next_empty(0);
-    if (slot < 0 || !smp_slot_empty(slot)) {
+    if (slot < 0 || !smp_slot_open(slot)) {
         bn_nothing_at = FRAMES | 1u;
         return;
     }
@@ -562,7 +578,11 @@ void bn_save(void)
     u32 frames = bytes / (st ? 4u : 2u);
     extern u32 smp_save_keep;
     smp_save_keep = 1;                               /* v0.63: kept as it lies, never normalised */
-    smp_save_recording(slot, place, frames, st ? 2u : 1u);
+    if (smp_save_recording(slot, place, frames, st ? 2u : 1u) != 0) {   /* v1.21 (F91): refused: said, no TRIM */
+        bn_nothing_at = FRAMES | 1u;
+        return;
+    }
+    rec_store_due = slot;
     smp_push_slot(slot);
     rec_saved_slot = slot;
     rec_phase = PH_WORK;
@@ -767,10 +787,13 @@ void rec_poll(void)
         else if (was_recording) {
             was_recording = 0;
             if (rec_taken >= 0) {
-                smp_save_recording(rec_taken, rec_off, rec_frames, rec_take_st ? 2u : 1u);
-                rec_saved_slot = rec_taken;
+                int no = smp_save_recording(rec_taken, rec_off, rec_frames, rec_take_st ? 2u : 1u);
+                if (no && rec_frames)
+                    not_saved();                    /* v1.21 (F91): refused (one stopped before a frame: nothing to say) */
+                rec_saved_slot = no ? -1 : rec_taken;
+                rec_store_due = rec_saved_slot;
                 rec_taken = -1;                     /* v0.87: saved once; never again by another take's end */
-                if (rec_overlay) {                  /* NORMALIZING, then TRIM, as the DT2 */
+                if (rec_overlay && !no) {           /* NORMALIZING, then TRIM, as the DT2 */
                     rec_phase = PH_WORK;
                     work_at = FRAMES | 1u;
                     trim_slot = rec_saved_slot;
@@ -796,7 +819,20 @@ void rec_poll(void)
             smp_overlay_dirty = 1;
         }
     }
-    if (rec_phase == PH_WORK && smp_saved != 0) {   /* v0.25: saved (and normalised): TRIM */
+    if (smp_saved < 0 && rec_store_due >= 0) {      /* v1.21 (F91): it failed: said, whatever page is up; no TRIM, no copy */
+        rec_store_due = -1;
+        not_saved();
+        if (rec_phase == PH_WORK)
+            rec_phase = PH_REC;
+        smp_overlay_dirty = 1;
+    }
+    if (smp_saved == 1 && rec_store_due >= 0 && rec_phase == PH_REC) {   /* v1.21: saved, and no FILE NAME to queue it */
+        extern const char *smp_long_name(int k);
+        int k = rec_store_due;
+        rec_store_due = -1;
+        smp_rec_store_named(k, smp_long_name(k));
+    }
+    if (rec_phase == PH_WORK && smp_saved == 1) {   /* v0.25: saved (and normalised): TRIM */
         u32 n = smp_frames(trim_slot);
         if (n) {
             trim_n = n;
@@ -1443,6 +1479,7 @@ static void name_done(void)
     rec_phase = PH_ASSIGN;
     if (!nm_only) {                             /* v0.46: a recording named: into +DRIVE > RECORDED */
         extern const char *smp_long_name(int k);
+        rec_store_due = -1;
         smp_rec_store_named(trim_slot, last >= 0 ? t : smp_long_name(trim_slot));
     }
     if (nm_only) {                              /* the browser's RENAME: done, back to the page */
@@ -1464,6 +1501,7 @@ static void name_cancel(void)
         as_done = -1;
         rec_phase = PH_ASSIGN;
         extern const char *smp_long_name(int k);   /* v0.46: into +DRIVE > RECORDED, under it */
+        rec_store_due = -1;
         smp_rec_store_named(trim_slot, smp_long_name(trim_slot));
     }
 }
@@ -1947,6 +1985,7 @@ static u32 after_pop(u8 *it, u32 code, u32 flags)
             preview(0);
             smp_discard(trim_slot);
             rec_saved_slot = -1;
+            rec_store_due = -1;
             rec_dest = trim_slot;
             rec_phase = PH_REC;
         } else if (code == K_LEFT || code == K_RIGHT) {

@@ -556,6 +556,7 @@ static u32 w_sum __attribute__((section(".data"))) = 1;
 static u32 w_block __attribute__((section(".data"))) = 0xFFFFFFFFu;
 static u8 w_entry[64] __attribute__((section(".data")));
 static int w_own __attribute__((section(".data"))) = 0;      /* v0.46: 0 a send from the computer, 1 a recording (link.c) */
+static u32 w_moves __attribute__((section(".data"))) = 0;    /* v1.21 (F92): every BEGIN and WRITE taken */
 
 /* v0.46: the send's three steps as functions, so a recording (link.c's rs_poll) goes into the
  * library by the very path a send takes: BEGIN finds the entry and its room, PUT writes the
@@ -594,6 +595,7 @@ static int w_begin(u32 frames, u32 fmt, u32 folder, u32 rate, const u8 *name, u3
     w_at = 0;
     w_sum = 1;
     w_block = 0xFFFFFFFFu;
+    w_moves++;
     return 0;
 }
 
@@ -616,6 +618,7 @@ static int w_put(const u8 *p, u32 m)            /* -> 0, 1 not in order or too m
         w_at = a + 1;
     }
     w_sum = adler(p, m, w_sum);
+    w_moves++;
     return 0;
 }
 
@@ -1101,6 +1104,17 @@ void smp_lib_put_abort(void)
 
 u8 *smp_lib_stage(void) { return LSTAGE; }      /* link.c's LOAD TO PROJECT copies through it */
 int smp_lib_busy(void) { return w_idx >= 0; }   /* a send from the computer is using it */
+/* v1.21 (audit F92): a send from the computer that stopped halfway (a tab closed, a cable pulled) held every take's copy into
+ * RECORDED and every LOAD TO PROJECT until power-off. link.c watches it move and lets it go: no entry names what it wrote. Its
+ * next WRITE is refused with a place no send can be at, so the sender begins again rather than going on */
+u32 smp_lib_host_moves(void) { return w_idx >= 0 && w_own == 0 ? w_moves | 1u << 31 : 0u; }   /* 0: none open */
+void smp_lib_host_drop(void)
+{
+    if (w_idx < 0 || w_own != 0)
+        return;
+    w_idx = -1;
+    w_at = 0xFFFFFFFFu;
+}
 
 void smp_lib_refresh(void) { if (smp_lib_state == 2) used_all(); }   /* the index changed in RAM */
 

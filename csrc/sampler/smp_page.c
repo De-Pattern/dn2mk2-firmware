@@ -2990,7 +2990,8 @@ void rec_screen_draw(void *c)
             LABEL(c, cx, by0 + 2, "%d ON TRK %d", rec_saved_slot + 1, as_done + 1);
         else if (state == 3 && rec_saved_slot >= 0) {
             extern int smp_rs_last;             /* v0.46: RECORDED full: the take is in the pool only */
-            LABEL(c, cx, by0 + 2, smp_rs_last == 2 ? "%d +DRV FULL" : "SAVED %d", rec_saved_slot + 1);
+            LABEL(c, cx, by0 + 2, smp_saved < 0 ? "%d NOT SAVED" : smp_rs_last == 2 ? "%d +DRV FULL" : "SAVED %d",
+                  rec_saved_slot + 1);          /* v1.21 (F91): never SAVED for one that was not */
         }
     }
 
