@@ -47,3 +47,10 @@ PERC's table of 2^x (513 words) ships as its first 16; PERC's first block makes 
 The SHARC runner's step `fxrest`, `test_waverider_dsp` (the three sites' stock bytes, the places), and the runner correction it needs:
 `sharc_dn2_fixups.G12_FX_SITES` (without it every send effect's output went to four times its address in the runner, so no run before
 v1.17 heard one).
+
+## The tempo (2026-12-29)
+
+The delay's time follows the frame's tempo, and none of its seven settings moves with it. v1.17 to v1.21 watched 0x26C3B8 for the tempo, the first entry of
+a table nothing writes, so a delay at rest missed a new tempo: its next echo began at the old time and slid to the new one. `fxrest.TEMPO` is now 0x257E80,
+the word stock's delay itself reads (sw 0xb84849). A move of 0.05 to 0.1 % or more counts as a moved setting, for all three effects; a followed clock's
+wander does not. The gate's `fxrest` step holds the tempo still, wanders it by 0.05 BPM and jumps it from 120 to 90; the old code fails the jump.
