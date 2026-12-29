@@ -254,6 +254,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("unused", "SELECT UNUSED (ColdFire)"),
        ("hooks", "overlays let go (ColdFire)"),
        ("recflow", "recorder flow (ColdFire)"),
+       ("recfail", "recorder: a save that fails (ColdFire)"),
        ("stockname", "stock NAME screen: NO, and its fallback (ColdFire)"),
        ("slice", "SLICE menus and SLICES keys (ColdFire)"),
        ("slices-fold", "slice keys in order, KEYBOARD folded in C chromatic (ColdFire)"),
@@ -934,6 +935,8 @@ def main() -> int:
                 scen += ("recstore",)           # v0.46: a recording into +DRIVE > RECORDED: exact, power cuts, no room
             if "smp_rs_done" in lay and "smp_slot_fmt" in lay:
                 scen += ("stcycle", "stcycle0")   # v1.21: a stereo take saved, the power cycled, loaded back; its control
+            if "smp_slot_open" in lay:
+                scen += ("losttake", "losttake0")   # v1.21 (audit F90..F92): a take beside a load, a refused or failed save, a send that stops
             if "smp_saved" in lay:
                 scen += ("norm",)              # v0.41: takes normalised to full scale (last: it leaves takes in the pool)
             if "smp_save_skip" in lay:
@@ -983,6 +986,9 @@ def main() -> int:
                                  "its name, the slot marked as that sample, a power cut after any pass leaves no entry or "
                                  "all of it, a slot changed mid-copy stops it, no room writes nothing (recstore)"
                                  if "recstore" in scen else "")
+                              + ("; v1.21: a take and LOAD TO PROJECT never share a slot, in either order; a refused or failed "
+                                 "save never reads as saved nor is copied; a computer's send that stops lets go after 20 s "
+                                 "(losttake; a take with nothing beside it: losttake0)" if "losttake" in scen else "")
                               + ("; stereo: a stereo sample beside a mono one loads at power-on, every byte and its "
                                  "format; SLICE's read finds its hits on either side; the editor's frames are "
                                  "(L + R) / 2 (stereo)" if "stereo" in scen else "")
@@ -1211,6 +1217,43 @@ def main() -> int:
                               "FILE NAME, the stock NAME screen (spelt AB with its keys), YES on to ASSIGN, "
                               "a [TRIG] key makes track 3 ONESHOT on the slot" if good else why)
             later("recflow", "recorder flow (ColdFire)", "recorder flow (ColdFire)", [flow_cmd, sorted(EMU_ENV.items())], flow_body)
+
+            # v1.21 (audit F91): rec.c's own answer to a save. Failed (-1): the RECORDER again, NOT SAVED said once, nothing left to
+            # copy. Then, its control, the same screen with a good save (1): TRIM, nothing said, the take still to be named; and
+            # closed there (FUNC + VOICE's rec_combo sets PH_REC: poked), the take is queued for RECORDED without a FILE NAME
+            if "rec_not_saved" in lay:
+                rf = {k: hex(lay[k]) for k in ("rec_overlay", "rec_phase", "trim_slot", "trim_n", "smp_saved", "rec_store_due",
+                                               "rec_not_saved")}
+                rf_steps = (f"wait:3,poke:{rf['trim_slot']}:00000004,poke:{rf['trim_n']}:00017700,poke:{rf['smp_saved']}:00000000,"
+                            f"poke:{rf['rec_store_due']}:00000004,poke:{rf['rec_overlay']}:00000001,poke:{rf['rec_phase']}:00000004,"
+                            f"wait:10,mem:{rf['rec_phase']}:4,mem:{rf['rec_not_saved']}:4,poke:{rf['smp_saved']}:ffffffff,wait:10,"
+                            f"png:f1,mem:{rf['rec_phase']}:4,mem:{rf['rec_not_saved']}:4,mem:{rf['rec_store_due']}:4,"
+                            f"poke:{rf['smp_saved']}:00000000,poke:{rf['rec_store_due']}:00000004,poke:{rf['rec_phase']}:00000004,"
+                            f"wait:10,poke:{rf['smp_saved']}:00000001,wait:10,png:f2,mem:{rf['rec_phase']}:4,"
+                            f"mem:{rf['rec_not_saved']}:4,mem:{rf['rec_store_due']}:4,poke:{rf['rec_phase']}:00000000,wait:10,"
+                            f"mem:{rf['rec_store_due']}:4")
+                rf_js = work / "recfail.json"
+                rf_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir, "--snapshot", snap,
+                          "--steps", rf_steps, "--png-dir", work / "recfail", "--json", rf_js]
+                rf_reads = [st.split(":")[1] for st in rf_steps.split(",") if st.startswith("mem:")]
+
+                def rf_body(tdir):
+                    rc, out = run("recorder failed save", rf_cmd, logs, env=EMU_ENV, trace=tdir)
+                    if rc != 0 or not rf_js.exists():
+                        return False, out[-800:]
+                    m = json.loads(rf_js.read_text())["memory"]
+
+                    def at(name):
+                        ks = [i for i, x in enumerate(rf_reads) if x == rf[name]]
+                        return [int(m[rf[name] if not n else f"{rf[name]}@{i}"], 16) for n, i in enumerate(ks)]
+                    ph, said, due = at("rec_phase"), at("rec_not_saved"), at("rec_store_due")
+                    none = 0xFFFFFFFF
+                    good = ph == [4, 0, 1] and said == [0, 1, 1] and due == [none, 4, none]
+                    return good, ("a failed save goes back to the RECORDER, NOT SAVED said once, nothing to copy; a good one on to "
+                                  "TRIM; closed before FILE NAME, the take is still queued for RECORDED" if good
+                                  else f"phases {ph} (4, 0, 1), said {said} (0, 1, 1), waiting {due} (-1, 4, -1)")
+                later("recfail", "recorder: a save that fails (ColdFire)", "recorder: a save that fails (ColdFire)",
+                      [rf_cmd, sorted(EMU_ENV.items())], rf_body)
 
         # 6d2. v0.54: the stock NAME screen (docs/name-screen.md). After TRIM's YES the DN2's
         # own NameView is up (phase 5, opened once, drawn); its NO closes it without a name:

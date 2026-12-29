@@ -1866,22 +1866,37 @@ int smp_rec_held(void)
 }
 
 /* v0.88: any slot of bank A's 0..122 empty now (NO FREE SLOT only when none is) */
+static int lp_into(int k);
+/* v1.21 (audit F90; the sibling firmware found it by reading): the recorder's test of a slot. LOAD TO PROJECT writes its slot's
+ * entry only at its end, so "empty" alone gave a take the slot a load was copying into: the load's end then named its own sample
+ * over the take, which was in no slot and never in RECORDED, and the screen said SAVED. lp_poll keeps off the take's in turn */
+int smp_slot_open(int k) { return smp_slot_empty(k) && !lp_into(k); }
+
 int rec_any_empty(void)
 {
     for (int k = 0; k < 123; k++)
-        if (smp_slot_empty(k))
+        if (smp_slot_open(k))
             return 1;
     return 0;
 }
 
 /* from rec.c when a recording is done: into slot SLOT, its frames at OFF bytes into the
  * recordings' area, FRAMES of them, FMT 1 mono or 2 stereo */
-void smp_save_recording(int slot, u32 off, u32 frames, u32 fmt)
+/* v1.21 (audit F91): the slot whose take is not on the +Drive (its save runs, or failed): its entry in RAM names frames the pool
+ * image does not hold, so rs_poll never copies them into RECORDED. -1 none */
+static int s_unsaved __attribute__((section(".data"))) = -1;
+/* -> 0 begun, -1 refused (v1.21, audit F91: a refusal left the last save's answer, 1, standing, and rec.c opened TRIM on a take
+ * never saved). A save under way keeps its own answer to come */
+int smp_save_recording(int slot, u32 off, u32 frames, u32 fmt)
 {
     if (fmt != 2u || !STEREO)
         fmt = 1u;
-    if (!store_ok() || frames == 0 || sstate || slot < 0 || slot >= POOL_SLOTS - 1 || off >= REC_BYTES)
-        return;
+    if (!store_ok() || frames == 0 || sstate || slot < 0 || slot >= POOL_SLOTS - 1 || off >= REC_BYTES) {
+        if (!sstate)
+            smp_saved = -1;
+        smp_save_keep = 0;                           /* this take's, not the next one's */
+        return -1;
+    }
     if (frames > (REC_BYTES - off) / FRAME_BYTES(fmt))
         frames = (REC_BYTES - off) / FRAME_BYTES(fmt);
     s_fmt = fmt;
@@ -1910,7 +1925,9 @@ void smp_save_recording(int slot, u32 off, u32 frames, u32 fmt)
     s_peak = 0;
     s_keep = smp_save_keep;
     smp_save_keep = 0;
+    s_unsaved = slot;
     sstate = 1;
+    return 0;
 }
 
 /* v0.25: the largest |frame| of the recording in the window BUF (bytes [OFF, OFF + BYTES) of
@@ -2082,6 +2099,7 @@ static void save_poll(void)
                 return;
             }
             smp_hi = bytes;
+            s_unsaved = -1;
             smp_pl_changed();                                /* v0.38: into the project's list */
             smp_head_due = 1;                                /* v0.38: and the count to the DSP */
             if (!s_keep && s_peak > 0u && s_peak < NORM_PEAK) {     /* not all zero, under full scale: normalised (v0.41); a FLEX save never (v0.63) */
@@ -2632,11 +2650,26 @@ static u32 lp_head __attribute__((section(".data"))) = 0, lp_tail __attribute__(
 static int lp_k __attribute__((section(".data"))) = -1;      /* the library entry being copied */
 static int lp_slot __attribute__((section(".data"))) = -1;
 static int lp_into(int k) { return lp_k >= 0 && lp_slot == k; }   /* v0.40: LOAD TO PROJECT copying into K */
+int smp_lp_bank __attribute__((section(".data"))) = 0;       /* v0.65: the bank LOAD TO PROJECT fills first */
+extern int smp_rec_holds(int k);                    /* rec.c: a take is armed or running into K */
+/* v0.65: the first empty slot of the list's bank, then of the banks after it (and A's before it), bank A's below the
+ * recorder's, B..D's 0..126; -1 none. v1.21 (F90): never the one a take is going into */
+static int lp_pick(void)
+{
+    for (int i = 0; i < BANK_N; i++) {
+        int b = (smp_lp_bank + i) % BANK_N;
+        if (!smp_bank_live(b))
+            continue;
+        for (int j = 0; j < (b ? 127 : REC_FIRST); j++)
+            if (smp_slot_empty(G_OF(b, j)) && !smp_rec_holds(G_OF(b, j)))
+                return G_OF(b, j);
+    }
+    return -1;
+}
 static u32 lp_off __attribute__((section(".data"))) = 0, lp_bytes __attribute__((section(".data"))) = 0;
 static u32 lp_at __attribute__((section(".data"))) = 0;
 int smp_lp_done __attribute__((section(".data"))) = 0;       /* loaded since the browser asked */
 int smp_lp_full __attribute__((section(".data"))) = 0;       /* refused: no slot or no room */
-int smp_lp_bank __attribute__((section(".data"))) = 0;       /* v0.65: the bank LOAD TO PROJECT fills first */
 static int one_due __attribute__((section(".data"))) = -1;    /* a slot for the DSP, when idle */
 
 u32 smp_lp_queued __attribute__((section(".data"))) = 0;    /* ever queued (the gate reads it) */
@@ -3008,17 +3041,7 @@ static void lp_poll(void)
             dir_ok = 1;
             smp_hi = DIR_BYTES;
         }
-        /* v0.65: the first empty slot of the list's bank, then of the banks after it (and A's
-         * before it), bank A's below the recorder's, B..D's 0..126 */
-        int s = -1;
-        for (int i = 0; i < BANK_N && s < 0; i++) {
-            int b = (smp_lp_bank + i) % BANK_N;
-            if (!smp_bank_live(b))
-                continue;
-            for (int j = 0; j < (b ? 127 : REC_FIRST) && s < 0; j++)
-                if (smp_slot_empty(G_OF(b, j)))
-                    s = G_OF(b, j);
-        }
+        int s = lp_pick();
         u32 bytes = (smp_lib_frames(k) * FRAME_BYTES((u32)smp_lib_fmt(k)) + 511u) & ~511u;
         u32 off = s >= 0 ? pool_room(bytes, 1) : 0;    /* (v0.92: other projects' library samples give room) */
         if (!off) {
@@ -3070,6 +3093,15 @@ static void lp_poll(void)
         }
         lp_k = -1;
         return;
+    }
+    if (!smp_slot_empty(lp_slot) || smp_rec_holds(lp_slot)) {    /* v1.21 (F90): filled while it copied: the next one */
+        int s = lp_pick();
+        if (s < 0) {
+            smp_lp_full = 1;                         /* said (POOL FULL); nothing names what it wrote */
+            lp_k = -1;
+            return;
+        }
+        lp_slot = s;
     }
     u8 *e = ENTRY(lp_slot);                          /* done: the entry, the name */
     put_le32(e, SMP_POOL_DDR + lp_off);
@@ -3133,6 +3165,7 @@ extern void smp_lib_put_abort(void);
 #define RSQ 8
 #define LIB_NAME_MAX 35                             /* lib.c's LIB_NAME - 1 */
 static signed char rs_q[RSQ] __attribute__((section(".data")));
+static u32 rs_gen[RSQ] __attribute__((section(".data")));     /* the pool load each was queued under */
 static char rs_nm[RSQ][LIB_NAME_MAX + 1] __attribute__((section(".data")));   /* the name it goes in under */
 static u32 rs_head __attribute__((section(".data"))) = 0, rs_tail __attribute__((section(".data"))) = 0;
 static int rs_slot __attribute__((section(".data"))) = -1;    /* the recording being copied */
@@ -3150,7 +3183,28 @@ void smp_rec_store_named(int k, const char *name)   /* rec.c: recording K is nam
     for (; j < LIB_NAME_MAX && name && name[j]; j++)
         d[j] = name[j];
     d[j] = 0;
+    rs_gen[rs_head % RSQ] = bk_gen;
     rs_q[rs_head++ % RSQ] = (signed char)k;
+}
+
+/* v1.21 (audit F92): a send from the computer that has not moved for 20 s while anything waits for the library (a take's copy,
+ * LOAD TO PROJECT, a sample coming back, +DRIVE's preview), or for two minutes with nothing waiting, is let go */
+static void host_poll(void)
+{
+    extern u32 smp_lib_host_moves(void);
+    extern void smp_lib_host_drop(void);
+    static u32 seen __attribute__((section(".data"))) = 0, since __attribute__((section(".data"))) = 0;
+    u32 m = smp_lib_host_moves();
+    if (!m || m != seen) {
+        seen = m;
+        since = periods;
+        return;
+    }
+    int waits = rs_head != rs_tail || lp_head != lp_tail || lp_k >= 0 || smp_pv_state == 1 || smp_bk_busy() > 0;
+    if (periods - since > (waits ? 30000u : 180000u)) {
+        smp_lib_host_drop();
+        seen = 0;
+    }
 }
 
 static void rs_poll(void)
@@ -3165,8 +3219,12 @@ static void rs_poll(void)
         if (smp_lib_busy())
             return;                                  /* a send from the computer: after it */
         int k = rs_q[rs_tail % RSQ];
-        if (!dir_ok || !store_ok() || smp_slot_empty(k) || le32(LIBID(k)) != 0) {
+        /* v1.21 (F92): queued under another project's pool: slot K is not that take any more */
+        int other = rs_gen[rs_tail % RSQ] != bk_gen;
+        if (other || !dir_ok || !store_ok() || smp_slot_empty(k) || le32(LIBID(k)) != 0 || k == s_unsaved) {
             rs_tail++;                               /* gone, or already a library sample's */
+            if (other || smp_slot_empty(k) || !is_recording((u32)k) || k == s_unsaved)
+                smp_rs_last = 3;                     /* v1.21 (F90): not copied: the take before's 1 does not stand for it */
             return;
         }
         const u8 *e = ENTRY(k);
@@ -3269,6 +3327,7 @@ void smp_boot(void)
     load_poll();
     save_poll();
     edits_poll();
+    host_poll();                                        /* v1.21: a computer's send that stopped */
     lp_poll();                                          /* v0.31: LOAD TO PROJECT */
     rs_poll();                                          /* v0.46: a recording into +DRIVE > RECORDED */
     analyse_poll();
