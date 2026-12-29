@@ -136,6 +136,10 @@ def test_digibank_room():
     mnm = K.TABLE_LAYOUT["mnm"][0]
     lo, hi = mnm + C.DIGI_OFF, mnm + C.DIGI_OFF + 4 * C.DIGI_WORDS
     assert lo >= K.TABLE_LAYOUT["_end"][0] and hi <= 0x100000, (hex(lo), hex(hi))
+    # 2026-12-29: its floats and partners (L.DIGIF), past the bench's 1 MB mark and below the P-I delay lines (2 MB on)
+    from dnfw.waverider import dsp
+    lo, hi = mnm + C.DIGIF_OFF, mnm + C.DIGIF_OFF + 2 * C.DIGIF_PARTNER
+    assert 0x140000 <= lo and dsp.MD_TABLES_DDR + hi <= dsp.MD_DELAY_DDR, (hex(lo), hex(hi))
 
 
 # v0.56 (owner: "time in ddrw is not working ... BR1 and BR2 controls are 99% inaudible";
