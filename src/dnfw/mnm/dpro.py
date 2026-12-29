@@ -435,6 +435,15 @@ def unsigned(p: Prog, d: int, f: int) -> None:
 
 
 # -- the Digibank stand-in, built by the DSP ------------------------------------------------
+def _mirror(p: Prog, L: C.Layout, a: int, w: int, t: int) -> None:
+    """the level word R(W), just written at address R(A), as a float beside it (L.DIGIF). Clobbers I1, R(T), R12"""
+    p.iconst(12, L.DIGIF - L.DIGI)
+    p.iop(12, 12, "+", a)
+    p.seti(1, 12)
+    q23(p, t, w)
+    p.sti(0, 1, t)
+
+
 BUILD_PER_BLOCK = 8                           # outputs a call (at most about 1,900 instructions)
 
 
@@ -540,6 +549,7 @@ def _build_one(p: Prog, L: C.Layout) -> None:
         addr(p, 4, 4, 5)
         p.seti(1, 4)
         p.sti(0, 1, 8)
+        _mirror(p, L, 4, 8, 6)
 
     def mainl():                                # level l, word j / 2, j even, l <= 8
         p.iconst(12, 1)
@@ -556,9 +566,24 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             addr(p, 4, 4, 5)
             p.seti(1, 4)
             p.sti(0, 1, 8)
+            _mirror(p, L, 4, 8, 6)
         p.ifz(4, "EQ", lambda: p.if_(1, "LT", 12, go, kind="i"))
 
         def partner():                          # level l-2: words 2j, 2j+1, offset 2048 - 4N
+            # .. and as one float: level l-1's partner j (offset 2048 - 2N) in L.DIGIF's second half
+            p.lsh(4, 2, 2)
+            p.lsh(5, 3, 1)
+            p.iconst(12, 2048)
+            p.iop(5, 12, "-", 5)
+            p.lsh(5, 5, 2)
+            addr(p, 4, 4, 5)
+            p.ld(5, W["cb"])
+            addr(p, 4, 4, 5)
+            p.iconst(12, C.DIGIF_PARTNER)
+            p.iop(4, 12, "+", 4)
+            p.lsh(6, 9, 16)
+            p.lsh(6, 6, -8)
+            _mirror(p, L, 4, 6, 6)
             p.lsh(4, 2, 3)
             p.lsh(5, 3, 2)
             p.iconst(12, 2048)
@@ -576,6 +601,9 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             p.iop(6, 6, "AND", 12)
             p.iop(5, 5, "OR", 6)
             p.sti(0, 1, 5)
+            p.ipass(7, 4)
+            _mirror(p, L, 4, 5, 6)
+            p.seti(1, 7)
             p.iconst(12, -0x100)
             p.ldi(5, 1, 1)
             p.iop(5, 5, "AND", 12)
@@ -583,6 +611,9 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             p.iop(6, 9, "AND", 12)
             p.iop(5, 5, "OR", 6)
             p.sti(1, 1, 5)
+            p.iconst(12, 4)
+            p.iop(4, 12, "+", 7)
+            _mirror(p, L, 4, 5, 6)
         p.iconst(12, 2)
         p.if_(1, "GE", 12, partner, kind="i")
     p.ifz(1, "EQ", main0, mainl)
@@ -736,9 +767,30 @@ def digibank_reference(L: C.Layout | None = None) -> tuple[int, ...]:
     return _REF
 
 
+def float_words(L: C.Layout) -> dict[int, int]:
+    """L.DIGIF from the stand-in's words, by what they mean: each word a Q23 fraction; a level's sample's partner the two low
+    bytes of the finer level's words 2j and 2j + 1, a Q15 fraction (level 0 has none: 0). `build` writes the same, word by
+    word (the golden step holds it to this)"""
+    ref, out = digibank_reference(L), {}
+
+    def s(v, n):
+        return v - (1 << n) if v >> (n - 1) else v
+    for k, v in enumerate(ref):
+        out[L.DIGIF + 4 * k] = bits(s(v, 24) / 8388608.0)
+    for w in range(32):
+        for l in range(1, 9):
+            size = 1024 >> l
+            at, fine = 2048 - 2 * size, 2048 - 4 * size
+            for j in range(size):
+                a, b = ref[2048 * w + fine + 2 * j], ref[2048 * w + fine + 2 * j + 1]
+                out[L.DIGIF + C.DIGIF_PARTNER + 4 * (2048 * w + at + j)] = bits(s((a & 255) << 8 | b & 255, 16) / 32768.0)
+    return out
+
+
 def bench_words(L: C.Layout) -> dict[int, int]:
     """the bench's memory past the shipped tables: the stand-in, built (and its done word)"""
     out = {L.DIGI + 4 * k: v for k, v in enumerate(digibank_reference(L))}
+    out.update(float_words(L))
     out[L.DG["w"]] = 32
     if L.DT_AT is not None or L.INTERP_L1 is not None:
         from ..perc.dsl import bits

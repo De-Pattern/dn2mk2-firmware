@@ -107,7 +107,7 @@ def _wordaddr(p: Prog, L: C.Layout, d: int, k: int) -> None:
     p.ld(12, L.W["boff"])
     p.iop(d, 12, "+", d)
     p.lsh(d, d, 2)
-    p.iconst(12, L.DIGI)
+    p.iconst(12, L.DIGIF)                       # 2026-12-29: the words as floats (dpro._mirror)
     p.iop(d, 12, "+", d)
 
 
@@ -232,7 +232,7 @@ def _half(p: Prog, L: C.Layout) -> None:
                 # v0.42: the loop's words held in registers (v0.41 loaded i0, msk, cb, fb, w,
                 # x1, X49, X48 and the count from L2 every sample, and stored i0, w and the
                 # count): the same operations in the same order, so the same words, bit for bit
-                # (scripts/mnm_identity.py). R0 the count, R1 TOP, R5 -31 (q23's shift), R7 w,
+                # (scripts/mnm_identity.py). R0 the count, R1 TOP, R7 w,
                 # R8 i0, R9 msk, R10 cb, R11 fb, R13 x1, R14 X49, R15 X48; R12 the scratch.
                 D.need(p, L)
                 p.ipass(3, 15)
@@ -245,7 +245,6 @@ def _half(p: Prog, L: C.Layout) -> None:
                 p.ld(14, W["x49"])
                 p.ld(15, W["x48"])
                 p.fconst(1, C.TOP)
-                p.iconst(5, -31)
 
                 def sat(x):                         # C.sat, TOP held in F1
                     p.fop(x, x, "MIN", 1)
@@ -253,12 +252,8 @@ def _half(p: Prog, L: C.Layout) -> None:
                     p.fop(x, x, "MAX", 12)
 
                 def one():
-                    p.ldpost(4, 1)
-                    p.lsh(4, 4, 8)
-                    p.float_(4, 4, 5)               # the new wave (D.q23)
-                    p.ldpost(6, 2)
-                    p.lsh(6, 6, 8)
-                    p.float_(6, 6, 5)               # the previous one
+                    p.ldpost(4, 1)                  # the new wave
+                    p.ldpost(6, 2)                  # the previous one
                     p.fpass(2, 7)
                     sat(2)
                     p.fop(7, 7, "+", 13)

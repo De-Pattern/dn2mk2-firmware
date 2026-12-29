@@ -103,6 +103,9 @@ class Layout:
         # INTERP_L1 + INTERP_B_OFF), build()'s copy also writes them there and dp_interp reads them there
         self.INTERP_L1 = interp_l1
         self.DIGI = tables + DIGI_OFF               # the Digibank stand-in the DSP builds (ints)
+        # 2026-12-29 (the budget): the same words as floats, ready to weigh, and DIGIF_PARTNER on, each word's crossfade
+        # partner as one float (in DIGI: two low bytes of two words of the finer level). Built beside DIGI, word by word
+        self.DIGIF = tables + DIGIF_OFF
         # v0.26, VO-6 (dnfw.mnm.vo6): its tables after the DPRO ones (rom.vo6_words)
         self.VO = {}
         for name, n in VO_TABLES:
@@ -134,6 +137,8 @@ VO_TABLES = (("c1", 4 * 0x620), ("cos", 0x614), ("blit", 0x333 - 0x131 + 1), ("l
 FM_TABLES = (("sine", 8193), ("flist", 24), ("tone", 128), ("envt", 129))
 DIGI_WORDS = 32 * 2048
 DIGI_OFF = 0x46000
+DIGIF_OFF = 0x106000                          # DDR 0x82140000..0x821c0000, clear of the tables and of MD_DELAY_DDR
+DIGIF_PARTNER = 4 * DIGI_WORDS                # 0x40000: the partners after the words
 """The stand-in's 256 KB (32 x 2048 words, built by the DSP: dnfw.mnm.dpro.build), from the
 Monomachine tables' address: with them at the Machinedrum tables' +0x3A000 (dnfw.md.core
 TABLE_LAYOUT 'mnm'), 0x80000 past those, beyond their end (0x5FE14 now). Moves with them."""
