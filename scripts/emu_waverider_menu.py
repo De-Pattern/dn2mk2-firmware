@@ -3236,6 +3236,9 @@ def main() -> int:
             _, va, data = step.split(":")
             machine.write(A(int(va, 0)), bytes.fromhex(data))
             print(f"  poke {va} = {data}")
+        elif step.startswith("copy:"):           # v1.22: copy:DST:SRC, a long word as it stands now (a frame count)
+            _, dst, src = step.split(":")
+            machine.write(int(dst, 0), machine.read(int(src, 0), 4))
         elif step.startswith("argcount:"):       # how often an --args-at VA has been entered so far
             va = f"{A(int(step[9:], 0)):#x}"
             mems[f"{step}@{len(mems)}"] = f"{len(args_log[va]):08x}"

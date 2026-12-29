@@ -1344,7 +1344,13 @@ def main() -> int:
                      # mod, so SRC stayed "held" and every YES went to stock: the owner's dead
                      # SLICE/GRID menus, reproduced) and a FUNC combo on the page (FUNC + LEFT)
                      f"{pk},tap:2,wait:10,func-src,wait:20,no,wait:10,png:y0,press:17,wait:2,left,wait:3,release:17,wait:6,yes,wait:8,png:y1,"
-                     f"no,wait:6,tap:18,wait:6,press:33,wait:6,release:33,wait:6,press:34,wait:6,release:34,wait:6,"
+                     f"no,wait:6,"
+                     # v1.22: TEMPO + YES on the SLICE page is stock's (slc_open_track is written when our menu is asked for),
+                     # a plain YES after it ours again (v1.21-t1 fails the first)
+                     + (f"{pk},tap:2,wait:10,poke:{lay['slc_open_track']:#x}:ffffffff,press:9,wait:3,yes,wait:4,release:9,wait:6,"
+                        f"mem:{lay['slc_open_track']:#x}:4,no,wait:6,tap:2,wait:10,yes,wait:6,mem:{lay['slc_open_track']:#x}:4,no,wait:6,"
+                        if "slc_open_track" in lay else "") +
+                     f"tap:18,wait:6,press:33,wait:6,release:33,wait:6,press:34,wait:6,release:34,wait:6,"
                      f"press:26,wait:6,release:26,wait:6")
             js = work / "slice.json"
             slc_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT,
@@ -1386,6 +1392,9 @@ def main() -> int:
                     facts = {"drawn": len({shots[n] for n in ("p0", "m", "g", "e1", "e2")}) >= 4,
                              "v0.33: YES after FUNC + LEFT answers on a SLICE page": shots["y0"] != shots["y1"],
                              "picked": int(m[g["slc_cur"]], 16) == 1,
+                             **({"v1.22: TEMPO + YES is stock's": int(m[f"{lay['slc_open_track']:#x}"], 16) == 0xFFFFFFFF,
+                                 "v1.22: a plain YES after it is ours": int(next(v for k, v in m.items() if k.startswith(f"{lay['slc_open_track']:#x}@")), 16) < 16}
+                                if "slc_open_track" in lay else {}),
                              "start moved": table[3] > 36000 and table[:3] == [0, 30000, 0],
                              # slice 2 (start s, end 70000) split at its middle: s..mid, mid..70000
                              "split": int(m[g["slc_ns"]], 16) == 4 and split[3] == table[3]
@@ -2744,6 +2753,14 @@ def main() -> int:
             os_ = (f"wait:3,poke:{ty:#x}:08,poke:{sa:#x}:0500,wait:4,tap:2,wait:6,func-src,wait:20,down,wait:4,"
                    f"yes,wait:20,call:{cm:#x}:arg1@{cm:#x}:0:{sid}:arg4@{cm:#x}:arg5@{cm:#x},wait:10,types,"
                    + ",".join(f"mem:{snd0 + 20 + 2 * sl:#x}:2" for _r, sl, _lo, _t in PMo.PARAMS))
+            # v1.22: the same commit with FUNC held within 100 ms of a knob's turn: fmt.c's func_kind held the machine's own
+            # start still, as if the knob had asked for it (v1.21-t1 fails this)
+            held = "smp_knob_at" in lay and "smp_func_held" in lay and "smp_knob_d" in lay
+            if held:
+                os_ += (f",call:{cm:#x}:arg1@{cm:#x}:0:8:arg4@{cm:#x}:arg5@{cm:#x},wait:4,poke:{lay['smp_func_held']:#x}:00000001,"
+                        f"poke:{lay['smp_knob_d']:#x}:00000001,copy:{lay['smp_knob_at']:#x}:0x4058E8D4,"
+                        f"call:{cm:#x}:arg1@{cm:#x}:0:{sid}:arg4@{cm:#x}:arg5@{cm:#x},poke:{lay['smp_func_held']:#x}:00000000,wait:6,types,"
+                        + ",".join(f"mem:{snd0 + 20 + 2 * sl:#x}:2" for _r, sl, _lo, _t in PMo.PARAMS))
             ojs = work / "mnmdefaults.json"
             o_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                      "--snapshot", snap, "--args-at", hex(cm), "--steps", os_, "--png-dir", work / "mnmdefaults",
@@ -2757,9 +2774,13 @@ def main() -> int:
                     types = m.get("types@0") or [None]
                     got = [int(m.get(f"{snd0 + 20 + 2 * sl:#x}", "0") or "0", 16) for _r, sl, _lo, _t in PMo.PARAMS]
                     facts = {"track 1 is SID": types[0] == sid, "its eight controls at SID's own start": got == want}
+                    if held:
+                        got2 = [int(next((v for k, v in m.items() if k.startswith(f"{snd0 + 20 + 2 * sl:#x}@")), "0"), 16) for _r, sl, _lo, _t in PMo.PARAMS]
+                        facts["v1.22: and with FUNC held just after a knob's turn"] = got2 == want
+                        got = got + got2
                     good = all(facts.values())
                     why = f"{facts} got={[hex(g) for g in got]} want={[hex(w) for w in want]} types={types}"
-                return good, ("MACHINE SEL to SID: its eight controls at its own start (PULS, PW at the middle)"
+                return good, ("MACHINE SEL to SID: its eight controls at its own start (PULS, PW at the middle), with FUNC held just after a knob's turn too"
                               if good else why)
             later("mnmdefaults", "Monomachine start values (ColdFire)", "Monomachine start values (ColdFire)", [o_cmd, sorted(EMU_ENV.items())], o_body)
 
