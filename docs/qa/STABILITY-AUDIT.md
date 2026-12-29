@@ -5198,13 +5198,13 @@ Right by reading. In states 1 to 3 the +Drive does not yet hold the take, so a l
 
 **How likely on a unit.** It needs a LOAD TO PROJECT still copying when a take starts or a FLEX buffer is saved, both into bank A. A long sample takes seconds and a multi-select load (up to 512 queued) much longer, and the recorder works while the +DRIVE page or another page is open. A user who loads a batch and records at once loses the take; the screen says nothing wrong.
 
-**Suggested fix** (not built or run here; the sibling's is one `smp_slot_free` for both and a second look at the load's end, its `wip/t21` `81023cf7`, not read):
+**Suggested fix** (not built or run here; the sibling's is one `smp_slot_free` for both and a second look at the load's end, not read here):
 1. Each pick skips the other's slot. The recorder's (`next_empty`, `send`'s and `bn_save`'s re-tests, `rec_any_empty`): `smp_slot_empty(k) && !lp_into(k)` (`lp_into`'s forward declaration moved above them, exported). The load's (`lp_poll`): `smp_slot_empty(k) && k != rec_slot_taken()` (`rec.c` exports its `rec_taken`, set when a take is armed or starts and cleared only by its save, so a cancelled ARM keeps it until the next take: the load then skips one slot, harmless; the recorder's own pick must not test it, or its next take would skip a slot too). `smp_slot_empty` itself unchanged (28 callers; pools, the browser and the analysis read it as "no entry").
 2. At the load's end, before its entry is written: if `!smp_slot_empty(lp_slot)`, pick again by `smp_slot_free`; none, then `smp_lp_full = 1` (POOL FULL said) and the frames stay unnamed, as a refused load's do.
 3. `rs_poll`: a queued take whose slot no longer holds a recording sets `smp_rs_last = 3` ("not copied"), so the line does not keep the last take's word.
 4. Gate: the `losttake` scene (or its parts B and C) in link16 after `recstore`, failing on the old build as shown, with `losttake0` as its control.
 
-**RIFT:** its own item 6, fixed there by its account.
+**The sibling firmware:** its own item 6, fixed there by its account.
 
 ### F91. A save that is refused or fails opens TRIM as a saved take: `smp_save_recording` returns before `smp_saved = 0` when it refuses, so the last save's 1 stands, and `rec.c` opens TRIM on `smp_saved != 0`, -1 included; the RECORDER then shows `SAVED n` (function, medium: a take never saved is shown as saved and named, and a failed one is copied into RECORDED as the never-written bytes; rare preconditions; all builds since v0.25/v0.33 by the code's dates; reproduced, refusals and the -1; the sibling's items 2 and 3)
 
@@ -5214,7 +5214,7 @@ Right by reading. In states 1 to 3 the +Drive does not yet hold the take, so a l
 
 **Suggested fix:** `smp_saved = -1` on every refusal (before the return); `smp_save_recording` returns 0 taken, -1 refused, and `bn_save` says so (its `bn_nothing_at` line) instead of opening the work screen. `rec.c`: TRIM on `smp_saved == 1` only; on -1, the RECORDER with `NOT SAVED` (the take's slot is not named and nothing is queued). The norm scene already zeroes `smp_saved` before each save (2026-12-26) because of this; a check that a refused save leaves -1 would hold it.
 
-**RIFT:** its items 2 and 3.
+**The sibling firmware:** its items 2 and 3.
 
 ### F92. A send from the computer that stops after BEGIN holds the library until power-off: every recording's RECORDED copy and every LOAD TO PROJECT wait, with nothing on the screen; a take that never reaches RECORDED lives only in its project's recordings' area, which another project may record over (function, medium: no loss at once, lost later or on a project change; all builds since v0.46; reproduced; the sibling's item 1)
 
@@ -5228,7 +5228,7 @@ Right by reading. In states 1 to 3 the +Drive does not yet hold the take, so a l
 
 **Suggested fix:** in `lib.c`, a send from the computer that has not moved for 20 s (the sibling's figure) gives way, `w_idx = -1`, whoever waits: a take's copy, LOAD TO PROJECT, a preview, a take coming back. The sibling's first version gave way only while a recording waited (its auditor's F161), so the test belongs in `lib.c` or `lp_poll`, not in `rs_poll`'s recording branch. After the drop the computer's next WRITE answers "not in order" with the unit's place; the sending page must begin again rather than resend from that place (a question for the patcher's and the transfer app's side). `rs_q` cleared at a project switch (`smp_pl_poll`'s start), each cleared take left as `smp_rs_last = 3`. A take saved with the screen closed queued for RECORDED under its RECnnn name. A check: part E with the time-out passed, and a LOAD TO PROJECT with no take beside it.
 
-**RIFT:** its item 1; the queue across a project switch is not in its list (shared code: worth a look there).
+**The sibling firmware:** its item 1; the queue across a project switch is not in its list (shared code: worth a look there).
 
 ### Not findings here
 
