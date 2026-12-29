@@ -558,18 +558,21 @@ static void not_saved(void)
  * normalised -- the playing buffer shares those frames, and normalising them made it jump to
  * full scale; a FLEX take is recorded at its source's level, so it is kept as it is. Nothing to save, or a take still recording or waiting: the line says so */
 u32 bn_nothing_at __attribute__((section(".data"))) = 0;
+int bn_nothing_full __attribute__((section(".data"))) = 0;   /* 1: there is a take, but bank A has no free slot for it (Q-D-59) */
 void bn_save(void)
 {
     extern u32 rt_take_handover(u32 t, u32 *bytes, u32 *steps);
     extern void smp_push_slot(int k);
     u32 bytes, steps;
     u32 place = rt_take_handover(UI_TRACK_B, &bytes, &steps);
+    bn_nothing_full = 0;
     if (!bytes || rec_state == 2 || rec_state == 1) {
         bn_nothing_at = FRAMES | 1u;
         return;
     }
     int slot = next_empty(0);
     if (slot < 0 || !smp_slot_open(slot)) {
+        bn_nothing_full = 1;
         bn_nothing_at = FRAMES | 1u;
         return;
     }

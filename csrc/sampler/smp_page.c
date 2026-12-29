@@ -2699,6 +2699,7 @@ static void bn_view_draw(void *c, int heard)
 {
     extern int rt_on, rt_qrec, rt_arm, rec_rlen, bn_page, bn_sub, rec_src, rec_chan, rec_gain;
     extern u32 rt_why, rt_why_at, rt_why_trk, rt_fired_at, rt_fired_trk, bn_said_at, bn_nothing_at;
+    extern int bn_nothing_full;
     extern int bn_said_n;
     extern int rt_state(int b, int *tenths, int *steps);
     extern u32 rt_buf_of(u32 t);
@@ -2836,7 +2837,7 @@ static void bn_view_draw(void *c, int heard)
     if (rt_req_waiting())
         LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "WAIT REC: QREC %s", rt_qname(rt_qrec));
     else if (bn_nothing_at && now - bn_nothing_at < 3000u)
-        LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%s", "NOTHING TO SAVE");
+        LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%s", bn_nothing_full ? "NOT SAVED: BANK A IS FULL" : "NOTHING TO SAVE");
     else if (bn_said_at && now - bn_said_at < 3000u)
         LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%d ONE-SHOTS ARMED", bn_said_n);
     else if (rt_why_at && now - rt_why_at < 4500u && rt_why_trk == t && rt_why >= 1 && rt_why <= 4)
