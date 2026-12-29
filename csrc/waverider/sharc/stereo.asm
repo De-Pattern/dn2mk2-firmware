@@ -2251,6 +2251,7 @@ wr_st_smid_out.:
       I1 = DM(0x2e0a44);
       I3 = DM(0x2e0a48);
       I4 = DM(0x2e0a4c);
+      F8 = FLOAT R2;                    // stock's own instruction before this site: F8 unchanged, its flags stock's again (audit F89)
       R1 = 0x4f800000;                  // the displaced instruction
       JUMP 0x1c9a3d;                    // on, as stock
 
@@ -2280,7 +2281,7 @@ wr_st_span.:
       DM(0x2e0a4c) = I4;
       R0 = DM(0x2e00a8);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd4b1;                   // -> wr_st_span_out.
+      IF EQ JUMP 0xbcd4b3;                   // -> wr_st_span_out.
       R12 = 0;
 .GLOBAL wr_st_pn_top.;
 wr_st_pn_top.:
@@ -2292,7 +2293,7 @@ wr_st_pn_top.:
       I1 = R13;
       R0 = DM(0, I1);                   // slot in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd4a5;                   // -> wr_st_pn_next.
+      IF EQ JUMP 0xbcd4a7;                   // -> wr_st_pn_next.
       R12 = DM(0x2e0704);
       R12 = LSHIFT R12 BY 2;
       R13 = 0x2e0750;
@@ -2344,7 +2345,7 @@ wr_st_pn_s.:
       F0 = F2 * F0;
       DM(I3, M6) = F0;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcd428;                   // -> wr_st_pn_s.
+      IF NE JUMP 0xbcd42a;                   // -> wr_st_pn_s.
       R12 = LSHIFT R14 BY 5;
       R13 = LSHIFT R14 BY 2;
       R12 = R12 - R13;
@@ -2385,7 +2386,7 @@ wr_st_pn_g.:
       DM(I4, M6) = F0;
       F5 = F5 + F6;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcd47a;                   // -> wr_st_pn_g.
+      IF NE JUMP 0xbcd47c;                   // -> wr_st_pn_g.
       R12 = LSHIFT R14 BY 3;
       R13 = 0x258eec;
       R13 = R13 + R12;
@@ -2401,7 +2402,7 @@ wr_st_pn_next.:
       R12 = R12 + R13;
       R13 = 4;
       COMP(R12, R13);
-      IF NE JUMP 0xbcd3d2;                   // -> wr_st_pn_top.
+      IF NE JUMP 0xbcd3d4;                   // -> wr_st_pn_top.
 .GLOBAL wr_st_span_out.;
 wr_st_span_out.:
       R0 = DM(0x2e0a00);
@@ -2431,7 +2432,7 @@ wr_st_spre.:
       DM(0x2e0a00) = R0;
       R0 = DM(0x2e074c);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd55f;                   // -> wr_st_spre_out.
+      IF EQ JUMP 0xbcd561;                   // -> wr_st_spre_out.
       R0 = 0x257f68;
       DM(0x258eec) = R0;
       R0 = 0x258068;
@@ -2496,7 +2497,7 @@ wr_st_spost.:
       DM(0x2e0a4c) = I4;
       R0 = DM(0x2e00a8);
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd66f;                   // -> wr_st_spost_out.
+      IF EQ JUMP 0xbcd671;                   // -> wr_st_spost_out.
       R12 = 0;
 .GLOBAL wr_st_sp_top.;
 wr_st_sp_top.:
@@ -2508,7 +2509,7 @@ wr_st_sp_top.:
       I1 = R13;
       R0 = DM(0, I1);                   // slot in use?
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd663;                   // -> wr_st_sp_next.
+      IF EQ JUMP 0xbcd665;                   // -> wr_st_sp_next.
       R12 = DM(0x2e0704);
       R12 = LSHIFT R12 BY 2;
       R13 = 0x2e0750;
@@ -2534,7 +2535,7 @@ wr_st_sp_top.:
       R0 = DM(0, I3);                   // the word holding the track entry
       R11 = 1;
       R11 = R14 AND R11;
-      IF EQ JUMP 0xbcd601;                   // -> wr_st_sp_even.
+      IF EQ JUMP 0xbcd603;                   // -> wr_st_sp_even.
       R0 = LSHIFT R0 BY -16;            // an odd voice: the high half
 .GLOBAL wr_st_sp_even.;
 wr_st_sp_even.:
@@ -2543,7 +2544,7 @@ wr_st_sp_even.:
       R0 = R0 AND R1;
       R1 = 0x8000;
       R1 = R0 AND R1;
-      IF EQ JUMP 0xbcd614;                   // -> wr_st_sp_pos.
+      IF EQ JUMP 0xbcd616;                   // -> wr_st_sp_pos.
       R1 = 0x10000;
       R0 = R0 - R1;
 .GLOBAL wr_st_sp_pos.;
@@ -2567,7 +2568,7 @@ wr_st_sp_pos.:
       R0 = R0 AND R11;                  // the fade byte
       R1 = 0;
       R0 = PASS R0;
-      IF EQ JUMP 0xbcd642;                   // -> wr_st_sp_flat.
+      IF EQ JUMP 0xbcd644;                   // -> wr_st_sp_flat.
       R1 = 0x3ec006c4;
 .GLOBAL wr_st_sp_flat.;
 wr_st_sp_flat.:
@@ -2594,7 +2595,7 @@ wr_st_sp_s.:
       DM(I3, M6) = F3;
       F2 = F2 - F1;
       R15 = R15 - 1;
-      IF NE JUMP 0xbcd647;                   // -> wr_st_sp_s.
+      IF NE JUMP 0xbcd649;                   // -> wr_st_sp_s.
 .GLOBAL wr_st_sp_next.;
 wr_st_sp_next.:
       R12 = DM(0x2e0704);
@@ -2602,7 +2603,7 @@ wr_st_sp_next.:
       R12 = R12 + R13;
       R13 = 4;
       COMP(R12, R13);
-      IF NE JUMP 0xbcd5ad;                   // -> wr_st_sp_top.
+      IF NE JUMP 0xbcd5af;                   // -> wr_st_sp_top.
 .GLOBAL wr_st_spost_out.;
 wr_st_spost_out.:
       R0 = DM(0x2e0a00);
