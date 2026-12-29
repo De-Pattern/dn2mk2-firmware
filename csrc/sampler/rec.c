@@ -1128,11 +1128,13 @@ int vc_one_voice(int ty)
         || (ty >= 4 && mnm_index(ty - 4) >= 0);
 }
 
+extern int smp_knob_d;
 u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
 {
     extern int gr_allowed(u32 track, u32 type);
     if (!gr_allowed(track, type))               /* v0.69: the guardrail (guard.c): refused, said so */
         return 0;
+    smp_knob_d = 0;                             /* v1.22: the values set below are not the last knob's turn (fmt.c func_kind held them, FUNC down) */
     u32 keep = 0;                               /* v0.65: the whole word (its bank) */
     if (track < 16 && KIT) {
         int old = SOUND_TYPE(track);

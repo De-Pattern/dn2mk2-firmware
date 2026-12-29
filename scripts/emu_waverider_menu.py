@@ -163,6 +163,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             uc.mem_write(buf, data)
         else:
             io["writes"] += 1
+            rf = io.get("wrefuse")              # v1.22 (notcopied): [first sector, end, times]: writes there refused (d0 -1)
+            if rf and rf[2] > 0 and sector < rf[1] and sector + n // 512 > rf[0]:
+                rf[2] -= 1
+                io["wfail"] = True
+                return
             data = bytes(uc.mem_read(buf, n))
             for k in range(n // 512):
                 disk[sector + k] = data[512 * k:512 * k + 512]
@@ -2342,6 +2347,136 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         out["losttake"] = {"facts": facts, "faults": faults}
         out["diag"] = diag
         out["ok"] = all(facts.values()) and not any(faults.values())
+    elif scenario == "notcopied":
+        # v1.22 (the sibling firmware's handoff of 2026-12-29): a copy into RECORDED that is not made is said (smp_rs_fails),
+        # the user's own drop is not; a slot list the +Drive refuses is tried again, given up after 20 and said. A build
+        # without smp_rs_fails reads 0 for it and fails (the control: v1.21-t1)
+        def cnt(name):
+            return long(name) if name in syms else 0
+
+        def step():
+            period()
+            call("smp_boot")
+
+        def run(n):
+            for _ in range(n):
+                step()
+
+        def until(cond, n):
+            for _ in range(n):
+                step()
+                if cond():
+                    return True
+            return False
+
+        def take(slot, place, name, at):
+            rec_off = SM.REC_OFFSET + place
+            for k in range(10000):
+                pool[rec_off // 4 + k] = rng.randrange(1 << 32)
+            call("smp_count_cover", slot)
+            machine.write(syms["smp_saved"], bytes(4))
+            call("smp_save_recording", slot, place, 20000, 1)
+            ok_ = until(lambda: long("smp_saved") != 0, 6000) and long("smp_saved") == 1
+            machine.write(SENTINEL + at, name + b"\0")
+            call("smp_name_set", slot, SENTINEL + at)
+            return ok_
+
+        def store(slot, at):
+            call("smp_rec_store_named", slot, SENTINEL + at)
+
+        def ram_entry(slot):
+            return machine.read(SM.MIRROR + 8 + 16 * slot, 16)
+
+        def drive_entry(slot):
+            o = 8 + 16 * slot
+            return (disk.get(STORE_SECTOR + 1 + o // 512, bytes(512)) + disk.get(STORE_SECTOR + 2 + o // 512, bytes(512)))[o % 512:][:16]
+
+        def at_wrts(uc_, address, size, user):
+            if shared["io"].pop("wfail", False):
+                uc.reg_write(K.UC_M68K_REG_D0, 0xFFFFFFFF)
+        h_w = uc.hook_add(UC_HOOK_CODE, at_wrts, begin=BLK_WRITE + 2, end=BLK_WRITE + 2)
+        status_out()
+        until(lambda: long("smp_booted") == 2, 200)
+        run(200)
+        machine.write(syms["smp_lib_state"], bytes(4))
+        facts, diag = {}, {}
+        # A. the control: copied, nothing said
+        f0, d0_ = cnt("smp_rs_fails"), long("smp_rs_done")
+        okA = take(3, 4 << 20, b"TAKEA", 0x3000)
+        store(3, 0x3000)
+        facts["A: a copy made: one more in RECORDED, nothing said"] = (
+            okA and until(lambda: long("smp_rs_done") == d0_ + 1, 4000) and cnt("smp_rs_fails") == f0)
+        # B. its slot emptied by something else before the copy: said, once
+        okB = take(4, 6 << 20, b"TAKEB", 0x3100)
+        run(400)
+        store(4, 0x3100)
+        machine.write(SM.MIRROR + 8 + 16 * 4, bytes(16))
+        run(600)
+        facts["B: its slot empty before the copy: said once, not copied"] = (
+            okB and cnt("smp_rs_fails") == f0 + 1 and long("smp_rs_done") == d0_ + 1 and long("smp_rs_last") == 3)
+        # C. dropped by the user: nothing said, nothing copied
+        okC = take(5, 8 << 20, b"TAKEC", 0x3200)
+        run(400)
+        store(5, 0x3200)
+        call("smp_discard", 5)
+        run(1500)
+        facts["C: dropped by the user: nothing copied, nothing said"] = (
+            okC and cnt("smp_rs_fails") == f0 + 1 and long("smp_rs_done") == d0_ + 1)
+        # D. a chunk of the copy refused: said
+        okD = take(6, 10 << 20, b"TAKED", 0x3300)
+        run(400)
+        io["wrefuse"] = [0x700000, 1 << 31, 1]
+        store(6, 0x3300)
+        until(lambda: io["wrefuse"][2] == 0, 3000)
+        run(600)
+        facts["D: the +Drive refuses the copy: said, not copied"] = (
+            okD and io["wrefuse"][2] == 0 and cnt("smp_rs_fails") == f0 + 2 and long("smp_rs_done") == d0_ + 1)
+        io.pop("wrefuse")
+        # E. the slot list refused once: written 3 s later
+        run(400)
+        io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1]
+        call("smp_discard", 3)
+        run(300)
+        stale = drive_entry(3) != ram_entry(3)
+        facts["E: a slot list refused once is written 3 s later"] = (
+            io["wrefuse"][2] == 0 and stale and until(lambda: drive_entry(3) == ram_entry(3), 6000))
+        # F. refused for good: tried for a minute, given up and said; the next change is written
+        run(400)
+        io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+        g0, w0 = cnt("smp_ed_given"), cnt("smp_ed_refused")
+        call("smp_discard", 6)
+        until(lambda: cnt("smp_ed_given") > g0, 100000 if "smp_ed_given" in syms else 6000)
+        tries = cnt("smp_ed_refused") - w0
+        free = False
+        if "smp_pl_idle" in syms:
+            call("smp_pl_idle", 0)
+            free = returned_d0() == 1
+        io.pop("wrefuse")
+        machine.write(SENTINEL + 0x3400, b"AGAIN\0")
+        call("smp_name_set", 4, SENTINEL + 0x3400)
+        facts["F: refused for good: 20 tries, said, a switch not held; the next change written"] = (
+            tries == 20 and cnt("smp_ed_given") == g0 + 1 and free and until(lambda: drive_entry(6) == ram_entry(6), 6000))
+        # G. a project switch while the +Drive refuses: held at the first refusal, let go at the second
+        held = go = False
+        if "smp_pl_idle" in syms:
+            run(400)
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+            r0 = cnt("smp_ed_refused")
+            call("smp_discard", 4)
+            until(lambda: cnt("smp_ed_refused") > r0, 600)
+            call("smp_pl_idle", 0)
+            held = returned_d0() == 0
+            until(lambda: cnt("smp_ed_refused") > r0 + 1, 6000)
+            call("smp_pl_idle", 0)              # (gives it up)
+            call("smp_pl_idle", 0)
+            go = returned_d0() == 1
+            io.pop("wrefuse")
+        facts["G: a project switch waits for one refusal, not for two"] = held and go
+        diag.update(rs_fails=cnt("smp_rs_fails") - f0, rs_done=long("smp_rs_done") - d0_, tries=tries, stale=stale, free=free)
+        uc.hook_del(h_w)
+        out["notcopied"] = facts
+        out["diag"] = diag
+        out["ok"] = all(facts.values())
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check

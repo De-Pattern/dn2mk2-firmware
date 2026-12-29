@@ -979,7 +979,7 @@ int slc_pop(u8 *it)
          * SRC was pressed again (the owner's dead SLICE and GRID menus; held_lo 0x404 in the
          * emulator after it) */
         extern int smp_trig_held(void);
-        if (press && code == K_YES && smp_trig_held())
+        if (press && code == K_YES && (smp_trig_held() || ((int (*)(u32))0x4011F7E4u)(9)))     /* v1.22: nor with TEMPO held (9; stock's own answer) */
             return 0;
         /* YES on a SLICE track's page opens the menu */
         if (!page_up())

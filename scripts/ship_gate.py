@@ -937,6 +937,8 @@ def main() -> int:
                 scen += ("stcycle", "stcycle0")   # v1.21: a stereo take saved, the power cycled, loaded back; its control
             if "smp_slot_open" in lay:
                 scen += ("losttake", "losttake0")   # v1.21 (audit F90..F92): a take beside a load, a refused or failed save, a send that stops
+            if "smp_rs_fails" in lay:
+                scen += ("notcopied",)          # v1.22: a copy into RECORDED not made is said; a refused slot list tried again
             if "smp_saved" in lay:
                 scen += ("norm",)              # v0.41: takes normalised to full scale (last: it leaves takes in the pool)
             if "smp_save_skip" in lay:
