@@ -3085,6 +3085,9 @@ def main() -> int:
             _, syms_path, scenario = step.split(":")
             syms = json.loads(pathlib.Path(syms_path).read_text())
             sys.path.insert(0, str(HERE.parent / "src"))
+            if "rec_overlay" not in syms:       # the gate writes the smp_ names alone; losttake opens the recorder (rec_*)
+                from dnfw.mods import waverider as WM                  # noqa: PLC0415
+                syms = {**WM.SPEC["layout"], **syms}
             from dnfw.sampler import live as SL, machines as SM      # noqa: PLC0415
             from dnfw.waverider import dsp as WD                       # noqa: PLC0415
             result = link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD)
