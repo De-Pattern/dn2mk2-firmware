@@ -2165,8 +2165,19 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 w = v * gi + ((v * gf) >> 16)
                 return max(-32768, min(32767, w))
             want = [scale(v) for v in fr]
+            # v1.21 (the sibling firmware's finding): the DSP's own frames after the save, against the take as it must now be: until
+            # v1.20 range_held dropped the normalised take's reload, the save said done, and the take played as recorded
+            dsp_words = [pool.get(noff // 4 + k, 0) & 0xFFFFFFFF for k in range(len(fr) // 2)]
+            dsp_back = [((w >> sh & 0xFFFF) ^ 0x8000) - 0x8000 for w in dsp_words for sh in (0, 16)]
+            wave = None                          # TRIM's waveform (a take under full scale: a tenth of its column peaks at least)
+            if "smp_overview" in syms:
+                call("smp_overview", nslot)
+                at_ = returned_d0() & 0xFFFFFFFF
+                wave = max(machine.read(at_, 100)) if at_ else 0
             peak = max(abs(v) for v in back)
             norms.append({"peak_in": pk, "peak_out": peak, "exact": back == want,
+                          "dsp_exact": dsp_back == want, "dsp_as_recorded": dsp_back == fr,
+                          "dropped": long("smp_dropped"), "wave": wave,
                           "clipped": any(not -32768 <= v * gi + ((v * gf) >> 16) <= 32767 for v in fr),
                           "saved": struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0],
                           "mark_states": {str(k): len(v) for k, v in sorted(by_state.items())},
@@ -2177,8 +2188,9 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                           "keep": keep, "keep_cleared": keep_cleared,
                           "entry": list(struct.unpack("<IIII", dent)[1::2])})        # frames, format
         out["norm"] = norms
-        ok_norm = (all(n["exact"] and n["saved"] == 1 for n in norms)
+        ok_norm = (all(n["exact"] and n["dsp_exact"] and n["saved"] == 1 for n in norms)
                    and all(n["peak_out"] in (32767, 32768) and not n["clipped"] for n in norms[:3])
+                   and all(n["wave"] is None or n["wave"] >= 200 for n in norms[:3])       # full scale: 255 at most
                    and norms[3]["peak_out"] == 0
                    and all(n["mark_moves_in_reload"] for n in norms[:3])      # (the zero take is not normalised)
                    and norms[4]["peak_out"] == 4000 and norms[4]["normalising_states"] == []

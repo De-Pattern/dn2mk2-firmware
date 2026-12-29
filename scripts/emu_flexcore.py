@@ -555,6 +555,26 @@ def main() -> int:
         put32(lay["smp_overlay_dirty"], 1)
         panel.settle(10_000_000)
         check("v1.21: the machine changed with FLEX REC up: the same", up_ == FLEX and sets() == MINE, f"{up_} then {sets()}")
+        # v1.21 (the owner's report, its last case): FLEX REC up on the FLEX track, and another project comes in under it with no FLEX
+        # track at all (as a load leaves things: every track's machine another, smp_blank_req moved): the RECORDER's own settings,
+        # and YES below starts at once in the new project
+        type_put(T, BOUNCE)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        if L("rec_overlay") != 1:
+            call(lay["rec_combo"])
+            panel.settle(10_000_000)
+        up_ = sets()
+        for t_ in range(16):
+            type_put(t_, 8)
+        put32(lay["smp_blank_req"], L("smp_blank_req") + 1)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        check("v1.21: a project with no FLEX track loaded with FLEX REC up: the same", up_ == FLEX and sets() == MINE,
+              f"{up_} then {sets()}")
+        if L("rec_overlay") != 1:
+            call(lay["rec_combo"])
+            panel.settle(10_000_000)
         q0_ = L("q_gen")
         put32(lay["rec_link"], 0xFFFFFFFF)
         put32(SEQ_PLAYING, 1)

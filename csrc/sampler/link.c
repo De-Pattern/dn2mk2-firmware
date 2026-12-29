@@ -1164,6 +1164,7 @@ static void slot_done(void)
 int smp_save_skip __attribute__((section(".data"))) = 1;
 u32 smp_save_skipped __attribute__((section(".data"))) = 0;            /* the gate reads it */
 static int is_saving(u32 k);
+static int save_back(void);
 
 static int slot_range(u32 k)
 {
@@ -1219,7 +1220,9 @@ static int slot_range(u32 k)
 /* v1.18 (the auditor's question, 2026-12-25): a slot emptied while its frames still load. Its range kept loading to the end, and a
  * recording may go there at once (smp_rec_place: the room is free), so the old sample's rest went over the new take in the DSP's
  * RAM. Before each chunk in the recordings' area, some slot must still hold frames in what is left (its own, trimmed, or one
- * they were moved to; the one being saved does not count): none, and the range ends. smp_drop_on 0: as before (the gate's control) */
+ * they were moved to; the one being saved does not count until its own reload, state 4: the normalised take going back to the
+ * DSP, which only that slot covers -- v1.21, the sibling firmware's finding: v1.18 to v1.20 dropped it, and the take played as
+ * recorded): none, and the range ends. smp_drop_on 0: as before (the gate's control) */
 int smp_drop_on __attribute__((section(".data"))) = 1;
 u32 smp_dropped __attribute__((section(".data"))) = 0;             /* the gate reads it */
 static int range_held(void)
@@ -1227,7 +1230,7 @@ static int range_held(void)
     if (!smp_drop_on || l_kind != K_FRAMES || l_off < REC_OFFSET || l_off >= REC_END)
         return 1;
     for (u32 k = 0; k < (u32)SMP_ALL; k++) {
-        if (!g_ok((int)k) || is_saving(k))
+        if (!g_ok((int)k) || (is_saving(k) && !save_back()))
             continue;
         const u8 *e = ENTRY(k);
         u32 a = le32(e), f = le32(e + 4);
@@ -1701,6 +1704,7 @@ int smp_saved __attribute__((section(".data"))) = 0;      /* 1 saved, -1 failed,
 static int sstate __attribute__((section(".data"))) = 0;
 static u32 s_slot __attribute__((section(".data"))) = 0;
 static int is_saving(u32 k) { return sstate && k == s_slot; }
+static int save_back(void) { return sstate == 4; }          /* the normalised take on its way back to the DSP */
 static u32 s_off __attribute__((section(".data"))) = 0;  /* bytes, in the pool */
 static u32 s_end __attribute__((section(".data"))) = 0;
 static u32 s_n __attribute__((section(".data"))) = 0;    /* this window's words */
@@ -2023,7 +2027,6 @@ static void save_poll(void)
         if (smp_lstate != L_DONE && smp_lstate != L_IDLE)
             return;
         u32 lo = (REC_OFFSET + s_place) & ~511u;   /* then the DSP's, as the loader loads */
-        overview_clear((int)s_slot);
         l_kind = K_FRAMES;
         l_off = lo;
         l_end = s_end;
