@@ -447,10 +447,11 @@ def norm(text: str) -> str:
     t = re.sub(r"dm\((\s*)-0x([0-9a-f]{7,8})\)",
                lambda m: f"dm({(-int(m.group(2), 16)) & 0xFFFFFFFF:#x})", t)
     t = re.sub(r"\s+", "", t)
-    # selmap's own spellings: a register copy as PASS, a 32-bit immediate signed, ASTAT as ASTATX
+    # selmap's own spellings: a register copy as PASS, a 32-bit immediate signed. (ASTAT is not among them, audit F87: selas
+    # assembles it as MMASK, 0x73, which selmap prints as astatx. A source line that names it fails here)
     t = re.sub(r"^r(\d+)=r(\d+)$", r"r\1=passr\2", t)
     t = re.sub(r"^(r\d+=)0x([89a-f][0-9a-f]{7})$", lambda m: f"{m[1]}-0x{(1 << 32) - int(m[2], 16):x}", t)
-    return re.sub(r"\bastat\b", "astatx", t)
+    return t
 
 
 def selmap_text(code: bytes, work: pathlib.Path) -> dict[int, tuple[int, str]]:

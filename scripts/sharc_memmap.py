@@ -99,7 +99,7 @@ counts = collections.Counter()
 EXEC: list = [None]                               # the pc of the instruction executing, None between steps
 # audit pass 36, F84: every instruction the part executed, stock's and ours (short-word pcs). At the report a word written by
 # an instruction that holds an executed instruction's first parcel is a write over code too (rc 7), whoever's code it is
-EXECUTED: set = set()
+EXECUTED: dict = {}                               # audit F86: sw -> the instruction's length in bytes (every parcel is code)
 
 
 def our_objects() -> list[tuple[int, int, str]]:
@@ -191,7 +191,8 @@ def install(runner_cls) -> None:
 
     def traced_step(self):
         pc = EXEC[0] = self.state.pc_sw
-        EXECUTED.add(pc)                              # audit F84
+        if pc not in EXECUTED:                        # audit F84, F86: the instruction's own length (16, 32 or 48 bits)
+            EXECUTED[pc] = getattr(self._decode(pc), "length_bytes", None) or 6
         if pc == UNPACK_SW or pc == TAIL3_RET_SW:      # audit F53 (a)
             i6 = getattr(self.state.uregs[16 + 6], "value", None)
             if pc == UNPACK_SW:
@@ -430,12 +431,13 @@ def report(out: pathlib.Path, rc: int) -> int:
     res["stack"] = dict(STACK)                    # audit F53 (a)
     if EXECUTED:                                  # audit F84: a write over any instruction the part ran, stock's too
         wbits = int("10" * 32, 2)
-        for sw in sorted(EXECUTED):
+        for sw, n in sorted(EXECUTED.items()):
             b = 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
-            if touched.get(b & ~3, 0) & wbits:
-                CODE_WRITES["writes"] += 1
-                CODE_WRITES["first"] = CODE_WRITES["first"] or {"executed_pc": hex(sw), "address": hex(b & ~3),
-                                                                "by": [e for e in where.get(b & ~3, []) if e[1] == "w"][:3]}
+            for w in range(b & ~3, b + n, 4):     # audit F86: every word the instruction spans, not only its first parcel's
+                if touched.get(w, 0) & wbits:
+                    CODE_WRITES["writes"] += 1
+                    CODE_WRITES["first"] = CODE_WRITES["first"] or {"executed_pc": hex(sw), "address": hex(w),
+                                                                    "by": [e for e in where.get(w, []) if e[1] == "w"][:3]}
         EXECUTED.clear()
     res["code_writes"] = dict(CODE_WRITES)        # audit F83
     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded

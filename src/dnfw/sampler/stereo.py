@@ -242,7 +242,7 @@ DIAG_DECAY = 0x3F7FDF3B          # 0.9995 a block: a peak held about a second
 
 # v1.21: the flags are not saved. "DM(address) = ASTAT" was assembled as MMASK (RIFT's auditor, F155), so they never were; and
 # nothing needs them: at the CJUMP sites a C call ends their life, and at the other three stock sets them before it reads
-# them (0x1c9a3a: a call; 0x1c9ad2: COMP(R9, R11) before the IF EQ; 0x1c2512, 0x1c2557: R2 = R2 + R2 and LEFTZ before IF SV)
+# them (0x1c9a3a: the hook ends with stock's own FLOAT, whose flags the next call's delay slot reads, F89; 0x1c9ad2: COMP(R9, R11) before the IF EQ; 0x1c2512, 0x1c2557: R2 = R2 + R2 and LEFTZ before IF SV)
 SAVED = [f"R{r}" for r in range(16)] + ["I0", "I1", "I3", "I4"]
 
 
@@ -896,6 +896,7 @@ def _mid_hook(a: _Asm) -> None:
     _slots_end(a, "md")
     a.label("wr_st_smid_out")
     a.restore(SAVE_SUM)
+    a.e("F8 = FLOAT R2;", "stock's own instruction before this site: F8 unchanged, its flags stock's again (audit F89)")
     a.e(MID_STOCK, "the displaced instruction")
     a.jump_abs("", MID_SITE + 3, "on, as stock")
     a.lines.append("")

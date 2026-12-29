@@ -36,7 +36,6 @@ wr_plt.:
       DM(0x200affe4) = M2;
       DM(0x200affe8) = M3;
       DM(0x200affec) = M4;
-      DM(0x200afff0) = ASTAT;
       R0 = 0x2e6a50;
       I5 = R0;                          // the scratch's base + WIN words
       R0 = DM(-0x7d970000);
@@ -830,7 +829,6 @@ wr_plt_fi_8.:
       M2 = DM(0x200affe4);
       M3 = DM(0x200affe8);
       M4 = DM(0x200affec);
-      ASTAT = DM(0x200afff0);
       JUMP 0xbdc980;                    // fxrest.asm (v1.17), which goes back to the FX function, after the stock core's call
 .GLOBAL wr_plt_sub_o_exp2.;
 wr_plt_sub_o_exp2.:
