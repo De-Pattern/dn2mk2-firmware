@@ -40,6 +40,9 @@ LIVE_ON, SEQ_OBJ = 0x40055DEC, 0x447683F0     # stock: LIVE RECORDING on and pla
 BASE = 0x40000400
 COMPARED = ((0x41000000, 0x42000000, "the patterns: step words, locks, notes"),
             (0x80000000, 0x80100000, "the kit"))
+# What the ColdFire works out again every frame from the kit, its smoothing and its LFOs: the frame it sends the DSP and
+# the smoothed copy of the parameters the frame is built from (docs/waverider-feasibility.md). Not saved, not recorded.
+OUTPUTS = ((0x80005E60, 0x80005E60 + 0xA80), (0x800068E4, 0x800068E4 + 34 + 202 * 16))
 KEYS = ",".join([f"press:{k}" for k in range(25, 32)] + ["seq:2"]
                 + [f"release:{k}" for k in range(25, 32)] + ["seq:2"])
 
@@ -124,6 +127,19 @@ def is_micro(mem: dict[int, bytes], at: int, p: int, q: int) -> bool:
             and abs(s8(p) - s8(q)) == 1)
 
 
+def is_stock_moved(early: dict[int, bytes], end: dict[int, bytes], at: int) -> bool:
+    """a byte of OUTPUTS that the control itself moved between the take's start and its end, or the other byte of a 16-bit
+    value it moved: an LFO's or the smoother's, at another phase in a take of a different length (2026-12-29: track 15's
+    slot 35 steps 2f00, 337f, 2a80 on stock alone). Everywhere else, and for a value stock holds still, no"""
+    if not any(lo <= at < hi for lo, hi in OUTPUTS):
+        return False
+    word = at & ~1
+    try:
+        return span(early, word, word + 2) != span(end, word, word + 2)
+    except (KeyError, ValueError):
+        return False
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--build", required=True, help="a directory with the build's section_3_MAIN_OS.bin")
@@ -156,7 +172,8 @@ def main() -> int:
         (d / "section_3_MAIN_OS.bin").write_bytes(bytes(image))
         start = (["press:19", "wait:3", "tap:20", "wait:3", "release:19"] if a.take == "live"
                  else ["tap:19", "wait:2", "tap:20", "wait:2"])
-        steps = ["wait:6", "tap:18", "wait:4", *start,
+        early = ["ramdump:early"] if a.take == "live" and name == "control" else []
+        steps = ["wait:6", "tap:18", "wait:4", *early, *start,
                  "wait:4", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
         if a.brk and name == "hooked":
             # grid: `pea 0x7801` -> `pea 0x7800` (held-step maintenance's batch); live: the recorded note's trig bit not set
@@ -196,9 +213,12 @@ def main() -> int:
         # the two images run a different number of instructions, so a note can fall in the next tick: its micro-timing may be
         # one tick apart, nothing else (--stock-twice: stock against itself with the clock 1% apart does the same)
         d_ = [(at, p_, q_) for lo, hi, _ in COMPARED for at, p_, q_ in span_diffs(dc, dh, lo, hi)]
-        other = [f"{at:#x}: {p_} -> {q_}" for at, p_, q_ in d_ if not is_micro(dc, at, p_, q_)]
+        de = load_dump(work / "early.ram")
+        moved = [at for at, _, _ in d_ if is_stock_moved(de, dc, at)]
+        other = [f"{at:#x}: {p_} -> {q_}" for at, p_, q_ in d_ if at not in moved and not is_micro(dc, at, p_, q_)]
         facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
-            not other and nofault, f"{len(d_)} note(s) one tick apart in micro-timing, nothing else" if not other and nofault
+            not other and nofault, f"{len(d_) - len(moved)} note(s) one tick apart in micro-timing, "
+            f"{len(moved)} byte(s) of the DSP frame and its smoothed copy that stock moves by itself, nothing else" if not other and nofault
             else f"{len(other)} other byte(s): {other[:4]}" if other else "a fault")
         facts["1 the hook ran: calls batched, the others handed back to stock"] = (
             batched > 0 or a.stock_twice, f"{batched} batched, {native} to stock")
