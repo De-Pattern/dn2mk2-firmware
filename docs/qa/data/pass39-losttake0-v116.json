@@ -1,0 +1,32 @@
+{
+ "scenario": "losttake0",
+ "losttake": {
+  "facts": {
+   "a library": true,
+   "A: a take with nothing beside it: saved (1), in its slot, in RECORDED under its name, the word 1": true
+  },
+  "faults": {}
+ },
+ "diag": {
+  "A": {
+   "slot": 0,
+   "entry": [
+    "0x8a400000",
+    "0x4e20",
+    "0x3f800000",
+    "0x1"
+   ],
+   "rows": [
+    [
+     0,
+     20000,
+     1,
+     "TAKEA"
+    ]
+   ],
+   "rs_last": 1
+  }
+ },
+ "ok": true,
+ "log": []
+}

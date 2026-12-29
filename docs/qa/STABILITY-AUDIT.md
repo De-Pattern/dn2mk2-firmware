@@ -5178,3 +5178,65 @@ So no published build reused a SHARC pass made before a later change to the runn
 - **Accepted, in hand:** F69, F67, F61, F57, F53, F49; F77, F79; F78. **Deferred:** F38 to January; F44.
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-38-v121-loops-no-new-shapes-f86-f89-2026-12-28.md`.
 - **Not run here:** the full gate on v1.21-t1 (the build session's); the coupled steps under F86's rule; the chip.
+
+## Pass 39, 2026-12-28, 22:47 (the sibling firmware's "ways a recording is lost without a word" checked on this firmware: its item 6 reproduced on v1.20-t1's and v1.16's published builds, a take saved into the slot LOAD TO PROJECT is copying into is then replaced by the loaded sample, is in no slot and never reaches RECORDED, while the screen says SAVED (F90, high: lost data); a refused or failed save opens TRIM as saved (F91); a computer's send that stops halfway holds every take's RECORDED copy and every LOAD TO PROJECT until power-off (F92); `9ec0d85c`, the normalised take's reload, right by reading)
+
+New since pass 38: `rel/v121` `9ec0d85c` (the sibling's normalised-take finding, ported; gated now as v1.21-t1's second build `146b2a3b`, the bench's worklog 21:39); the sibling's two handoffs `claude/HANDOFF-rift-to-dn2mk2-a-normalised-take-never-goes-back-to-the-dsp-2026-12-28.md` (answered by the build session) and `claude/HANDOFF-rift-to-dn2mk2-takes-lost-without-a-word-2026-12-28.md` (03:14 UTC, "mk2 not tested", not yet answered). No decision on F86..F89, no `TAKEN-stability.md`, no firing message.
+
+### Checked: `9ec0d85c` (range_held counts the saved slot in state 4; the waveform not cleared before the reload)
+
+Right by reading. In states 1 to 3 the +Drive does not yet hold the take, so a loader range over it must not count the saving slot (v1.18's dropload reason, kept); in state 4 the range is the save's own reload of the normalised frames, which only that slot covers, so it counts now. Only one loader runs, so no other range can be in flight under state 4. The waveform: `overview_add` keeps each column's maximum, and the gain is at least 1 with no clipping, so the reload's columns are the normalised take's whatever the recorded ones were. The norm scene now reads the DSP's frames and the waveform; the build session reports it failing on the old build (not rerun here).
+
+### F90. LOAD TO PROJECT and the recorder take the same slot: a take saved while a load still copies into its slot is replaced by the loaded sample at the load's end; the take is then in no slot and never reaches RECORDED, while the screen says SAVED (function, high: lost data, no word; in v1.16, v1.17-t1, v1.19-t1, v1.20-t1 and `rel/v121` `9ec0d85c`; reproduced on v1.20-t1's and v1.16's published builds; the sibling firmware's item 6, found there by reading)
+
+**Code** (`rel/v121` `9ec0d85c`, the same in `2603c11f` = v1.20-t1 and `7d508f08` = v1.16 but for two format-size lines): `lp_poll` takes a queued library sample, picks `lp_slot` as the first `smp_slot_empty` slot of `smp_lp_bank`'s bank (bank A, slots 0..122, first by default) and copies 64 KB a pass; the slot's entry is written only after the last chunk (`link.c` ~3074). Until then `smp_slot_empty(lp_slot)` is 1. `rec.c`'s `next_empty` (used by `send` for a take's `rec_taken`, by `bn_save` for a FLEX buffer's save, by `rec_combo` for the slot shown) tests only `smp_slot_empty`, and nothing it calls knows `lp_into`. The take's entry is written when its save starts (`smp_save_recording`); `lp_poll` waits while the save runs (`sstate`), then finishes and writes its own entry and LIBID over the take's. `rs_poll` later dequeues the named take, finds `LIBID != 0` ("already a library sample's") and drops it without changing `smp_rs_last`. The take's frames lie in the recordings' area with nothing naming them, so the next take's `smp_rec_place` may record over them.
+
+**Measured** (a new link16 scene `losttake`, `docs/qa/data/pass39-losttake-scene.patch`, applies to `33b14f0a` and `9ec0d85c`; run against v1.20-t1's published build `9e480138...` with `33b14f0a`'s harness and layout, and against v1.16's `de031df4...` with `7d508f08`'s; `ship_gate`'s `EMU_ENV`; about two minutes each; results `docs/qa/data/pass39-losttake-v120t1.json`, `pass39-losttake-v116.json`):
+- **A, the control** (`losttake0`): a take into the recorder's slot (`rec_combo` sets `rec_dest = next_empty(0)`: slot 0), saved (1), named TAKEA, queued as FILE NAME queues it: in its slot, in RECORDED (folder 1) under its name, the word 1. PASS on both builds.
+- **B:** a 70,000-frame library sample queued (LOAD TO PROJECT), two passes run (taken from the queue, its first 64 KB written: one write; `smp_lp_done` unchanged). The recorder's slot: **1, `smp_slot_empty(1)` = 1, the slot the load lands in (`smp_lib_slot_of` = 1).** A 20,000-frame take saved into it: `smp_saved` **1**. After the load ends and 2,000 more periods: slot 1 holds the loaded sample (`0x84001000`, 70,000 frames, LIBID `0x385757bd`); **no slot names the take (`0x8a800000`); not in RECORDED; `smp_rs_done` +0; `smp_rs_last` still 1, so the RECORDER shows `SAVED 2`.** Same on v1.16.
+- **C, the other order:** the recorder's slot chosen (2), then a 30,000-frame sample loaded and done into the same slot 2 (`smp_lp_done` +1), then the take saved: slot 2 holds the take and the loaded sample is gone from the project (`smp_lib_slot_of` -1; its frames unnamed in the pool; the library keeps it, so it can be loaded again). Same on v1.16.
+
+**How likely on a unit.** It needs a LOAD TO PROJECT still copying when a take starts or a FLEX buffer is saved, both into bank A. A long sample takes seconds and a multi-select load (up to 512 queued) much longer, and the recorder works while the +DRIVE page or another page is open. A user who loads a batch and records at once loses the take; the screen says nothing wrong.
+
+**Suggested fix** (not built or run here; the sibling's is one `smp_slot_free` for both and a second look at the load's end, its `wip/t21` `81023cf7`, not read):
+1. `link.c`: `int smp_slot_free(int k) { return smp_slot_empty(k) && !lp_into(k) && k != rec_slot_taken(); }` (`lp_into`'s forward declaration moved above it; `rec.c` exports `rec_slot_taken()`, its `rec_taken`). Used by `next_empty`, `send`'s and `bn_save`'s re-tests, `rec_any_empty` and `lp_poll`'s pick. `smp_slot_empty` itself unchanged (28 callers; pools, the browser and the analysis read it as "no entry").
+2. At the load's end, before its entry is written: if `!smp_slot_empty(lp_slot)`, pick again by `smp_slot_free`; none, then `smp_lp_full = 1` (POOL FULL said) and the frames stay unnamed, as a refused load's do.
+3. `rs_poll`: a queued take whose slot no longer holds a recording sets `smp_rs_last = 3` ("not copied"), so the line does not keep the last take's word.
+4. Gate: the `losttake` scene (or its parts B and C) in link16 after `recstore`, failing on the old build as shown, with `losttake0` as its control.
+
+**RIFT:** its own item 6, fixed there by its account.
+
+### F91. A save that is refused or fails opens TRIM as a saved take: `smp_save_recording` returns before `smp_saved = 0` when it refuses, so the last save's 1 stands, and `rec.c` opens TRIM on `smp_saved != 0`, -1 included; the RECORDER then shows `SAVED n` (function, medium: a take never saved is shown as saved and named; rare preconditions; all builds since v0.25/v0.33; reproduced for the refusals; the sibling's items 2 and 3)
+
+**Code:** `smp_save_recording` returns at once on `!store_ok() || frames == 0 || sstate || slot` out of range, before `smp_saved = 0` (`link.c` 1879..1909). `rec.c` 799: `if (rec_phase == PH_WORK && smp_saved != 0)` opens TRIM; nothing on the page reads -1 (`smp_page.c` 2993 shows `SAVED n` or `+DRV FULL`). `bn_save` does not wait for a running save (`send` does, `smp_save_mark()`), so a FLEX buffer saved while a take still saves is refused, and its PH_WORK takes the running save's answer when it ends.
+
+**Measured** (part D of the same scene, both builds): with `smp_saved` at 1, a save of 0 frames: **1 kept**; with `BLK_READY` 0 (`store_ok` false): **1 kept**; a second save asked while one runs (slot 63): refused, and `smp_saved` reads **1** when the first ends, slot 63 empty. The -1 case (the link back gone after three tries, or a +Drive write refused) is by reading: TRIM opens on a take whose directory was not saved; if FILE NAME then queues it, `rs_poll` copies the pool image's bytes, the part never written included, into RECORDED.
+
+**Suggested fix:** `smp_saved = -1` on every refusal (before the return); `smp_save_recording` returns 0 taken, -1 refused, and `bn_save` says so (its `bn_nothing_at` line) instead of opening the work screen. `rec.c`: TRIM on `smp_saved == 1` only; on -1, the RECORDER with `NOT SAVED` (the take's slot is not named and nothing is queued). The norm scene already zeroes `smp_saved` before each save (2026-12-26) because of this; a check that a refused save leaves -1 would hold it.
+
+**RIFT:** its items 2 and 3.
+
+### F92. A send from the computer that stops after BEGIN holds the library until power-off: every recording's RECORDED copy and every LOAD TO PROJECT wait, with nothing on the screen; a take that never reaches RECORDED lives only in its project's recordings' area, which another project may record over (function, medium: no loss at once, lost later or on a project change; all builds since v0.46; reproduced; the sibling's item 1)
+
+**Code:** `lib.c`'s `w_idx` is set by BEGIN (cmd 18) and cleared only by END, an error, or another BEGIN from the computer (`w_begin`'s same-owner case). Nothing times it out. `smp_lib_busy()` is `w_idx >= 0`; `rs_poll` waits on it before taking a queued take, `smp_lib_put_begin` refuses (4) and `rs_poll` waits again, `lp_poll` returns at its top. A browser tab closed mid-send, a cable pulled or the transfer app quitting leaves it so.
+
+**Measured** (part E, both builds): BEGIN "HALFWAY" answered 0 and nothing after it; a take saved into slot 3 and named; a LOAD TO PROJECT queued; 9,000 periods (6 s): **`smp_rs_done` +0, LIBID 0, `smp_lp_done` +0, one still pending.** By reading it stays so until power-off. Why it matters: since v0.88 the recordings' area is the open project's only (pools.c `area_entry`); a take not in RECORDED is held silent once another project records over its place.
+
+**Also by reading:** `rs_q` holds slot numbers and survives a project switch (nothing clears it). A take queued and not yet started when another project opens is looked up in the new project: an empty slot or a library sample's drops it (the old project's take stays uncopied); a recording of the new project with LIBID 0 in that slot is copied under the old take's name.
+
+**Suggested fix:** in `lib.c`, a send from the computer that has not moved for 20 s (the sibling's figure) gives way: `w_idx = -1` (its next WRITE then answers "not in order" and the app begins again). `rs_q` cleared at a project switch (`smp_pl_poll`'s start), each cleared take left as `smp_rs_last = 3`. A check: part E with the time-out passed.
+
+**RIFT:** its item 1; the queue across a project switch is not in its list (shared code: worth a look there).
+
+### Not findings here
+
+- **The sibling's item 4** (after ERASE MOD DATA a take's copy waits, shown as SAVING): here the erase stops the recorder on purpose (`rec_halt`: "its take is not kept"), every writer refuses until power-off, and the screen asks for a restart, so nothing is saved after it by design.
+- **Its item 5** (the norm scene's fourth take outside the area, passing on an earlier answer): this firmware's norm moved its silent take to 12 MB and zeroes `smp_saved` before each save on 2026-12-26.
+- **FLEX's `bn_save`** goes through `next_empty` too, so F90's part B holds for a buffer saved while a load copies into bank A (by reading).
+
+### Where the findings stand
+
+- **New this pass:** F90 (function, high: lost data), F91 (function, medium), F92 (function, medium). None is a unit risk.
+- **Waiting for a decision:** F86, F87, F88, F89, F90, F91, F92, F73 (F55 held; F84 part 3 "for later"). Eight; the limit is eight, so the next pass opens no new area unless some are decided.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-39-lost-takes-f90-load-and-take-share-a-slot-f91-f92-2026-12-28.md`.
+- **Not run here:** a trial of the fixes (they need a ColdFire build); the -1 save path in the emulator; the chip.

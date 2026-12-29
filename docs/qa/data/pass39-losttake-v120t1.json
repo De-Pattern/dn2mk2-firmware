@@ -1,0 +1,87 @@
+{
+ "scenario": "losttake",
+ "losttake": {
+  "facts": {
+   "a library": true,
+   "A: a take with nothing beside it: saved (1), in its slot, in RECORDED under its name, the word 1": true,
+   "B: a library sample of 70,000 frames sent": true
+  },
+  "faults": {
+   "B (item 6): the recorder takes the slot LOAD TO PROJECT is copying into": true,
+   "B (item 6): the take, saved (1), is in no slot and not in RECORDED; the word still 1 (SAVED n)": true,
+   "C (item 6): a sample loaded (done) while a take records goes from the project when the take is saved": true,
+   "D (item 2): a refused save leaves smp_saved 1 (rec.c: TRIM, SAVED n)": true,
+   "E (item 1): a send begun and never ended holds the take's copy and LOAD TO PROJECT (6 s; lib.c has no time-out)": true
+  }
+ },
+ "diag": {
+  "A": {
+   "slot": 0,
+   "entry": [
+    "0x8a400000",
+    "0x4e20",
+    "0x3f800000",
+    "0x1"
+   ],
+   "rows": [
+    [
+     0,
+     20000,
+     1,
+     "TAKEA"
+    ]
+   ],
+   "rs_last": 1
+  },
+  "B_writes": 1,
+  "B": {
+   "mid_copy": true,
+   "recorder_slot": 1,
+   "slot_empty_then": 1,
+   "saved": 1,
+   "load_slot": 1,
+   "entry": [
+    "0x84001000",
+    "0x11170",
+    "0x3f800000",
+    "0x1"
+   ],
+   "take_addr": "0x8a800000",
+   "named_by": [],
+   "libid": "0x385757bd",
+   "lp_done": 1,
+   "rs_done": 0,
+   "rs_last": 1,
+   "in_recorded": false
+  },
+  "C": {
+   "recorder_slot": 2,
+   "load_slot_before_save": 2,
+   "after": -1,
+   "entry": [
+    "0x8ac00000",
+    "0x4e20",
+    "0x3f800000",
+    "0x1"
+   ],
+   "lp_done": 1
+  },
+  "D": {
+   "no_frames": 1,
+   "no_store": 1,
+   "while_saving": 1,
+   "slot63_empty": 1
+  },
+  "E": {
+   "begin": 0,
+   "slot": 3,
+   "rs_done": 0,
+   "lp_done": 0,
+   "libid": "0x0",
+   "pending": 1,
+   "rs_last": 1
+  }
+ },
+ "ok": false,
+ "log": []
+}
