@@ -1,0 +1,18 @@
+diff --git a/scripts/sharc_waverider_m5.py b/scripts/sharc_waverider_m5.py
+index b0c16a96..7d6c2984 100644
+--- a/scripts/sharc_waverider_m5.py
++++ b/scripts/sharc_waverider_m5.py
+@@ -532,6 +532,13 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
+             insn = dk.st.decode_at(image.memory, None, load_sw + off // 2)
+             if insn.kind in ("unknown", "uncertain") or (insn.length_bytes or 0) != end - off:
+                 bad.append(f"+{off} digikit {insn.type_name}/{insn.length_bytes} vs {end - off}")
++            # audit pass 40 (F87 part 1): no group-7 (system) register in a universal-register field. selas numbers group 7 its own
++            # way in the direct-address move (MODE1 as USTAT1, IMASK as STKYY, MMASK as IMASKP) and selmap prints its numbers back
++            # under the source's names, so only digikit, whose table is stock's own coding, can see one
++            g7 = [v for k, v in (insn.fields or {}).items() if "ureg" in k and isinstance(v, int) and 0x70 <= v < 0x80]
++            if g7:
++                bad.append(f"+{off} a group-7 register by digikit ({', '.join(hex(v) for v in g7)}, {insn.type_name}): "
++                           f"'{lines[k].strip()}'")
+             if use_selmap:
+                 n, text = sel.get(off, (0, "?"))
+                 want = norm(lines[k])

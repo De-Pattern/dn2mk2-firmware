@@ -1,0 +1,7 @@
+step 1: decode
+  PASS  section 7 is dnfw.waverider.dsp.section7(stock)
+  FAIL  every instruction reads as its source to digikit and selmap, on selas's boundaries, sources match their objects; the entry decodes as a 48-bit jump + 16-bit nop
+
+WAVs:
+
+  FAIL  (8 s; report: out/waverider/m5_report.json)
