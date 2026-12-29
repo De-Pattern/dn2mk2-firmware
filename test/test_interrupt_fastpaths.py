@@ -15,6 +15,7 @@ import pytest
 from dnfw import slides as SL
 from dnfw.patch import cbuild
 from dnfw.sampler import machines as SM
+from dnfw.smear.params import SMEAR_TYPE
 from dnfw.waverider import tunings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +65,11 @@ def linked(tmp_path_factory):
                              CSRC / "sampler/tune.c", stub], base=BASE,
                             include=[tmp], toolchain=tool,
                             # v0.93: the slides' per-voice state lives in the pool's mirror (slide.c)
-                            defines={"SMP_MIRROR": hex(SM.MIRROR), "SMP_MIRROR_BYTES": hex(SM.MIRROR_BYTES)},
+                            defines={"SMP_MIRROR": hex(SM.MIRROR), "SMP_MIRROR_BYTES": hex(SM.MIRROR_BYTES),
+                                     # v1.21: perf.c asks banks.h which machines play a sample (PERFORM's recording);
+                                     # the values are the build's own (dnfw.waverider.cpage)
+                                     "SMEAR_TYPE": SMEAR_TYPE, "POOL_SLOTS": SM.POOL_SLOTS, "BANK_N": int(SM.BANK_N),
+                                     **{k: hex(getattr(SM, k)) + "u" for k in ("BANK_AREA", "BANK_PAGE", "BANK_RAM", "TABLE_AREA")}},
                             entries=["sl_build", "sl_apply", "sl_pre", "sl_smooth", "sl_lock_get",
                                      "sl_ticks", "pf_apply", "pf_publish", "pf", "pf_mute", "pf_frames",
                                      "tn_retune", "tn_publish", "tn_cur", "tn_root", "tn_mask", "tn_frames"])
