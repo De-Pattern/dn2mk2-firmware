@@ -180,6 +180,13 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         for va in (BLK_READ, BLK_WRITE):
             machine.write(va, bytes.fromhex("70004e75"))
             uc.hook_add(UC_HOOK_CODE, blk, begin=va, end=va)
+
+        def refused(uc_, address, size, user):
+            """the write blk_ refused answers -1. Here, once and for good, before the block is first translated: a hook put on this
+            address by a later scenario was not called once an earlier one had had its own there and taken it off"""
+            if shared["io"].pop("wfail", False):
+                uc.reg_write(K.UC_M68K_REG_D0, 0xFFFFFFFF)
+        uc.hook_add(UC_HOOK_CODE, refused, begin=BLK_WRITE + 2, end=BLK_WRITE + 2)
     machine.write(BLK_READY, struct.pack(">I", 1))
     machine.write(BLK_SECTORS, struct.pack(">I", 0x3A00000))   # 29 GiB
 
@@ -2391,10 +2398,6 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             o = 8 + 16 * slot
             return (disk.get(STORE_SECTOR + 1 + o // 512, bytes(512)) + disk.get(STORE_SECTOR + 2 + o // 512, bytes(512)))[o % 512:][:16]
 
-        def at_wrts(uc_, address, size, user):
-            if shared["io"].pop("wfail", False):
-                uc.reg_write(K.UC_M68K_REG_D0, 0xFFFFFFFF)
-        h_w = uc.hook_add(UC_HOOK_CODE, at_wrts, begin=BLK_WRITE + 2, end=BLK_WRITE + 2)
         status_out()
         until(lambda: long("smp_booted") == 2, 200)
         run(200)
@@ -2541,7 +2544,6 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             kept and after and counted)
         diag["I"] = [kept, after, counted]
         diag.update(rs_fails=cnt("smp_rs_fails") - f0, rs_done=long("smp_rs_done") - d0_, tries=tries, stale=stale, free=free)
-        uc.hook_del(h_w)
         out["notcopied"] = facts
         out["diag"] = diag
         out["ok"] = all(facts.values())
