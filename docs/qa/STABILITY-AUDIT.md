@@ -5437,3 +5437,48 @@ The clear stays at 4,096 words a block (17 blocks); `PLATE_DDR_END` = 0x826D4100
 
 H now saves and puts back the four words its made-up take changes; both `dropload` scenes now also need `place < 2 x nf` (the take placed inside the old sample's 2 x 262,144 bytes), without which the scene tests nothing. Right, by reading.
 
+### F97. SMEAR's voice is the one voice of ours with no output guard: a non-finite word it reads goes to the track's buffer as it is, stock's track stage keeps it until the track's next note, and the grains' limiter keeps a NaN for every later note of the session (function, medium: a track's audio lost, the failure PERC's guard (v0.33) and the sample voices' (v1.05, Q-D-28) were added for; v1.20-t1 and v1.21-t1, the same SMEAR code as `fix/plateclear` `f653ceff` (v1.22-t1); measured in the runner, the sample machine on the same words as the control)
+
+**Code** (`dnfw.smear.stage._track`, `dnfw.smear.program.emit_voice`): the voice's 32 samples are multiplied by LEV and copied to the track's buffer (`cp`, or `faded`); nothing clamps them or looks at their exponent. PERC's voices pass `perc.program.out_guard` and the sample voices `sampler.program.out_guard` (every sample to +-OUT_LIMIT; a non-finite one zeroes the block, ends the voice, and is recorded in BLOWN). The grains' limiter keeps a mean square in the voice's state (word 44, `G.MS`: MS = b MS + c x x) and its gain is MIN(RMS_CEIL x rsqrt(MS + eps), 1): one NaN sample makes MS NaN, and MS is cleared only by `fresh()`, when the state's first word is not STATE_MAGIC, which in a session it always is. A note (`trig`) resets the read point, the heads and the stretch, not the grains or the limiter. The glue's `entry_check` bounds base and frames and accepts format 0 (float32), so a float32 slot's words, or an int16 slot's read as float32 (the route Q-D-28's guard was built for: the format word read while the link rewrites the entry, here at the note's latch), are played as they are.
+
+**Measured** (`scripts/audit_smear_poison.py` on `fix/plateclear` `f653ceff`, the runner's warm start as the gate's `smear` part; SMEAR on track 0 playing slot 40: float32, 6,000 frames, words 40..71 NaN, made clean at block 20; `docs/qa/data/pass42-smear-poison-plateclear.{log,json}`, `pass42-smear-poison-A1b-plateclear.*`):
+
+| scene | SMEAR's buffer non-finite | stock's amp stage, track 0, non-finite | |
+|---|---|---|---|
+| A1 PLAY (BLND 0), note at 1 | blocks 2, 3 (the read point passes the words) | blocks 2..39, the run's end | |
+| A1b the same, a new note at 24 | blocks 2, 3 | blocks 2..24; finite from 25 | stock's stage clears at a note |
+| A2 dense grains (BLND, DENS, OVLP 127), note at 1; slot clean at 20, a new note at 24 | blocks 19..39 | blocks 19..39 | MS NaN from 19 to the end: the new note on clean words is NaN too |
+| A3, A1b control: ONESHOT on the same words | none | none | the sample voices' guard |
+
+**So:** with PLAY, the two blocks' NaN stay in stock's track stage until the track's next note, and are sent meanwhile to whatever the track sends to (v0.33's incident: the delay and reverb keep a NaN until a restart; not measured here). With grains, SMEAR itself emits NaN on that track at every note after, for the rest of the session (and, with F98, after a restart that keeps DDR). The gate's `smear` part checks finiteness on its clean cases only.
+
+**Suggested fix:** an output guard as the sample voices' (`sampler.program.out_guard`), on OUT after `emit_voice` inside the guard's `around()`: every sample to +-OUT_LIMIT; a non-finite one zeroes OUT and writes 0 to the voice's DDR state's first word (its next block starts fresh, the limiter with it), counted in BLOWN. A gate case: A2's words, the buffer and stock's stage finite, the note after them sounding; its control without the guard must show A2's numbers.
+
+**The sibling firmware:** SMEAR is its engine (0.62-t16): if its stage copies OUT unguarded, the same.
+
+### F98. SMEAR's voice states outlive a restart: they live in DDR (0x82700000, 16 x 512 B) and are cleared only when their first word is not STATE_MAGIC, and nothing clears that word at power-on, the same assumption as the tables' ready word in GitHub issue 11. After a restart that keeps DDR, a voice resumes the old session's grains and limiter at its first note, and a NaN that F97 left is there again (function, low on its own; with F97, its NaN survives the restart that would otherwise end it; v1.20-t1, v1.21-t1, `fix/plateclear`; measured)
+
+**Code:** `emit_voice`'s `fresh()` ("DDR is not cleared at power-on: the first use clears it"); `dsp.smear_layout` passes no `clears`; the boot stream's DDR spans are PERC's tables, the Machinedrum's tables and P-I lines, the pool's directory and the plate's header (`dsp.ddr_spans`), not SMEAR's states. The stage's power-on block (`stage.last`, its INIT word in L2, which loads as zero) runs once a power-on, after this session's READY, and before it no voice runs (frames 0).
+
+**Measured** (the same script; a "restart" is the state poked into DDR before block 0):
+- **C1:** voice 0's state as A2 left it (the magic, MS NaN), a clean slot, a note at block 1: SMEAR's buffer and stock's stage non-finite from block 1 to 15, the run's end. **C1z**, the same with the state's first word 0 (what a power-on clear leaves): finite, the note sounding (0.18 by block 13), as a cold start.
+- **C2:** the state of a dense-grain note 12 blocks into a 6,000-frame sample, then a 1,500-frame sample and a note: every block 1..11 differs from the same with the first word 0. The kept voice starts at 0.08 in block 1 (the old limiter's gain; the cleared one is silent until block 4, its fade in); 7 old grains still play, 4 of them at frames 5,013..5,866 of the 1,500-frame slot: they read past its end (one size taken off a sample: for 5,866, three samples) whatever the pool holds there.
+
+**Suggested fix:** clear the 16 first words at power-on: a zero span of 4 bytes at each `SMEAR_STATE_DDR + 512 t` in the boot stream (below 0x88000000, as the plate's header), or 16 stores of 0 in `stage.last` (which runs once a power-on, before any voice). C1z is what either leaves.
+
+**Related, by reading only (a question, not a finding):** banks B..D's pages (0x8BF00000 on, above what the boot stream may write) carry BANK_MAGIC, which the DSP trusts (`sampler.program.bank_count`); the ColdFire blanks the live pages only (`l_blank_m = live_pages()`). A page not live this session keeps the old session's magic and entries. `entry_check` bounds what they play (inside the pool, int16 or float32), so a sample voice plays old or other frames, guarded; SMEAR plays them unguarded (F97). Can a track reach a slot of a bank that is not live?
+
+**The sibling firmware:** its reply of 12-30 says its SMEAR start "only clears its own words": if those include the voice states, it does not have this; if they are the stage's words only, the same.
+
+### Read, no issue (the same assumption, elsewhere)
+
+- **The Digibank build's cursor** (0x2E60C0..CC, F15's "nothing clears at load"): it now lies inside `ping.asm`'s span, whose padding loads zeros there, so the build starts again at every boot. (Had it kept a finished cursor, a build with the float bank flashed over one without would never have built it.)
+- **The P-I delay lines** (0x82200000, a zero span in the boot stream; a slot that becomes PERC is reset with its lines), **the plate** (its header loads as zeros: every boot starts a fresh instance), **PERC's 2^x table** (`EXP2_READY` in L2, loaded as zero), **SMEAR's INIT** (L2, loaded as zero), **bank A's directory** (a span of the boot stream).
+
+### Where the findings stand
+
+- **New this pass:** F97 (function, medium; measured, with a control), F98 (function, low on its own; measured, with what the fix leaves).
+- **Checked:** F95, F96 as taken; the ready-word fix start to end on the assembled code (exact; control wrong); link16's two scenes.
+- **Waiting for a decision:** F97, F98, F73. Three; the limit is eight.
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-42-smear-unguarded-f97-states-outlive-a-restart-f98-ready-word-checked-2026-12-30.md`.
+- **Not run here:** the send effects after A1's NaN (the delay and reverb: v0.33's measurement stands); F97's and F98's fixes (not written: their effect is C1z's and, for the guard, A3's).
