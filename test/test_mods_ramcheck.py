@@ -127,3 +127,42 @@ def test_a_jump_and_its_filler_are_not_an_address_but_the_jump_is():
         b = by[at - 4]
         assert len(b) == 8 and b[:2] == b"\x4e\xf9" and b[6:] == b"\x4e\x71"
         assert at - 2 not in waverider.NOT_RAM                       # (the jump's own address)
+
+
+def _patched(op: bytes, target: int, follow: bytes, stock_op=b"\x43\xf9"):
+    """a stock of NOPs with one 6-byte instruction and FOLLOW after it, and the same with a mod's OP TARGET over it"""
+    from dnfw.mods import platform
+    at = 0x1000
+    stock = bytearray(b"\x4e\x71" * 0x1000)
+    stock[at:at + 6] = stock_op + bytes.fromhex("42c5a9c4")
+    stock[at + 6:at + 6 + len(follow)] = follow
+    content = bytearray(stock)
+    content[at:at + 6] = op + struct.pack(">I", target)
+    return bytes(stock), bytes(content), platform.BASE + at
+
+
+@pytest.mark.parametrize("op", [b"\x4e\xf9", b"\x4e\xb9"])
+def test_the_seam_after_our_jump_is_not_an_address(op):
+    """2026-12-30: DIRECT JUMP's `jmp 0x46ae46a6` before stock's 0x4df9 read as 0x46a64df9"""
+    from dnfw.mods import RAM, Extent
+    ours = [Extent(RAM, 0x46AE0000, 0x8000, "ours")]
+    stock, content, at = _patched(op, 0x46AE46A6, bytes.fromhex("4df942c5a9c8"))
+    assert (at + 4, 0x46A64DF9) in ramcheck.named(stock, content)       # (the raw scan does see it)
+    assert ramcheck.undeclared(stock, content, ours) == []
+
+
+def test_the_seam_rule_hides_no_real_name():
+    """its controls: an undeclared target, another instruction's operand, and a jump that is stock's own"""
+    from dnfw.mods import RAM, Extent
+    ours = [Extent(RAM, 0x46AE0000, 0x8000, "ours")]
+    follow = bytes.fromhex("4df942c5a9c8")
+    stock, content, at = _patched(b"\x4e\xf9", 0x46AE46A6, follow)
+    assert (at + 2, 0x46AE46A6) in ramcheck.undeclared(stock, content, [])                 # nobody declared the target
+    stock, content, at = _patched(b"\x43\xf9", 0x46AE46A6, follow)
+    assert ramcheck.undeclared(stock, content, ours) == [(at + 4, 0x46A64DF9)]             # a lea, not a jump: as before
+    stock, content, at = _patched(b"\x4e\xf9", 0x46AE46A6, follow, stock_op=b"\x4e\xf9")
+    assert ramcheck.undeclared(stock, content, ours) == [(at + 4, 0x46A64DF9)]             # stock's own jump: as before
+    stock, content, at = _patched(b"\x4e\xf9", 0x46AE46A6, follow)
+    content, o = bytearray(content), 0x1000 + 6
+    content[o:o + 6] = bytes.fromhex("207946a64df8")
+    assert (at + 8, 0x46A64DF8) in ramcheck.undeclared(stock, bytes(content), ours)        # the next instruction's own address

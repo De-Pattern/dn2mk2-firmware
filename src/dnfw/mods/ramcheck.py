@@ -44,7 +44,12 @@ build records, not from places:
   pointer whose four bytes are all printable, followed by a NUL, would be read
   as text: no address any mod declares has that form today.
 
-Outside CODE chunks (the mod's changed runs of MAIN OS) nothing changes.
+Outside CODE chunks (the mod's changed runs of MAIN OS) one kind of bytes is told apart: the seam
+after a jump of ours. A patch `jmp ADDRESS` or `jsr ADDRESS` is 6 bytes, so the 32 bits read at
+its + 4 are the address's low half and the next instruction's opcode (2026-12-30: 0x46ae46a6 and
+stock's 0x4df9 read as 0x46a64df9, by where that build's code happened to end). It is left out only
+when the opcode at + 0 is the mod's own (stock's word there differs) and the address at + 2 is in
+declared RAM; an undeclared target is still reported, at + 2, and so is the seam then.
 
 One subject: that comparison. Applying the mod is the caller's business.
 """
@@ -159,6 +164,15 @@ def undeclared(stock: bytes, content: bytes, ram, not_ram=(), code=(), data=()) 
     def held(v: int) -> bool:
         return any(lo - SLACK <= v < hi + SLACK for lo, hi in ranges)
 
+    def after_our_jump(at: int) -> bool:
+        """True when AT, in MAIN OS, is the seam after a jmp / jsr the mod put there, to RAM it declares"""
+        o = at - platform.BASE - 4
+        if not 0 <= o <= len(stock) - 8:
+            return False
+        op = bytes(content[o:o + 2])
+        return (op in (b"\x4e\xf9", b"\x4e\xb9") and bytes(stock[o:o + 2]) != op
+                and held(struct.unpack_from(">I", content, o + 2)[0]))
+
     chunks = []
     if len(content) > platform.STOCK_LENGTH:
         for cid, blob in platform.split(content)[1]:
@@ -172,7 +186,7 @@ def undeclared(stock: bytes, content: bytes, ram, not_ram=(), code=(), data=()) 
             if load <= at < load + len(img):
                 break
         else:
-            return False                                # a changed run of MAIN OS: as before
+            return after_our_jump(at)                   # a changed run of MAIN OS
         if load in data:
             return True
         o = at - load
