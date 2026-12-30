@@ -5507,8 +5507,9 @@ H now saves and puts back the four words its made-up take changes; both `droploa
 | FM+PAR | 14,113 | 123..127 | 14,105 | 11, at most 8 over |
 | FM+DYN | 9,719 | 1, 4, 23, ... | 9,717 | 11, 2 over |
 | FM+STAT | 9,630 | 77, 95, 123..127 | 9,626 | 29, 4 over |
+| DPRO-WAVE, defaults | 8,525 | 104 | 8,632 | none |
 
-All inside the guard's x 1.25 by far; not findings. If HEAVIEST is meant as the worst block: 7,131, 14,113, 9,719, 9,630. WAVE's defaults are still not swept (its top: 8,616, under).
+All inside the guard's x 1.25 by far; not findings. If HEAVIEST is meant as the worst block: 7,131, 14,113, 9,719, 9,630. WAVE's defaults (`pass42-costnotes-wave-defaults-plateclear.*`) and its top (pass 41: 8,616) are under. Pass 41's list is done; VO-6's figure is a recorded choice (`costs.py`: note 108's, the first note above C8 up to 15,000 short, once).
 
 ### Where the findings stand
 
@@ -5517,4 +5518,4 @@ All inside the guard's x 1.25 by far; not findings. If HEAVIEST is meant as the 
 - **Measured:** the note sweep for SID and FM+ (inside, a few cycles over HEAVIEST at most).
 - **Waiting for a decision:** F97, F98, F73. Three; the limit is eight.
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-42-smear-unguarded-f97-states-outlive-a-restart-f98-ready-word-checked-2026-12-30.md`.
-- **Not run here:** the send effects after A1's NaN (the delay and reverb: v0.33's measurement stands); the trials through the rest of the gate (only `smear` and the hardware rules); WAVE's defaults in the note sweep.
+- **Not run here:** the send effects after A1's NaN (the delay and reverb: v0.33's measurement stands); the trials through the rest of the gate (only `smear` and the hardware rules).
