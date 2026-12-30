@@ -34,6 +34,7 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.21-t1 (TEST) | 2026-12-29 | TEST build on v1.20-t1: **PERFORM moves record into the pattern**; DPRO WAVE, SID, FM+ and P-I lighter with the same sound; RECORDER no longer stuck on WAITING; recordings no longer lost beside a load. v1.16 stays the latest release | `builds/test/v1.21-t1-MOTION/` | yes |
 | v1.20-t1 (TEST) | 2026-12-27 | TEST build on v1.19-t1: **SMEAR**, a tape and grain sample machine; **stereo recording**; the sample knob as the Digitakt II's, with FLEX at the end of every bank; 250 library folders. v1.16 stays the latest release | `builds/test/v1.20-t1-SMEAR/` | yes |
 | v1.19-t1 (TEST) | 2026-12-26 | TEST build on v1.17-t1: **lighter PERC machines**, PI-RC as the Machinedrum's, CONTROL ALL from the mod's pages, and a late block no longer passes its lateness on. v1.16 stays the latest release | `builds/test/v1.19-t1-LIGHTDRUMS/` | yes |
 | v1.17-t1 (TEST) | 2026-12-25 | TEST build: **stereo samples and USB MULTI on v1.16**, and lighter PERC, Monomachine and sample voices. v1.16 stays the latest release | `builds/test/v1.17-t1-STEREOUSB/` | yes |
@@ -151,6 +152,48 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.21-t1 — MOTION (TEST build)
+
+File `DN2mod_v1.21-t1_MOTION_OS1.11.syx`, sha256 `cf5932726c262bc911e2a12b6ca05e2e1904dc4879f2d81a684c2ed458b6ad10`.
+Gate: CLEARED TO FLASH 2026-12-29 19:54 ET. Source: branch `rel/v121`, `6b20a090`.
+Built on v1.20-t1 (SMEAR, stereo samples and recording, and USB MULTI are in it): go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**Adds**
+
+- **PERFORM moves record into the pattern.** turn a macro while live recording and the move is written as parameter locks, on every track it reaches. stop turning and the macro goes back to where it was, so the pattern plays your move from then on
+- **much lighter machines, same sound.** DPRO WAVE takes less than half the DSP instructions it did, SID about 40% fewer, the three FM+ machines about a quarter fewer, P-I snare and rimshot 23% fewer, P-I kick and tom about 11% fewer. coming from v1.16, the bigger change on the load meter is that chorus, delay and reverb rest when nothing is sent to them (in the test builds since v1.17-t1; the delay takes about 11 seconds of silence)
+- **RECORDER no longer gets stuck on WAITING.** after you'd used FLEX REC, the normal RECORDER could keep that track's Q.REC and never record. it now keeps its own settings and starts when you press YES
+- **a new recording plays at full level straight away.** on v1.19-t1 and v1.20-t1 the saved copy was normalised, but the one you heard stayed as recorded and TRIM showed no waveform until the project was loaded again. your saved recordings are fine
+- **a recording can't be lost while samples load.** a take saved while LOAD TO PROJECT was still copying could be replaced by the loaded sample, and the screen still said SAVED. this one is in v1.16 and every test build since. they never share a slot now
+- **a save that fails says so.** RECORDING NOT SAVED instead of SAVED. a send from your computer that stops halfway no longer blocks recordings and loads until a restart, and a take you close before naming still goes into RECORDED
+- a FLEX take with Q.REC on PLEN no longer waits forever when the pattern's master length is INF
+- keyboard HOLD (PTN + KEYBOARD) no longer switches itself back off as you let go of the keys
+
+**Tests**
+
+1. hold MOD, press FX, set up a macro on two tracks. press REC + PLAY and turn it for a bar, then let go. does the pattern play the move back, on both tracks?
+2. the same with a macro that moves a DPRO WAVE or P-I track
+3. a kit of yours that used to drop voices, with WAVE, SID, FM+ or P-I in it: better, the same or worse? which tracks cut out?
+4. do WAVE, SID and FM+ still sound like they did? old patterns are the best test
+5. set Q.REC on a FLEX track, go to a normal track, open RECORDER and press YES with the sequencer playing: does it record right away?
+6. keyboard HOLD on and off a few times
+7. record something quiet and save it to a slot: does it come back louder, and does TRIM show its waveform?
+8. pick several long samples in +DRIVE, LOAD TO PROJECT, and record something straight away while they load. are the take and every sample there afterwards?
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- a delay that has been silent for about 11 seconds misses a tempo change: its next echo starts at the old time and slides to the new one. this is in every test build since v1.17-t1. a fix is being tested for the build after this one
+- a pattern holds locks for 80 parameters in all: when they're used up, a recorded move stops being written
+- PERFORM moves on MIDI tracks aren't recorded
+- a few rare cases remain, with fixes being tested for the next build: a finished recording that can't be copied into RECORDED isn't always reported, and FLEX says NOTHING TO SAVE when bank A is full (free a slot, then FUNC + YES)
+- the rest of v1.20-t1's list: SMEAR plays stereo samples in mono, USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
+- a slot list the +Drive refuses to write is not tried again until the next change to it
+- a machine's own starting values can be missed when FUNC is held just after a knob was turned, and TEMPO + YES on a SLICE page does not do what stock does
+- the load guard expects too little of DPRO DDRW at one note in each octave, where it blends two versions of its wave
+- everything else listed for v1.20-t1
 
 ## v1.20-t1 — SMEAR (TEST build)
 
