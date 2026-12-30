@@ -742,7 +742,8 @@ static int folder_path(const u8 *path, u32 n, int *capped)
  * -> the reply's length; *ST its status (0 ok) */
 static void put32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
 
-u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
+/* no jump table (data in .text: cbuild's ColdFire check reads its words as code, as rec.c's knob) */
+__attribute__((optimize("no-jump-tables"))) u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
 {
     if (smp_lib_state == 0)
         smp_lib_boot();
@@ -808,7 +809,9 @@ u32 smp_lib_rx(u32 cmd, const u8 *rq, u32 n, u8 *rp, u32 r, u8 *st)
         u32 at = n >= 7 ? lget(rq + 3) : 0xFFFFFFFFu, m = n >= 7 ? n - 7 : 0;
         if (w_idx < 0 || w_own != 0 || at != w_at || m > w_bytes - w_at) {
             *st = 1;
-            put32(rp + r, w_at); r += 4;        /* where it wants the next */
+            /* where it wants the next; with no send of the computer's open, a place none can be at (audit pass 40, F92: a
+             * take's own send answered with its place, and the stalled sender went on from there, refused each time) */
+            put32(rp + r, w_idx < 0 || w_own != 0 ? 0xFFFFFFFFu : w_at); r += 4;
             return r;
         }
         int e = w_put(rq + 7, m);

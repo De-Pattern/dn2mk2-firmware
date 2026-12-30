@@ -2508,6 +2508,38 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             machine.write(SM.MIRROR + 8, keep)
         else:
             facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = False
+        # I (audit pass 40, F94): refusals are counted in a row. A slice table refused once and written on its retry, then the next
+        # change's slot list refused once: a project switch waits for its retry. What a switch does give up is counted (and said)
+        after = kept = counted = False
+        if "smp_ed_given" in syms:
+            until(lambda: False, 6000)
+            okI = take(7, 14 << 20, b"TAKEI", 0x3500)
+            run(900)
+            machine.write(SENTINEL + 0x3600, struct.pack(">6I", 0, 5000, 0, 5000, 10000, 0))
+            io["wrefuse"] = [STORE_SECTOR + 1 + SM.SLICE_AREA // 512, STORE_SECTOR + 1 + SM.REC_END // 512, 1]
+            call("smp_slices_set", 7, SENTINEL + 0x3600, 2)
+            until(lambda: io["wrefuse"][2] == 0, 3000)
+            run(6000)
+            r1 = cnt("smp_ed_refused")
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1]
+            call("smp_discard", 7)
+            until(lambda: cnt("smp_ed_refused") > r1, 600)
+            g1 = cnt("smp_ed_given")
+            call("smp_pl_idle", 0)
+            kept = okI and returned_d0() == 0 and cnt("smp_ed_given") == g1
+            after = until(lambda: drive_entry(7) == ram_entry(7), 6000)
+            machine.write(SENTINEL + 0x3400, b"LAST\0")
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+            r1 = cnt("smp_ed_refused")
+            call("smp_name_set", 8, SENTINEL + 0x3400)
+            call("smp_discard", 8)
+            until(lambda: cnt("smp_ed_refused") > r1 + 1, 12000)
+            call("smp_pl_idle", 0)
+            counted = cnt("smp_ed_given") == g1 + 1
+            io.pop("wrefuse")
+        facts["I: refusals count in a row: one long since written costs the next change nothing; a switch's drop is counted"] = (
+            kept and after and counted)
+        diag["I"] = [kept, after, counted]
         diag.update(rs_fails=cnt("smp_rs_fails") - f0, rs_done=long("smp_rs_done") - d0_, tries=tries, stale=stale, free=free)
         uc.hook_del(h_w)
         out["notcopied"] = facts

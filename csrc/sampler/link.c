@@ -2536,17 +2536,32 @@ static u32 ed_no __attribute__((section(".data"))) = 0;      /* when it last ref
 u32 smp_ed_refused __attribute__((section(".data"))) = 0;    /* how many (the gate reads it) */
 u32 smp_ed_given __attribute__((section(".data"))) = 0;      /* changes given up, and said */
 static u32 ed_tries __attribute__((section(".data"))) = 0;   /* refusals in a row */
+static void ed_giveup(void)
+{
+    ed_tries = 0;
+    smp_ed_given++;
+    u32 p = *(volatile u32 *)0x446478C8u;                    /* stock's pop-up, as POOL FULL's */
+    if (p)
+        ((void (*)(u32, const char *, ...))0x400562E6u)(p, "%s", "SAMPLE LIST NOT SAVED");
+}
+
+/* an edit's image_write: -> 0 written. Refusals are counted in a row, so one the +Drive takes ends the count (audit pass 40,
+ * F94: only the directory's did, and refusals long since written made a project switch drop the next change at once) */
+static int ed_write(u32 off, u32 bytes, const void *buf)
+{
+    int e = image_write(off, bytes, buf);
+    if (e == 0)
+        ed_tries = 0;
+    return e;
+}
+
 static int ed_refused(void)                                  /* -> 1: keep it due */
 {
     if (smp_er_lock || !store_ok())
         return 0;                                            /* no +Drive to try again on */
     smp_ed_refused++;
     if (++ed_tries >= 20u) {
-        ed_tries = 0;
-        smp_ed_given++;
-        u32 p = *(volatile u32 *)0x446478C8u;                /* stock's pop-up, as POOL FULL's */
-        if (p)
-            ((void (*)(u32, const char *, ...))0x400562E6u)(p, "%s", "SAMPLE LIST NOT SAVED");
+        ed_giveup();
         return 0;
     }
     ed_no = periods | 1u;
@@ -2598,7 +2613,7 @@ static void edits_poll(void)
     else if (meta_due & 1 && meta_ok && le32(DIR + META_PTR) == META_PTR_MAGIC) {   /* v0.46: the long names */
         meta_due &= ~1;
         u32 mo = le32(DIR + META_PTR + 4), mn = (le32(DIR + META_PTR + 8) + 511u) & ~511u;
-        if (image_write(mo, mn, META) != 0 && ed_refused())
+        if (ed_write(mo, mn, META) != 0 && ed_refused())
             meta_due |= 1;
         return;
     } else
@@ -2608,7 +2623,7 @@ static void edits_poll(void)
         meta_due &= ~(1 << b);
         if (smp_bank_live((int)b)) {
             bimg_sum[b] = 0;
-            if (image_write(BPAGE_OFF(b) + BANK_META, BANK_SLICES - BANK_META, BPAGE(b) + BANK_META) != 0 && ed_refused())
+            if (ed_write(BPAGE_OFF(b) + BANK_META, BANK_SLICES - BANK_META, BPAGE(b) + BANK_META) != 0 && ed_refused())
                 meta_due |= 1 << b;
         }
         return;
@@ -2620,7 +2635,7 @@ static void edits_poll(void)
         u8 *ram = ram_of(a0);
         if (G_BANK(area_slot_due))
             bimg_sum[G_BANK(area_slot_due)] = 0;
-        if (ram && image_write(a0, a1 - a0, ram) != 0 && ed_refused())
+        if (ram && ed_write(a0, a1 - a0, ram) != 0 && ed_refused())
             return;
         u32 top = G_BANK(area_slot_due) ? TABLE_AREA : SLICE_AREA + SLAREA_BYTES;
         if (smp_hi < top && header_write(top) == 0)
@@ -3504,6 +3519,8 @@ int smp_pl_idle(int force)
     if (quiet && (force || !rec_busy()))
         return 1;
     if (ed_tries >= 2u) {                       /* v1.22: the +Drive refuses the old pool's last write: given up, or no project would open */
+        if (dir_due || area_slot_due >= 0)
+            ed_giveup();                        /* said and counted (audit F94) */
         dir_due = 0;
         area_slot_due = -1;
         ed_no = ed_tries = 0;
