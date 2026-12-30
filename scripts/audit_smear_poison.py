@@ -71,7 +71,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
         init, sound, machines = ACB.setup(a.image, a.digikit, pathlib.Path(tmp))
 
-        def go(kn, trigs, n, kind=SPA.SMEAR_TYPE, frames=6000, bad=range(0), clean_at=None, state=None, label=""):
+        def go(kn, trigs, n, kind=SPA.SMEAR_TYPE, frames=6000, bad=range(0), clean_at=None, state=None, label="", bad_w=NAN):
             rows = []
             pv = {"b": 0}
 
@@ -83,7 +83,7 @@ def main() -> int:
                 if b == 0:
                     for i in range(frames):
                         x = 0.25 * math.sin(i / 9) + 0.12 * math.sin(i / 23 + 1)
-                        m2.poke(st, at_st + 4 * i, NAN if i in bad else f2w(x))
+                        m2.poke(st, at_st + 4 * i, bad_w if i in bad else f2w(x))
                     for k, w in enumerate((at_st, frames, 0x3F800000, SM.FMT_F32)):
                         m2.poke(st, entry + 4 * k, w)
                     m2.poke(st, P0 + 4, 127)
@@ -102,6 +102,7 @@ def main() -> int:
                 stw = [get(S.STATE + 4 * k) for k in range(S.V.STATE_WORDS)]
                 rows.append({"nonfinite": sum(not finite_w(w) for w in words),
                              "peak": max((abs(V.bits_f32(w)) for w in words if finite_w(w)), default=0.0),
+                             "amp": None,
                              "ms": V.bits_f32(stw[MS_K]), "gain": V.bits_f32(stw[GAIN_K]), "magic": stw[0] == SPR.STATE_MAGIC,
                              "grains_on": sum(1 for g in range(8) if stw[G0 + 8 * g] != 0),
                              "grain_pi": [stw[G0 + 8 * g + 1] for g in range(8) if stw[G0 + 8 * g] != 0],
@@ -127,6 +128,8 @@ def main() -> int:
                    "nonfinite_blocks": [k for k, x in enumerate(rows) if x["nonfinite"]],
                    "amp_out_nonfinite_blocks": sorted({k // R.BLOCK for k, x in enumerate(amp) if not math.isfinite(x)}),
                    "peaks": [round(x["peak"], 4) for x in rows],
+                   "amp_out_peaks": [max((abs(v) for v in amp[R.BLOCK * k:R.BLOCK * (k + 1)] if math.isfinite(v)), default=0.0)
+                                     for k in range(len(amp) // R.BLOCK)],
                    "ms": [x["ms"] if math.isfinite(x["ms"]) else str(x["ms"]) for x in rows],
                    "gain": [x["gain"] if math.isfinite(x["gain"]) else str(x["gain"]) for x in rows],
                    "magic": [x["magic"] for x in rows], "grains_on": [x["grains_on"] for x in rows],
@@ -134,6 +137,7 @@ def main() -> int:
             print(f"  {label}: ok {res['ok']} blocks {res['blocks']} non-finite blocks {res['nonfinite_blocks']} "
                   f"amp-out non-finite blocks {res['amp_out_nonfinite_blocks']}", flush=True)
             print(f"     peaks {res['peaks']}", flush=True)
+            print(f"     stock's amp stage peaks {['%.3g' % x for x in res['amp_out_peaks']]}", flush=True)
             print(f"     ms {res['ms'][:12]} ... {res['ms'][-3:]}", flush=True)
             res["_rows"] = rows
             return res
@@ -141,6 +145,15 @@ def main() -> int:
         n, c = a.blocks, a.clean
         bad = range(40, 72)                            # 32 words in the slot's first frames
         dense = dict(BLND=127, DENS=127, OVLP=127, SPRY=60, PRND=40, SAMP=41)
+        if a.only == "A1r":                            # a finite runaway: 1e30 (v1.05's test), as int16 data read as float32 gives
+            out["A1r PLAY on 1e30 words"] = go(dict(BLND=0, SPD=80, SAMP=41), (1,), 12, bad=bad, bad_w=f2w(1e30), label="A1r PLAY 1e30")
+            out["A1r control: ONESHOT on 1e30 words"] = go(dict(SAMP=41), (1,), 12, kind=ONE, bad=bad, bad_w=f2w(1e30),
+                                                           label="A1r ONESHOT 1e30")
+            for v in out.values():
+                v.pop("_rows", None)
+            if a.json:
+                a.json.write_text(json.dumps(out, indent=1, default=str))
+            return 0
         if a.only == "A1b":
             out["A1b PLAY on NaN words, a new note at %d" % (c + 4)] = go(dict(BLND=0, SPD=80, SAMP=41), (1, c + 4), n, bad=bad,
                                                                          clean_at=c, label="A1b PLAY, new note")
