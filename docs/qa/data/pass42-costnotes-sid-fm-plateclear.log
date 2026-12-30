@@ -1,0 +1,4 @@
+SID 6581  top                      worst   7131 at note 123 (block 2); HEAVIEST 7089; notes over it: 7 {123: 7131, 124: 7131, 125: 7131, 126: 7131, 127: 7131, 122: 7117, 121: 7103}  (664 s)
+FM+PAR    top                      worst  14113 at note 123 (block 2); HEAVIEST 14105; notes over it: 11 {123: 14113, 124: 14113, 125: 14113, 126: 14113, 127: 14113, 73: 14111, 74: 14111, 97: 14111}  (622 s)
+FM+DYN    top                      worst   9719 at note 1 (block 2); HEAVIEST 9717; notes over it: 11 {1: 9719, 4: 9719, 23: 9719, 37: 9719, 62: 9719, 64: 9719, 76: 9719, 85: 9719}  (655 s)
+FM+STAT   top                      worst   9630 at note 77 (block 2); HEAVIEST 9626; notes over it: 29 {77: 9630, 95: 9630, 123: 9630, 124: 9630, 125: 9630, 126: 9630, 127: 9630, 1: 9628}  (619 s)

@@ -5415,7 +5415,7 @@ The build runs in PERC's entry every block from power-on until done, about 8,200
 - **Handoff:** the project doc `claude/HANDOFF-auditor-to-dn2mk2-pass-41-float-digibank-checked-f95-memmap-blind-to-our-ddr-f96-plate-clear-2026-12-30.md`.
 - **Not run here:** `losttake`, `losttake0`, `recfail` on v1.21-t1's published build (the gate ran them on that file); `notcopied` part I (needs `fix/pass38`'s ColdFire build); WAVE's defaults and SID, VO-6, FM+ in the note sweep; the other memmap parts with trial AV.
 
-## Pass 42, 2026-12-30, 16:47 (the build session's F95 and F96 read and checked: F95 as trial AV, the synthetic trace reported whole; F96 done another way, the clear's last 8 KB declared the plate's, right; the new fix for the tables' ready word kept over a restart (GitHub issue 11, `fix/ready0`) run start to end on the assembled code: exact, nothing decoded before the ColdFire's tables, its control 497 words wrong; the same "DDR is new at power-on" assumption looked for elsewhere: SMEAR's voice states outlive a restart (F98); and SMEAR's voice is the one voice of ours with no output guard: one non-finite word it reads reaches stock's track stage, which keeps it, and its grains keep a NaN for every later note (F97), measured, with the sample machine as control)
+## Pass 42, 2026-12-30, 16:47 (the build session's F95 and F96 read and checked: F95 as trial AV, the synthetic trace reported whole; F96 done another way, the clear's last 8 KB declared the plate's, right; the new fix for the tables' ready word kept over a restart (GitHub issue 11, `fix/ready0`) run start to end on the assembled code: exact, nothing decoded before the ColdFire's tables, its control 497 words wrong; the same "DDR is new at power-on" assumption looked for elsewhere: SMEAR's voice states outlive a restart (F98); and SMEAR's voice is the one voice of ours with no output guard: one non-finite word it reads reaches stock's track stage, which keeps it, and its grains keep a NaN for every later note (F97), measured, with the sample machine as control; trials AX (SMEAR's guard, ending the note) and AW (the states' first words cleared at power-on) measured: every scene clean, the gate's `smear` part and the hardware rules pass on the trial tree; the note sweep for SID and FM+)
 
 New since pass 41: the build session's reply (project doc, 12-30, 02:19 ET, updated 13:05): F95 accepted, F96 accepted, both "deferred to the next sound-chip change", which came the same morning (`fix/ready0` `9b08c2af`: the ready word, F95, F96's first fix, the new HEAVIEST figures for DDRW and DENS, link16's `notcopied` and `dropload`; `f1d6017f` VERSION 1.22-t1; `86116f03`; `c7c08149`); F96's first fix (a clear of 4,224 words a block) failed guard scene F79 and was replaced (`fix/plateclear` `f653ceff`, 13:02). Its handoff to the sibling on the stale ready word, and the sibling's reply (covered there since 12-19, F91 there). v1.22-t1 (`v122t1b.syx`, from `fix/plateclear`) is in its step-by-step runs (the bench's worklog, 16:10); not gated. No `TAKEN-stability.md`; no firing message.
 
@@ -5454,7 +5454,7 @@ H now saves and puts back the four words its made-up take changes; both `droploa
 
 **So:** a finite runaway passes too: stock's stage rings at about 1e28 for as long as the run lasts. With PLAY, the two blocks' NaN stay in stock's track stage until the track's next note, and are sent meanwhile to whatever the track sends to (v0.33's incident: the delay and reverb keep a NaN until a restart; not measured here). With grains, SMEAR itself emits NaN on that track at every note after, for the rest of the session (and, with F98, after a restart that keeps DDR). The gate's `smear` part checks finiteness on its clean cases only.
 
-**Suggested fix:** an output guard as the sample voices' (`sampler.program.out_guard`), on OUT after `emit_voice` inside the guard's `around()`: every sample to +-OUT_LIMIT; a non-finite one zeroes OUT and writes 0 to the voice's DDR state's first word (its next block starts fresh, the limiter with it), counted in BLOWN. A gate case: A2's words, the buffer and stock's stage finite, the note after them sounding; its control without the guard must show A2's numbers.
+**Suggested fix:** an output guard as the sample voices' (`sampler.program.out_guard`), on OUT after `emit_voice` inside the guard's `around()`: every sample to +-OUT_LIMIT; a non-finite one zeroes OUT, writes 0 to the voice's DDR state's first word (its next block starts fresh, the limiter with it) and ends the note, counted in BLOWN. **Trial AX**, measured below (ending the note matters: restarted, the voice reads the same words again). A gate case: A2's words, the buffer and stock's stage finite, the note after them sounding; its control without the guard must show A2's numbers.
 
 **The sibling firmware:** SMEAR is its engine (0.62-t16): if its stage copies OUT unguarded, the same.
 
@@ -5466,7 +5466,7 @@ H now saves and puts back the four words its made-up take changes; both `droploa
 - **C1:** voice 0's state as A2 left it (the magic, MS NaN), a clean slot, a note at block 1: SMEAR's buffer and stock's stage non-finite from block 1 to 15, the run's end. **C1z**, the same with the state's first word 0 (what a power-on clear leaves): finite, the note sounding (0.18 by block 13), as a cold start.
 - **C2:** the state of a dense-grain note 12 blocks into a 6,000-frame sample, then a 1,500-frame sample and a note: every block 1..11 differs from the same with the first word 0. The kept voice starts at 0.08 in block 1 (the old limiter's gain; the cleared one is silent until block 4, its fade in); 7 old grains still play, 4 of them at frames 5,013..5,866 of the 1,500-frame slot: they read past its end (one size taken off a sample: for 5,866, three samples) whatever the pool holds there.
 
-**Suggested fix:** clear the 16 first words at power-on: a zero span of 4 bytes at each `SMEAR_STATE_DDR + 512 t` in the boot stream (below 0x88000000, as the plate's header), or 16 stores of 0 in `stage.last` (which runs once a power-on, before any voice). C1z is what either leaves.
+**Suggested fix:** clear the 16 first words at power-on: a zero span of 4 bytes at each `SMEAR_STATE_DDR + 512 t` in the boot stream (below 0x88000000, as the plate's header), or 16 stores of 0 in `stage.last` (which runs once a power-on, before any voice): **trial AW**, measured below. C1z is what either leaves.
 
 **Related, by reading only (a question, not a finding):** banks B..D's pages (0x8BF00000 on, above what the boot stream may write) carry BANK_MAGIC, which the DSP trusts (`sampler.program.bank_count`); the ColdFire blanks the live pages only (`l_blank_m = live_pages()`). A page not live this session keeps the old session's magic and entries. `entry_check` bounds what they play (inside the pool, int16 or float32), so a sample voice plays old or other frames, guarded; SMEAR plays them unguarded (F97). Can a track reach a slot of a bank that is not live?
 
@@ -5477,10 +5477,44 @@ H now saves and puts back the four words its made-up take changes; both `droploa
 - **The Digibank build's cursor** (0x2E60C0..CC, F15's "nothing clears at load"): it now lies inside `ping.asm`'s span, whose padding loads zeros there, so the build starts again at every boot. (Had it kept a finished cursor, a build with the float bank flashed over one without would never have built it.)
 - **The P-I delay lines** (0x82200000, a zero span in the boot stream; a slot that becomes PERC is reset with its lines), **the plate** (its header loads as zeros: every boot starts a fresh instance), **PERC's 2^x table** (`EXP2_READY` in L2, loaded as zero), **SMEAR's INIT** (L2, loaded as zero), **bank A's directory** (a span of the boot stream).
 
+### Trial AW and AX, measured (F97, F98)
+
+`docs/qa/data/pass42-trialAW-AX-smear-guard-and-poweron-clear.patch` (`dnfw.smear.stage`, 40 lines; `smear.asm` regenerated and assembled: 2,248 instructions, 10,186 of SMEAR's 10,752 bytes):
+- **AX (F97):** `_out_guard` on OUT after `emit_voice`, in both the guard's `around()` and the model's path: every sample to +-OUT_LIMIT; a non-finite one zeroes OUT, writes 0 to the voice's DDR state's first word, and ends the note as `faded` ends a replaced one (the sample voice's `on` and the mailbox's latch to 0).
+- **AW (F98):** the stage's power-on block (`last`) writes 0 to the 16 states' first words (16 stores).
+
+**A first try of AX restarted the voice instead of ending it** (`pass42-smear-poison-trialAX-restart-first-try.log`): a SMEAR note loops until another replaces it, so the fresh voice read the same NaN words again: PLAY on them alternated 0.37 / silence every block until the words were made clean, a 750 Hz chop. The guard must end the note, as the sample voices' does.
+
+**Measured** on the trial tree (`scripts/audit_smear_poison.py --only P`, `pass42-smear-poison-trialAWAX.{log,json}`; the kept state here is the magic with MS NaN, the rest 0):
+
+| scene | build (`f653ceff`), from the scenes above | trial AW + AX |
+|---|---|---|
+| A2 dense grains on NaN words, clean at 20, a new note at 24 | non-finite 19..39, stock's stage too | finite throughout; block 19 zeroed, silent to 26, the note of 24 sounding from 27 (three blocks after its strike, as a note from a cold start) |
+| A1 PLAY on NaN words | non-finite 2, 3; stock's stage 2..39 | finite; the note ended at block 2 (silent after, as ONESHOT's guard leaves a voice) |
+| A1r PLAY on 1e30 words | 1e30 out; stock's stage at 4e27..4e28 | held to 8.0 (OUT_LIMIT); stock's stage 0.27, 0.33, then 0.04..0.07 |
+| C1P a kept NaN state, the stage's power-on block run (INIT 0 at block 0) | (C1: non-finite 1..15) | finite, sounding as a cold start (0.18 by block 13): AW |
+| C1 the same without the power-on block | non-finite 1..15 | finite, the same: AX alone catches the first block |
+
+**The gate's `smear` part on the trial tree** (every case bit-exact against the model, its controls): **all 10 checks PASS** (637 s; `pass42-gate-smear-part-trialAWAX.log`), the crowd case included (SMEAR left out no block beside four TRX-CY and four ringing samples; its control left out four). The DSP hardware rules on the trial tree's section 7 (`scripts/audit_hwrules_tree.py`, as the gate's step on a build): **PASS**, 44,257 instructions in 44 ranges. The build's columns re-run on `f653ceff` with the same kept state (`pass42-smear-poison-P-build.{log,json}`): **C1P non-finite 1..15**: the build's power-on block clears nothing of the voices' (the control for AW); C1, A1, A2 as above. The guard costs a SMEAR voice about 230 instructions a block (32 samples x 7, and the loop).
+
+### Measured: the note sweep for SID and FM+ (pass 41's list)
+
+`scripts/audit_cost_notes.py` on `fix/plateclear`, every note 0..127, every knob at 127, 4 blocks a note, the gate's clock (`pass42-costnotes-sid-fm-plateclear.{log,json}`):
+
+| machine | worst block | at note | HEAVIEST | notes over it |
+|---|---|---|---|---|
+| SID 6581 | 7,131 | 123..127 | 7,089 | 7 (121..127), at most 42 over (0.6 %) |
+| FM+PAR | 14,113 | 123..127 | 14,105 | 11, at most 8 over |
+| FM+DYN | 9,719 | 1, 4, 23, ... | 9,717 | 11, 2 over |
+| FM+STAT | 9,630 | 77, 95, 123..127 | 9,626 | 29, 4 over |
+
+All inside the guard's x 1.25 by far; not findings. If HEAVIEST is meant as the worst block: 7,131, 14,113, 9,719, 9,630. WAVE's defaults are still not swept (its top: 8,616, under).
+
 ### Where the findings stand
 
-- **New this pass:** F97 (function, medium; measured, with a control), F98 (function, low on its own; measured, with what the fix leaves).
-- **Checked:** F95, F96 as taken; the ready-word fix start to end on the assembled code (exact; control wrong); link16's two scenes.
+- **New this pass:** F97 (function, medium; measured, with a control; trial AX measured), F98 (function, low on its own; measured; trial AW measured, with the build as its control).
+- **Checked:** F95, F96 as taken; the ready-word fix start to end on the assembled code (exact; control wrong); link16's two scenes; the new HEAVIEST figures in the built guard table.
+- **Measured:** the note sweep for SID and FM+ (inside, a few cycles over HEAVIEST at most).
 - **Waiting for a decision:** F97, F98, F73. Three; the limit is eight.
 - **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-42-smear-unguarded-f97-states-outlive-a-restart-f98-ready-word-checked-2026-12-30.md`.
-- **Not run here:** the send effects after A1's NaN (the delay and reverb: v0.33's measurement stands); F97's and F98's fixes (not written: their effect is C1z's and, for the guard, A3's).
+- **Not run here:** the send effects after A1's NaN (the delay and reverb: v0.33's measurement stands); the trials through the rest of the gate (only `smear` and the hardware rules); WAVE's defaults in the note sweep.

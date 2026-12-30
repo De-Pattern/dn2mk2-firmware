@@ -70,8 +70,11 @@ def main() -> int:
     R.OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
         init, sound, machines = ACB.setup(a.image, a.digikit, pathlib.Path(tmp))
+        bad = range(40, 72)                            # 32 words in the slot's first frames
+        dense = dict(BLND=127, DENS=127, OVLP=127, SPRY=60, PRND=40, SAMP=41)
 
-        def go(kn, trigs, n, kind=SPA.SMEAR_TYPE, frames=6000, bad=range(0), clean_at=None, state=None, label="", bad_w=NAN):
+        def go(kn, trigs, n, kind=SPA.SMEAR_TYPE, frames=6000, bad=range(0), clean_at=None, state=None, label="", bad_w=NAN,
+               poweron=False):
             rows = []
             pv = {"b": 0}
 
@@ -90,6 +93,8 @@ def main() -> int:
                     if state is not None:                    # as DDR kept it over a restart
                         for k, w in enumerate(state):
                             m2.poke(st, S.STATE + 4 * k, w)
+                    if poweron:                              # the stage's power-on block runs again (INIT loads as zero)
+                        m2.poke(st, S.INIT, 0)
                 if clean_at is not None and b == clean_at:
                     for i in bad:
                         x = 0.25 * math.sin(i / 9) + 0.12 * math.sin(i / 23 + 1)
@@ -143,8 +148,21 @@ def main() -> int:
             return res
 
         n, c = a.blocks, a.clean
-        bad = range(40, 72)                            # 32 words in the slot's first frames
-        dense = dict(BLND=127, DENS=127, OVLP=127, SPRY=60, PRND=40, SAMP=41)
+        if a.only == "P":                              # trial AW / AX: the restart scenes with the stage's power-on block, and A1, A2
+            v = go(dense, (1, c + 4), n, bad=bad, clean_at=c, label="A2 grains")
+            out["A2 grains on NaN words, clean at %d, new note at %d" % (c, c + 4)] = v
+            st_nan = [SPR.STATE_MAGIC] + [0] * (S.V.STATE_WORDS - 1)   # a kept state: the magic, the mean square NaN
+            st_nan[MS_K] = NAN
+            out["C1P restart with the power-on block, the kept state's mean square NaN"] = go(dense, (1,), 16, state=st_nan, poweron=True,
+                                                                                            label="C1P kept NaN state, power-on block")
+            out["C1 restart, no power-on block (the guard alone)"] = go(dense, (1,), 16, state=st_nan, label="C1 kept NaN state")
+            out["A1 PLAY on NaN words"] = go(dict(BLND=0, SPD=80, SAMP=41), (1,), n, bad=bad, clean_at=c, label="A1 PLAY")
+            out["A1r PLAY on 1e30 words"] = go(dict(BLND=0, SPD=80, SAMP=41), (1,), 12, bad=bad, bad_w=f2w(1e30), label="A1r PLAY 1e30")
+            for v in out.values():
+                v.pop("_rows", None)
+            if a.json:
+                a.json.write_text(json.dumps(out, indent=1, default=str))
+            return 0
         if a.only == "A1r":                            # a finite runaway: 1e30 (v1.05's test), as int16 data read as float32 gives
             out["A1r PLAY on 1e30 words"] = go(dict(BLND=0, SPD=80, SAMP=41), (1,), 12, bad=bad, bad_w=f2w(1e30), label="A1r PLAY 1e30")
             out["A1r control: ONESHOT on 1e30 words"] = go(dict(SAMP=41), (1,), 12, kind=ONE, bad=bad, bad_w=f2w(1e30),
