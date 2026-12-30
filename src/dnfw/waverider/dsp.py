@@ -275,7 +275,7 @@ PVMIX_SITE_STOCK = bytes.fromhex("04181c003f9dfe5f00814d18c09f1c00da9f")
 # - its 48 words: L1, the tail of REGION after the P-I scratch;
 # - its state and the long lines (0x100 + 63,488 words): DDR, clear of the Machinedrum's (0x82000000..) and the pool
 #   (0x84000000..). The state's first 256 bytes load as zeros, so every power-on starts a fresh instance (it clears
-#   its lines 4,096 words a block, silent meanwhile: 17 blocks, 11 ms).
+#   its lines 4,224 words a block, silent meanwhile: 16 blocks, 11 ms; F96: 4,096 ran 8 KB past the last).
 PLATE_L2_LOAD = SMP_TABLES_L2 + SMP_TABLES_BYTES        # 0x200ab000
 PLATE_SW = 0xB80000 + (PLATE_L2_LOAD - 0x20000000) // 2    # 0xbd5800
 # t9 (USB MULTI + stereo onto v0.94): the stereo R pass's code and data take 0x20098400..0x2009fd80 (their room since
@@ -284,7 +284,9 @@ PLATE_SW = 0xB80000 + (PLATE_L2_LOAD - 0x20000000) // 2    # 0xbd5800
 PLATE_SAVE_L2 = 0x200AFF80                             # 29 words, to 0x200afff4
 PLATE_LINES_L2, PLATE_LINES_BYTES = 0x200ABF80, 0x4000   # to 0x200aff80
 PLATE_WORDS_DM = (0x2E6C00, 0x2E6CC0)                  # 48 words (REGION's tail: PI_SCRATCH ends 0x2e6c00)
-PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826CE100      # the state (0x100 B), then the long lines
+# (audit pass 41, F96: the lines keep the model's offsets, the short ones' too, so the clear runs over 67,584 words, to
+# 0x826d2100; this said 0x826ce100)
+PLATE_DDR, PLATE_DDR_END = 0x82690000, 0x826D2100      # the state (0x100 B), then the lines' offsets
 PLATE_SITE_SW = 0xB8370C
 PLATE_SITE_STOCK = bytes.fromhex("0418b8001a2dfe5f0281d014c09fb8001437")
 PLATE_RESUME_SW = 0xB83715

@@ -80,7 +80,7 @@ wr_plt_else_3.:
       R9 = R9 + R12;
       I4 = R9;
       R5 = R5 - R5;                     // 0
-      R10 = 0x1000;
+      R10 = 0x1080;
 .GLOBAL wr_plt_loop_5.;
 wr_plt_loop_5.:
       DM(I4, M6) = F5;
@@ -88,7 +88,7 @@ wr_plt_loop_5.:
       R10 = R10 - R11;
       IF NE JUMP 0xbd58b1;                   // -> wr_plt_loop_5.
       R9 = DM(-0x7d96fffc);
-      R12 = 0x1000;
+      R12 = 0x1080;
       R9 = R9 + R12;
       DM(-0x7d96fffc) = R9;
       R9 = -0x7ffa7808;

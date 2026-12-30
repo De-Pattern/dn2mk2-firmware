@@ -86,10 +86,11 @@ class Layout:
 
 
 SC_WORDS = ("n1", "n2", "n3", "a", "b", "c", "d", "e", "f", "g", "h", "k", "fill", "tmp", "mdb",
-            "cw", "cs", "cv", "ash", "ufill", "hpass", "hq")
+            "cw", "cs", "cv", "ash", "ufill", "hpass", "hq", "rdy")
 # fill, cw, cs, cv, ufill: table_fill's (the words decoded, the bit, the last three words)
 # ash: the word dsl.ash saves its count register in
 # mdb: the slot's words' address (what I3 holds), for code that needs it in an R register
+# rdy: 0 at power-on; 1 once table_fill has cleared the ready word DDR may have kept from before a restart
 # hpass, hq: v0.42, advance's two host passes (the count, whether this pass runs the host)
 
 
@@ -670,6 +671,19 @@ def table_fill(p: Prog, L: Layout) -> None:
     C = L.C
     if L.ready is not None:                    # v0.26: not until the ColdFire has sent them
         from ..sampler.machines import TABLE_MAGIC
+        # 2026-12-30 (GitHub issue 11: PERC and the Monomachine's machines noisy in the session after a flash, whole after a
+        # night off): DDR can outlive a restart, and nothing cleared READY, so an older or decayed zpack could be decoded
+        # before the ColdFire sent this one, and stay until the next restart (the packed values are differences: every one
+        # after a wrong one is wrong). The first block clears it; the ColdFire writes it after every chunk of the tables
+        # has been checked by this DSP, a block each, so never before
+        p.ld(0, C["rdy"])
+
+        def stale():
+            p.iconst(0, 0)
+            p.st(L.ready, 0)
+            p.iconst(0, 1)
+            p.st(C["rdy"], 0)
+        p.ifz(0, "EQ", stale)
         p.ld(0, L.ready)
         p.iconst(12, TABLE_MAGIC)
         skip = p.label("zwait")

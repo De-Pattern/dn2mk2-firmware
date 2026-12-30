@@ -166,6 +166,7 @@ def init_on(snap, m2mach, image: Image, warm: bool = False):
     for k in range(0, len(shipped), 4):
         m2.poke(runner.state, Lm.T[MDK.SHIPPED] + k, struct.unpack_from("<I", shipped, k)[0])
     m2.poke(runner.state, Lm.ready, SM.TABLE_MAGIC)
+    m2.poke(runner.state, Lm.C["rdy"], 1)                   # (as past the first block, which clears a word left from before)
     if warm:
         # v0.17: the Machinedrum's sine and tables as the DSP has them 0.7 s after power-on
         # (it fills them itself, 32 blocks; the "sine" run checks that fill word for word),
@@ -1118,6 +1119,19 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
     # v1.17: (its control: before the first block the 2^x table is not whole, so a pass is the DSP's own work)
     exp2_before = [m2.word((cold or init).state, PL.layout().T["exp2"] + 4 * k) for k in range(PM.EXP2_N)]
     runs["sine"] = run_blocks(cold or init, frames(0, trig=()), MDK.Z_N // MDK.Z_PER_BLOCK + 1)
+    # 2026-12-30 (GitHub issue 11): the first block of a session finds the ready word DDR kept from before a restart: it is
+    # cleared and nothing decoded, then or in the next block (its flag, loaded as zero, says the session is new)
+    Lz, seen = PL.layout().md, []
+
+    def restarted(r_):
+        if not seen:
+            m2.poke(r_.state, Lz.C["rdy"], 0)
+            m2.poke(r_.state, Lz.ready, SM.TABLE_MAGIC)
+        seen.append(1)
+    runs["stale_ready"] = run_blocks(cold or init, frames(0, trig=()), 2, extra_hooks={dsp.PERC_SW: restarted})
+    zst = runs["stale_ready"].pop("state", None)
+    stale_ok = bool(runs["stale_ready"]["ok"] and len(seen) == 2 and runs["sine"]["ok"]
+                    and [m2.word(zst.state, a) or 0 for a in (Lz.ready, Lz.C["fill"], Lz.C["rdy"])] == [0, 0, 1])
     runs["retrig"] = run_blocks(init, frames(sd, trig=(1, RETRIG)), blocks)
     runs["silent"] = run_blocks(init, frames(0, trig=()), blocks)
     # TYPE turned mid-note: the voice keeps the machine its note latched
@@ -1226,6 +1240,7 @@ def step_perc(init, sound, machines, blocks, cold=None) -> dict:
         f"all {PM.N} Machinedrum machines sound at the Machinedrum's defaults (peak > 0.002 within {blocks} blocks)":
             all(v is not None and v > 0.002 for v in peaks.values()),
         "v0.17: the DSP's sine is the Machinedrum's own table, and its unpacked tables the firmware's, word for word, once filled": sine_ok,
+        "a tables' ready word left from before a restart is cleared in the first block, nothing decoded on it": stale_ok,
         "v1.17: the DSP's 2^x table, made from the 16 words that ship, is the whole table word for word": exp2_ok,
         "nothing is non-finite or above 4.0 in any PERC buffer":
             ok_runs and all(math.isfinite(x) and abs(x) <= 4.0 for r in runs.values() for blk in r["perc"]

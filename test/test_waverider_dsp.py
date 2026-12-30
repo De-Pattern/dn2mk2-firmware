@@ -531,6 +531,51 @@ def test_every_table_perc_reads_is_loaded_by_a_span():
     assert loaded(L.tables, pdata[:4 * PM.EXP2_SEEDS]) and loaded(L.tables + n, pdata[n:]), "PERC's tables are not loaded"
 
 
+def _table_run(ready_at_start, broken, send_at, blocks, cleared=0):
+    """table_fill over BLOCKS blocks: zpack as BROKEN (from before the restart) until the ColdFire's own arrives at block
+    SEND_AT, with its ready word -> the decoded words"""
+    import struct
+    from dnfw.md import core as K
+    from dnfw.perc import live as PL
+    from dnfw.perc.dsl import Mem, Prog
+    from dnfw.sampler import machines as SM
+    L = PL.layout().md
+    data, base = K.tables_bytes(), L.T[K.SHIPPED]
+    m = {base + k: struct.unpack_from("<I", data, k)[0] for k in range(0, len(data), 4)}
+    good = dict(m)
+    if broken:
+        m[L.T["zpack"] + 40] ^= 1 << 20         # one bit, early in the packed differences
+    m[L.ready] = ready_at_start
+    m[L.C["rdy"]] = cleared
+    mem = Mem(lambda a: m.get(a, 0))
+    p = Prog("run", mem=mem)
+    for n in range(blocks):
+        if n == send_at:
+            for a, v in good.items():
+                mem.put(a, v)
+            mem.put(L.ready, SM.TABLE_MAGIC)
+        K.table_fill(p, L)
+    return {a: v for a, v in mem.w.items() if L.tables <= a < L.T[K.SHIPPED]}
+
+
+def test_a_ready_word_left_from_before_a_restart_is_cleared():
+    """GitHub issue 11 (2026-12-30): DDR can outlive a restart. The DSP's first block clears the tables' ready word, so it
+    decodes only what the ColdFire has sent this time; with the word left standing (control) it decodes the old zpack,
+    and one wrong bit there stays wrong in the words after it, the good tables' arrival notwithstanding."""
+    from dnfw.md import core as K
+    from dnfw.perc import live as PL
+    from dnfw.sampler import machines as SM
+    L = PL.layout().md
+    lo, hi = dsp.STATE_DM, dsp.STATE_DM + dsp.STATE_BYTES
+    assert lo <= L.C["rdy"] < hi, "its own flag loads as zero with the scratch"
+    n = K.Z_N // K.Z_PER_BLOCK
+    want = _table_run(SM.TABLE_MAGIC, False, -1, n, cleared=1)
+    assert len(want) >= K.Z_N
+    assert _table_run(SM.TABLE_MAGIC, True, 5, n + 5) == want
+    bad = _table_run(SM.TABLE_MAGIC, True, n, n + 5, cleared=1)
+    assert sum(bad[a] != want[a] for a in want) > 100, "the control: a stale word decodes the old tables"
+
+
 def test_v117_the_send_effects_calls_and_their_wrapper(stock7):
     """fxrest.asm: at stock's three calls (their bytes checked), in L2 clear of everything, its records as it loads, every
     register but the C runtime's scratch saved, every effect jumped to with its arguments"""
@@ -613,7 +658,9 @@ def test_the_plate_reverb_places_overlap_nothing():
     short = ("i0", "i1", "i2", "i3", "a_ap")
     assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
     long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
-    assert dsp.PLATE_DDR + 0x100 + 4 * long_words == dsp.PLATE_DDR_END
+    # F96: the lines keep the model's offsets, and the clear at the start runs over all of TOTAL, whole chunks of it
+    assert dsp.PLATE_DDR + 0x100 + 4 * PLV.TOTAL == dsp.PLATE_DDR_END and long_words < PLV.TOTAL
+    assert PLV.TOTAL % PLV.CHUNK == 0, "the clear would run past the last line"
     from dnfw.md import core as MDK
     md_end = dsp.MD_DELAY_DDR + 16 * MDK.PI_DELAY_STRIDE
     assert md_end <= dsp.PLATE_DDR and dsp.PLATE_DDR_END <= dsp.SMP_POOL_DDR

@@ -2096,11 +2096,12 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         spoiled = sum(1 for k in range(n_take) if pool.get(t0 + k) != take_w)
         out.update(place=place, room=got_room, spoiled=spoiled, dropped=long("smp_dropped"), lstate=long("smp_lstate"), waited=k_)
         machine.write(syms["smp_drop_on"], struct.pack(">I", 1))
+        out["over_the_old"] = place < 2 * nf     # (2026-12-30: elsewhere, neither scene tests anything)
         if off_on:
-            out["ok"] = (out["loading_at_drop"] and spoiled == 0 and out["dropped"] == 1 and out["lstate"] == 4
+            out["ok"] = (out["loading_at_drop"] and out["over_the_old"] and spoiled == 0 and out["dropped"] == 1 and out["lstate"] == 4
                          and got_room >= 4 * n_take and place % 512 == 0)
         else:                                    # the control passes when the old loader spoils the take, as it did
-            out["ok"] = out["loading_at_drop"] and spoiled > 0 and out["dropped"] == 0
+            out["ok"] = out["loading_at_drop"] and out["over_the_old"] and spoiled > 0 and out["dropped"] == 0
     elif scenario in ("losttake", "losttake0"):
         # audit pass 39 (the sibling firmware's handoff "ways a recording is lost without a word", 2026-12-28): its items 6, 2
         # and 1 on this firmware. ok = every take kept, every answer true (a fixed build passes it). losttake0 runs part A only:
@@ -2490,6 +2491,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             call("rt_buf_of", tb)
             ix = 2 * returned_d0() + machine.read(syms["rt_play"] + returned_d0(), 1)[0]
             keep = machine.read(SM.MIRROR + 8, 16 * 123)
+            was = [(at_, bytes(machine.read(at_, 4))) for at_ in (syms["rt_on"], syms["rt_cur"], syms["rt_rbytes"] + 4 * ix,
+                                                                  syms["rt_rplace"] + 4 * ix)]
             put("rt_on", 1)
             put("rt_cur", 0xFFFFFFFF)
             machine.write(syms["rt_rbytes"] + 4 * ix, bytes(4))
@@ -2509,6 +2512,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             diag["why"] = why
             until(lambda: long("smp_saved") != 0, 6000)
             machine.write(SM.MIRROR + 8, keep)
+            for at_, b_ in was:                  # 2026-12-30: the made-up take gone again (dropload, two scenes on, found its room taken)
+                machine.write(at_, b_)
         else:
             facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = False
         # I (audit pass 40, F94): refusals are counted in a row. A slice table refused once and written on its retry, then the next

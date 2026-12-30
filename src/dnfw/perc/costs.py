@@ -32,13 +32,14 @@ import struct
 # DENS (unchanged code) keeps note 50's figure; VO-6 is note 108's as above.
 # 2026-12-29: DENS and DDRW again, their waves read as floats (dpro.DIGIF): DENS 20,936 -> 16,456 (note 50). DDRW's figure was its cost off
 # the crossfade: where its two mip levels cross (one semitone an octave) it is 21,296, now 20,408 (12,662 elsewhere), and that is the figure.
+# 2026-12-30: both at their costliest note (audit pass 41 swept every note): DDRW 20,888 (note 124), DENS 16,848 (note 110).
 HEAVIEST = {
     "TRX-BD": 6145, "TRX-B2": 8753, "TRX-SD": 9998, "TRX-XT": 6197, "TRX-CP": 14516, "TRX-RS": 9714, "TRX-CB": 9761,
     "TRX-CH": 14048, "TRX-OH": 14096, "TRX-CY": 17321, "TRX-MA": 12598, "TRX-CL": 8403, "TRX-XC": 6224, "TRX-S2": 12938,
     "EFM-BD": 9998, "EFM-SD": 13044, "EFM-XT": 11478, "EFM-CP": 11583, "EFM-RS": 15287, "EFM-CB": 14540, "EFM-HH": 12378,
     "EFM-CY": 15958, "GND-SN": 6083, "GND-NS": 5593, "GND-IM": 5370, "PI-BD": 16280, "PI-SD": 16974, "PI-MT": 18133,
     "PI-ML": 12335, "PI-MA": 10482, "PI-RS": 16628, "PI-RC": 18219, "PI-CC": 19291, "PI-HH": 17826, "SID 6581": 7089,
-    "DPRO-WAVE": 8632, "DPRO-DDRW": 20408, "DPRO-DENS": 16456, "VO-6": 24289, "FM+STAT": 9626, "FM+PAR": 14105,
+    "DPRO-WAVE": 8632, "DPRO-DDRW": 20888, "DPRO-DENS": 16848, "VO-6": 24289, "FM+STAT": 9626, "FM+PAR": 14105,
     "FM+DYN": 9717,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
