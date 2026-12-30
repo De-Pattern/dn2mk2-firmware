@@ -1,0 +1,4 @@
+
+memmap: {}
+  0 overlapping ranges, 0 not listed as shared:
+  stock wrote inside our memory (audit F53 (a), not listed as shared with stock): [('0x2dd700', '0x2dd704'), ('0x82080000', '0x82080004'), ('0x82140000', '0x82140004'), ('0x82200000', '0x82200004'), ('0x8a400000', '0x8a400004')]

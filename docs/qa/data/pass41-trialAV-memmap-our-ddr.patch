@@ -1,0 +1,20 @@
+diff --git a/scripts/sharc_memmap.py b/scripts/sharc_memmap.py
+index 68ea9d95..b5ed490f 100644
+--- a/scripts/sharc_memmap.py
++++ b/scripts/sharc_memmap.py
+@@ -59,7 +59,14 @@ def ours_by_address() -> list:
+         from dnfw.waverider import dsp as _dsp
+         from dnfw.sampler import machines as _sm
+         OURS_BY_ADDRESS.extend([tuple(_dsp.REGION), (0x20088400, 0x20100000),
+-                                (_dsp.SMP_POOL_DDR, _dsp.SMP_POOL_DDR + _sm.POOL_BYTES)])
++                                (_dsp.SMP_POOL_DDR, _dsp.SMP_POOL_DDR + _sm.POOL_BYTES),
++                                # audit pass 41 (F95): our DDR tables and lines too. Stock's static DDR bases end at 0x8052fbe0
++                                # (the stock DSP's literals); in a warm run the bench pokes these tables, so no object of ours
++                                # writes them and a stock write there was neither a clash nor stock in our memory. PING's,
++                                # SHFT's, PERC's tables and the guard's table; the Machinedrum's and Monomachine's tables, the
++                                # Digibank (ints, floats: dpro.DIGIF), the P-I delay lines, the plate's state and lines, SMEAR's
++                                (_dsp.PING_TABLES_DDR, _dsp.WORST_DDR + 0x1000),
++                                (_dsp.MD_TABLES_DDR, 0x82800000)])
+     return OURS_BY_ADDRESS
+ # audit pass 35, F83 (2026-12-27): nothing writes over our code or the 64 bytes of NOPs after it. The runner runs its own
+ # decoded copy of the code, so a block of data staged on ping.asm (every block, 634dbe2d) passed every part; a unit would

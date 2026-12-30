@@ -1,0 +1,7 @@
+
+memmap: {}
+  0 overlapping ranges, 0 not listed as shared:
+  stock wrote inside our memory (audit F53 (a), not listed as shared with stock): [('0x2dd700', '0x2dd704'), ('0x8a400000', '0x8a400004')]
+  stock's stack (audit F53): 0 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 0
+  written to /home/claude/runs/p41/mm/synthetic-out.json

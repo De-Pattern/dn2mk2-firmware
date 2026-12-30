@@ -1,0 +1,238 @@
+{
+ "ok": true,
+ "failing": [],
+ "runs": {
+  "w0_l0_j0": {
+   "ok": true,
+   "cursor_after": [
+    0,
+    0,
+    48
+   ],
+   "cursor_want": [
+    0,
+    0,
+    48
+   ],
+   "floats_due": 48,
+   "ints_due": 48,
+   "floats_checked": 48,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w3_l0_j1000": {
+   "ok": true,
+   "cursor_after": [
+    3,
+    1,
+    24
+   ],
+   "cursor_want": [
+    3,
+    1,
+    24
+   ],
+   "floats_due": 36,
+   "ints_due": 36,
+   "floats_checked": 36,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w5_l1_j0": {
+   "ok": true,
+   "cursor_after": [
+    5,
+    1,
+    48
+   ],
+   "cursor_want": [
+    5,
+    1,
+    48
+   ],
+   "floats_due": 24,
+   "ints_due": 24,
+   "floats_checked": 24,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w5_l1_j501": {
+   "ok": true,
+   "cursor_after": [
+    5,
+    1,
+    549
+   ],
+   "cursor_want": [
+    5,
+    1,
+    549
+   ],
+   "floats_due": 24,
+   "ints_due": 24,
+   "floats_checked": 24,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w7_l2_j100": {
+   "ok": true,
+   "cursor_after": [
+    7,
+    2,
+    148
+   ],
+   "cursor_want": [
+    7,
+    2,
+    148
+   ],
+   "floats_due": 168,
+   "ints_due": 120,
+   "floats_checked": 168,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w9_l3_j250": {
+   "ok": true,
+   "cursor_after": [
+    9,
+    4,
+    42
+   ],
+   "cursor_want": [
+    9,
+    4,
+    42
+   ],
+   "floats_due": 168,
+   "ints_due": 120,
+   "floats_checked": 168,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w12_l8_j2": {
+   "ok": true,
+   "cursor_after": [
+    13,
+    0,
+    38
+   ],
+   "cursor_want": [
+    13,
+    0,
+    38
+   ],
+   "floats_due": 71,
+   "ints_due": 61,
+   "floats_checked": 71,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w2_l7_j0": {
+   "ok": true,
+   "cursor_after": [
+    3,
+    0,
+    20
+   ],
+   "cursor_want": [
+    3,
+    0,
+    20
+   ],
+   "floats_due": 108,
+   "ints_due": 80,
+   "floats_checked": 108,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w20_l5_j60": {
+   "ok": true,
+   "cursor_after": [
+    20,
+    7,
+    12
+   ],
+   "cursor_want": [
+    20,
+    7,
+    12
+   ],
+   "floats_due": 168,
+   "ints_due": 120,
+   "floats_checked": 168,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w31_l9_j0": {
+   "ok": true,
+   "cursor_after": [
+    32,
+    0,
+    0
+   ],
+   "cursor_want": [
+    32,
+    0,
+    0
+   ],
+   "floats_due": 12,
+   "ints_due": 8,
+   "floats_checked": 12,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  },
+  "w30_l4_j120": {
+   "ok": true,
+   "cursor_after": [
+    30,
+    5,
+    40
+   ],
+   "cursor_want": [
+    30,
+    5,
+    40
+   ],
+   "floats_due": 168,
+   "ints_due": 120,
+   "floats_checked": 168,
+   "float_wrong": [],
+   "float_stray": [],
+   "int_wrong": [],
+   "int_wrong_n": 0,
+   "other_waves_wrong": []
+  }
+ },
+ "blocks": 6
+}
