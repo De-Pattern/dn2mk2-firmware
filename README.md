@@ -74,6 +74,7 @@ icons: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patc
 
 - **The Monomachine in chords**: The original plays one note a track. Here all eight of its machines are polyphonic, on pages drawn like the Monomachine's, with its moving controls.
 - **PERFORM macros**: Eight macros, after the Analog Four MKII. Each moves up to five parameters on any tracks, on top of their LFOs and p-locks. [MOD] + [FX]
+- **PERFORM recording** *(TEST build)*: Turn a macro while live recording and the move is written into the pattern as parameter locks, on every track it reaches.
 - **Four sample banks**: 508 sample slots a project (A to D).
 - **AUTO-PREVIEW**: Samples play as you move through the browser.
 - **DSP load meter**: Hold [FUNC] on a PERC or Monomachine page.
