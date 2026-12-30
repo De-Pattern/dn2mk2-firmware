@@ -13,16 +13,14 @@ GOLDEN = {((0, 0x6000, 0x4000, 0x4000), 1): "ad46b85b9256a8f1af3f4870f8bd2a8f350
           ((0x7F00,) * 4, 2): "cc61635da46b2c9974335ea37e0b5fd660a5c8a42a89b271fa7ec2ac4b8b26f6",
           ((0x400, 0x5000, 0x2000, 0x6000), 3): "8d99608b15a97d65b1ef934b3ffaa5a285cd8fde76232742a9f1cf727fa7f2c3",
           ((0, 0x7F00, 0x7F00, 0x7F00), 4): "ee0fcf855e45ce67446a27f1b7fba6de51c7b58aa6e57bbb32c6dabab7a87479"}
-CLEAR_BLOCKS = -(-L.TOTAL // L.CHUNK)          # 16 (17 until 2026-12-30: audit F96)
+CLEAR_BLOCKS = -(-L.TOTAL // L.CHUNK)          # 17
 
 
 def digest(words, seed, n=80):
     v, rs, h = L.Verb(), np.random.RandomState(seed), hashlib.sha256()
-    for b in range(n):
+    for _ in range(n):
         x = (rs.randn(32) * 0.3).astype(np.float32)
-        # the digests are of an instance that cleared for 17 blocks: one that takes 16 starts a block later, and from
-        # there every sample must be the same
-        lo, ri = v.block(words, x) if b >= 17 - CLEAR_BLOCKS else (np.zeros(32, np.float32),) * 2
+        lo, ri = v.block(words, x)
         h.update(lo.tobytes())
         h.update(ri.tobytes())
     return h.hexdigest()

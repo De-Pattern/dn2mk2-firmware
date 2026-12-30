@@ -658,14 +658,16 @@ def test_the_plate_reverb_places_overlap_nothing():
     short = ("i0", "i1", "i2", "i3", "a_ap")
     assert sum(PLV.SIZE[n] for n in short) * 4 == dsp.PLATE_LINES_BYTES
     long_words = PLV.TOTAL - sum(PLV.SIZE[n] for n in short)
-    # F96: the lines keep the model's offsets, and the clear at the start runs over all of TOTAL, whole chunks of it
-    assert dsp.PLATE_DDR + 0x100 + 4 * PLV.TOTAL == dsp.PLATE_DDR_END and long_words < PLV.TOTAL
-    assert PLV.TOTAL % PLV.CHUNK == 0, "the clear would run past the last line"
+    # F96: the lines keep the model's offsets, and the clear at the start runs in whole chunks: all it writes is the plate's
+    cleared = -(-PLV.TOTAL // PLV.CHUNK) * PLV.CHUNK
+    assert long_words < PLV.TOTAL <= cleared
+    assert dsp.PLATE_DDR + 0x100 + 4 * cleared == dsp.PLATE_DDR_END, "the clear runs past the plate's memory"
     from dnfw.md import core as MDK
     md_end = dsp.MD_DELAY_DDR + 16 * MDK.PI_DELAY_STRIDE
     assert md_end <= dsp.PLATE_DDR and dsp.PLATE_DDR_END <= dsp.SMP_POOL_DDR
     others = [(at, at + len(p)) for w, at, p in dsp.ddr_spans() if "plate" not in w]
     assert all(b <= dsp.PLATE_DDR or a >= dsp.PLATE_DDR_END for a, b in others)
+    assert dsp.PLATE_DDR_END <= dsp.SMEAR_STATE_DDR
     # the program addresses only these (and the stock frame, input and mix buffers)
     import re
     text = (dsp.CODE.parent.parent.parent.parent / "csrc/waverider/sharc/plate.asm").read_text()

@@ -15,7 +15,7 @@ Everything around the core is stock's.
 - **FREQ, GAIN** (the stock "feedback shelving"): a high shelf in the tank's loop. FREQ is the shelf's
   corner (500 Hz to 19 kHz), GAIN how much of the band above it stays (0: all of it damped; 127: none).
 - **Every saved project's reverb sounds different**: the stock reverb is gone, as on the owner's request.
-- At power-on the plate clears its lines first, 4,224 words a block: 16 blocks (about 11 ms) of no reverb.
+- At power-on the plate clears its lines first, 4,096 words a block: 17 blocks (about 11 ms) of no reverb.
 
 ## How it runs
 
@@ -30,7 +30,8 @@ Everything around the core is stock's.
     its 29 saved registers at `0x200aff00`;
   - the five short lines (the input diffusers and the A side's modulated allpass, 16 KB) at L2 `0x20098400`;
   - its 48 words at L1 `0x2e6c00..0x2e6cc0` (REGION's tail);
-  - its state and the long lines (0x100 + 63,488 words, 254 KB) in DDR `0x82690000..0x826d2100`. The
+  - its state and the long lines (0x100 + 63,488 words, 254 KB) in DDR `0x82690000..0x826d2100`; the start's clear
+    runs 8 KB on, to `0x826d4100`, which is kept free for it. The
     state's first 256 bytes load as zeros, so every power-on starts a fresh instance.
 - Float32 after every operation; no tanh, pow or division. The program equals the model bit for bit.
 
