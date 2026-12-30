@@ -1,0 +1,4 @@
+cursor (5, 0, 100, 1): the build's share a block: est [2162, 2162, 2162, 2162, 2162, 2162]  instructions [1564, 1564, 1564, 1564, 1564, 1564]  DDR [44, 44, 44, 44, 44, 44]
+cursor (5, 1, 100, 1): the build's share a block: est [2450, 2450, 2450, 2450, 2450, 2450]  instructions [1672, 1672, 1672, 1672, 1672, 1672]  DDR [64, 64, 64, 64, 64, 64]
+cursor (5, 2, 100, 1): the build's share a block: est [3474, 3474, 3474, 3474, 3474, 3474]  instructions [2192, 2192, 2192, 2192, 2192, 2192]  DDR [120, 120, 120, 120, 120, 120]
+cursor (5, 5, 10, 1): the build's share a block: est [3474, 3474, 3474, 3474, 3474, 3474]  instructions [2192, 2192, 2192, 2192, 2192, 2192]  DDR [120, 120, 120, 120, 120, 120]

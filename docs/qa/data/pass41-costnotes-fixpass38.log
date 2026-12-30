@@ -1,0 +1,5 @@
+DPRO-DDRW top                      worst  20886 at note 122 (block 2); HEAVIEST 20408; notes over it: 4 {122: 20886, 110: 20658, 98: 20546, 86: 20434}  (539 s)
+DPRO-DDRW defaults                 worst  20888 at note 124 (block 2); HEAVIEST 20408; notes over it: 4 {124: 20888, 112: 20660, 100: 20548, 88: 20436}  (502 s)
+DPRO-DENS top                      worst  16848 at note 110 (block 2); HEAVIEST 16456; notes over it: 3 {110: 16848, 98: 16652, 86: 16540}  (509 s)
+DPRO-DENS defaults                 worst   5705 at note 124 (block 2); HEAVIEST 16456; notes over it: 0 {}  (527 s)
+DPRO-WAVE top                      worst   8616 at note 99 (block 2); HEAVIEST 8632; notes over it: 0 {}  (549 s)

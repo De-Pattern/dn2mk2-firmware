@@ -1,0 +1,9 @@
+  PASS  (387 s; report: out/waverider/m5_report.json)
+
+memmap: {'harness': 4796248, 'ours write': 1682149, 'ours read': 1501285, 'stock write': 7191351, 'stock read': 10561822}
+  15 overlapping ranges, 0 not listed as shared:
+  NEW memory for perc: [('0x82141800', '0x82141c00'), ('0x8217f800', '0x8217fe00')]
+  NEW memory for fxrest: [('0x257e80', '0x257e84')]
+  stock's stack (audit F53): 312 calls of sw 0x1c2712, I6 = 0 after the third tail call 0, stock writes above the frame 0
+  writes over our code (audit F83): 0
+  written to /home/claude/runs/p41/mm/mnm-AV.json
