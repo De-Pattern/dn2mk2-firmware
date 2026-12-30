@@ -1018,11 +1018,16 @@ def step_map(dk, snap, m2mach, m5: Image, stock: bytes, init, sound, machines) -
     ctl = init_on(snap, m2mach, Image(dk, bytes(nolook)))
     type_ctl = m2.word(unpack(ctl, base_frame(sound, machines).to_bytes()).state, rec0 + V.TRACK_MACHINE)
     # our spans, as the runner's memory holds them after init
-    spans = {}
+    spans, rdy_word = {}, None
     for what, at, payload in dsp.spans() + dsp.l2_spans():
         dm = at - dsp.LOAD_ALIAS if at >= dsp.LOAD_ALIAS else at
         words = [m2.word(init.state, dm + 4 * k) for k in range(len(payload) // 4)]
         want = [struct.unpack_from("<I", payload, 4 * k)[0] for k in range(len(payload) // 4)]
+        # init_on's own word: the image must hold 0 there (a new session) and the runner 1 (its tables are in place)
+        rdy = PL.layout().md.C["rdy"]
+        if dm <= rdy < dm + len(payload):
+            rdy_word = (want[(rdy - dm) // 4], words[(rdy - dm) // 4])
+            want[(rdy - dm) // 4] = 1
         spans[what] = sum(1 for x, y in zip(words, want) if x != y)
     clamp_imm = bootstream.read_span(m5.stream, dsp.sw_to_load(0x1C294A), 4).hex()
     checks = {
@@ -1035,6 +1040,7 @@ def step_map(dk, snap, m2mach, m5: Image, stock: bytes, init, sound, machines) -
             bool(seen) and seen[0] == 3 and bool(clamp) and clamp[0] == (0, 4),
         "control: without the lookup patch, type 5 is squashed to 0 (FM Tone)": type_ctl == 0,
         "every span we add reads back, after init, as the image put it": all(v == 0 for v in spans.values()),
+        "the image starts the tables' ready flag at 0 (a new session), and only the bench sets it": rdy_word == (0, 1),
     }
     return {"ok": all(checks.values()), "checks": checks,
             "numbers": {"fields": {k: {"got": v, "want": w} for k, (v, w) in got.items()},
