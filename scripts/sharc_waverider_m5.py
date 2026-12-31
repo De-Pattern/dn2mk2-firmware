@@ -4893,8 +4893,7 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
                 for t in range(16):
                     for k, w in enumerate(poison["state"]):
                         m2.poke(st, S.STATE + 512 * t + 4 * k, w)
-                if poison.get("poweron"):
-                    m2.poke(st, S.INIT, 0)
+                m2.poke(st, S.INIT, 0 if poison.get("poweron") else SG.INIT_MAGIC)
             if stereo and not rows:
                 for i in range(n_st):
                     a, b = int(9000 * math.sin(i / 9)), int(5000 * math.sin(i / 23 + 1))
@@ -4927,6 +4926,20 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
         def after(r):
             get = lambda a: m2.word(r.state, a) or 0     # noqa: E731
             got = {t: words_of(get, t) for t in tracks}
+            if poison:
+                # a voice the guard dropped (its state's first word 0 on both sides): the rest of that state is never read, the next
+                # note's start clears it. Python's MIN / MAX of a NaN is not the DSP's, so those dead words may differ (F97's PLAY)
+                for t in tracks:
+                    if got[t][1][0] == 0 == tap["model"][t][1][0]:
+                        got[t] = (got[t][0], got[t][1][:1], got[t][2])
+                        tap["model"][t] = (tap["model"][t][0], tap["model"][t][1][:1], tap["model"][t][2])
+            if "first" not in tap:
+                for t in tracks:
+                    for part, a, b in zip(("block", "state", "mailbox"), got[t], tap["model"][t]):
+                        if a != b:
+                            k = next(k for k in range(len(a)) if a[k] != b[k])
+                            tap.setdefault("first", f"block {len(rows)} track {t} {part} word {k}: {a[k]:#x}, the program {b[k]:#x}; "
+                                                    f"{sum(x != y for x, y in zip(a, b))} differ")
             rows.append({"bare": tap.get("bare", 0.0), "magics": [get(S.STATE + 512 * t) for t in range(16)], "got": got, "bad": sum(got[t] != tap["model"][t] for t in tracks),
                          "words": tap["words"] == [get(w) for w in (S.INIT, S.CLOCK, S.SEEN, S.FADE)]})
 
@@ -4946,7 +4959,7 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
         def peak(t, lo=0, hi=None):
             return max((abs(V.bits_f32(x)) for row in rows[lo:hi] for x in row["got"][t][0]), default=0.0)
         flat = [x for row in rows for t in tracks for x in row["got"][t][0]]
-        return {"ok": r["ok"], "blocks": len(rows), "mismatches": sum(row["bad"] for row in rows), "words": all(row["words"] for row in rows),
+        return {"ok": r["ok"], "blocks": len(rows), "first mismatch": tap.get("first"), "mismatches": sum(row["bad"] for row in rows), "words": all(row["words"] for row in rows),
                 "finite": all(math.isfinite(V.bits_f32(x)) for x in flat), "peak": peak, "rows": rows,
                 "shifted": sum(rows[k]["got"] != rows[k - 1]["got"] for k in range(1, len(rows)))}
 
@@ -5004,8 +5017,9 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
     # F98: the states DDR kept over a restart
     from dnfw.smear import program as SPR               # noqa: PLC0415
     old = [SPR.STATE_MAGIC] + [0x7FC00000] * (S.V.STATE_WORDS - 1)
-    v = go({0: dense}, {0: (2,)}, n=16, poison={"state": old, "poweron": True})
-    w = go({0: dense}, {0: (2,)}, n=2, poison={"state": old})
+    clean = {k: x for k, x in dense.items() if k != "SAMP"}      # (the bench's own sound)
+    v = go({0: clean}, {0: (2,)}, n=16, poison={"state": old, "poweron": True})
+    w = go({0: clean}, {0: (2,)}, n=2, poison={"state": old})
     put("states kept over a restart: the power-on block clears all sixteen, the first note sounds", v,
         exact(v, 16) and v["rows"][0]["magics"] == [0] * 16 and v["peak"](0) > 1e-2)
     checks["the control (no power-on block) leaves them"] = w["rows"][0]["magics"][1:] == [SPR.STATE_MAGIC] * 15
