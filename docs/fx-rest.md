@@ -42,6 +42,12 @@ earlier in the very same block, so an effect left out of the count cannot wake i
 PERC's table of 2^x (513 words) ships as its first 16; PERC's first block makes the rest, each word exactly twice the one 16 before
 (`perc.machines.exp2_fill`). That is where the DSP image's room for this came from.
 
+## Samples that are no numbers (v1.23, auditor's F97)
+
+One block of NaN in an effect's input stays in its lines, and the three feed each other, so all sends went silent until power-off, even
+with every send at 0 (0 x NaN is NaN). The input is read here anyway: a word whose exponent is all ones is made 0 before the effect sees
+it. Every machine's own output guard stays; this catches what one of them, or a stock voice, might let through. The dry path is not covered.
+
 ## Gates
 
 The SHARC runner's step `fxrest`, `test_waverider_dsp` (the three sites' stock bytes, the places), and the runner correction it needs:

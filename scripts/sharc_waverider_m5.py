@@ -5769,8 +5769,8 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
         bootstream.write_span(plain, dsp.sw_to_load(site), stock_j)
     plain_img = Image(dk, bytes(plain))
 
-    def play(state, n=N, hit=(0, 1, 2), rest_at=None, less=0, move=None, at_block=None, echo=None, tempo=None):
-        """ECHO: the delay's smoothed time from block HIT on, with a burst in its line where it reads next. TEMPO: (from this
+    def play(state, n=N, hit=(0, 1, 2), rest_at=None, less=0, move=None, at_block=None, echo=None, tempo=None, bad=None):
+        """BAD: (word of the 64: bits) put over the burst's second block in all three inputs. ECHO: the delay's smoothed time from block HIT on, with a burst in its line where it reads next. TEMPO: (from this
         block on, the frame's tempo word a block, BPM x 120)"""
         rows, i7 = [], m2.word_reg(state, "I7")
         for b in range(n):
@@ -5787,7 +5787,8 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
                 for k, e in enumerate(E3):
                     on = HIT <= b < HIT + 3 and k in hit
                     for j in range(64):
-                        m2.poke(r.state, e.inp + 4 * j, noise[64 * (b - HIT) + j] if on else 0)
+                        m2.poke(r.state, e.inp + 4 * j, bad[j] if bad and on and b == HIT + 1 and j in bad else
+                                noise[64 * (b - HIT) + j] if on else 0)
                     if b == 0:
                         m2.poke(r.state, FX.rec(k) + 4 * FX.R_NEED, FAR)
                     if b == rest_at:
@@ -5837,6 +5838,20 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
     print("    fxrest tempo, what ran a block:", woke, flush=True)
     level = {E3[k].name: [round(rms(outs(x[HIT:], k)), 8) for x in (n_, r_)] for k in range(3)}
     apart = {E3[k].name: float(np.max(np.abs(outs(n_[HIT:], k) - outs(r_[HIT:], k)))) for k in range(3)}
+
+    # v1.23 (auditor's F97): samples that are no numbers (NaN, both infinities, a signalling NaN; the first and the last word of
+    # the block, L and R) in every effect's input for one block. The build plays the same burst with zeros there, bit for bit;
+    # the control, stock's own three calls, is still not finite when the run ends
+    BAD = {0: 0x7FC00000, 5: 0x7F800000, 31: 0xFF800000, 32: 0xFFC00001, 47: 0x7F800001, 63: 0x7FFFFFFF}
+    nf_b, _ = play(settled, n=HIT + 40, bad=BAD)
+    nf_z, _ = play(settled, n=HIT + 40, bad=dict.fromkeys(BAD, 0))
+    nf_s, _ = play(init_on(snap, m2mach, plain_img, warm=True), n=HIT + 40, bad=BAD)
+
+    def broken(rows):
+        """per effect, the blocks whose output holds a word that is no number"""
+        return {E3[k].name: sum(any(w & 0x7F800000 == 0x7F800000 for w in x["out"][k]) for x in rows) for k in range(3)}
+    nf = {"the build": broken(nf_b), "stock's calls": broken(nf_s), "stock's calls, last block": broken(nf_s[-1:])}
+    print("    fxrest, blocks not finite:", nf, flush=True)
 
     # the guard's side, on a moving clock: a frame every EC-sized period, the effects' costs known, the sends as poked
     P_, cost = 666_667, (50_000, 30_000, 70_000)
@@ -5903,6 +5918,9 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
         "at rest a tempo that stands wakes nothing": not any(woke["still"][1:]),
         "nor does a followed clock's wander (0.05 BPM)": not any(woke["wander"][1:]),
         "a new tempo wakes the delay, whose time follows it": not any(woke["jump"][1:5]) and all(1 in x for x in woke["jump"][8:]),
+        "samples that are no numbers in every effect's input: no output is ever broken, and each effect plays what it plays with "
+        "zeros there, bit for bit (F97)": not any(nf["the build"].values()) and all(x["out"] == y["out"] for x, y in zip(nf_b, nf_z)),
+        "the control (stock's own calls) is still broken at the end, all three": all(nf["stock's calls, last block"].values()),
         "the guard holds back what may run, no more": all(held_got[k] == v[1] for k, v in want.items()),
         "and a setting that moves: the guard holds the effect's time in every block it runs (audit F68)":
             any(1 in x["ran"] for x in mvh) and all(x.get("held", 0) >= d for x in mvh if 1 in x["ran"]),

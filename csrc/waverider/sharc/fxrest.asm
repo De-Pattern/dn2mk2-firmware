@@ -98,7 +98,7 @@ wr_fx_oloud.:
 wr_fx_open.:
       R0 = DM(0x200b9710);
       R0 = PASS R0;
-      IF EQ JUMP 0xbdcab3;                 // -> wr_fx_plate_back.
+      IF EQ JUMP 0xbdcaec;                 // -> wr_fx_plate_back.
       // this one: its input
       I4 = R0;
       R0 = DM(3, I4);
@@ -151,12 +151,12 @@ wr_fx_set.:
       R0 = MIN(R1, R0);                // a setting moved: three quarters of its rest's wait again
       DM(0, I4) = R0;
       COMP(R1, R12);                   // audit trial AL (F68): one at rest rests this block too, so the guard,
-      IF LT JUMP 0xbdca89;                 // -> wr_fx_run.
+      IF LT JUMP 0xbdcac2;                 // -> wr_fx_run.
       JUMP 0xbdca6d;                 // -> wr_fx_rest.
 .GLOBAL wr_fx_same.;
 wr_fx_same.:
       COMP(R1, R12);
-      IF LT JUMP 0xbdca89;                 // -> wr_fx_run.
+      IF LT JUMP 0xbdcac2;                 // -> wr_fx_run.
 .GLOBAL wr_fx_rest.;
 wr_fx_rest.:
       // at rest: 64 zeros out, and back to stock's caller
@@ -179,6 +179,45 @@ wr_fx_zero.:
 wr_fx_iloud.:
       R0 = 0x0;
       DM(0, I4) = R0;
+      // v1.23 (auditor's F97): a sample that is no number (an exponent of all ones) would stay in the effect's own lines and
+      // silence all three until power-off: such words are made 0 here, before the effect reads them (0 x NaN is NaN, so
+      // they come in with every send at 0 too). The largest |bits| first, four a turn; the words one by one only if need be
+      R0 = DM(3, I4);
+      I0 = R0;
+      R1 = 0x7fffffff;
+      R2 = 0x0;
+      R12 = 0x10;
+.GLOBAL wr_fx_nscan.;
+wr_fx_nscan.:
+      R4 = DM(I0, M6);
+      R4 = R4 AND R1;
+      R2 = MAX(R2, R4);
+      R4 = DM(I0, M6);
+      R4 = R4 AND R1;
+      R2 = MAX(R2, R4);
+      R4 = DM(I0, M6);
+      R4 = R4 AND R1;
+      R2 = MAX(R2, R4);
+      R4 = DM(I0, M6);
+      R4 = R4 AND R1;
+      R2 = MAX(R2, R4);
+      R12 = R12 - 1;
+      IF NE JUMP 0xbdca94;                 // -> wr_fx_nscan.
+      R8 = 0x7f800000;
+      COMP(R2, R8);
+      IF LT JUMP 0xbdcac2;                 // -> wr_fx_run.
+      I0 = R0;
+      R0 = 0x0;
+      R12 = 0x40;
+.GLOBAL wr_fx_nfix.;
+wr_fx_nfix.:
+      R2 = DM(0, I0);
+      R4 = R2 AND R1;
+      COMP(R4, R8);
+      IF GE R2 = R0;
+      DM(I0, M6) = R2;
+      R12 = R12 - 1;
+      IF NE JUMP 0xbdcab5;                 // -> wr_fx_nfix.
 .GLOBAL wr_fx_run.;
 wr_fx_run.:
       R0 = DM(0x200b9710);
