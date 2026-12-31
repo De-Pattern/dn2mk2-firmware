@@ -3842,7 +3842,7 @@ def main() -> int:
         # corrupted copies, another project's record refused, ERASE's lock, every write in its region)
         if "pf_poll" in lay:
             pr_syms = work / "perform_syms.json"
-            pr_syms.write_text(json.dumps({k: v for k, v in lay.items() if k.startswith(("smp_", "pf"))}))
+            pr_syms.write_text(json.dumps({k: v for k, v in lay.items() if k.startswith(("smp_", "pf", "wr_"))}))
             pr_cmd = [a.venv, "-u", "scripts/emu_waverider_menu.py", "--root", ROOT, "--build", bdir,
                       "--snapshot", snap, "--steps", f"link16:{pr_syms}:perform", "--png-dir", work / "performrec"]
 

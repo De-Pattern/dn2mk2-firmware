@@ -139,7 +139,7 @@ static const char *stock_long[WR_NAMED] __attribute__((section(".data")));
 static const char *stock_short[WR_NAMED] __attribute__((section(".data")));
 static int names_on __attribute__((section(".data"))) = -1;
 
-static void wr_names(void)
+void wr_names(void)
 {
     int on = wr_active();
     int key = on == 1 ? 16 + perc_type() : on;   /* PERC: one set of names a machine */

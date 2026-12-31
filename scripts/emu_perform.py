@@ -374,6 +374,58 @@ def run(cx):
     # every track, so it is on the list; the list follows the machine's own page, slot 67)
     facts["11 the filter's cutoff (FREQ) is a destination on tracks 1..4 (stock's LFO bit 0x200)"] = (
         len(dests) == 4 and all(any(r[3] == "FREQ" and int(r[2], 16) & 0x200 for r in row) for row in dests.values()))
+
+    # 12. (v1.23, Q-D-63: SETUP named every track's parameters by the SELECTED track's machine) sixteen tracks of
+    # different machines, two PERCs of different TYPE. The oracle is the records themselves with that track selected
+    # (wr_names run, as the UI loop does): each name, each mask and the top of STRT/LEN/LOOP's range must be answered
+    # the same while another track is selected. The control: the records read then, as v1.22 did, differ
+    if "wr_short_on" in syms:
+        kit, ui = rd32(0x800052A0), 0x42431A6C
+        types = [0, 5, 5, 8, 2, 14, 16, 6, 7, 15, 13, 18, 1, 20, 32, 3]
+        tyat = lambda t: kit + 52 + 1163 * t + 0xDE          # noqa: E731
+        vals = lambda t: kit + 52 + 1163 * t + 0x14          # noqa: E731
+        keep, keep_ui = m.read(kit + 52, 1163 * 16), m.read(ui, 1)
+        for t, ty in enumerate(types):
+            m.write(tyat(t), bytes([ty]))
+        from dnfw.slides import PERC_TYPE_SLOT as tslot       # noqa: PLC0415
+        m.write(vals(1) + 2 * tslot, b"\0\0")
+        m.write(vals(2) + 2 * tslot, b"\x7f\0")
+        ids, pos = list(range(238, 263)) + [36, 41], (239, 257, 258)
+
+        def ret(name, *a_):
+            call(name, *a_)
+            return guest_call.returned["d0"]
+
+        def records():
+            return {i: (cstr(rd32(0x401F7F94 + 60 * i + 0x30)), rd32(0x401F7F94 + 60 * i + 12) if i in pos else 0) for i in ids}
+        right = {}
+        for t in range(16):
+            m.write(ui, bytes([t]))
+            call("wr_names")
+            right[t] = records()
+        wrong, ctl = [], 0
+        for sel in (0, 1, 3):                                 # a stock machine selected, PERC, ONESHOT
+            m.write(ui, bytes([sel]))
+            call("wr_names")
+            now = records()
+            for t in range(16):
+                for i in ids:
+                    nm, hi = right[t][i]
+                    got = cstr(ret("wr_short_on", t, i))
+                    top = ret("smp_pos_hi", types[t], i, now[i][1]) if i in pos else 0
+                    listed = ret("wr_lfo_mask_on", t, i) != 0
+                    guest_call(0x400DC30E, i)
+                    want = guest_call.returned["d0"] != 0 and not (238 <= i <= 262 and 5 <= types[t] and nm == "-")
+                    if got != nm or top != hi or listed != want:
+                        wrong.append((sel, t, i, got, nm, top, hi, listed, want))
+                    ctl += now[i] != right[t][i]
+        m.write(kit + 52, keep)
+        m.write(ui, keep_ui)
+        call("wr_names")
+        facts["12 a target's name, mask and range are its own track's machine's, whichever track is selected"] = (
+            not wrong and right[1] != right[2] and right[1] != right[3])
+        facts["12 control: the shared records, read with another track selected, differ"] = ctl > 100
+        voices = {"voices": voices, "12 wrong": wrong[:12], "12 differing records": ctl}
     io.pop("log", None)
     return {"dests": dests, "facts": facts, "ok": all(facts.values()), "voices": voices, "writes": [hex(s) for s, _ in wlog],
             "outside": outside[:20], "offsets": offsets, "glide": glide_info, "pf_reads": i32("pf_reads"), "pf_writes": i32("pf_writes")}
