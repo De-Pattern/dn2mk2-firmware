@@ -185,6 +185,7 @@ Emulators only; no unit has run it.
 **Known issues**
 
 - nobody has run this build on a real Digitone yet
+- SMEAR on a damaged sample can silence the send effects, and possibly all sound, until you switch off and on (seen in our software model, not reported by anyone). if it happens, take that sample off the track first. v1.20-t1 has it too; a fix is being tested for the next build
 - a delay that has been silent for about 11 seconds misses a tempo change: its next echo starts at the old time and slides to the new one. this is in every test build since v1.17-t1. a fix is being tested for the build after this one
 - a pattern holds locks for 80 parameters in all: when they're used up, a recorded move stops being written
 - PERFORM moves on MIDI tracks aren't recorded
