@@ -173,8 +173,8 @@ Emulators only; no unit has run it.
 
 **Tests**
 
-1. flash, switch off for a minute, switch on. do PERC and the Monomachine machines sound right?
-2. now restart it from an update again without the minute off (flash the same build twice). still right? keep the speakers low for this one
+1. flash, switch off for a minute, switch on. speakers low for the first notes. do PERC and the Monomachine machines sound right?
+2. only if you're happy to flash twice: send the same build again and play straight away, without the minute off, speakers low. still right?
 3. put a delay on a track, let it go silent for 15 seconds, change the tempo, play a note: are the echoes in time from the first one?
 4. fill bank A, record a FLEX take, press FUNC + YES: what does the screen say?
 5. DPRO ENS with a chord, beside other tracks: does it sound as it did, and does anything drop out?
