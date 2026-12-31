@@ -549,8 +549,8 @@ def start(p: Prog, L: Layout) -> None:
                                         p.iop(9, 9, "+", 4)))
             p.ifz(9, "NE", area)
             # v0.44: a BOUNCE take (steps in C['x']) has no slices; its steps go in 'sla',
-            # tagged negative (an address never is), for tempo(): STRETCH fits the take to
-            # them. (slice_bounds reads 'sla' only with slices, which a take never has)
+            # tagged negative, for tempo(): STRETCH fits the take to them. (v1.23, RIFT's find: the
+            # slice area's address is in DDR and negative too: a take is 'sla' < 0 AND no slices; slice_bounds reads 'sla' only with slices, which a take never has)
             p.ld(13, C["x"])
             p.ifz(13, "NE", lambda: (p.iconst(12, -0x80000000), p.iop(9, 13, "OR", 12), p.iconst(12, 0), vs(p, "nsl", 12)))
             vs(p, "sla", 9)
@@ -1811,8 +1811,10 @@ def dec_at(p: Prog, L: Layout) -> None:
 
 def main_makeup(p: Prog, L: Layout, f: int) -> None:
     """v0.66: Ff x 10^(MAIN_PLAY_DB / 20) when the voice plays a FLEX take of MAIN or IN ('sla'
-    negative, a take; MAIN_MARK set by the recorder). Clobbers R9, R12, F12."""
+    negative and no slices, a take; MAIN_MARK set by the recorder). Clobbers R9, R12, F12."""
     v(p, 9, "sla")
+    v(p, 12, "nsl")
+    p.ifz(12, "NE", lambda: p.iconst(9, 0))   # a slice table's address, not a take
 
     def take():
         p.iconst(12, SM.MAIN_MARK)
@@ -1997,6 +1999,8 @@ def _tempo(p: Prog, L: Layout) -> None:
     # v0.44 BOUNCE: a take (sla negative: its steps in the low bits) lasts its steps at the
     # tempo, not BARS: steps x 60 x 48000 x 120 / 4
     v(p, 11, "sla")
+    v(p, 12, "nsl")
+    p.ifz(12, "NE", lambda: p.iconst(11, 0))  # a slice table's address, not a take
 
     def steps():
         p.iconst(12, 0x7FFF)
