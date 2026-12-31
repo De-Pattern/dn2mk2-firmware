@@ -1,0 +1,22 @@
+settled (300 blocks, 440 s): the delay's time 8456.6 frames
+  the settled delay lines: {'nonfinite': 0, 'over_1': 0, 'peak': 0.0}
+  D1 SMEAR PLAY, NaN words: ok True 160 blocks 213.9 s; voice buffer non-finite 2..3; amp out non-finite 2..24
+     chorus: input non-finite 2..24; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay: input non-finite 2..159; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     reverb: input non-finite 2..159; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay lines at the end: {'nonfinite': 10098, 'over_1': 0, 'peak': 0.0}; its time 6990.6 frames
+  D2 FEEDBACK 0: ok True 160 blocks 212.6 s; voice buffer non-finite 2..3; amp out non-finite 2..24
+     chorus: input non-finite 2..24; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay: input non-finite 2..159; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     reverb: input non-finite 2..159; output non-finite 2..159 (10098 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay lines at the end: {'nonfinite': 10098, 'over_1': 0, 'peak': 0.0}; its time 6990.6 frames
+  D0 ONESHOT, NaN words: ok True 160 blocks 216.3 s; voice buffer non-finite none; amp out non-finite none
+     chorus: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     reverb: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay lines at the end: {'nonfinite': 0, 'over_1': 0, 'peak': 0.0}; its time 6990.6 frames
+  DN SMEAR PLAY, clean: ok True 160 blocks 224.0 s; voice buffer non-finite none; amp out non-finite none
+     chorus: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     reverb: input non-finite none; output non-finite none (0 samples); ran 160; last peaks [0.0, 0.0, 0.0, 0.0]
+     delay lines at the end: {'nonfinite': 0, 'over_1': 0, 'peak': 0.0}; its time 6990.6 frames

@@ -1,0 +1,6 @@
+settled (2 blocks, 9 s): the delay's time 18644.9 frames
+  D1 SMEAR PLAY, NaN words: ok True 40 blocks 55.5 s; voice buffer non-finite 2..3; amp out non-finite 2..24, its finite peak 0.03674, last [0.03391, 0.02293, 0.0324, 0.03058]
+     chorus: input non-finite 2..24; output non-finite 2..39 (2418 samples); ran 40; last peaks [0.0, 0.0, 0.0, 0.0] (input [0.0, 0.0, 0.0, 0.0], track 0's send word ['0x3f000000']); its 'heard' words non-finite 2..39
+     delay: input non-finite 2..39; output non-finite 2..39 (2418 samples); ran 40; last peaks [0.0, 0.0, 0.0, 0.0] (input [0.0, 0.0, 0.0, 0.0], track 0's send word ['0x3f000000']); its 'heard' words non-finite 2..39
+     reverb: input non-finite 2..39; output non-finite 2..39 (2418 samples); ran 40; last peaks [0.0, 0.0, 0.0, 0.0] (input [0.0, 0.0, 0.0, 0.0], track 0's send word ['0x3f000000']); its 'heard' words non-finite none
+     the plate's input non-finite 3..39
