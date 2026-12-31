@@ -4,7 +4,7 @@ Pass 42 (F97) measured SMEAR's NaN to the track's buffer and stock's amp stage, 
 incident (a NaN in a feedback state of the send effects silenced every track until a restart) is why PERC's and the sample voices'
 output guards exist. The effects' settings are in the frame as the runner's own `fxrest` step's SET. NOTE (measured here): the
 words at each effect's `sends` (dnfw.waverider.fxrest) are the targets the guard reads, not stock's audio gains: poked to 0.5 at
-PERC's entry, or at sw 0x1c1832 where stock's send mix reads them (--send-at), a clean SMEAR note still reaches none of the
+PERC's entry, or at sw 0x1c1832 where stock's send mix reads them, or at the pan stage's end (sw 0x1c9b33) (--send-at), a clean SMEAR note still reaches none of the
 effects' inputs (exactly 0: DN); nor do frame indices 86..88 at 0x7F00 (--frame-sends) or the 16 voices' words at 0x254DB4 /
 0x254F74 / 0x254BF4 + 0x1C v (--gain-poke): probes, no effect. (scripts/audit_send_probe.py: the inputs are written by the loop at
 sw 0x1c1884..0x1c18a9, 15 passes a block, from per-voice buffers at 0x257eec, 0x257f6c, 0x257fe8, ...) Every scene here is

@@ -4,7 +4,8 @@ of a sounding SMEAR note, and, with WIN and PCs, what the instructions within WI
     pypy scripts/audit_send_probe.py ../Digitone_II_OS1.11.syx ../digikit-wt-sharcemu [WIN PC ...]
 
 Found on f653ceff: the loop at sw 0x1c1884..0x1c18a9 (15 passes a block) and sw 0x1c1806..0x1c1815 (the first) write them, from
-per-voice buffers at 0x257eec, 0x257f6c, 0x257fe8, ...; sw 0x1c1832 / 0x1c1836 read the chorus's and the delay's `sends` words."""
+per-voice buffers at 0x257eec, 0x257f6c, 0x257fe8, ...; sw 0x1c1832 / 0x1c1836 read the chorus's and the delay's `sends` words. PROBE_RANGE=0x257e00,0x258400: those per-voice
+buffers are written by the pan stage (sw 0x1c9b21, 0x1c9b2d)."""
 from __future__ import annotations
 import collections, math, pathlib, struct, sys, tempfile
 HERE = pathlib.Path(__file__).resolve().parent
@@ -31,6 +32,10 @@ with tempfile.TemporaryDirectory(dir=R.OUT) as tmp:
     PC = [None]
     writers = collections.Counter(); reads = collections.defaultdict(collections.Counter)
     rng = [(e.name, e.inp, e.inp + 256) for e in E3]
+    import os
+    if os.environ.get("PROBE_RANGE"):                 # another range: LO,HI
+        lo, hi = (int(x, 0) for x in os.environ["PROBE_RANGE"].split(","))
+        rng = [("range", lo, hi)]
     Runner = R.fx.sr.Runner
     step0 = Runner.step
     def step(self):
