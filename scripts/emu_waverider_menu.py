@@ -229,6 +229,8 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         elif cmd == SM.CMD_SEND:
             if not dsp.get("nosend"):           # (losttake F: a DSP that answers no SEND)
                 dsp["send"] = [a0, a0 + a1]
+        elif cmd == SM.CMD_BANKS:               # v1.23: the banks that are off on the ColdFire
+            dsp["bkoff"] = a0
         elif cmd == SM.CMD_PROBE:               # v0.22: the RAM check's verdict, at once
             dsp["ram"] = dsp["ram_answer"]
         elif cmd == SM.CMD_PREVIEW:             # v0.39: (src, first, end) as asked
@@ -2334,6 +2336,59 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                          "copy_zero_bytes": gotF.count(0), "rs_last": long("smp_rs_last")}
             faults["F (item 3): a failed save (-1) is read as saved; its RECORDED copy is not the take"] = (
                 savedF == -1 and entry_of(sF)[0] == addrF and bool(rowF) and gotF != wantF)
+            # G. v1.23 (F91's residue): the slot's entry stays in RAM (it plays), but no directory write names it on the +Drive: a name
+            #    given it (take_named) writes the page; the page and its header must agree, every other take there. The control:
+            #    the same write with smp_unsaved_out 0 names it, as v1.22. And a sample that has the slot since is not left out
+            if "smp_unsaved_out" in syms:
+                def drive_dir():
+                    page_ = b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(SM.DATA_OFFSET // 512))
+                    return page_
+
+                def drive_entry(page_, s_):
+                    return struct.unpack_from("<II", page_, 8 + 16 * s_)
+
+                def rename(tag):
+                    n0 = io["writes"]
+                    machine.write(SENTINEL + 0x3400, tag + b"\0")
+                    call("smp_name_set", sF, SENTINEL + 0x3400)
+                    run_until(lambda: False, 200)
+                    return io["writes"] > n0
+                ram0 = entry_of(sF)
+                wrote = rename(b"GONE")
+                pg = drive_dir()
+                others = [s_ for s_ in range(SM.REC_FIRST) if s_ != sF and entry_of(s_)[1]]
+                call("smp_pl_read_image")               # what a power-on reads: the header's sum against the page
+                back_ok = long("smp_dir_ok") == 1 and all(entry_of(s_) == struct.unpack_from("<IIII", pg, 8 + 16 * s_) for s_ in others)
+                emptied = entry_of(sF)[:2] == (0, 0)
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
+                facts["G: a take not saved is not named on the +Drive, plays on; the page reads back whole, every other take in it"] = (
+                    ram0[0] == addrF and wrote and drive_entry(pg, sF) == (0, 0) and len(others) >= 3 and back_ok and emptied)
+                machine.write(syms["smp_unsaved_out"], struct.pack(">I", 0))
+                rename(b"OLD")
+                pc = drive_dir()
+                facts["G: the control (v1.22's write) names its frames, never written"] = drive_entry(pc, sF)[0] == addrF
+                machine.write(syms["smp_unsaved_out"], struct.pack(">I", 1))
+                other = (base + SM.DATA_OFFSET + 0x10000, 1234, 0x3F800000, 1)      # another sample there since
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *other))
+                rename(b"NEW")
+                pn = drive_dir()
+                facts["G: another sample in that slot since is written"] = drive_entry(pn, sF) == other[:2]
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
+                rename(b"GONE")
+                diag["G"] = {"others": others, "wrote": wrote, "back_ok": back_ok, "drive": [hex(x) for x in drive_entry(pg, sF)]}
+            # H. v1.23 (audit F99): the DSP is told which banks are off, only when that changes, and told when they are on again
+            if "smp_bkoff_sent" in syms:
+                before = dsp["cmds"].count(SM.CMD_BANKS)
+                machine.write(syms["smp_bank_blocked"], struct.pack(">I", 1))
+                run_until(lambda: False, 5000)
+                n1, m1_ = dsp["cmds"].count(SM.CMD_BANKS), dsp.get("bkoff")
+                run_until(lambda: False, 2000)
+                n2 = dsp["cmds"].count(SM.CMD_BANKS)
+                machine.write(syms["smp_bank_blocked"], struct.pack(">I", 0))
+                run_until(lambda: False, 5000)
+                diag["H"] = {"before": before, "off": [n1, m1_], "still": n2, "on": [dsp["cmds"].count(SM.CMD_BANKS), dsp.get("bkoff")]}
+                facts["H: banks B..D off here: the DSP told once, and told again when they are back"] = (
+                    n1 == before + 1 and m1_ == 7 and n2 == n1 and diag["H"]["on"] == [n2 + 1, 0])
             # E. item 1: a send from the computer that never ends (a sample not in the pool waits beside the take)
             big3 = lib_send("THIRD", fold, bytes(rng.randrange(1, 256) for _ in range(2 * 5000)))
             st_e, _ = sx(18, struct.pack("<IBBI", 1000, 1, fold, 0x3F800000) + b"HALFWAY")
