@@ -612,7 +612,7 @@ def main(argv=None):
     p.add_argument("--frame-be", help="a frame as the ColdFire holds it at 0x80005e60 (16-bit BE)")
     p.add_argument("--frames", help="a glob of per-block frames (DSP order), sorted")
     p.add_argument("--no-selmap", action="store_true", help="skip selmap (no WSL)")
-    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,strec,smear,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
+    p.add_argument("--steps", default="decode,map,voice,guard,stress,chords,smpcost,garbage,wipe,smp,stereo,sthand,strec,smear,link,rec,flexlevel,mainmark,click,fxrest,mainrec,recwhole,pvmix,tdm,stock,mnm,plate,reserve,mtune,slotedge,pageslip,lockout,scenes,lateguard,park")   # v0.27: shft, gran removed; v0.45: ping removed   # voice: PERC
     p.add_argument("--tag", default="", help="names this run's frame WAVs and report: m5_frame_TAG_*.wav, m5_report_TAG.json")
     a = p.parse_args(argv)
     if a.seconds < 2:
@@ -849,6 +849,13 @@ def main(argv=None):
             gc.collect()
             show(results["3sr_strec"])
             print("     ", results["3sr_strec"]["numbers"])
+
+        if "sthand" in steps and SM.STEREO:
+            print("\nstep 3sh: a stereo chord struck as another ends (v1.23)")
+            results["3sh_sthand"] = step_sthand(init, sound, machines)
+            gc.collect()
+            show(results["3sh_sthand"])
+            print("     ", results["3sh_sthand"]["numbers"])
 
         if "smear" in steps:
             print("\nstep 3sm: SMEAR (type 32)")
@@ -2072,6 +2079,38 @@ def park_through_handler(init) -> dict:
     return out
 
 
+def park_old_sum(fr: bytes, t: int = 0) -> int:
+    """park.asm's one word a voice until v1.22 (audit F73), of the frame FR, T even: the turned sum + the plain one << 8"""
+    w = lambda o: struct.unpack_from("<I", fr, o)[0]                                                  # noqa: E731
+    m = 0xFFFFFFFF
+    plain = (w(0xA58) & 0xFFFF) | (w(2 * t) & 0xFFFF0000)
+    turned, h = plain * 2 & m, w(216 + 146 * t) >> 16
+    plain, turned = plain + h & m, turned + h & m
+    for k in range(20):
+        x = w(220 + 146 * t + 4 * k)
+        turned = ((turned << 1 | turned >> 31) & m) + x & m
+        plain = plain + x & m
+    return turned + (plain << 8) & m
+
+
+def park_blind(sound, machines, slot: int = 49) -> int | None:
+    """audit F73: a value of SLOT (FM TONE, track 0) that park.asm's old word did not see it move to"""
+    import audit_park_trial as PT
+
+    class A:
+        off, second, release, lock_at, phrt = 5, 44, 2, -1, 0x100
+    a = A()
+    was = PT.frames(sound, machines, a, 0)(20)
+    old = park_old_sum(was)
+    at = FR.slot_offset(0, slot)
+    for v in range(1 << 15):
+        f = bytearray(was)
+        struct.pack_into("<H", f, at, v)
+        if bytes(f) != was and park_old_sum(bytes(f)) == old:
+            return v
+    return None
+
+
 def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
     """Audit F48, trial AB (park.asm): one stock voice, its machine's default sound with a short release: a note at block
     1, its release at OFF, the next note at SECOND; the other fifteen voices MIDI. Each run twice, park.asm run (as the
@@ -2121,8 +2160,13 @@ def step_park(init, sound, machines, off=5, second=44, blocks=48) -> dict:
         # blocks before, it is not parked at all (its page not still for PARK_STILL blocks); the next note is the unparked one's
         # F128 (the sibling firmware's audit): two settings 2 slots apart that trade values on one block (a plain sum of the page does not see it); F132: two
         # that a turned sum brings back to the same bit; audit F72: MASTER TUNE and the NOTE word, outside the page, wake it too
+        blind = park_blind(sound, machines)         # audit F73
+        nums["the value v1.22's sum did not see (slot 49)"] = blind
+        if blind is None:
+            bad.append("moved setting: no value found that the old sum misses (audit F73's scene is gone)")
         for name, at, kw in (("a setting moved while parked", 28, {"moved": (26, 0x6000, 28)}),
                              ("a setting moved before the park", 10, {"moved": (26, 0x6000, 10)}),
+                             *([("one fine value the old sum did not see, while parked", 28, {"moved": (49, blind, 28)})] if blind is not None else []),
                              ("two settings exchanged while parked", 28, {"swap": (26, 28, 0x2000, 0x6000, 28)}),
                              ("two settings sixteen words apart exchanged while parked", 28, {"swap": (29, 60, 0x3F00, 0x4000, 28)}),
                              ("MASTER TUNE turned while parked", 28, {"tune": (4320, 28)}),
@@ -5032,6 +5076,82 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
                "within LIMIT"] = (len(b_["smear"]["left out"]) <= 1 and b_["smear"]["sounding"] and b_["past LIMIT"] <= 0
                                   and not b_["ended"] and b_["samples left out"] == 0)
         checks["the control (its cost not held back from PERC) leaves it out three blocks at least"] = len(c_["smear"]["left out"]) >= 3
+    return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
+
+
+def step_sthand(init, sound, machines, new=20, blocks=60) -> dict:
+    """v1.23 (Q-D-64, a tester's stereo chord, stereo on every other pass): four stereo ONESHOT notes on voices 0..3 hold the four
+    slots; at block NEW they are released and four other voices are struck, as a looped chord whose trig is as long as its pattern
+    does. The new notes play the mix at first; as the chain silences the old ones their slots are given back, and every new note
+    must have its two sides within 24 blocks (16 ms) and keep them; no more than four slots ever in use. The block a voice takes its slot:
+    the mean of its two sides is the mix the control plays there (to 1e-4 of full scale: the reader rounds to 16 bits), and the first sample's sides stand at
+    most 1/16 of the block's widest apart (a fade, not a step). Every L block exact to the model. The control: the same build
+    with the mark wiped every block (ST.STOW 0: v1.22's rule) gives none of them a slot; and the released notes' slots are held."""
+    one, ssw = SM.TYPE_OF["ONESHOT"], smp_words({SM.SAMP_REC: 5})
+
+    def fb(b):
+        f = base_frame(sound, machines, t0=one, overrides=ssw, trigger=False)
+        for t in range(8):
+            if t:
+                f.header(FR.MACHINE, t, one)
+                f.sound(t, machines.get(one, {}))
+                for s, x in ssw.items():
+                    f.param(t, s, x)
+            f.header(FR.NOTE, t, 0x3C00 + 0x400 * (t % 4))
+            f.param(t, 85, 0)                                     # AMP REL 0
+            if b == (1 if t < 4 else new):
+                f.trigger(t, masks=(34, 38))
+            elif t < 4 and b == new:
+                f.trigger(t, masks=(36, 40))
+        return f.to_bytes()
+
+    def go(wipe):
+        rows, done = [], []
+
+        def poke(r):
+            if not done:
+                pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
+                at = dsp.SMP_POOL_DDR + 0x100000
+                for k, x in enumerate(pcm):
+                    m2.poke(r.state, at + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
+                rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
+                for k, w in enumerate((at, len(pcm), rate, SM.FMT_I16S)):
+                    m2.poke(r.state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
+                m2.poke(r.state, dsp.SMP_POOL_DDR + 4, 5)
+                done.append(1)
+
+        def smp(r):
+            if wipe:
+                m2.poke(r.state, ST.STOW, 0)
+
+        def after(r):
+            own = {m2.word(r.state, ST.VOICE + 4 * s): s for s in range(ST.SLOTS) if m2.word(r.state, ST.laddr(s, 0))}
+            rows.append({"any": m2.word(r.state, ST.ANY) or 0, "own": sorted(own),
+                         "L": {t: m2.floats(r.state, m2.word(r.state, V.TRACK_BUFFERS + 4 * t), BLOCK) for t in range(4, 8)},
+                         "R": {t: m2.floats(r.state, ST.RBLK + 4 * BLOCK * s, BLOCK) for t, s in own.items()}})
+        run = run_blocks(init, fb, blocks, extra_hooks={dsp.PERC_SW: poke, dsp.SMP_SW: smp, dsp.PING_SW: after})
+        return run, rows
+    (rb, b), (rc, c) = go(False), go(True)
+    n, off, _st = smp_exact(rb)
+    first = {t: next((k for k in range(new, len(b)) if t in b[k]["own"]), None) for t in range(4, 8)}
+    nums = {"slots held as the chord changes": b[new - 1]["own"], "first block with a slot": first, "control": sorted({t for x in c[new:] for t in x["own"]}),
+            "voice blocks": n, "not exact": off}
+    fade = []
+    for t, k in first.items():
+        if k is None:
+            continue
+        lo, r, mix = b[k]["L"][t], b[k]["R"][t], c[k]["L"][t]
+        wide = max(abs(x - y) for x, y in zip(lo, r))
+        fade.append((max(abs((x + y) / 2 - z) for x, y, z in zip(lo, r, mix)), abs(lo[0] - r[0]), wide, max(abs(z) for z in mix)))
+    nums["mean from the mix, first gap, widest gap, mix peak"] = [[float(f"{x:.3g}") for x in f] for f in fade]
+    checks = {"both runs whole": rb["ok"] and rc["ok"], "the first chord holds the four slots": b[new - 1]["own"] == [0, 1, 2, 3],
+              "every note of the next chord has its two sides within 24 blocks (16 ms)": all(k is not None and k <= new + 24 for k in first.values()),
+              "and keeps them": all(t in x["own"] for t, k in first.items() if k is not None for x in b[k:]),
+              "never more than four": all(x["any"] <= ST.SLOTS and x["any"] == len(x["own"]) for x in b),
+              "a slot taken in mid note fades from the mix it played (no step)": len(fade) == 4 and all(
+                  p > 1e-3 and w > 1e-3 and m < 1e-4 and g <= w / 16 for m, g, w, p in fade),
+              "every L block exact to the model": n > 0 and off == 0,
+              "the control (the mark wiped, as v1.22) gives none of them a slot": nums["control"] == [0, 1, 2, 3]}
     return {"ok": all(checks.values()), "checks": checks, "numbers": nums}
 
 

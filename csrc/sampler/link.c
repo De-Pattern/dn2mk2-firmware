@@ -636,6 +636,44 @@ static int image_write(u32 off, u32 bytes, const void *buf)
     return BLK_WRITE(STORE_SECTOR + 1u + off / 512u, bytes, buf);
 }
 
+/* v1.23 (audit F91's residue): a take whose save failed keeps its entry in RAM (it plays from the DSP's memory until power-off;
+ * the screen says NOT SAVED), and the next directory write, for any reason, named its frames on the +Drive, which never got them:
+ * after a power-on the slot played zeros or an older take. So the image's directory page is written without it: the page is
+ * copied to the edits' stage, that slot's entry and name empty. s_unsaved < 0 (every ordinary write): DIR itself */
+static int s_unsaved __attribute__((section(".data"))) = -1;
+int smp_unsaved_out __attribute__((section(".data"))) = 1;   /* 0: v1.22's (the gate's control) */
+static __attribute__((noinline)) void zero_at(u8 *p, int n)  /* (inlined, the name's store is an index scaled by 8: not on V4e) */
+{
+    while (n-- > 0)
+        *p++ = 0;
+}
+static u32 s_place, s_frames, s_fmt;                         /* (below: the last take's place, length and format) */
+/* D, a copy of DIR: without the unsaved take. Only while its slot still names that take: another sample put there since stays */
+void smp_pl_drop_unsaved(u8 *d)
+{
+    int u = s_unsaved;
+    if (u < 0 || u >= POOL_SLOTS || !smp_unsaved_out)
+        return;
+    u8 *e = d + (u32)(ENTRY(u) - DIR), *n = d + (u32)((u8 *)NAME(u) - DIR);
+    u32 lo = SMP_POOL_DDR + REC_OFFSET + s_place, a = le32(e);
+    if (a < lo || a >= lo + s_frames * FRAME_BYTES(s_fmt) || (u < REC_FIRST && le32(LIBID(u)) != 0))
+        return;
+    zero_at(e, 16);
+    zero_at(n, 1);
+}
+static int dir_due __attribute__((section(".data"))) = 0;
+static const u8 *dir_page(void)
+{
+    if (s_unsaved < 0 || !smp_unsaved_out)
+        return DIR;
+    u8 *d = STAGE(1);
+    for (u32 j = 0; j < DIR_BYTES; j++)
+        d[j] = DIR[j];
+    smp_pl_drop_unsaved(d);
+    return d;
+}
+static int dir_write(void) { return image_write(0, DIR_BYTES, dir_page()); }
+
 static int header_write(u32 bytes)              /* 0 marks the image empty */
 {
     if (smp_er_lock || !store_ok())
@@ -646,7 +684,7 @@ static int header_write(u32 bytes)              /* 0 marks the image empty */
         hdr[0] = STORE_MAGIC;
         hdr[1] = 2;
         hdr[2] = bytes;
-        hdr[3] = checksum(DIR, DIR_BYTES);
+        hdr[3] = checksum(dir_page(), DIR_BYTES);
         hdr[4] = ~hdr[0] ^ hdr[2] ^ hdr[3];
         if (!smp_bank_blocked) {                /* v0.65: banks B..D's directory pages (older */
             hdr[5] = BANKS_MAGIC;               /* firmware reads none of this) */
@@ -1883,8 +1921,7 @@ int rec_any_empty(void)
 /* from rec.c when a recording is done: into slot SLOT, its frames at OFF bytes into the
  * recordings' area, FRAMES of them, FMT 1 mono or 2 stereo */
 /* v1.21 (audit F91): the slot whose take is not on the +Drive (its save runs, or failed): its entry in RAM names frames the pool
- * image does not hold, so rs_poll never copies them into RECORDED. -1 none */
-static int s_unsaved __attribute__((section(".data"))) = -1;
+ * image does not hold, so rs_poll never copies them into RECORDED. -1 none (s_unsaved: with dir_page, above) */
 /* -> 0 begun, -1 refused (v1.21, audit F91: a refusal left the last save's answer, 1, standing, and rec.c opened TRIM on a take
  * never saved). A save under way keeps its own answer to come */
 int smp_save_recording(int slot, u32 off, u32 frames, u32 fmt)
@@ -2093,13 +2130,15 @@ static void save_poll(void)
             if (le32(DIR + 4) < s_slot + 1)                  /* the count covers it */
                 put_le32(DIR + 4, s_slot + 1);
             u32 bytes = smp_hi > s_end ? smp_hi : s_end;
-            if (image_write(0, DIR_BYTES, DIR) != 0 || header_write(bytes) != 0) {
+            s_unsaved = -1;                                  /* (its frames are there: the directory may name it) */
+            if (dir_write() != 0 || header_write(bytes) != 0) {
                 sstate = 0;
                 smp_saved = -1;
+                s_unsaved = (int)s_slot;
+                dir_due |= 1;                                /* the page and its header agree again, without the take */
                 return;
             }
             smp_hi = bytes;
-            s_unsaved = -1;
             smp_pl_changed();                                /* v0.38: into the project's list */
             smp_head_due = 1;                                /* v0.38: and the count to the DSP */
             if (!s_keep && s_peak > 0u && s_peak < NORM_PEAK) {     /* not all zero, under full scale: normalised (v0.41); a FLEX save never (v0.63) */
@@ -2158,7 +2197,7 @@ void smp_diag_release(volatile u8 *dst)
 
 /* -- v0.22: after a recording, the DT2's TRIM and NAME (rec.c) -------------------------------- */
 
-static int dir_due __attribute__((section(".data"))) = 0;       /* DIR to the +Drive when idle (v0.65: bit b, bank b's page) */
+static int dir_due __attribute__((section(".data")));           /* DIR to the +Drive when idle (v0.65: bit b, bank b's page) */
 #define DUE(k) (1 << G_BANK(k))
 static int push_slot __attribute__((section(".data"))) = -1;    /* an entry the DSP must take */
 /* v0.29: and the ones behind it (a multi-select DELETE changes many at once; each goes to
@@ -2591,7 +2630,7 @@ static void edits_poll(void)
             bytes = DIR_BYTES;
         /* v0.65: every page that changed first (banks B..D's whole directory page), then the
          * header that checks them all */
-        int ok = !(dir_due & 1) || image_write(0, DIR_BYTES, DIR) == 0;
+        int ok = !(dir_due & 1) || dir_write() == 0;
         for (u32 b = 1; b < BANK_N && ok; b++)
             if (dir_due & (1 << b) && smp_bank_live((int)b)) {
                 bimg_sum[b] = 0;                        /* (the image's copy: not the whole known) */
@@ -2638,7 +2677,7 @@ static void edits_poll(void)
         if (ram && ed_write(a0, a1 - a0, ram) != 0 && ed_refused())
             return;
         u32 top = G_BANK(area_slot_due) ? TABLE_AREA : SLICE_AREA + SLAREA_BYTES;
-        if (smp_hi < top && header_write(top) == 0)
+        if (smp_hi < top && dir_write() == 0 && header_write(top) == 0)   /* v1.23: the page its sum is taken of, with it */
             smp_hi = top;
         if (!smp_pl_busy())
             area_push = area_slot_due;              /* the table goes before the entry */
@@ -3378,6 +3417,34 @@ static void rs_poll(void)
 }
 
 /* from the UI loop (page.c's wr_poll), every pass */
+/* v1.23 (audit F99): the DSP told which of banks B..D are off here (an older firmware's recording in their room, another
+ * project's list there, no directory): it blanks no such page (it may hold a recording), so it played the page DDR kept. Bit
+ * b - 1. The DSP starts with none off, so in the ordinary case nothing is sent. Looked at four times a second, sent only when it
+ * changed, two seconds after the last command (a recording's command is seen echoed first) and never beside a take or a save */
+#define CMD_BANKS 11
+u32 smp_bkoff_sent __attribute__((section(".data"))) = 0;
+static void banks_tell(void)
+{
+    static u32 seen_head __attribute__((section(".data"))) = 0, head_at __attribute__((section(".data"))) = 0;
+    static u32 looked __attribute__((section(".data"))) = 0;
+    extern int rec_busy(void);
+    if (cmd_head != seen_head) {
+        seen_head = cmd_head;
+        head_at = periods;
+    }
+    if (periods - looked < 375u || periods - head_at < 3000u || sstate || rec_busy())
+        return;
+    looked = periods;
+    u32 off = 0;
+    for (int b = 1; b < BANK_N; b++)
+        if (!smp_bank_live(b))
+            off |= 1u << (b - 1);
+    if (off == smp_bkoff_sent)
+        return;
+    smp_bkoff_sent = off;
+    smp_command(CMD_BANKS, off, 0, 0, 0);
+}
+
 void smp_boot(void)
 {
     if (!smp_booted && BLK_READY) {
@@ -3425,6 +3492,7 @@ void smp_boot(void)
     lp_poll();                                          /* v0.31: LOAD TO PROJECT */
     rs_poll();                                          /* v0.46: a recording into +DRIVE > RECORDED */
     analyse_poll();
+    banks_tell();
 }
 
 /* -- v0.38: what pools.c (per-project pools) needs of the pool here ---------------------------- */
@@ -3470,7 +3538,7 @@ void smp_pl_read_image(void)                    /* the image's directory and met
 
 int smp_pl_dir_commit(u32 bytes)                /* DIR as the image's directory page, and its header */
 {
-    if (image_write(0, DIR_BYTES, DIR) != 0 || header_write(bytes) != 0)
+    if (dir_write() != 0 || header_write(bytes) != 0)
         return -1;
     smp_hi = bytes;
     return 0;
@@ -3811,7 +3879,7 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
         bytes = (bytes + 511u) & ~511u;
         if (bytes > POOL_BYTES)
             bytes = POOL_BYTES;
-        if (!up_bytes || le32(DIR) != POOL_MAGIC || image_write(0, DIR_BYTES, DIR) != 0
+        if (!up_bytes || le32(DIR) != POOL_MAGIC || dir_write() != 0
             || header_write(bytes) != 0) {
             rp[3] = 1;
         } else {

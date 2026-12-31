@@ -595,7 +595,8 @@ def bank_page(p: Prog, L: Layout) -> None:
 
 def bank_count(p: Prog, L: Layout) -> None:
     """v0.65: for banks B..D (C['tmp'] not 0) R0 = their page's count, or -1 (nothing plays)
-    when the page has not its magic; bank A's R0 is left as it is. Clobbers R4, R12, I1."""
+    when the page has not its magic, or the ColdFire has the bank off (v1.23, audit F99: a page it does not count live is never
+    blanked, so DDR's old one played); bank A's R0 is left as it is. Clobbers R4, R12, I1."""
     def page():
         p.iconst(12, L.pool)
         p.iop(4, 12, "+", 4)
@@ -604,6 +605,17 @@ def bank_count(p: Prog, L: Layout) -> None:
         p.iconst(12, SM.BANK_MAGIC)
         p.e("COMP(R0, R12);")
         p._branch(lambda: p.r[0] == p.r[12], "EQ", lambda: p.ldi(0, 1, 1), lambda: p.iconst(0, -1))
+        p.ld(4, L.C["tmp"])
+        p.iconst(12, -SM.BANK_AREA)
+        p.iop(12, 12, "+", 4)
+        p.lsh(12, 12, -17)                      # b - 1
+        p.iconst(4, 1)
+        p.e("R4 = LSHIFT R4 BY R12;")
+        if p.run:
+            p.setR(4, p.r[4] << (p.r[12] & 31))
+        p.ld(12, ST.BKOFF)
+        p.iop(4, 4, "AND", 12)
+        p.ifz(4, "NE", lambda: p.iconst(0, -1))
     p.ld(4, L.C["tmp"])
     p.ifz(4, "NE", page)
 
@@ -2848,6 +2860,9 @@ def recorder(p: Prog, L: Layout) -> None:
             p.st(K["vseq"], 6)
         p.if_(2, "EQ", 12, scan, kind="i")
         p.ld(2, cmd + 4)
+        p.iconst(12, SM.CMD_BANKS)
+        p.if_(2, "EQ", 12, lambda: (p.ld(4, cmd + 8), p.st(ST.BKOFF, 4)), kind="i")     # v1.23 (audit F99)
+        p.ld(2, cmd + 4)
         p.iconst(12, SM.CMD_PROBE)
 
         def probe_start():                    # v0.22: the RAM check, from its first word
@@ -4811,6 +4826,113 @@ def r_guard(p: Prog) -> None:
     p.if_(14, "EQ", 7, blown, kind="i")
 
 
+def _owed_bit(p: Prog, L: Layout) -> None:
+    """v1.23: R0 = ST.STOW's bit t (0: not owed). Clobbers R9, R11."""
+    p.ld(9, L.C["t"])
+    p.iconst(11, 1)
+    p.e("R11 = LSHIFT R11 BY R9;")
+    if p.run:
+        p.setR(11, p.r[11] << (p.r[9] & 31))
+    p.ld(0, ST.STOW)
+    p.iop(0, 0, "AND", 11)
+
+
+def _quiet_slot(p: Prog, L: Layout) -> None:
+    """v1.23 (Q-D-64): voice t has slot STSL and notes are owed one: its slot is free once its chain has silenced it for
+    ST.STOW_REST blocks (its quiet count, which stands still while the note is held). The voice goes on, as the mix, unheard:
+    only 64 blocks end it, as ever. Clobbers R0, R1, R9, R11, R12, I1."""
+    def owed():
+        p.ld(9, L.C["t"])
+        p.lsh(12, 9, 2)
+        p.iconst(11, PP.MNM_SCRATCH + PP.RESTS_OFF)
+        p.iop(12, 11, "+", 12)
+        p.seti(1, 12)
+        p.ldi(0, 0, 1, "its quiet count")
+        p.iconst(12, ST.STOW_REST)
+        p.if_(0, "GE", 12, lambda: _free(p), kind="i")
+    p.ld(0, ST.STSL)
+    p.ifz(0, "GE", lambda: (p.ld(0, ST.STOW), p.ifz(0, "NE", owed)))
+
+
+def _claim(p: Prog, L: Layout, take) -> None:
+    """v1.23 (Q-D-64): voice t has no slot. If its note is owed one, it sounds, its sample is stereo, a slot is neither in use
+    nor promised, and the frame has time for it now: TAKE(). Never a reason to leave the voice out: without the time it stays
+    the mix this block, and asks again. Clobbers R0, R1, R8..R12, I2."""
+    from ..perc import guard as G
+
+    def owed():
+        p.ld(9, L.C["t"])
+        p.lsh(12, 9, 7)
+        p.iconst(11, L.state)
+        p.iop(12, 11, "+", 12)
+        p.seti(2, 12)
+        v(p, 0, "on")
+        v(p, 1, "fmt")
+        p.iconst(12, SM.FMT_I16S)
+        p.if_(1, "NE", 12, lambda: p.iconst(0, 0), kind="i")
+
+        def sounds():
+            p.ld(9, ST.STNEXT)
+            p.ld(12, ST.STREF)
+            p.iop(8, 9, "+", 12)
+            p.ld(1, ST.ANY)
+            p.iop(8, 8, "MAX", 1)
+            p.iconst(12, ST.SLOTS)
+
+            def free():
+                p.e("R8 = EMUCLK;")
+                p.ld(12, G.MARK0)
+                p.e("R8 = R8 - R12;", "how far into the frame")
+                if p.run:                         # (the model keeps no clock: there is always time)
+                    p.setR(8, -(1 << 24))
+                p.iconst(12, ST.STOW_COST)
+                p.iop(8, 8, "+", 12)
+                p.ld(12, G.LIMIT)
+                p.if_(8, "LE", 12, take, kind="i")
+            p.if_(8, "LT", 12, free, kind="i")
+        p.ifz(0, "NE", sounds)
+    _owed_bit(p, L)
+    p.ifz(0, "NE", owed)
+
+
+def _cross_in(p: Prog, L: Layout) -> None:
+    """v1.23 (Q-D-64): the block a voice took a slot in mid note: its L block and its R block (RBLK[STSL]) fade from their mean,
+    which is what it played until now, to themselves: L = m + g d, R = m - g d, m = (L + R) / 2, d = (L - R) / 2, g = 1/32
+    .. 1. Clobbers R0, R9, R11, R12, R15, F1..F8, I1, I4."""
+    p.ld(9, ST.STSL)
+    p.lsh(12, 9, 7)
+    p.iconst(11, ST.RBLK)
+    p.iop(12, 11, "+", 12)
+    p.seti(4, 12)
+    p.ld(9, L.C["t"])
+    p.lsh(12, 9, 2)
+    p.iconst(11, PP.BUFFERS)
+    p.iop(12, 11, "+", 12)
+    p.seti(1, 12)
+    p.ldi(0, 0, 1)
+    p.seti(1, 0)
+    p.fconst(4, 0.5)
+    p.fconst(5, 0.0)
+    p.fconst(6, 1.0 / 32.0)
+
+    def sample():
+        p.fop(5, 5, "+", 6)
+        p.ldi(1, 0, 1)
+        p.ldi(2, 0, 4)
+        p.fop(3, 1, "+", 2)
+        p.fop(3, 3, "*", 4)                       # the mean
+        p.fop(7, 1, "-", 2)
+        p.fop(7, 7, "*", 4)
+        p.fop(7, 7, "*", 5)
+        p.fop(8, 3, "+", 7)
+        p.stpost(1, 8)
+        p.fop(8, 3, "-", 7)
+        p.stpost(4, 8)
+    p.loop_r(15, 32, sample)
+    p.iconst(0, 0)
+    p.st(ST.STXF, 0)
+
+
 def stereo_voice(p: Prog, L: Layout) -> None:
     """voice(), and for a stereo sample (format 2) with a slot (at most ST.SLOTS): L from the
     left channel into the voice's block, then R from the right into RBLK[slot], from the same
@@ -4840,7 +4962,31 @@ def stereo_voice(p: Prog, L: Layout) -> None:
         p.ldi(0, 0, 1)
         p.iconst(12, 1)
         p.iop(0, 0, "AND", 12)
-        p.ifz(0, "NE", lambda: (snap(), _assign(p, L)))
+        p.ifz(0, "NE", lambda: (snap(), _assign(p, L)),
+              lambda: _claim(p, L, taken))
+
+    def taken():                                  # v1.23 (Q-D-64): in mid note
+        snap()
+        _assign(p, L)
+
+        def got():
+            p.iconst(0, 1)
+            p.st(ST.STXF, 0)
+            p.ld(9, ST.STNEXT)
+            p.iconst(12, 1)
+            p.iop(9, 12, "+", 9)
+            p.st(ST.STNEXT, 9)
+            _owed_bit(p, L)                       # R11: the bit
+            p.iconst(12, -1)
+            p.iop(11, 12, "-", 11)
+            p.ld(0, ST.STOW)
+            p.iop(0, 0, "AND", 11)
+            p.st(ST.STOW, 0)
+        p.ld(0, ST.STSL)
+        p.ifz(0, "GE", got)
+    p.iconst(0, 0)
+    p.st(ST.STXF, 0)
+    _quiet_slot(p, L)
     p.ld(0, ST.STSL)
     p.ifz(0, "GE", snap, no_slot)
     _weights(p, 0.0, 0.0)
@@ -4879,6 +5025,8 @@ def stereo_voice(p: Prog, L: Layout) -> None:
 
     def r_done():                                 # pass 2 (R) ran
         r_guard(p)                                # v1.05 on the stereo line: R's block guarded as L's is
+        p.ld(0, ST.STXF)
+        p.ifz(0, "NE", lambda: _cross_in(p, L))   # v1.23
         state_i2()
         _dec_with(p, L, True)                     # R's decimator kept
         _own(p, L, ST.SNAP_POST, back=True)       # the voice as L's run left it

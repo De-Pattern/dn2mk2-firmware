@@ -146,6 +146,7 @@ struct linfo { u8 valid, copy, flags, pad; u32 seq; u32 spare[2]; };   /* 16 B: 
 extern int smp_dir_ok, smp_meta_ok;
 extern u32 smp_hi;
 extern u8 *smp_pl_dirp(void);
+extern void smp_pl_drop_unsaved(u8 *d);
 extern u8 *smp_pl_metap(void);
 extern u8 *smp_pl_areap(void);
 extern int smp_pl_image_read(u32 off, u32 bytes, void *buf);
@@ -405,6 +406,7 @@ static int snapshot(void)
         return 0;
     }
     copy(W_DIR, dir, DIR_BYTES);
+    smp_pl_drop_unsaved(W_DIR);                 /* v1.23 (audit F91): nor does a project's list name a take never saved */
     for (int k = 0; k < 128; k++)
         W_SUMS[k] = k < POOL_SLOTS ? smp_pl_slot_sum(k) : 0;
     if (smp_meta_ok && le32(dir + META_PTR) == META_PTR_MAGIC) {

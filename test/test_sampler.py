@@ -1424,3 +1424,36 @@ def test_a_sample_sliced_on_the_instrument_is_no_take():
             b, sb = play(mach, True, slot)
             assert max(map(abs, a)) > 0.05, mach
             assert (b, sb) == (a, sa), (mach, slot)
+
+
+def test_a_stereo_note_owed_a_slot_takes_one_in_mid_note_and_fades_from_the_mix():
+    """v1.23 (Q-D-64): a stereo note that began as the mix (no slot free) takes one while it sounds, when it is owed one (ST.STOW).
+    That block's two sides have the mix for their mean, and start together. The control: not owed, it stays the mix."""
+    from dnfw.sampler import stereo as ST
+    n = 6000
+    st = [((((k * 37) % 4001) - 2000) * 7 / 32768, -(((k * 11) % 3001) - 1500) * 9 / 32768) for k in range(n)]
+    i2f = lambda w: struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]   # noqa: E731
+
+    def run(owed):
+        h = SL.Harness(0, samples=[st], rates=[1.0], fmts=[SM.FMT_I16S])
+        h.stereo = True
+        h.defaults()
+        _tempo(h, 120)
+        got = []
+        for b in range(8):
+            h.mem.put(ST.ANY, ST.SLOTS if b < 3 else 0)
+            if b == 3 and owed:
+                h.mem.put(ST.STOW, 1)
+            left = h.block(SM.TYPE_OF["ONESHOT"], 60.0, b == 0)
+            got.append((left, [i2f(h.mem.get(ST.RBLK + 4 * k)) for k in range(32)], h.mem.get(ST.laddr(0, 0)), h.mem.get(ST.STOW)))
+            h.mem.put(ST.ANY, 0)
+        return got
+    a, c = run(True), run(False)
+    assert [bool(x[2]) for x in a] == [False] * 3 + [True] * 5 and not any(x[2] for x in c)
+    assert a[3][3] == 0
+    lo, r, mix = a[3][0], a[3][1], c[3][0]
+    wide = max(abs(x - y) for x, y in zip(lo, r))
+    assert max(abs(x) for x in mix) > 1e-3 and wide > 1e-3
+    assert max(abs((x + y) / 2 - z) for x, y, z in zip(lo, r, mix)) < 1e-4       # (the reader rounds to 16 bits: about one step)
+    assert abs(lo[0] - r[0]) <= wide / 16
+    assert max(abs(x - y) for x, y in zip(a[4][0], a[4][1])) > 1e-3

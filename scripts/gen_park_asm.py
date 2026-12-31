@@ -30,8 +30,8 @@ is not a stock engine. The unpark leaves the frame alone: that block's unpack se
 Its page must stand still (audit F70, 2026-12-24). Stock takes a silent voice's settings on every block and smooths them; a
 parked voice's unpack sees MIDI, so a knob, an LFO or a new kit's value reached the next note as a glide from the old one. So the
 sum of the voice's page (frame slots 25..65, 41 half words), of its NOTE word and of MASTER TUNE (audit F72: stock smooths both
-into a silent voice's pitch) is taken every block, turned by a bit a word, plus the plain sum shifted up by 8 (F128, F132: no two
-settings that trade values leave it standing): when it differs from the last block's, the
+into a silent voice's pitch) is taken every block, turned by a bit a word, and the plain sum beside it (F128, F132, F73: no two
+settings that trade values, nor one fine value, leave both standing): when either differs from the last block's, the
 voice must be still for dsp.PARK_STILL blocks before it may be parked, and a parked one is woken on that very block, as a
 trigger wakes it. A voice whose page always moves (an LFO on it) is never parked: it costs what it does on stock.
 
@@ -75,6 +75,7 @@ def emit() -> str:
     MAG, GATE, MASK, NPARK, BLOCKS = S, S + 4, S + 8, S + 12, S + 16
     AGE, SAVE = S + 0x40, S + 0x80
     PSUM, STILL = S + 0x280, S + 0x2C0                                   # audit F70: a voice's page sum; blocks it must yet be still
+    PLAIN = S + 0xC0                                                     # audit F73: its plain sum, a word of its own
     PST, PPH, PTY = S + 0x100, S + 0x140, S + 0x240                      # PARK_PHASE: 0 none, 1 phases kept, 2 steps known; 4 words a voice
     o = []
     a = o.append
@@ -108,7 +109,7 @@ def emit() -> str:
     a("      COMP(R0, R1);")
     jmp("IF EQ", "wr_pa_ready")
     a("      R0 = 0x0;")
-    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)), *(PSUM + 4 * t for t in range(16)), *(STILL + 4 * t for t in range(16)),
+    for w in (GATE, MASK, NPARK, BLOCKS, *(AGE + 4 * t for t in range(16)), *(PSUM + 4 * t for t in range(16)), *(PLAIN + 4 * t for t in range(16)), *(STILL + 4 * t for t in range(16)),
               *((PST + 4 * t for t in range(16)) if dsp.PARK_PHASE else ())):
         a(f"      DM({w:#x}) = R0;")
     a(f"      DM({MAG:#x}) = R1;")
@@ -249,9 +250,14 @@ def emit() -> str:
     a("      R5 = R6 + R5;")
     a("      R3 = R6 + R3;")
     lab("wr_ps_summed")
-    # and the plain sum shifted up by 8 (the sibling's F132): after twenty turns nine pairs of slots stand on the same bit again
-    a("      R10 = LSHIFT R3 BY 8;")
-    a("      R5 = R10 + R5;")
+    # the plain sum too, a word of its own (the sibling's F132: after twenty turns nine pairs of slots stand on the same bit again;
+    # audit F73: added into the turned one, shifted up by 8, one fine value of one slot or two settings at once could cancel out)
+    a(f"      R6 = {PLAIN - AGE:#x};")
+    a("      R6 = R6 + R8;")
+    a("      I4 = R6;")
+    a("      R10 = DM(0, I4);")
+    a("      DM(0, I4) = R3;")
+    a("      R1 = R3 XOR R10;                 // not 0: the plain sum moved")
     a(f"      R3 = {dsp.PARK_TYPES:#x};                        // the last machine that is parked, again")
     a(f"      R6 = {PSUM - AGE:#x};")
     a("      R6 = R6 + R8;")
@@ -259,7 +265,8 @@ def emit() -> str:
     a("      R10 = DM(0, I4);")
     a("      DM(0, I4) = R5;")
     a("      R6 = DM(16, I4);                 // STILL")
-    a("      COMP(R5, R10);")
+    a("      R10 = R5 XOR R10;")
+    a("      R10 = R10 OR R1;                 // 0: neither sum moved")
     jmp("IF EQ", "wr_ps_same")
     a(f"      R6 = {dsp.PARK_STILL + 1:#x};                     // it moved: still for so many blocks from here")
     lab("wr_ps_same")

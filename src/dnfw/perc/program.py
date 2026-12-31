@@ -1078,7 +1078,19 @@ def stereo_args() -> dict:
     if not SMx.STEREO:
         return {}
     from ..sampler import stereo as ST
-    stereo_expect.begin = lambda p: (p.ld(8, ST.ANY), p.st(ST.STNEXT, 8))
+
+    def begin(p):
+        p.ld(8, ST.ANY)
+        p.st(ST.STNEXT, 8)
+        p.ld(8, ST.STOWN)                      # v1.23 (Q-D-64): the notes owed a slot, for so many blocks
+
+        def older():
+            p.iconst(9, 1)
+            p.iop(8, 8, "-", 9)
+            p.st(ST.STOWN, 8)
+            p.ifz(8, "EQ", lambda: p.st(ST.STOW, 8))
+        p.ifz(8, "NE", older)
+    stereo_expect.begin = begin
     return {"special": stereo_expect, "special_at": ST.EXPECT}
 
 
@@ -1176,6 +1188,13 @@ def stereo_expect(p: Prog, res_i: int) -> None:
         _shift_by(p, 11, 9)
         p.iop(4, 4, "AND", 11)
         p.ifz(4, "EQ", lambda: p.iconst(5, 0))
+        p.iconst(11, 1)                        # v1.23 (Q-D-64): a new note is owed nothing yet
+        _shift_by(p, 11, 9)
+        p.iconst(12, -1)
+        p.iop(11, 12, "-", 11)
+        p.ld(4, ST.STOW)
+        p.iop(4, 4, "AND", 11)
+        p.st(ST.STOW, 4)
         SP._slot_of_t(p, L)                    # STSL (R0, R1, R9, R12)
         SP.note_is_stereo(p, L)                # R0 (keeps R2, R3, R5..R8)
 
@@ -1196,7 +1215,15 @@ def stereo_expect(p: Prog, res_i: int) -> None:
                     p.iop(9, 9, "+", 12)
                     p.st(ST.STNEXT, 9)
 
-                def mix():                     # L and R in one, until its next note
+                def mix():                     # L and R in one, until a slot is free (v1.23) or its next note
+                    p.ld(9, C["t"])
+                    p.iconst(11, 1)
+                    _shift_by(p, 11, 9)
+                    p.ld(4, ST.STOW)
+                    p.iop(4, 4, "OR", 11)
+                    p.st(ST.STOW, 4)
+                    p.iconst(12, ST.STOW_BLOCKS)
+                    p.st(ST.STOWN, 12)
                     p.iconst(2, ST.EX_MIX_FIRST)
                     p.ifz(5, "NE", lambda: p.iconst(2, ST.EX_MIX_AGAIN))
                 p.if_(8, "LT", 12, promised, mix, kind="i")

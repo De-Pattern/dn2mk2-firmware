@@ -134,6 +134,16 @@ EX_KEEP = HOT + 0x1E0        # perc_limit's own figure, kept while stereo_expect
 CHAIN_SLOT_SHIFTS = (14, 12)     # 16,384 + 4,096 = 20,480 a slot (v1.17: 17,800 measured, every filter type; 34,816 before the recode)
 STNEXT = HOT + 0x1E8         # slots in use or promised to a note struck this block (perc_limit)
 STREF = HOT + 0x1EC          # slots refused for want of time (guard.tail_limit; 0 until a frame has been measured)
+# v1.23 (Q-D-64): a stereo note struck while all four slots were held played the mono mix until its next note, though the
+# slots' own notes had ended on that very block (a looped chord whose trig is as long as its pattern: stereo on every other
+# pass). It is owed a slot now, for STOW_BLOCKS blocks (200 ms); while any note is, a slot whose voice its chain has silenced
+# for STOW_REST blocks is given back at once (64, 43 ms, otherwise), and a note owed one takes it when there is time in the
+# frame for STOW_COST, never at another cost than staying mono. Its first block fades from the mix to its two sides
+STOW = HOT + 0x1F0           # bit t: slot t's note is owed a stereo slot
+STOWN = HOT + 0x1F4          # the blocks left for that
+STXF = HOT + 0x1F8           # 1: the voice being rendered took its slot in mid note, this block
+STOW_BLOCKS, STOW_REST = 300, 4
+BKOFF = HOT + 0x1FC          # (audit F99, not stereo's: a word that loads as zero) bit b - 1: bank b is off on the ColdFire (CMD_BANKS)
 DRUM_ROOM = 80_000               # audit pass 15: held for the voices that are not samples before a slot is promised
 SLOT_NEEDS = 46_000              # (v1.17; 80,000) what one more slot takes of the block: its chain pass and the time held for its renders
 # measured in the runner, every sample machine, three play modes, off the exact pitch ratios (v1.17,
@@ -142,6 +152,7 @@ SLOT_NEEDS = 46_000              # (v1.17; 80,000) what one more slot takes of t
 # 40,000.) A voice the batch reader leaves to tick() still costs 34,000 and 65,000: over two octaves and two semitones up,
 # a forward loop under 16 frames, a backward one at its start; ringing, the guard counts what it last cost
 EX_FIRST, EX_AGAIN, EX_MONO_AFTER, EX_RING_MAX = 23_000, 42_000, 23_000, 36_000
+STOW_COST = EX_FIRST + sum(1 << k for k in CHAIN_SLOT_SHIFTS)     # its two sides, and R's pass of stock's chain
 EX_SLACK = 8_000                 # how far past LIMIT a ringing stereo voice may end
 EX_MIX_FIRST, EX_MIX_AGAIN = 24_000, 42_000    # past the four slots: the mix
 SAVE_IN = HOT + 0x200        # 20 words: R0..R15, I0, I1, I3, I4 as the body called
@@ -220,7 +231,7 @@ VOICE_BLOCK = 0x254A60
 SUM_GAIN, SUM_STEP = 0x413A068E, 0x3EC006C4
 
 assert STATE_BYTES <= SLOT_STRIDE and LPOST + SLOTS * SLOT_STRIDE <= DATA_L2 + DATA_BYTES
-assert EXPECT + 4 * 16 <= SAVE_IN and STREF + 4 <= SAVE_IN and DMEM + 4 * SLOTS * 16 <= RCOMB and len(STAGES) <= 16
+assert EXPECT + 4 * 16 <= SAVE_IN and BKOFF + 4 <= SAVE_IN and DMEM + 4 * SLOTS * 16 <= RCOMB and len(STAGES) <= 16
 assert NEWK + 4 * SLOTS <= RDEC and RDEC + 48 * SLOTS <= LADDR and LADDR + 4 * SLOTS * (len(STAGES) + 1) <= HOT_END
 assert R1RAMP + 128 * SLOTS <= CPRE and SNAP_POST + 4 * 48 <= HOT2_END
 assert DATA_L2 + DATA_BYTES <= 0x200A0000 and CODE_L2 >= 0x2008823C + 0x10000

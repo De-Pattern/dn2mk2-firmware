@@ -275,6 +275,9 @@ CMD_PREVIEW = 9
 # voice's memory (its P-I delay lines, its L2 slot) holds a NaN before any note plays, and
 # whether one appears while nothing plays (something else writing there).
 CMD_SCAN = 10
+# BANKS (v1.23, audit F99): src = the banks that are off on the ColdFire (bit 0 bank B .. bit 2 bank D). Sent only when that
+# changes; never sent, every bank is on, as before
+CMD_BANKS = 11
 SCAN_NONE = 0xFFFFFFFF
 # PROBE (v0.22): is all of the 512 MB part there? PROBE_BYTES at PROBE_LO and at PROBE_LO +
 # 256 MB (PROBE_HI) are filled with two patterns, then both read back (more than the DSP's
