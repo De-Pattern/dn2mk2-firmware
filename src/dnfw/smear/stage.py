@@ -126,6 +126,58 @@ def _s32(x: int) -> int:
     return x - (1 << 32) if x & 0x80000000 else x
 
 
+def _out_guard(p: Prog, S: SLayout) -> None:
+    """v1.22 (the auditor's F97, its trial AX): as the sample voices' (sampler.program.out_guard): every sample of the voice's OUT held to
+    +-OUT_LIMIT; a non-finite one zeroes OUT and writes 0 to the voice's DDR state's first word (its next block starts
+    fresh, the limiter with it), and ends the note as `faded` does. Uses R0, R5..R7, R9, R12, R14, R15, F0, I1, I4."""
+    from ..perc import program as PPg
+    V = S.V
+    p.iconst(9, V.OUT)
+    p.seti(4, 9)
+    p.iconst(7, 0xFF)
+    p.fconst(5, PPg.OUT_LIMIT)
+    p.fconst(6, -PPg.OUT_LIMIT)
+    p.iconst(14, 0)
+
+    def sample():
+        p.ldi(0, 0, 4)
+        p.lsh(12, 0, -23)
+        p.iop(12, 12, "AND", 7)
+        p.iop(14, 14, "MAX", 12)
+        p.fop(0, 0, "MIN", 5)
+        p.fop(0, 0, "MAX", 6)
+        p.stpost(4, 0)
+    p.loop_r(15, 32, sample)
+
+    def blown():
+        p.iconst(9, V.OUT)
+        p.seti(4, 9)
+        p.iconst(6, 0)
+        p.loop_r(15, 32, lambda: p.stpost(4, 6))
+        p.ld(9, V.VSTATE)
+        p.seti(1, 9)
+        p.iconst(0, 0)
+        p.sti(0, 1, 0)
+        # and the note ended, as `faded` ends a replaced one (a SMEAR note loops: restarted, it would read the same words
+        # again): its sample voice off, its latch cleared; the next note starts it fresh
+        if S.SMP_POS is not None:
+            from ..sampler import program as _SPm
+            p.ld(9, S.T)
+            p.lsh(9, 9, 7)
+            p.iconst(12, S.SMP_POS + 4 * _SPm.V["on"])
+            p.iop(9, 12, "+", 9)
+            p.seti(1, 9)
+            p.iconst(0, 0)
+            p.sti(0, 1, 0)
+        if S.GLUE is not None:
+            from . import glue as _GL
+            _mb_addr(p, S, 9, _GL.MB_LATCH)
+            p.seti(1, 9)
+            p.iconst(0, 0)
+            p.sti(0, 1, 0)
+    p.if_(14, "EQ", 7, blown, kind="i")
+
+
 def _track(p: Prog, S: SLayout) -> None:
     """track T: its mailbox on -> its voice's block into its buffer."""
     V = S.V
@@ -176,6 +228,7 @@ def _track(p: Prog, S: SLayout) -> None:
         def play():
             if S.COST is None or p.run:         # (the model: the voice always runs)
                 P.emit_voice(p, V)              # once: the track loop runs it
+                _out_guard(p, S)                # F97: no NaN and nothing past OUT_LIMIT leaves it
                 return
             # DN2 mk2: the guard as every machine of ours has it (perc.guard.around): the voice only if it fits in the frame, a
             # note left out owed to the next blocks. No strikes and no STOP: a SMEAR note loops until another replaces it, so a
@@ -184,7 +237,7 @@ def _track(p: Prog, S: SLayout) -> None:
             from ..perc import program as PPg
             _zero_out(p, V)                     # left out: OUT is silence, and the track's buffer after it
             m = PPg.MNM_SCRATCH
-            G.around(p, S.T, S.COST, S.BUFFERS, lambda: P.emit_voice(p, V), floor=SMR_FLOOR, grow=SMR_GROW, trig=m + PPg.TRIG_EFF_OFF,
+            G.around(p, S.T, S.COST, S.BUFFERS, lambda: (P.emit_voice(p, V), _out_guard(p, S)), floor=SMR_FLOOR, grow=SMR_GROW, trig=m + PPg.TRIG_EFF_OFF,
                      idle_floor=SMR_IDLE_FLOOR, owed=m + PPg.OWED_OFF, owed_ages=m + PPg.OWED_AGES_OFF, frame_trig=PPg.TRIG_WORD,
                      owed_keys=m + PPg.OWED_KEYS_OFF, owed_key=lambda: p.call("owed_key", lambda: PPg.owed_key(p)))
         p.ifz(0, "GT", play, lambda: _zero_out(p, V))
@@ -406,6 +459,8 @@ def stage(p: Prog, S: SLayout) -> None:
             p.iconst(0, 0)
             for w in (S.CLOCK, S.LOWN0, S.LOWN1, S.LAGE0, S.LAGE1):
                 p.st(w, 0)
+            for t in range(NTRACKS):            # F98: DDR outlives a restart: every voice starts fresh
+                p.st(S.STATE + STATE_BYTES * t, 0)
             p.iconst(1, INIT_MAGIC)
             p.st(S.INIT, 1)
         if S.READY is None:

@@ -4873,13 +4873,28 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
     ONE = SM.TYPE_OF["ONESHOT"]
     n_st, at_st = 6000, P0 + SM.REC_OFFSET + 0x40000
 
-    def go(tracks, trigs, route=lambda t: t, kind=lambda t, b: SPA.SMEAR_TYPE, note=0x3C00, n=blocks, stereo=False):
+    def go(tracks, trigs, route=lambda t: t, kind=lambda t, b: SPA.SMEAR_TYPE, note=0x3C00, n=blocks, stereo=False, poison=None):
+        """`poison` (F97, F98): "word" written over the slot's frames 40..71 until block "clean"; "state": voice 0..15's DDR states as a
+        restart would keep them; "poweron": the stage's power-on block runs again (its INIT word loads as zero)."""
         rows, tap = [], {}
 
         def dispatch(r):
             st = r.state
             for k in range(8):
                 m2.poke(st, SM.TRK_ROUTE + 4 * k, route(2 * k) | route(2 * k + 1) << 16)
+            if poison and "word" in poison and len(rows) in (0, poison["clean"]):
+                for i in range(n_st) if not rows else range(40, 72):
+                    m2.poke(st, at_st + 4 * i, poison["word"] if not rows and 40 <= i < 72 else
+                            struct.unpack("<I", struct.pack("<f", 0.25 * math.sin(i / 9) + 0.12 * math.sin(i / 23 + 1)))[0])
+                for k, w in enumerate((at_st, n_st, 0x3F800000, SM.FMT_F32)):
+                    m2.poke(st, P0 + 8 + 16 * 40 + 4 * k, w)
+                m2.poke(st, P0 + 4, 127)
+            if poison and "state" in poison and not rows:
+                for t in range(16):
+                    for k, w in enumerate(poison["state"]):
+                        m2.poke(st, S.STATE + 512 * t + 4 * k, w)
+                if poison.get("poweron"):
+                    m2.poke(st, S.INIT, 0)
             if stereo and not rows:
                 for i in range(n_st):
                     a, b = int(9000 * math.sin(i / 9)), int(5000 * math.sin(i / 23 + 1))
@@ -4900,11 +4915,19 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
             SG.stage(Prog("run", mem=mem), S)
             tap["model"] = {t: words_of(mem.get, t) for t in tracks}
             tap["words"] = [mem.get(w) for w in (S.INIT, S.CLOCK, S.SEEN, S.FADE)]
+            if poison and "word" in poison:                    # the control: the same block without the output guard
+                mem = Mem(lambda a: m2.word(st, a) or 0)
+                keep, SG._out_guard = SG._out_guard, lambda p, S: None
+                try:
+                    SG.stage(Prog("run", mem=mem), S)
+                finally:
+                    SG._out_guard = keep
+                tap["bare"] = max(abs(x) if math.isfinite(x) else math.inf for x in map(V.bits_f32, words_of(mem.get, 0)[0]))
 
         def after(r):
             get = lambda a: m2.word(r.state, a) or 0     # noqa: E731
             got = {t: words_of(get, t) for t in tracks}
-            rows.append({"got": got, "bad": sum(got[t] != tap["model"][t] for t in tracks),
+            rows.append({"bare": tap.get("bare", 0.0), "magics": [get(S.STATE + 512 * t) for t in range(16)], "got": got, "bad": sum(got[t] != tap["model"][t] for t in tracks),
                          "words": tap["words"] == [get(w) for w in (S.INIT, S.CLOCK, S.SEEN, S.FADE)]})
 
         def frame_of(b):
@@ -4963,6 +4986,29 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
         and w["peak"](0, 21) > 1e-3 and w["peak"](1, 21) > 1e-3)
     v = go({0: dict(BLND=64)}, {0: (1,)}, kind=lambda t, b: ONE if 12 <= b < 16 else SPA.SMEAR_TYPE, n=28)
     put("another machine for four blocks: the note does not come back", v, exact(v, 28) and v["peak"](0, 5, 12) > 1e-3 and v["peak"](0, 17) == 0.0)
+    # v1.22 (the auditor's F97): a corrupt sample. The guard keeps the track's buffer finite and held, ends the note, and the next
+    # note sounds; the control is the same blocks through the same program without the guard.
+    dense = dict(BLND=127, DENS=127, OVLP=127, SPRY=60, PRND=40, SAMP=41)
+    from dnfw.perc import program as _PPg               # noqa: PLC0415
+    v = go({0: dense}, {0: (1, 24)}, n=40, poison={"word": 0x7FC00000, "clean": 20})
+    put("dense grains on NaN words: bit-exact, finite; the note struck once the words are clean sounds", v,
+        exact(v, 40) and v["peak"](0, 24) > 1e-2)
+    checks["its control (no guard) is not finite"] = any(math.isinf(row["bare"]) for row in v["rows"])
+    v = go({0: dict(BLND=0, SPD=80, SAMP=41)}, {0: (1,)}, n=16, poison={"word": 0x7FC00000, "clean": 8})
+    put("PLAY on NaN words: bit-exact, finite, and the note ends (it does not start over on the same words)", v,
+        exact(v, 16) and v["peak"](0, 4) == 0.0)
+    checks["PLAY's control (no guard) is not finite"] = any(math.isinf(row["bare"]) for row in v["rows"])
+    v = go({0: dict(BLND=0, SPD=80, SAMP=41)}, {0: (1,)}, n=12, poison={"word": 0x7149F2CA, "clean": 99})      # 1e30
+    put("PLAY on words of 1e30: bit-exact, held to OUT_LIMIT", v, exact(v, 12) and v["peak"](0) <= _PPg.OUT_LIMIT)
+    checks["its control (no guard) passes them on"] = max(row["bare"] for row in v["rows"]) > 1e20
+    # F98: the states DDR kept over a restart
+    from dnfw.smear import program as SPR               # noqa: PLC0415
+    old = [SPR.STATE_MAGIC] + [0x7FC00000] * (S.V.STATE_WORDS - 1)
+    v = go({0: dense}, {0: (2,)}, n=16, poison={"state": old, "poweron": True})
+    w = go({0: dense}, {0: (2,)}, n=2, poison={"state": old})
+    put("states kept over a restart: the power-on block clears all sixteen, the first note sounds", v,
+        exact(v, 16) and v["rows"][0]["magics"] == [0] * 16 and v["peak"](0) > 1e-2)
+    checks["the control (no power-on block) leaves them"] = w["rows"][0]["magics"][1:] == [SPR.STATE_MAGIC] * 15
     if dk is not None:
         g = _smear_crowd(dk, stock, sound, machines)
         nums["crowd"] = g
