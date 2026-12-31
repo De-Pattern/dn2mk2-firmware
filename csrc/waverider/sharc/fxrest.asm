@@ -214,7 +214,7 @@ wr_fx_nfix.:
       R2 = DM(0, I0);
       R4 = R2 AND R1;
       COMP(R4, R8);
-      IF GE R2 = R0;
+      IF GE R2 = R2 - R2;              // 0 (a conditional compute, as the guard's; `IF GE R2 = R0` assembles as an empty compute and a move)
       DM(I0, M6) = R2;
       R12 = R12 - 1;
       IF NE JUMP 0xbdcab5;                 // -> wr_fx_nfix.

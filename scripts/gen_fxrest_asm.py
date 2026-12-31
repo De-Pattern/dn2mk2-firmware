@@ -200,7 +200,7 @@ def emit() -> str:
     a("      R2 = DM(0, I0);")
     a("      R4 = R2 AND R1;")
     a("      COMP(R4, R8);")
-    a("      IF GE R2 = R0;")
+    a("      IF GE R2 = R2 - R2;              // 0 (a conditional compute, as the guard's; `IF GE R2 = R0` assembles as an empty compute and a move)")
     a("      DM(I0, M6) = R2;")
     a("      R12 = R12 - 1;")
     jmp("IF NE", "wr_fx_nfix")
