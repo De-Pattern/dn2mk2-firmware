@@ -719,6 +719,11 @@ def test_the_stereo_pass_and_the_batch_reader_have_their_l1_words_to_themselves(
             hit = {hex(a) for a in named if lo <= a < hi}
             if f.stem == "perc" and what == "HOT":
                 hit = {h for h in hit if int(h, 16) >= ST.SAVE_IN and not ST.LADDR <= int(h, 16) < ST.LADDR + 16}   # (the guard's: the control words, the slots in use)
+            if f.stem == "smear" and what == "HOT":
+                # v1.23 (audit F99): SMEAR asks sampler.program.bank_count too, which reads the banks that are off: that one word,
+                # read and never written
+                assert not re.search(rf"DM\(\s*{ST.BKOFF:#x}\s*\)\s*=[^=]", f.read_text()), "smear.asm writes ST.BKOFF"
+                hit -= {hex(ST.BKOFF)}
             assert not hit, (f.name, what, hit)
 
 
