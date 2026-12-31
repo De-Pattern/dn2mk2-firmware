@@ -1393,3 +1393,34 @@ def test_v114_grid_slce_127_plays_the_64th_cell_and_cells_meet_exactly():
     assert lo1 == 0 and hi1 == lo2 == fr // 64
     lo, hi, _ = _grid_bounds(127, slen=126)          # LEN 64 from the last cell: held at the end
     assert (lo, hi) == (63 * fr // 64, fr)
+
+
+def test_a_sample_sliced_on_the_instrument_is_no_take():
+    """v1.23 (RIFT's find): 'sla' holds a take's steps tagged negative, or the slice area's address, which is in DDR and so
+    negative too: tempo() fitted a sliced sample to steps read from the address. One slice over the whole length must play
+    as none does, in every machine that reads BARS and in ONESHOT, and leave the same step ('sr')."""
+    n = 4000
+    ramp = [math.sin(k / 9.0) * 0.5 for k in range(n)]
+
+    def play(mach, sliced, slot):
+        h = SL.Harness(0, samples=[ramp] * (slot + 1), rates=[1.0] * (slot + 1), fmts=[0] * (slot + 1))
+        h.defaults()
+        h.set(SM.SAMP_REC, slot + 1)
+        h.tempo(120)
+        if sliced:
+            ent = h.L.pool + 8 + 16 * slot
+            h.mem.put(ent + 12, h.mem.get(ent + 12) | 1 << 8 | 1 << 16)
+            at = h.L.pool + SM.SLICE_AREA + SM.SLICE_TABLE_BYTES * slot
+            assert s32(at) < 0                                 # the fault's own condition: an address in DDR
+            for w, x in enumerate((0, n, 0)):
+                h.mem.put(at + 4 * w, x)
+        out = []
+        for b in range(12):
+            out += h.block(SM.TYPE_OF[mach], 60.0, b == 1)
+        return out, h.mem.get(h.L.C["sr"])
+    for mach in ("ONESHOT", "REPITCH", "STRETCH"):
+        for slot in (0, 2):
+            a, sa = play(mach, False, slot)
+            b, sb = play(mach, True, slot)
+            assert max(map(abs, a)) > 0.05, mach
+            assert (b, sb) == (a, sa), (mach, slot)
