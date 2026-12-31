@@ -5622,6 +5622,12 @@ In those, the DSP's page keeps what DDR kept from before (a previous session's m
 | every word 1e30, every block from block 8 on | 0 / 0 / 0, silent | 0 | finite, the chorus 5.7e27 |
 | the burst x 100; the burst x 1e5 (peaks about 3, about 3,000) | 0 / 0 / 0, **bit for bit stock's calls** | chorus 0.39, reverb 14.6 (x 1e5) | the same |
 
-So CE closes F100's hole and the ringing at no cost in code, and a loud input up to half of 2^20 plays exactly as stock's calls play it. The runner's own `fxrest` step on the trial tree: running at this commit (result below).
+So CE closes F100's hole and the ringing at no cost in code, and a loud input up to half of 2^20 plays exactly as stock's calls play it. The runner's own `fxrest` step on the trial tree (`--steps fxrest`, 800 s, `docs/qa/data/pass44-fxrest-step-trialCE.log`): **all 16 checks PASS**, the build session's two new ones among them (its six bad words: no output broken, bit for bit the run with zeros there; stock's calls still broken at the end), and the guard's time checks (F68).
 
 **A gate case for it** (the runner's `fxrest` step, beside the build session's two checks): one NaN alone into each effect at rest is the silent run bit for bit; 3e38 in all three inputs for one block breaks no block and leaves no bad word in the delay's lines; control: stock's calls (all three broken), and for the 3e38 row `b7e0f4fb`'s constant (the chorus broken). The delay's lines are where a bad word waits past a 40-block run (stock's calls, a NaN into the delay alone: 2 words in its line at the end, after one broken block).
+
+### Where the findings stand
+
+- **New this pass:** F100 (function, low; measured, with stock's calls and the build's constant as controls; trial CE measured with the runner's own `fxrest` step).
+- **Waiting for a decision:** F100. **Deferred:** F99 (after the freeze), F73. One undecided; the limit is eight.
+- **Not run here:** a real send (stock's send gains still not found, pass 43's trap); the master mix (the dry path, which neither guard covers); the delay's line coming round with a bad word in it (thousands of blocks); anything on a unit.
