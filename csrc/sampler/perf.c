@@ -52,7 +52,9 @@ typedef signed char s8;
 #define GROUP_NAME ((u32 (*)(int))0x400DC3F0u)
 #define PARAM_TABLE 0x401F7F94u
 #define NSLOTS 101
-extern u32 wr_lfo_mask(u32 rec);
+extern u32 wr_lfo_mask_on(u32 trk, u32 rec);      /* page.c: by the track's own machine, not the active one's */
+extern const char *wr_short_on(u32 trk, u32 rec);
+extern int smp_pos_hi(int type, u32 id, int hi);        /* fmt.c: likewise the top of its range */
 
 #define PF_AT 0x6E0500u
 #define PF_END (PF_AT + 256u)
@@ -602,14 +604,14 @@ refused:
 }
 
 u32 pf_dbg[4] D = {0};                          /* (the gate's: the set, a slot, its record, its mask) */
-static int dest_ok(void *set, int slot)
+static int dest_ok(int trk, void *set, int slot)
 {
     int rid = slot_rid(set, slot);
     pf_dbg[0] = (u32)set;
     pf_dbg[1] = (u32)slot;
     pf_dbg[2] = (u32)rid;
-    pf_dbg[3] = rid > 0 && rid < 321 ? wr_lfo_mask((u32)rid) : 0xFFFFFFFFu;
-    return rid > 0 && rid < 321 && (wr_lfo_mask((u32)rid) & 0x200u);
+    pf_dbg[3] = rid > 0 && rid < 321 ? wr_lfo_mask_on((u32)trk, (u32)rid) : 0xFFFFFFFFu;
+    return rid > 0 && rid < 321 && (wr_lfo_mask_on((u32)trk, (u32)rid) & 0x200u);
 }
 
 /* the target's two lines, as the LFO page's DEST names them (G and N: 5 bytes each) */
@@ -636,7 +638,7 @@ static void dest_names(int trk, int slot, char *g, char *n)
         n[4] = 0;
         return;
     }
-    safe_name(*(const char *const *)(PARAM_TABLE + 60u * (u32)rid + 0x30u), n, 4);
+    safe_name(wr_short_on((u32)trk, (u32)rid), n, 4);
     if (!n[0]) {
         n[0] = '-';
         n[1] = '-';
@@ -652,7 +654,7 @@ static int dest_step(int trk, int slot, int d)
         return slot;
     for (int k = 1; k <= NSLOTS; k++) {
         int s = ((slot + d * k) % NSLOTS + NSLOTS) % NSLOTS;
-        if (dest_ok(set, s))
+        if (dest_ok(trk, set, s))
             return s;
     }
     return slot;
@@ -907,7 +909,7 @@ static void knob(int k, int d)
         } else {
             t->trk = (u8)tr;
             void *set = pset(tr);
-            if (!set || !dest_ok(set, t->slot))
+            if (!set || !dest_ok(tr, set, t->slot))
                 t->slot = (u8)dest_step(tr, t->slot, 1);
         }
     } else if (k == 7) {                        /* G: its parameter */
@@ -973,7 +975,7 @@ static void pf_record(void)
         if (!first)
             continue;
         void *set = pset(t->trk);
-        if (!set || !dest_ok(set, t->slot))
+        if (!set || !dest_ok(t->trk, set, t->slot))
             continue;
         int rid = slot_rid(set, t->slot);
         if (rid <= 0 || rid > 320 || REC_SLOT((u32)rid) != t->slot)
@@ -982,14 +984,16 @@ static void pf_record(void)
          * maximum, value << 8): a lock out of range would be stored. The low byte stays the sound's own: a sample
          * track's SAMP keeps its bank there; elsewhere it is the fine part, dropped where it would pass the maximum */
         const volatile int *R = (const volatile int *)(PARAM_TABLE + 60u * (u32)rid);
-        int lo = R[2] >> 8, hi = R[3] >> 8;
+        int ty = *(volatile signed char *)(SOUND_AT(t->trk) + 0xDEu);
+        int top = smp_pos_hi(ty, (u32)rid, R[3]), lo = R[2] >> 8, hi = top >> 8;
         if (hi <= lo)
             continue;
         int whole = clamp((was >> 8) + ((sum + 128) >> 8), lo, hi);
         u16 v = (u16)(whole << 8 | (was & 0xFF));
-        int ty = *(volatile signed char *)(SOUND_AT(t->trk) + 0xDEu);
-        if ((int)v > R[3] && !(t->slot == 43 && smp_type_samples(ty)))
+        if ((int)v > top && !(t->slot == 43 && smp_type_samples(ty)))
             v = (u16)(whole << 8);
+        if (rl_step[m][k] == 0xFF && whole == was >> 8)      /* (Q-D-63) the move is not yet a whole step: no lock that says nothing */
+            continue;
         u8 st = TRACK_STEP(t->trk);
         if (st == rl_step[m][k] && (v == rl_val[m][k] || NOW - rl_at[m][k] < REC_AGAIN))
             continue;

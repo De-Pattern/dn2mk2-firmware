@@ -74,15 +74,15 @@ typedef unsigned char u8;
 /* is the active track one of ours? (pages.is_wr's test: the active track's sound,
  * [0x800052a0] + 52 + 1163 t, has machine type 5..12 at +0xDE) -> 1 PERC,
  * 2 RESONATOR, 3 CZ, 4..8 the sample machines (types 8..12, docs/sampler.md), 0 none */
-static int wr_active(void)
+static int wr_kind_of(u32 t)                     /* of any track */
 {
-    u8 t = UI_TRACK;
     unsigned char *kit = KIT_POINTER;
     if (t > 15 || !kit)
         return 0;
     signed char m = (signed char)kit[52u + 1163u * t + 0xDEu];
     return m >= 5 && m <= WR_TYPES_LAST ? m - 4 : 0;   /* v0.19: 13 SLICE; v0.26: the Monomachine's 14.. */
 }
+static int wr_active(void) { return wr_kind_of(UI_TRACK); }
 
 /* v0.22: the LFOs' destination list (0x4003951e) asks each of the track's 101 slots'
  * record for its modulation mask (0x400dc30e) and lists it if the LFO's bit is set. On a
@@ -119,14 +119,14 @@ static int perc_seen __attribute__((section(".data"))) = 0;
  * the last PERC page drawn: on a stock page (the LFO's), TRK to another PERC track left the
  * first track's names on the DEST list and the header (B10, a tester, v0.30+). The page
  * draw still reads its own view's TYPE (GET_VALUE). */
-static int perc_type(void)
+static int perc_type_of(u32 t)
 {
-    u8 t = UI_TRACK;
     unsigned char *kit = KIT_POINTER;
     if (t > 15 || !kit)
         return perc_seen;
     return perc_of((int)*(volatile unsigned short *)(kit + 52u + 1163u * t + 0x14u + 2u * PERC_TYPE_SLOT));
 }
+static int perc_type(void) { return perc_type_of(UI_TRACK); }
 
 /* While the active track is one of ours, WaveTone's records carry our names, so the LFO
  * and modulation destination lists, the LFO page's DEST field, the header's parameter
@@ -165,6 +165,35 @@ static void wr_names(void)
         NAME_SHORT(id) = sh ? sh : stock_short[k];
     }
     names_on = key;
+}
+
+/* v1.23 (Q-D-63, a tester: PERFORM's SETUP named every track's parameters as the selected track's machine does): the records hold
+ * the ACTIVE track's names, so a screen that shows another track asks here: record ID's short name on track T, by T's own machine */
+const char *wr_short_on(u32 t, u32 id)
+{
+    int on = wr_kind_of(t);
+    for (int k = 0; names_on >= 0 && k < WR_NAMED; k++) {      /* (before the first wr_names the records are stock's) */
+        if (wr_named_ids[k] != id)
+            continue;
+        const char *sh = on ? wr_named_short[WR_ROW(on)][k] : 0;
+        if (on == 1)
+            for (int j = 0; j < 8; j++)
+                if (perc_param_ids[j] == id)
+                    sh = perc_short[perc_type_of(t)][j];
+        return sh ? sh : stock_short[k];
+    }
+    return NAME_SHORT(id);
+}
+
+/* wr_lfo_mask for track T: a record T's own machine does not use answers 0 */
+u32 wr_lfo_mask_on(u32 t, u32 rec)
+{
+    if (rec >= 238u && rec <= 262u && wr_kind_of(t)) {
+        const char *sh = wr_short_on(t, rec);
+        if (sh && sh[0] == '-' && sh[1] == 0)
+            return 0;
+    }
+    return STOCK_MASK(rec);
 }
 
 /* v0.22: the UI loop's draw of its screen (0x4011d32a(screen, canvas), at 0x4002e4ca),

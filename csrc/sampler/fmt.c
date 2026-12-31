@@ -735,3 +735,13 @@ void smp_fine(int kind)
     }
     smp_fine_on = mask;
 }
+
+/* v1.23: the top of record ID's range on a track whose machine has type TYPE (the record itself holds the ACTIVE machine's): HI as
+ * read, but for STRT, LEN and LOOP */
+int smp_pos_hi(int type, u32 id, int hi)
+{
+    for (int k = 0; k < 3; k++)
+        if (pos_ids[k] == id)
+            return smp_fine_mask(type - 4) & (1 << k) ? POS_RANGE : pos_saved ? pos_rec[k][0] : hi;
+    return hi;
+}
