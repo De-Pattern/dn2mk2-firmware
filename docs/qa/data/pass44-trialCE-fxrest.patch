@@ -1,0 +1,13 @@
+diff --git a/scripts/gen_fxrest_asm.py b/scripts/gen_fxrest_asm.py
+index b253a0a7..7d429bf9 100644
+--- a/scripts/gen_fxrest_asm.py
++++ b/scripts/gen_fxrest_asm.py
+@@ -190,7 +190,7 @@ def emit() -> str:
+         a("      R2 = MAX(R2, R4);")
+     a("      R12 = R12 - 1;")
+     jmp("IF NE", "wr_fx_nscan")
+-    a("      R8 = 0x7f800000;")
++    a("      R8 = 0x49800000;                 // audit trial CE (pass 44): 2^20, no voice sends that much")
+     a("      COMP(R2, R8);")
+     jmp("IF LT", "wr_fx_run")
+     a("      I0 = R0;")

@@ -1,0 +1,592 @@
+{
+ "settle": 40,
+ "after": 40,
+ "rows": {
+  "burst": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 3.2721304705773946e-06
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.000129455016576685
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 59
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 32,
+     "first": 9,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 32,
+     "first": 9,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 32,
+     "first": 9,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 1988,
+    "seconds": 60
+   },
+   "BUILD==PLAIN bit for bit": false
+  },
+  "zero": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 49
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 64
+   },
+   "BUILD==PLAIN bit for bit": true
+  },
+  "alone-0": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 41,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 52
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 32,
+     "first": 8,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 32,
+     "first": 8,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 32,
+     "first": 8,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 1984,
+    "seconds": 60
+   },
+   "BUILD==PLAIN bit for bit": false,
+   "BUILD==zero bit for bit": true
+  },
+  "alone-1": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 41,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 47
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 1,
+     "first": 8,
+     "last_broken": 8,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 1,
+     "first": 8,
+     "last_broken": 8,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 2,
+    "seconds": 54
+   },
+   "BUILD==PLAIN bit for bit": false,
+   "BUILD==zero bit for bit": true
+  },
+  "alone-2": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 1,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 41,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 49
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 1,
+     "first": 8,
+     "last_broken": 8,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "BUILD==PLAIN bit for bit": false,
+   "BUILD==zero bit for bit": true
+  },
+  "big-3e38": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 31,
+     "first": 17,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 31,
+     "first": 17,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 31,
+     "first": 17,
+     "last_broken": 47,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 1974,
+    "seconds": 55
+   },
+   "BUILD==PLAIN bit for bit": false
+  },
+  "big-2e6": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 55
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 2470.763916015625
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "BUILD==PLAIN bit for bit": false
+  },
+  "big-5e5": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 617.6909790039062
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 2.936365842819214
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 617.6909790039062
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 2.936365842819214
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 56
+   },
+   "BUILD==PLAIN bit for bit": true
+  },
+  "hold-1e30": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 5.734246248324245e+27
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 2.9802323376576707e+24
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "BUILD==PLAIN bit for bit": false
+  },
+  "loud-100": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.00038622954161837697
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.01455548033118248
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.00038622954161837697
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.01455548033118248
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "BUILD==PLAIN bit for bit": true
+  },
+  "loud-1e5": {
+   "BUILD": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.3862270712852478
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 14.5554780960083
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 54
+   },
+   "PLAIN": {
+    "chorus": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.3862270712852478
+    },
+    "delay": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 0.0
+    },
+    "reverb": {
+     "broken": 0,
+     "first": null,
+     "last_broken": null,
+     "ran": 48,
+     "last_peak": 14.5554780960083
+    },
+    "delay_lines_nonfinite": 0,
+    "seconds": 53
+   },
+   "BUILD==PLAIN bit for bit": true
+  }
+ }
+}
