@@ -1200,6 +1200,7 @@
   "smp_pool_room": 1185697732,
   "smp_pos": 1185857566,
   "smp_pos_at": 1185857562,
+  "smp_pos_hi": 1185767666,
   "smp_pos_in": 1185687630,
   "smp_push_slot": 1185694044,
   "smp_pv_state": 1185855648,
@@ -1292,8 +1293,11 @@
   "wr_icons": 1181794924,
   "wr_id9": 1181795030,
   "wr_label": 1181794790,
+  "wr_lfo_mask_on": 1185678124,
+  "wr_names": 1185677574,
   "wr_page": 1181794442,
-  "wr_screen_obj": 1185854204
+  "wr_screen_obj": 1185854204,
+  "wr_short_on": 1185677924
  },
  "chunk": {
   "load": 1181794304,

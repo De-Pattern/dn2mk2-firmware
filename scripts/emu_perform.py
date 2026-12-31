@@ -379,6 +379,7 @@ def run(cx):
     # different machines, two PERCs of different TYPE. The oracle is the records themselves with that track selected
     # (wr_names run, as the UI loop does): each name, each mask and the top of STRT/LEN/LOOP's range must be answered
     # the same while another track is selected. The control: the records read then, as v1.22 did, differ
+    facts["12 the routines this check asks are in the build"] = "wr_short_on" in syms and "smp_pos_hi" in syms
     if "wr_short_on" in syms:
         kit, ui = rd32(0x800052A0), 0x42431A6C
         types = [0, 5, 5, 8, 2, 14, 16, 6, 7, 15, 13, 18, 1, 20, 32, 3]
