@@ -921,13 +921,17 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
         else if (index == 5)
             rt_knob(7, delta);                  /* ARM: four detents a choice */
         else if (index == 4) {
-            /* v0.54 (owner): FUNC + turn moves R.LEN a bar (16 steps) a detent, onto the bars:
-             * 0 (MAX), 16, 32 .. 128; from 20, up is 32 and down 16 */
+            /* v1.23 (owner, 2026-12-31): FUNC + D goes 16, 32 .. 128, MAX (0), one bar a turn message
+             * whatever its count, so a quick turn skips none; MAX is above 128. From 20, up is 32, down 16 */
             extern int smp_func_held;
-            if (smp_func_held && delta)
-                rec_rlen = clamp(delta > 0 ? (rec_rlen / 16 + delta) * 16
-                                           : ((rec_rlen + 15) / 16 + delta) * 16, 0, 128);
-            else
+            if (smp_func_held && delta) {
+                if (delta > 0)
+                    rec_rlen = rec_rlen <= 0 || rec_rlen >= 128 ? 0 : (rec_rlen / 16 + 1) * 16;
+                else if (rec_rlen <= 0)
+                    rec_rlen = 128;
+                else if (rec_rlen > 16)
+                    rec_rlen = (rec_rlen - 1) / 16 * 16;
+            } else
                 rec_rlen = clamp(rec_rlen + delta, 0, 128);
         } else if (index == 3)
             buf_turn(delta);                    /* v0.50: C BUF, the SYN page's (record 244) */

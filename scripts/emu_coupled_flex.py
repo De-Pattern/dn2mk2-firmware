@@ -269,23 +269,28 @@ def main() -> int:
     fx_g = c.call(lay["fx_get"], T, 3)[0]
     link("1f. v0.50: knob G is GAIN (+3 after three detents, back to 0; v0.51: kept in the track's sound)",
          g_up == 3 and g_back == 0 and fx_g == 0, f"rec_gain {g_up}, back {g_back}; the sound's {fx_g}")
-    # v0.53 (owner): FUNC + D moves R.LEN a bar (16 steps) a detent, onto the bars (20 -> 32 -> 16 -> 0
-    # MAX); without FUNC, a step a detent as before (0 -> 1). Put back as it was for the take
+    # v1.23 (owner): FUNC + D goes 16, 32 .. 128, MAX (0): one bar a turn message, whatever its count (+3 and -3
+    # here, a quick turn), none skipped; up from MAX and down from 16 stay. Without FUNC, a step a detent as before
     rl0 = c.call(lay["fx_get"], T, 2)[0]
-    c.call(lay["fx_set"], T, 2, 20)
+
+    def rlen_walk(start, delta, n):
+        c.call(lay["fx_set"], T, 2, start)
+        seen = []
+        for _ in range(n):
+            turn(3, delta, 1)
+            seen.append(c.call(lay["fx_get"], T, 2)[0])
+        return seen
     held(17, True)
-    turn(3, 1, 1)
-    rl_up = c.call(lay["fx_get"], T, 2)[0]
-    turn(3, -1, 1)
-    rl_dn = c.call(lay["fx_get"], T, 2)[0]
-    turn(3, -1, 1)
-    rl_0 = c.call(lay["fx_get"], T, 2)[0]
+    rl_up = rlen_walk(20, 3, 9)
+    rl_dn = rlen_walk(0, -3, 9)
+    rl_16 = rlen_walk(20, -1, 1)
     held(17, False)
-    turn(3, 1, 1)
-    rl_1 = c.call(lay["fx_get"], T, 2)[0]
+    rl_1 = rlen_walk(0, 1, 1)
     c.call(lay["fx_set"], T, 2, rl0)
-    link("1g. v0.53: FUNC + D moves R.LEN a bar a detent, onto the bars (20 -> 32 -> 16 -> MAX); D alone a step",
-         (rl_up, rl_dn, rl_0, rl_1) == (32, 16, 0, 1), f"20 -> {rl_up} -> {rl_dn} -> {rl_0}; alone {rl_1}")
+    link("1g. v1.23: FUNC + D: R.LEN a bar a turn message, 20 -> 32 .. 128 -> MAX and stays, MAX -> 128 .. 16 and stays, "
+         "20 -> 16; D alone a step",
+         rl_up == [32, 48, 64, 80, 96, 112, 128, 0, 0] and rl_dn == [128, 112, 96, 80, 64, 48, 32, 16, 16]
+         and rl_16 == [16] and rl_1 == [1], f"up {rl_up}; down {rl_dn}; 20 -> {rl_16}; alone {rl_1}")
     if a.stereo:
         turn(1, 1, 16)                                           # knob B: L+R, L, R, STEREO, and it stops there
         ch = c.call(lay["fx_get"], T, 1)[0]
