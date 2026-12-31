@@ -4,8 +4,10 @@ Pass 42 (F97) measured SMEAR's NaN to the track's buffer and stock's amp stage, 
 incident (a NaN in a feedback state of the send effects silenced every track until a restart) is why PERC's and the sample voices'
 output guards exist. The effects' settings are in the frame as the runner's own `fxrest` step's SET. NOTE (measured here): the
 words at each effect's `sends` (dnfw.waverider.fxrest) are the targets the guard reads, not stock's audio gains: poked to 0.5 at
-PERC's entry, a clean SMEAR note still reaches none of the effects' inputs (exactly 0: DN), and so do frame indices 86..88 and
-stock's per-voice words at 0x254DB4 / 0x254F74 / 0x254BF4 (--frame-sends, --gain-poke: probes, no effect). Every scene here is
+PERC's entry, or at sw 0x1c1832 where stock's send mix reads them (--send-at), a clean SMEAR note still reaches none of the
+effects' inputs (exactly 0: DN); nor do frame indices 86..88 at 0x7F00 (--frame-sends) or the 16 voices' words at 0x254DB4 /
+0x254F74 / 0x254BF4 + 0x1C v (--gain-poke): probes, no effect. (scripts/audit_send_probe.py: the inputs are written by the loop at
+sw 0x1c1884..0x1c18a9, 15 passes a block, from per-voice buffers at 0x257eec, 0x257f6c, 0x257fe8, ...) Every scene here is
 therefore one with track 0's sends at 0, as the default sound has them. The runner hears the send effects since v1.17
 (`sharc_dn2_fixups.G12_FX_SITES`); it does not run the master mix, so what reaches the outputs is read at each effect's output.
 
@@ -51,6 +53,7 @@ SET = {25: 0, 26: 0x2000, 27: 0, 28: 0x4000, 29: 0, 30: 0, 31: 0x7F00,          
        32: 0x0100, 33: 0, 34: 0x4000, 35: 0x4000, 36: 0, 37: 0x7F00, 38: 0, 39: 0x7F00,  # delay, a short time
        41: 0, 42: 0x6000, 43: 0x4000, 44: 0x4000, 45: 0, 46: 0x7F00, 47: 0x7F00}         # reverb
 E3 = FX.EFFECTS
+SEND_AT: list = []                         # --send-at PC: poke track 0's send words there too (stock's send mix)
 GAIN_POKE: list = []                       # --gain-poke: addresses poked to 0.5 at PERC's entry (a probe)
 FRAME_SENDS: dict = {}                     # --frame-sends: track 0's parameter index -> word
 PLATE_IN = 0x80058778                      # docs/plate-reverb.md: wr_plt reads the stock input stage's 32 mono samples here
@@ -89,8 +92,10 @@ def main() -> int:
     ap.add_argument("--only", default="D1,D2,D0,DN")
     ap.add_argument("--frame-sends", default="", help="IDX=WORD,... track 0's parameters in the frame (its sends)")
     ap.add_argument("--gain-poke", default="")
+    ap.add_argument("--send-at", default="")
     ap.add_argument("--no-scan", action="store_true", help="skip the delay lines' scans (2 x 524,288 words)")
     a = ap.parse_args()
+    SEND_AT.extend(int(x, 0) for x in filter(None, a.send_at.split(",")))
     GAIN_POKE.extend(int(x, 0) for x in filter(None, a.gain_poke.split(",")))
     for kv in filter(None, a.frame_sends.split(",")):
         k, v = kv.split("=")
@@ -160,6 +165,8 @@ def main() -> int:
                 rows[-1]["buf_bad"] = sum(not finite_w(m2.word(r.state, buf + 4 * k) or 0) for k in range(R.BLOCK))
 
             hooks = {m3.DISPATCH: dispatch, dsp.PERC_SW: at_perc, dsp.PING_SW: after}
+            if SEND_AT:                                      # --send-at: the sends poked where stock's send mix reads them
+                hooks[SEND_AT[0]] = lambda r: [m2.poke(r.state, e.sends, HALF if k in sends else 0) for k, e in enumerate(E3)]
             for k, e in enumerate(E3):
                 def at_call(r, k=k, e=e):
                     ws = [m2.word(r.state, e.inp + 4 * j) or 0 for j in range(64)]
