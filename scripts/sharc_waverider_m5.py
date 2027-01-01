@@ -520,7 +520,10 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
     res = {}
     at = json.loads((ROOT / "src/dnfw/waverider/sharc_code.json").read_text(encoding="utf-8"))
     assert {n for n, v in at.items() if isinstance(v, dict) and "load_sw" in v} == set(DECODED), "an object is not read back"
-    for name, load_sw in ((n, int(at[n]["load_sw"], 16)) for n in DECODED):
+    # 2027-01-01: a build without stereo (SM.STEREO 0) must not carry stereo.asm: nothing where it would lie
+    here = [n for n in DECODED if n != "stereo" or SM.STEREO]
+    absent = bool(SM.STEREO) or not any(dsp.code_at(image.stream, int(at["stereo"]["load_sw"], 16)))
+    for name, load_sw in ((n, int(at[n]["load_sw"], 16)) for n in here):
         spec = json.loads((SHARC / f"{name}.json").read_text(encoding="utf-8"))
         code = sharc_object.load_bytes(bytes.fromhex(spec["object_parcels_be"]))
         lines = [ln for ln in (SHARC / f"{name}.asm").read_text(encoding="utf-8").splitlines()
@@ -573,8 +576,8 @@ def decode_check(dk, image: Image, work: pathlib.Path, use_selmap: bool) -> dict
     res["entry"] = {"type": entry.type_name, "fields": {k: v for k, v in fields.items()},
                     "len": entry.length_bytes, "nop": nop.type_name, "after": nxt.type_name}
     ok = all(not res[n]["disagreements"] and res[n]["source_sha256_matches"]
-             for n in DECODED) \
-        and perc_links_ok() and no_gran_link() and entry.type_name.startswith("8a") \
+             for n in here) \
+        and absent and perc_links_ok() and no_gran_link() and entry.type_name.startswith("8a") \
         and entry.length_bytes == 6 and nop.length_bytes == 2
     return {"ok": ok, "detail": res}
 
