@@ -1,0 +1,259 @@
+{
+ "link16 save, the gate's entry": {
+  "isr_rte": 70,
+  "frame_long_popped": {
+   "0x46a20400": 70
+  },
+  "pc_popped": {
+   "0x28": 61,
+   "0x0": 9
+  },
+  "first_block_after_rte": {
+   "0x28": 61,
+   "0x0": 9
+  },
+  "episodes_blocks_writes": {
+   "2254 blocks, 1705 writes": 9,
+   "2230 blocks, 1705 writes": 61
+  },
+  "pages_written_after_rte": {
+   "0x4058d000": 1,
+   "0x46a1f000": 1442,
+   "0xec070000": 262
+  },
+  "last_block_before_return": {
+   "0x4011eb0c": 70
+  },
+  "sr_before_after_isr": {},
+  "fault_reports": 70,
+  "vectors": {
+   "4": 70
+  },
+  "fault_pcs": {
+   "0x00000000": 9,
+   "0x00000028": 61
+  },
+  "ok": [
+   "true"
+  ],
+  "trail_first_episode_first_60_blocks": [
+   "0x0",
+   "0x40001252",
+   "0x40001256",
+   "0x4000126e",
+   "0x4011ea6a",
+   "0x40134570",
+   "0x4013457c",
+   "0x4011ea7e",
+   "0x4011e9f6",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea0a",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea92",
+   "0x4011ea1e",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea2c",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea98",
+   "0x40000e82",
+   "0x400005e0",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa"
+  ]
+ },
+ "link16 save, trial AZ (the CPU's frame)": {
+  "isr_rte": 70,
+  "frame_long_popped": {
+   "0x42fc2000": 70
+  },
+  "pc_popped": {
+   "0x46a20400": 70
+  },
+  "first_block_after_rte": {},
+  "episodes_blocks_writes": {
+   "0 blocks, 0 writes": 70
+  },
+  "pages_written_after_rte": {},
+  "last_block_before_return": {
+   "0x0": 70
+  },
+  "sr_before_after_isr": {},
+  "fault_reports": 0,
+  "vectors": {},
+  "fault_pcs": {},
+  "ok": [
+   "true"
+  ]
+ },
+ "the arp on MIDI tracks, run midi_arp, the gate's entry": {
+  "isr_rte": 3,
+  "frame_long_popped": {
+   "0x46a20400": 3
+  },
+  "pc_popped": {
+   "0x42110970": 3
+  },
+  "first_block_after_rte": {
+   "0x42110970": 3
+  },
+  "episodes_blocks_writes": {
+   "2239 blocks, 1705 writes": 3
+  },
+  "pages_written_after_rte": {
+   "0x4058d000": 1,
+   "0x46a1f000": 1442,
+   "0xec070000": 262
+  },
+  "last_block_before_return": {
+   "0x4011eb0c": 3
+  },
+  "sr_before_after_isr": {
+   "0x2000->0x2700": 1,
+   "0x2700->0x2700": 2
+  },
+  "fault_reports": 3,
+  "vectors": {
+   "4": 3
+  },
+  "counts": {
+   "0x40137d3c": 2
+  },
+  "isr_instructions": {
+   "p": 56165,
+   "p2": 56034,
+   "r": 56476
+  },
+  "trail_first_episode_first_60_blocks": [
+   "0x42110970",
+   "0x40001252",
+   "0x40001256",
+   "0x4000126e",
+   "0x4011ea6a",
+   "0x40134570",
+   "0x4013457c",
+   "0x4011ea7e",
+   "0x4011e9f6",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea0a",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea92",
+   "0x4011ea1e",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea2c",
+   "0x4011e9d8",
+   "0x4011e9ec",
+   "0x4011ea98",
+   "0x40000e82",
+   "0x400005e0",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa",
+   "0x40000e36",
+   "0x40000e3e",
+   "0x400005fa"
+  ]
+ },
+ "the arp on MIDI tracks, run midi_arp, trial AZ": {
+  "isr_rte": 3,
+  "frame_long_popped": {
+   "0x42fc2000": 3
+  },
+  "pc_popped": {
+   "0x46a20400": 3
+  },
+  "first_block_after_rte": {},
+  "episodes_blocks_writes": {
+   "0 blocks, 0 writes": 3
+  },
+  "pages_written_after_rte": {},
+  "last_block_before_return": {
+   "0x0": 3
+  },
+  "sr_before_after_isr": {
+   "0x2000->0x2000": 3
+  },
+  "fault_reports": 0,
+  "vectors": {},
+  "counts": {
+   "0x402d0694": 2,
+   "0x40137d3c": 2,
+   "0x402d06dc": 1
+  },
+  "isr_instructions": {
+   "p": 49184,
+   "p2": 46915,
+   "r": 47357
+  }
+ }
+}
