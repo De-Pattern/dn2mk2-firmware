@@ -127,7 +127,9 @@ def main() -> int:
         print("  B:", report["numbers"]["B"], flush=True)
         report["checks"]["B: THRES 110 (tick -5 dB) holds the -34 dB tone back; THRES 30 while armed: it starts"] = bool(
             armed and held and started and started <= 8)
-    for run_, chan, label in (("C", 3, "C: CHAN STEREO, the tone on the right side alone, THRES 30: the take starts"),
+    from dnfw.sampler import machines as SMst                   # noqa: PLC0415
+    for run_, chan, label in (("C", 3, "C: CHAN STEREO, the tone on the right side alone, THRES 30: the take starts" if SMst.STEREO else
+                               "C: no stereo in this build, CHAN left at STEREO by one that has it is R: the right side's tone starts the take"),
                               ("D", 1, "D: the control: CHAN L with the same tone: armed, and it does not start")):
         if run_ not in a.only:
             continue

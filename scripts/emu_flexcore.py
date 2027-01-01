@@ -271,14 +271,21 @@ def main() -> int:
                 "tenths": machine.long(w_out), "handover": call(lay["rt_take_stereo"], T)[0]}
     call(lay["fx_set"], T, 2, 4)                            # four steps: past the tenth of a second a take must last
     m_t, s_t, c_t = one_take(0, 0), one_take(3, 3), one_take(0, 3)
-    check("FLEX REC, CHAN STEREO: twice the room, channel 3 to the DSP, 4 bytes a frame, the same time shown",
-          m_t["ok"] and s_t["ok"] and (m_t["chan"], s_t["chan"]) == (0, 3) and s_t["frames"] == m_t["frames"]
-          and m_t["bytes"] == 2 * m_t["frames"] and s_t["bytes"] == 4 * s_t["frames"]
-          and s_t["bytes"] <= s_t["need"] and abs(s_t["need"] - 2 * m_t["need"]) <= 512
-          and (m_t["stereo"], s_t["stereo"], m_t["handover"], s_t["handover"]) == (0, 1, 0, 1)
-          and m_t["tenths"] == s_t["tenths"] > 0, f"mono {m_t}, stereo {s_t}")
-    check("CHAN turned to STEREO after a mono plan: the take stays inside the room planned",
-          c_t["ok"] and c_t["chan"] == 3 and 0 < c_t["bytes"] <= c_t["need"] and c_t["frames"] < m_t["frames"], f"{c_t}")
+    from dnfw.sampler import machines as SMst                # noqa: PLC0415
+    if SMst.STEREO:
+        check("FLEX REC, CHAN STEREO: twice the room, channel 3 to the DSP, 4 bytes a frame, the same time shown",
+              m_t["ok"] and s_t["ok"] and (m_t["chan"], s_t["chan"]) == (0, 3) and s_t["frames"] == m_t["frames"]
+              and m_t["bytes"] == 2 * m_t["frames"] and s_t["bytes"] == 4 * s_t["frames"]
+              and s_t["bytes"] <= s_t["need"] and abs(s_t["need"] - 2 * m_t["need"]) <= 512
+              and (m_t["stereo"], s_t["stereo"], m_t["handover"], s_t["handover"]) == (0, 1, 0, 1)
+              and m_t["tenths"] == s_t["tenths"] > 0, f"mono {m_t}, stereo {s_t}")
+        check("CHAN turned to STEREO after a mono plan: the take stays inside the room planned",
+              c_t["ok"] and c_t["chan"] == 3 and 0 < c_t["bytes"] <= c_t["need"] and c_t["frames"] < m_t["frames"], f"{c_t}")
+    else:                                                   # 2027-01-01, a build without stereo: CHAN ends at R
+        check("no stereo in this build: CHAN asked for STEREO is R: a mono take's room, 2 bytes a frame, never marked stereo",
+              all(x["ok"] and x["bytes"] == 2 * x["frames"] and x["need"] == m_t["need"] and not x["stereo"] and not x["handover"]
+                  and x["frames"] == m_t["frames"] for x in (m_t, s_t, c_t)) and (m_t["chan"], s_t["chan"], c_t["chan"]) == (0, 2, 2),
+              f"mono {m_t}, asked {s_t}, {c_t}")
     call(lay["fx_set"], T, 1, 0)
     call(lay["fx_set"], T, 2, 1)
     put32(FRAMES, machine.long(FRAMES) + 40000)
@@ -616,8 +623,12 @@ def main() -> int:
         put32(lay["rec_state"], 0)
         panel.push_and_turn(1, -1, times=6)
         freed = L("rec_chan")
-        check("knob B goes on to STEREO and stops there; armed, it stays STEREO; idle again, it turns back",
-              top == 3 and held == 3 and freed < 3, f"top {top}, armed {held}, idle {freed}")
+        if SM.STEREO:
+            check("knob B goes on to STEREO and stops there; armed, it stays STEREO; idle again, it turns back",
+                  top == 3 and held == 3 and freed < 3, f"top {top}, armed {held}, idle {freed}")
+        else:
+            check("no stereo in this build: knob B stops at R; armed or idle it turns back", top == 2 and held < 2 and freed <= held,
+                  f"top {top}, armed {held}, idle {freed}")
         put32(lay["rec_chan"], 0)
         check("the RECORDER is up on the ONESHOT track, phase REC", L("rec_overlay") == 1 and L("rec_phase") == 0)
 
