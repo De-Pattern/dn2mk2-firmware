@@ -71,3 +71,17 @@ A live take follows the clock: stock against itself with the audio interrupt 1 %
 (`--stock-twice`) moves whole notes to other steps. Ours runs fewer instructions than stock, so a note
 may fall one tick away in micro-timing (seen once in the first runs, not in the gate's); fact 3 allows
 that byte, by one, and nothing else.
+
+## 2027-01-01: a chord on a step's edge
+
+`reclive` failed on v1.23-t1: 3 step clears against stock's 4, and a chord on step 2 (its seven notes 2 ticks early to
+5 late) in our take and not in stock's. It is the clock, not the hook:
+
+- Stock's own code keeps that chord with the interrupt every 75,750 instructions and loses it at 75,000 (both takes of
+  2026-12-27, stock against itself).
+- Ours has kept it and lost it too, on other builds, each time as stock did in the same pair.
+- On the same v1.23-t1 build at 74,700 both lose it, and the takes agree note for note.
+
+So the step now looks for a pair that can be compared: of four periods (75,000, 74,700, 75,300, 75,600) it judges the
+first at which both clear as many steps, by every fact as before, byte for byte. With no such period it fails. The
+control (`--break`) must still fail fact 3.

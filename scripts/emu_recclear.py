@@ -38,6 +38,11 @@ SITE, STOCK = 0x40054850, bytes.fromhex("4feffff048d7041c")
 SETTER = 0x40054690
 LIVE_ON, SEQ_OBJ = 0x40055DEC, 0x447683F0     # stock: LIVE RECORDING on and playing? of its sequencer object (this snapshot's)
 BASE = 0x40000400
+# The audio interrupt's period in instructions. A live take follows it: a chord played across a step's edge is kept or
+# lost by a tick, on stock too (docs/record-clear.md, 2027-01-01). Ours runs fewer instructions than stock, so at one
+# period the two takes can fall on either side. live: the first period at which both clear as many steps is the one
+# judged, by every fact; none of them, and fact 2 fails (fact 3 is not judged then).
+CLOCKS = (75000, 74700, 75300, 75600)
 COMPARED = ((0x41000000, 0x42000000, "the patterns: step words, locks, notes"),
             (0x80000000, 0x80100000, "the kit"))
 # What the ColdFire works out again every frame from the kit, its smoothing and its LFOs: the frame it sends the DSP and
@@ -140,6 +145,18 @@ def is_stock_moved(early: dict[int, bytes], end: dict[int, bytes], at: int) -> b
         return False
 
 
+def judged(take, clocks) -> dict[str, tuple[bool, str]]:
+    """the facts of the first period at which both takes clear as many steps. A fault is a fault at any period: judged
+    there, and fails. With no such period fact 2 fails and fact 3 is left out: nothing was compared, and a control must not
+    count it as failed. One period: its facts as they are"""
+    for clock in clocks:
+        facts, n_ours, n_stock, nofault = take(clock)
+        if len(clocks) == 1 or n_ours == n_stock or not nofault:
+            return facts
+        print(f"not compared  clock {clock}: step clears {n_ours} / {n_stock}, the takes crossed a step's edge differently", flush=True)
+    return {k: v for k, v in facts.items() if k[0] in "02"}
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--build", required=True, help="a directory with the build's section_3_MAIN_OS.bin")
@@ -165,65 +182,70 @@ def main() -> int:
     if a.stock_twice:
         hooked[SITE - BASE:SITE - BASE + 8] = STOCK
     control[SITE - BASE:SITE - BASE + 8] = STOCK
-    runs = {}
-    for name, image in (("hooked", hooked), ("control", control)):
-        d = work / name
-        d.mkdir()
-        (d / "section_3_MAIN_OS.bin").write_bytes(bytes(image))
-        start = (["press:19", "wait:3", "tap:20", "wait:3", "release:19"] if a.take == "live"
-                 else ["tap:19", "wait:2", "tap:20", "wait:2"])
-        early = ["ramdump:early"] if a.take == "live" and name == "control" else []
-        steps = ["wait:6", "tap:18", "wait:4", *early, *start,
-                 "wait:4", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
-        if a.brk and name == "hooked":
-            # grid: `pea 0x7801` -> `pea 0x7800` (held-step maintenance's batch); live: the recorded note's trig bit not set
-            steps.insert(0, f"poke:{lay['rc_note_mask']:#x}:0002" if a.take == "live" else f"poke:{lay['rc_mask']:#x}:7800")
-        cmd = [a.venv, "-u", str(HERE / "emu_waverider_menu.py"), "--root", str(ROOT), "--build", str(d),
-               "--snapshot", a.snapshot, "--steps", ",".join(steps), "--count", hex(SITE),
-               "--count", hex(SETTER), "--isr-frame", "75750" if a.stock_twice and name == "hooked" else "75000", "--png-dir", str(work),
-               "--json", str(work / f"{name}.json")]
-        r = subprocess.run(cmd, capture_output=True, text=True, env=os.environ.copy())
-        if r.returncode != 0 or not (work / f"{name}.json").exists():
-            print(f"FAIL: the {name} run did not finish: {(r.stdout + r.stderr)[-800:]}")
-            return 1
-        runs[name] = json.loads((work / f"{name}.json").read_text())
+    def take(clock: int):
+        """both runs with the audio interrupt every `clock` instructions: the facts, and each run's step clears"""
+        runs = {}
+        for name, image in (("hooked", hooked), ("control", control)):
+            d = work / name
+            d.mkdir(exist_ok=True)
+            (work / f"{name}.json").unlink(missing_ok=True)      # the last period's
+            (d / "section_3_MAIN_OS.bin").write_bytes(bytes(image))
+            start = (["press:19", "wait:3", "tap:20", "wait:3", "release:19"] if a.take == "live"
+                     else ["tap:19", "wait:2", "tap:20", "wait:2"])
+            early = ["ramdump:early"] if a.take == "live" and name == "control" else []
+            steps = ["wait:6", "tap:18", "wait:4", *early, *start,
+                     "wait:4", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
+            if a.brk and name == "hooked":
+                # grid: `pea 0x7801` -> `pea 0x7800` (held-step maintenance's batch); live: the recorded note's trig bit not set
+                steps.insert(0, f"poke:{lay['rc_note_mask']:#x}:0002" if a.take == "live" else f"poke:{lay['rc_mask']:#x}:7800")
+            cmd = [a.venv, "-u", str(HERE / "emu_waverider_menu.py"), "--root", str(ROOT), "--build", str(d),
+                   "--snapshot", a.snapshot, "--steps", ",".join(steps), "--count", hex(SITE),
+                   "--count", hex(SETTER), "--isr-frame", str(clock + clock // 100 if a.stock_twice and name == "hooked" else clock), "--png-dir", str(work),
+                   "--json", str(work / f"{name}.json")]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=os.environ.copy())
+            if r.returncode != 0 or not (work / f"{name}.json").exists():
+                raise SystemExit(f"FAIL: the {name} run did not finish: {(r.stdout + r.stderr)[-800:]}")
+            runs[name] = json.loads((work / f"{name}.json").read_text())
 
-    facts: dict[str, tuple[bool, str]] = {}
-    h, c = runs["hooked"], runs["control"]
-    mem = bytes.fromhex(next(iter(h["memory"].values())))
-    batched, native = struct.unpack(">II", mem)
-    facts["1 the hook ran: calls batched, the others handed back to stock"] = (
-        batched > 0 and native > 0, f"{batched} batched, {native} to stock")
-    hs, cs = h["counts"], c["counts"]
-    facts["2 the step clear as often, the setter fewer times than stock's"] = (
-        hs[hex(SITE)] == cs[hex(SITE)] and hs[hex(SETTER)] < cs[hex(SETTER)],
-        f"step clear {hs[hex(SITE)]} / {cs[hex(SITE)]}, setter {hs[hex(SETTER)]} / {cs[hex(SETTER)]}")
-    live = [next(x["d0"] for x in run_["direct_calls"] if x["fn"] == f"{LIVE_ON:#x}") & 0xFF for run_ in (h, c)]
-    facts["0 the recording mode asked for"] = (live == ([1, 1] if a.take == "live" else [0, 0]), f"LIVE RECORDING on: {live}")
-    dh, dc = load_dump(work / "hooked.ram"), load_dump(work / "control.ram")
-    bad = []
-    for lo, hi, what in COMPARED:
-        at = first_diff(dc, dh, lo, hi)
-        if at is not None:
-            bad.append(f"{what}: first difference at {at:#x}")
-    nofault = not h["faults"] and not c["faults"] and not h["fault_reports"] and not c["fault_reports"]
-    facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
-        not bad and nofault, "; ".join(bad) or ("identical" if nofault else "a fault"))
-    if a.take == "live":
-        # the two images run a different number of instructions, so a note can fall in the next tick: its micro-timing may be
-        # one tick apart, nothing else (--stock-twice: stock against itself with the clock 1% apart does the same)
-        d_ = [(at, p_, q_) for lo, hi, _ in COMPARED for at, p_, q_ in span_diffs(dc, dh, lo, hi)]
-        de = load_dump(work / "early.ram")
-        moved = [at for at, _, _ in d_ if is_stock_moved(de, dc, at)]
-        other = [f"{at:#x}: {p_} -> {q_}" for at, p_, q_ in d_ if at not in moved and not is_micro(dc, at, p_, q_)]
-        facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
-            not other and nofault, f"{len(d_) - len(moved)} note(s) one tick apart in micro-timing, "
-            f"{len(moved)} byte(s) of the DSP frame and its smoothed copy that stock moves by itself, nothing else" if not other and nofault
-            else f"{len(other)} other byte(s): {other[:4]}" if other else "a fault")
+        facts: dict[str, tuple[bool, str]] = {}
+        h, c = runs["hooked"], runs["control"]
+        mem = bytes.fromhex(next(iter(h["memory"].values())))
+        batched, native = struct.unpack(">II", mem)
         facts["1 the hook ran: calls batched, the others handed back to stock"] = (
-            batched > 0 or a.stock_twice, f"{batched} batched, {native} to stock")
-        if a.stock_twice:
-            del facts["2 the step clear as often, the setter fewer times than stock's"]
+            batched > 0 and native > 0, f"{batched} batched, {native} to stock")
+        hs, cs = h["counts"], c["counts"]
+        facts["2 the step clear as often, the setter fewer times than stock's"] = (
+            hs[hex(SITE)] == cs[hex(SITE)] and hs[hex(SETTER)] < cs[hex(SETTER)],
+            f"step clear {hs[hex(SITE)]} / {cs[hex(SITE)]}, setter {hs[hex(SETTER)]} / {cs[hex(SETTER)]}")
+        live = [next(x["d0"] for x in run_["direct_calls"] if x["fn"] == f"{LIVE_ON:#x}") & 0xFF for run_ in (h, c)]
+        facts["0 the recording mode asked for"] = (live == ([1, 1] if a.take == "live" else [0, 0]), f"LIVE RECORDING on: {live}")
+        dh, dc = load_dump(work / "hooked.ram"), load_dump(work / "control.ram")
+        bad = []
+        for lo, hi, what in COMPARED:
+            at = first_diff(dc, dh, lo, hi)
+            if at is not None:
+                bad.append(f"{what}: first difference at {at:#x}")
+        nofault = not h["faults"] and not c["faults"] and not h["fault_reports"] and not c["fault_reports"]
+        facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
+            not bad and nofault, "; ".join(bad) or ("identical" if nofault else "a fault"))
+        if a.take == "live":
+            # the two images run a different number of instructions, so a note can fall in the next tick: its micro-timing may be
+            # one tick apart, nothing else (--stock-twice: stock against itself with the clock 1% apart does the same)
+            d_ = [(at, p_, q_) for lo, hi, _ in COMPARED for at, p_, q_ in span_diffs(dc, dh, lo, hi)]
+            de = load_dump(work / "early.ram")
+            moved = [at for at, _, _ in d_ if is_stock_moved(de, dc, at)]
+            other = [f"{at:#x}: {p_} -> {q_}" for at, p_, q_ in d_ if at not in moved and not is_micro(dc, at, p_, q_)]
+            facts["3 the patterns and the kit identical to stock's, byte for byte; no fault"] = (
+                not other and nofault, f"{len(d_) - len(moved)} note(s) one tick apart in micro-timing, "
+                f"{len(moved)} byte(s) of the DSP frame and its smoothed copy that stock moves by itself, nothing else" if not other and nofault
+                else f"{len(other)} other byte(s): {other[:4]}" if other else "a fault")
+            facts["1 the hook ran: calls batched, the others handed back to stock"] = (
+                batched > 0 or a.stock_twice, f"{batched} batched, {native} to stock")
+            if a.stock_twice:
+                del facts["2 the step clear as often, the setter fewer times than stock's"]
+        return facts, hs[hex(SITE)], cs[hex(SITE)], nofault
+
+    facts = judged(take, CLOCKS if a.take == "live" and not a.stock_twice else CLOCKS[:1])
     ok = True
     for k, (good, why) in facts.items():
         print(f"{'PASS' if good else 'FAIL'}  {k}: {why}")

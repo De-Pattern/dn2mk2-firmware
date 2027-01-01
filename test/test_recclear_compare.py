@@ -33,3 +33,38 @@ def test_nothing_outside_the_outputs_is_ever_allowed():
     for at in (0x800053A4, 0x80005E5F, 0x800068E0, 0x800075A6, 0x80008000):
         assert not R.is_stock_moved(early, end, at)
     assert not R.is_stock_moved({0x41000000: b"\0" * 64}, {0x41000000: b"\1" * 64}, 0x41000010)
+
+
+def _take(rows):
+    """rows: period -> (step clears ours, stock's, fact 3, no fault)"""
+    seen = []
+
+    def take(clock):
+        ours, stock, same, nofault = rows[clock]
+        seen.append(clock)
+        return ({"1 ran": (True, ""), "2 as often": (ours == stock, ""), "0 mode": (True, ""), "3 same": (same and nofault, "")},
+                ours, stock, nofault)
+    return take, seen
+
+
+def test_the_first_period_with_as_many_clears_is_judged_and_no_later_one():
+    take, seen = _take({1: (3, 4, False, True), 2: (4, 4, False, True), 3: (4, 4, True, True)})
+    facts = R.judged(take, (1, 2, 3))
+    assert seen == [1, 2] and facts["3 same"][0] is False      # takes that can be compared and differ: a failure, not another try
+
+
+def test_no_period_to_compare_fails_fact_2_and_says_nothing_of_fact_3():
+    take, seen = _take({1: (3, 4, False, True), 2: (3, 4, False, True)})
+    facts = R.judged(take, (1, 2))
+    assert seen == [1, 2] and facts["2 as often"][0] is False and "3 same" not in facts
+
+
+def test_a_fault_is_judged_where_it_happens():
+    take, seen = _take({1: (3, 4, False, False), 2: (4, 4, True, True)})
+    facts = R.judged(take, (1, 2))
+    assert seen == [1] and facts["3 same"][0] is False
+
+
+def test_one_period_is_judged_as_it_is():
+    take, _ = _take({1: (3, 4, False, True)})
+    assert R.judged(take, (1,))["3 same"][0] is False
