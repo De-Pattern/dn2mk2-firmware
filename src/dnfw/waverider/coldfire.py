@@ -959,7 +959,7 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     # sends all 42 DSP channels as a class-compliant USB Audio 2.0 device (csrc/usbmulti, ported to 1.11
     # from naturarum's usb-multi 0.4, GPL-2.0-or-later; docs/usb-multi.md). Nine sites, each falling back to
     # the stock code unless the choice is on; USB MIDI and OVERBRIDGE are untouched
-    for va, stock, kind, sym, what in UM_SITES:
+    for va, stock, kind, sym, what in (UM_SITES if _smpm.USB_MULTI else ()):
         st = bytes.fromhex(stock)
         if kind == "bytes":
             edit(va, bytes.fromhex(sym), what, st)

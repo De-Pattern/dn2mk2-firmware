@@ -298,7 +298,7 @@ wr_smr_else_27.:
       R11 = LSHIFT R11 BY 1;
 .GLOBAL wr_smr_else_28.;
 wr_smr_else_28.:
-      R12 = 0x2;
+      R12 = 0x1;
       COMP(R9, R12);
       IF LE JUMP 0xbdd248;                   // -> wr_smr_else_29.
       R13 = 0x1;
