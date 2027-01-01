@@ -624,8 +624,10 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
         pv, ck = pvmix_object(), obj["click"]
         if len(ck) > CLICK_ROOM - 48 or PVMIX_ROOM - CLICK_ROOM - len(pv) < 64:
             raise DspError(f"pvmix.asm ({len(pv)} bytes) or click.asm ({len(ck)} bytes) leaves too little of its room")
-        out.append(("pvmix.asm and click.asm, in L2", PVMIX_L2_LOAD,
-                    pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv)) + ck + bytes(CLICK_ROOM - len(ck))))
+        # (click ends in a JUMP: 12 instructions' worth of loaded words must follow it, PRM 4-14; with stereo the R pass's
+        # zeros do, here 128 bytes of our own)
+        out.append(("pvmix.asm and click.asm, in L2, and 128 bytes of NOPs", PVMIX_L2_LOAD,
+                    pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv)) + ck + bytes(CLICK_ROOM - len(ck)) + bytes(128)))
     # audit F48, trial AB: park.asm's code, NOPs to its state, its state (zeros)
     code = obj["park"]
     if PARK_ROOM - len(code) < 64:
