@@ -2363,6 +2363,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
                 facts["G: a take not saved is not named on the +Drive, plays on; the page reads back whole, every other take in it"] = (
                     ram0[0] == addrF and wrote and drive_entry(pg, sF) == (0, 0) and len(others) >= 3 and back_ok and emptied)
+                # v1.24: sliced since (bytes 13 and 14 of its entry): still that take, still not named. Control: v1.23-t1
+                machine.write(SM.MIRROR + 8 + 16 * sF + 13, bytes([8, 1]))
+                rename(b"CUT")
+                facts["G: a take not saved and sliced since is not named either"] = drive_entry(drive_dir(), sF) == (0, 0)
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
                 machine.write(syms["smp_unsaved_out"], struct.pack(">I", 0))
                 rename(b"OLD")
                 pc = drive_dir()
@@ -2525,6 +2530,35 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         store(3, 0x3000)
         facts["A: a copy made: one more in RECORDED, nothing said"] = (
             okA and until(lambda: long("smp_rs_done") == d0_ + 1, 4000) and cnt("smp_rs_fails") == f0)
+        # A2. v1.24 (the sibling firmware's note of 2027-01-01): sliced on the unit before its copy: bytes 13 (slices) and 14 (bit 0) of
+        # its entry are set, and the format is byte 12 alone. Copied, nothing said; and a loaded sample sliced since is
+        # still that sample for the +DRIVE browser (smp_lib_slot_of). Control: v1.23-t1, where both fail
+        def mark(slot, n, on):
+            machine.write(SM.MIRROR + 8 + 16 * slot + 13, bytes([n, on]))
+
+        def lib_slot(slot):
+            """the slot the browser finds for SLOT's library sample: its row by the name, as smp_lib_slot_of reads it"""
+            for k_ in range(64):
+                call("smp_lib_slot_of", k_)
+                if returned_d0() == slot:
+                    return k_
+            return -1
+        okS = take(9, 12 << 20, b"TAKES", 0x3600)
+        run(400)
+        f1, d1 = cnt("smp_rs_fails"), long("smp_rs_done")
+        mark(9, 8, 1)
+        store(9, 0x3600)
+        copiedS = until(lambda: long("smp_rs_done") == d1 + 1 or cnt("smp_rs_fails") > f1, 4000) and long("smp_rs_done") == d1 + 1
+        run(300)
+        plain = lib_slot(3)
+        mark(3, 8, 1)
+        sliced = lib_slot(3)
+        mark(3, 0, 0)
+        diag["A2"] = {"copied": copiedS, "fails": cnt("smp_rs_fails") - f1, "plain": plain, "sliced": sliced, "own": lib_slot(9)}
+        facts["A2: sliced before its copy: copied, nothing said; a loaded sample sliced since is still found"] = (
+            okS and copiedS and cnt("smp_rs_fails") == f1 and plain >= 0 and sliced == plain)
+        mark(9, 0, 0)
+        f0, d0_ = cnt("smp_rs_fails"), long("smp_rs_done") - 1
         # B. its slot emptied by something else before the copy: said, once
         okB = take(4, 6 << 20, b"TAKEB", 0x3100)
         run(400)
