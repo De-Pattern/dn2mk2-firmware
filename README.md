@@ -360,6 +360,11 @@ patcher builds any of them from your OS files.
 - **[elektron-firmware-tool](https://github.com/mischa85/elektron-firmware-tool)** and the
   others in [`THIRD-PARTY.md`](THIRD-PARTY.md).
 
+### Testers and contributors
+
+Thank you to the people who run these builds on their own instruments and report what they
+find: **dreamsaremaps**, **Error Kit** and **InductiveOne**.
+
 Not affiliated with Elektron. *Digitone*, *Digitakt*, *Machinedrum* and *Monomachine* are
 Elektron's; names are used only to say what a machine is modelled on.
 
