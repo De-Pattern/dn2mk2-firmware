@@ -5042,8 +5042,12 @@ def step_smear(init, sound, machines, blocks=60, dk=None, stock=None) -> dict:
     put("note 67 and TUNE +2.50: the pitch is 2^(9.5 / 12)", v, exact(v) and abs(tr / 2 ** (9.5 / 12) - 1) < 5e-4, ratio=tr)
     v = go({0: dict(BLND=0, SPD=80, SAMP=41, LEV=100)}, {0: (1,)}, stereo=True)
     w = go({0: dict(BLND=0, SPD=80, SAMP=41, LEV=100)}, {0: (1,)}, stereo="mean")
-    put("a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one", v,
-        exact(v) and exact(w) and [r["got"][0][0] for r in v["rows"]] == [r["got"][0][0] for r in w["rows"]] and v["peak"](0) > 1e-2 and v["rows"][-1]["got"][0][2][SG.MB_FMT] == SM.FMT_I16S, peak0=v["peak"](0))
+    if SM.STEREO:
+        put("a stereo sample: bit-exact, sounding, and the same to the last bit as its sides' mean stored as a mono one", v,
+            exact(v) and exact(w) and [r["got"][0][0] for r in v["rows"]] == [r["got"][0][0] for r in w["rows"]] and v["peak"](0) > 1e-2 and v["rows"][-1]["got"][0][2][SG.MB_FMT] == SM.FMT_I16S, peak0=v["peak"](0))
+    else:       # 2027-01-01: a build without stereo refuses format 2, as the sampler does: a stereo sample is silence, never read as mono
+        put("a stereo sample in a build without stereo: bit-exact, silence; its sides' mean stored as a mono one sounds (control)", v,
+            exact(v) and v["peak"](0) == 0.0 and exact(w) and w["peak"](0) > 1e-2, peak0=v["peak"](0), control_peak0=w["peak"](0))
     v = go({0: dict(BLND=64, SAMP=0)}, {0: (1,)}, n=12)
     put("an empty slot: silence", v, exact(v, 12) and v["peak"](0) == 0.0)
     two = {0: dict(BLND=64), 1: dict(BLND=64)}
