@@ -219,8 +219,8 @@
   },
   {
    "lo": "0x2e08a0",
-   "hi": "0x2e08f0",
-   "name": "EXPECT, EX_KEEP, STNEXT, STREF: PERC's guard writes what each stereo voice is expected to cost, the sample machines' guard reads it (audit trials X, S2)",
+   "hi": "0x2e08f8",
+   "name": "EXPECT, EX_KEEP, STNEXT, STREF: PERC's guard writes what each stereo voice is expected to cost, the sample machines' guard reads it (audit trials X, S2) | v1.23: STOW, STOWN: PERC's guard marks a note that is owed a stereo slot and for how long, the sample machines give it one and clear the mark (Q-D-64)",
    "owners": [
     "perc",
     "smp"
