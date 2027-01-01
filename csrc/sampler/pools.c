@@ -409,7 +409,7 @@ static int snapshot(void)
     copy(W_DIR, dir, DIR_BYTES);
     smp_pl_drop_unsaved(W_DIR);                 /* v1.23 (audit F91): nor does a project's list name a take never saved */
     for (int k = 0; k < 128; k++)
-        W_SUMS[k] = k < POOL_SLOTS ? smp_pl_slot_sum(k) : 0;
+        W_SUMS[k] = k < POOL_SLOTS && le32(W_DIR + 8 + 16 * k + 4) ? smp_pl_slot_sum(k) : 0;   /* (a take left out of the list: no sum either) */
     if (smp_meta_ok && le32(dir + META_PTR) == META_PTR_MAGIC) {
         copy(W_META, smp_pl_metap(), META_ROOM);
         fl |= F_META;
@@ -989,15 +989,21 @@ static int apply(int kind, int slot)
 /* the owner's list := the pool as it is (the owner's decision 2: at once) */
 static int write_owner(void)
 {
+    /* the image's directory page as link.c writes it: without a take never saved, as W_DIR is.
+     * By DIR itself the next power-on took the image for newer than this list, and wrote the
+     * list once more */
+    u32 ds = smp_dir_ok && smp_hi ? csum(smp_pl_dirp(), DIR_BYTES) : 0;
     if (smp_pl_owner >= 0) {
         int fl = snapshot();
+        if (ds)
+            ds = csum(W_DIR, DIR_BYTES);
         if (fl < 0 || list_write(smp_pl_owner, fl) != 0)
             return -1;
         bl_snapshot();                          /* v0.65: and its banks B..D */
         if (bl_write(smp_pl_owner) != 0)
             return -1;
     }
-    sb_dirsum = smp_dir_ok && smp_hi ? csum(smp_pl_dirp(), DIR_BYTES) : 0;
+    sb_dirsum = ds;
     sb_store();
     dirty = 0;
     return 0;

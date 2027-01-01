@@ -700,7 +700,7 @@ void smp_pl_drop_unsaved(u8 *d)
         if (u < 0 || u >= POOL_SLOTS)
             continue;
         u8 *e = d + (u32)(ENTRY(u) - DIR), *n = d + (u32)((u8 *)NAME(u) - DIR);
-        if (le32(e) != uns_e[i][0] || le32(e + 4) != uns_e[i][1] || le32(e + 8) != uns_e[i][2] || le32(e + 12) != uns_e[i][3]
+        if (le32(e) != uns_e[i][0] || le32(e + 4) != uns_e[i][1] || le32(e + 8) != uns_e[i][2] || e[12] != (u8)uns_e[i][3]      /* (sliced since: still that take) */
             || (u < REC_FIRST && le32(LIBID(u)) != 0))
             continue;                                /* that take no longer: whatever is there now is written */
         zero_at(e, 16);
@@ -2913,7 +2913,7 @@ int smp_lib_slot_of(int k)
         const u8 *e = ENTRY(s);
         /* the entry's frames, rate and format first; then smp_slot_empty's own test (dir_ok and g_ok
          * hold here: dir_ok above, g_ok by the bank's bit) */
-        if (le32(e + 4) != fr || le32(e + 8) != rate || le32(e + 12) != fmt
+        if (le32(e + 4) != fr || le32(e + 8) != rate || e[12] != (u8)fmt
             || le32(e) < SMP_POOL_DDR + DATA_OFFSET || le32(e + 4) == 0)
             continue;
         /* v0.39: only the slot LOAD TO PROJECT filled from this very sample. v0.38 went by the
@@ -3413,7 +3413,7 @@ static void rs_poll(void)
             return;
         }
         const u8 *e = ENTRY(k);
-        u32 addr = le32(e), frames = le32(e + 4), fmt = le32(e + 12);
+        u32 addr = le32(e), frames = le32(e + 4), fmt = e[12];      /* the byte: 13..15 hold the slices and their marks */
         u32 bytes = frames * FRAME_BYTES(fmt);
         if (addr < SMP_POOL_DDR || addr - SMP_POOL_DDR + bytes > POOL_BYTES || !frames || fmt > FMT_MAX) {
             rs_tail++;

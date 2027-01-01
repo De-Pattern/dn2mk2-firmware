@@ -928,6 +928,29 @@ def run(cx):
             kept and i32("smp_uns_slot") == -1)
         settle()
 
+    # 16. v1.24 (the sibling firmware's note of 2027-01-01): a take never saved is left out of the image's page; the superblock's sum
+    #     is that page's, so the next power-on does not take the image for newer than its list (case 6), and the list keeps no
+    #     sum for the slot left out. Control: a build before it, where both fail
+    if "uns_e" in syms:
+        switch(os_load, 7)
+        settle()
+        names16 = pool_names(image_dir())
+        k16, o16 = sorted(names16)[1], sorted(names16)[0]
+        put("smp_uns_slot", k16)
+        m.write(syms["uns_e"], struct.pack(">4I", *entries(image_dir())[k16]))
+        m.write(nm, b"ONEMORE\0")
+        call("smp_rename", o16, nm)
+        step(400)
+        page16 = on_disk(STORE_SECTOR + 1, 8)
+        l16, sb16 = list_dir(7), sb_read()
+        put("smp_uns_slot", -1)                 # (as the chunk loads it)
+        case16 = power_cycle(7)
+        after16 = pool_names(image_dir())
+        notes["16"] = {"slot": k16, "case": case16, "list_sum": l16[1][k16], "sb_sum": sb16[7], "page_sum": csum(page16), "names": after16}
+        facts["16 v1.24: a take never saved: not in the page nor the list, no sum kept, the next power-on finds them in step"] = (
+            k16 not in pool_names(page16) and k16 not in pool_names(l16[0]) and l16[1][k16] == 0
+            and sb16[7] == csum(page16) and case16 == 9 and after16.get(o16) == "ONEMORE" and k16 not in after16)
+
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0
     notes["dsp_watch"] = {"checked": watch["checked"], "bad": watch["bad"], "edit_lag": watch.get("edit_lag", 0)}
     io.pop("log", None)
