@@ -206,6 +206,7 @@ TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_gate_
          "test/test_slides.py",
          "test/test_libtree.py", "test/test_web_tool.py",   # v0.40: nested folders (the model, the page's levels)
          "test/test_apopt.py", "test/test_banks.py",         # v0.65: the optimal packer; banks B..D on the DSP's model
+         "test/test_dsp_calls_land.py",                     # 2027-01-01: every jump of our DSP code reaches code the image loads
          "test/test_usbmulti.py",                           # USB MULTI/MIDI: the sender on the host, ASan too; its sites
          "test/test_dpro_cursor.py",                        # v0.98 (audit F15): a garbage DIGIPRO cursor rebuilds inside the bank
          "test/test_zero_at_load.py",                       # v1.00 (audit F18): every 0-at-power-on word is zero-loaded

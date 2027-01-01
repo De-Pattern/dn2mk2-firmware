@@ -618,6 +618,14 @@ def l2_spans() -> list[tuple[str, int, bytes]]:
                        (PLATE_LINES_L2, PLATE_LINES_L2 + PLATE_LINES_BYTES), (PLATE_SAVE_L2, PLATE_SAVE_L2 + 4 * 29)):
             if lo < ST.DATA_L2 + ST.DATA_BYTES and ST.CODE_L2 < hi:
                 raise DspError(f"the plate's {lo:#x}..{hi:#x} overlaps the stereo R pass's room")
+    else:
+        # 2027-01-01: pvmix.asm and click.asm were sent inside the stereo span alone, so a build with SM.STEREO 0 called
+        # click's address (CLICK_SITE_SW) with nothing of ours there: the DSP stopped in its first block
+        pv, ck = pvmix_object(), obj["click"]
+        if len(ck) > CLICK_ROOM - 48 or PVMIX_ROOM - CLICK_ROOM - len(pv) < 64:
+            raise DspError(f"pvmix.asm ({len(pv)} bytes) or click.asm ({len(ck)} bytes) leaves too little of its room")
+        out.append(("pvmix.asm and click.asm, in L2", PVMIX_L2_LOAD,
+                    pv + bytes(PVMIX_ROOM - CLICK_ROOM - len(pv)) + ck + bytes(CLICK_ROOM - len(ck))))
     # audit F48, trial AB: park.asm's code, NOPs to its state, its state (zeros)
     code = obj["park"]
     if PARK_ROOM - len(code) < 64:
@@ -869,6 +877,30 @@ def section7_idle_only(stock: bytes) -> bytes:
     return _finish(out)
 
 
+def code_at(image: bytes, sw: int) -> bytes:
+    """the six bytes the boot stream IMAGE loads at short-word address SW (b"" if it loads none there)"""
+    at = l2_sw_to_load(sw) if sw >= L2_SW else sw_to_load(sw)
+    try:
+        return bootstream.read_span(image, at, 6)
+    except Exception:                           # noqa: BLE001  (nothing loaded there)
+        return b""
+
+
+def _check_calls_land(image: bytes) -> None:
+    """2027-01-01: each jump we patch into stock's code must reach code the image loads (click.asm was once left out of a
+    build without stereo while its call stayed: the DSP stopped in its first block). An absolute JUMP or CJUMP's target
+    is its low 24 bits"""
+    obj = objects()
+    sites = [(n, obj[n]) for n in sorted(obj) if n.endswith("_jump")]
+    sites += [(f"sw {at:#x}", ours) for at, _s, ours in fxrest_jumps()]
+    if _smp_types.STEREO:
+        sites += [(f"sw {at:#x}", ours) for at, _s, ours in stereo_jumps()]
+    for what, b in sites:
+        sw = b[2] << 16 | b[5] << 8 | b[4]
+        if not any(code_at(image, sw)):
+            raise DspError(f"{what} jumps to sw {sw:#x}, where the image loads no code")
+
+
 def section7(stock: bytes) -> bytes:
     """DN2 1.11's section 7 -> the mod's. Refuses anything else."""
     digest = hashlib.sha256(stock).hexdigest()
@@ -943,4 +975,5 @@ def section7(stock: bytes) -> bytes:
     walked = bootstream.walk(result)
     if not walked.complete or walked.stopped_at != len(result):
         raise DspError(f"the result does not walk as a boot stream ({walked.reason})")
+    _check_calls_land(result)
     return result
