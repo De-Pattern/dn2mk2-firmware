@@ -24,7 +24,12 @@ def default_steps() -> list[str]:
     import re
     src = (HERE / "sharc_waverider_m5.py").read_text(encoding="utf-8")
     m = re.search(r'add_argument\("--steps", default="([^"]+)"', src)
-    return m.group(1).split(",")
+    steps = m.group(1).split(",")
+    sys.path.insert(0, str(HERE.parent / "src"))
+    from dnfw.sampler import machines as SM    # noqa: PLC0415
+    if not SM.STEREO:                           # 2027-01-01: the runner runs nothing for these then (its own `and SM.STEREO`),
+        steps = [s for s in steps if s not in ("stereo", "sthand", "strec")]      # so each would pass without a check
+    return steps
 
 
 # v0.28: the runner in parts, each a step of its own with its own reuse record, so a gate cut

@@ -92,7 +92,10 @@ def main() -> int:
     p.add_argument("--json", default=None)
     p.add_argument("--pool", choices=("stereo", "L", "R"), default="stereo")
     p.add_argument("--compare", nargs=3, default=None, metavar=("STEREO", "L", "R"))
+    p.add_argument("--refused", nargs=2, default=None, metavar=("STEREO", "L"))
     a = p.parse_args()
+    if a.refused:
+        return refused(*a.refused)
     if a.compare:
         return compare(*a.compare)
     lay = json.loads(pathlib.Path(a.layout).read_text())["layout"]
@@ -336,6 +339,32 @@ def compare(sj: str, lj: str, rj: str) -> int:
          f"the stereo run's own {len(own)}; on track 1 {on_t}; the emulator's (all three) {len(nl & nr & ns)}")
     print(("PASS" if not bad else "FAIL") + (f": the first broken link: {bad[0]}" if bad else
           ": stereo is its two halves on both processors"), flush=True)
+    return 0 if not bad else 1
+
+
+def refused(sj: str, lj: str) -> int:
+    """2027-01-01, a build without stereo (SM.STEREO 0): a stereo sample a stereo build left in the project, played. It is
+    silence on every track, block for block, with no NaN; the control is the same note on the mono sample, which sounds"""
+    S, L = (json.loads(pathlib.Path(x).read_text()) for x in (sj, lj))
+    f = lambda w: struct.unpack("<f", struct.pack("<I", w))[0]        # noqa: E731
+    bad = []
+
+    def link(name, ok, detail=""):
+        print(("  ok    " if ok else "  FAIL  ") + name + (f" -- {detail}" if detail else ""), flush=True)
+        if not ok:
+            bad.append(name)
+    for nm, run in (("stereo", S), ("L", L)):
+        link(f"the {nm} run passed its own links", all(v["ok"] for v in run["links"].values()) and not run.get("halt"),
+             ", ".join(k for k, v in run["links"].items() if not v["ok"]) or "all ok")
+    t = S.get("track", 1)
+    sb, lb = S.get("blocks", []), L.get("blocks", [])
+    loud = sum(1 for b in sb for w in b if w & 0x7FFFFFFF)
+    peak = max((abs(f(w)) for b in lb for w in b[64 * t:64 * t + 64] if (w >> 23) & 0xFF != 0xFF), default=0.0)
+    link("3r. the stereo sample is silence: every word of every track's buffer zero, every block",
+         len(sb) > 20 and loud == 0, f"{len(sb)} blocks, {loud} words not zero")
+    link("3c. the control: the mono sample on the same note sounds", len(lb) > 20 and peak > 0.01, f"peak {peak:.4f}")
+    print(("PASS" if not bad else "FAIL") + (f": the first broken link: {bad[0]}" if bad else
+          ": a stereo sample is refused in silence on both processors"), flush=True)
     return 0 if not bad else 1
 
 

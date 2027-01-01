@@ -4004,7 +4004,7 @@ def main() -> int:
         # v1.21 (owner, 2026-12-26: "stereo implemented in sample recording, and resampling/flex recording as well"): the
         # same with IN's two sides different and CHAN on STEREO (emu_coupled_flex.py --stereo, links 1s, 4s, 7s). Its
         # control, --break crossed (the left's sound expected on the right), fails at 4s, measured 2026-12-27
-        if "rt_take_stereo" in lay:
+        if "rt_take_stereo" in lay and _stereo_on():      # (without stereo CHAN is held to L+R, L, R: no such take)
             fst_cmd = [a.coupled_py, "-u", "scripts/emu_coupled_flex.py", "--build", a.build, "--stock", a.stock,
                        "--snapshot", snap, "--stereo", "--json", work / "flexst.json"]
 
@@ -4132,7 +4132,30 @@ def main() -> int:
         # mono from its L channel, then from its R: track 1's buffer after the sum and the stereo hook
         # is the L run's in its L half, bit for bit, and the R run's in its R half to float rounding;
         # no NaN anywhere (scripts/emu_coupled_stereo.py; v0.54-t1, its negative control, fails 3)
-        if "smp_slot_fmt" in lay:
+        if "smp_slot_fmt" in lay and not _stereo_on():
+            # 2027-01-01, a build without stereo: the sample a stereo build left is silence, never noise (v124mono, the
+            # trial build whose DSP stopped in its first block, fails it)
+            sq_js = {pl: work / f"stroute_{pl}.json" for pl in ("stereo", "L")}
+            sq_cmds = [[a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--build", a.build, "--stock", a.stock,
+                        "--snapshot", snap, "--pool", pl, "--json", sq_js[pl]] for pl in ("stereo", "L")]
+            sq_cmp = [a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--refused", sq_js["stereo"], sq_js["L"]]
+
+            def sq_body(tdir):
+                for pl, cmd in zip(("stereo", "L"), sq_cmds):
+                    rc, out = run(f"stroute {pl} coupled", cmd, logs, env=EMU_ENV, trace=tdir)
+                    if not sq_js[pl].exists():
+                        return False, out[-900:]
+                rc, out = run("stroute refused", sq_cmp, logs, env=EMU_ENV, trace=tdir)
+                last = out.strip().splitlines()[-1] if out.strip() else ""
+                if rc != 0 or not last.startswith("PASS"):
+                    return False, out[-900:]
+                return True, ("no stereo in this build, on the ColdFire and the DSP together: a stereo sample from the "
+                              "power-on load plays as silence on every track, no NaN, the DSP alive to the end; the mono "
+                              "one on the same note sounds")
+            later("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)",
+                  "no stereo in this build: a stereo sample is refused in silence, on both processors (coupled)",
+                  [*sq_cmds, sq_cmp, sorted(EMU_ENV.items())], sq_body)
+        elif "smp_slot_fmt" in lay:
             sr_js = {pl: work / f"stroute_{pl}.json" for pl in ("stereo", "L", "R")}
             sr_cmds = [[a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--build", a.build, "--stock", a.stock,
                         "--snapshot", snap, "--pool", pl, "--json", sr_js[pl]] for pl in ("stereo", "L", "R")]
