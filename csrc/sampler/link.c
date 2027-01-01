@@ -1557,8 +1557,26 @@ int smp_folder_of(int k)                        /* -1: in no folder */
     return f < smp_folder_count() ? f : -1;
 }
 
+/* v1.24 (RIFT's P1): the +Drive refuses a read of the pool (it is busy): the same read again, eight times at most, a quarter of a
+ * second apart, then the load stops, as it did at the first refusal until now (every sample not yet in silent until the next load) */
+static u32 l_rd_tries __attribute__((section(".data"))) = 0;
+static u32 l_rd_at __attribute__((section(".data"))) = 0;
+u32 smp_rd_refused __attribute__((section(".data"))) = 0;        /* (the gate reads it) */
+
+static void read_refused(void)
+{
+    smp_rd_refused++;
+    if (++l_rd_tries > 8u) {
+        l_rd_tries = 0;
+        smp_lstate = L_IDLE;
+        return;
+    }
+    l_rd_at = periods + 375u;                   /* (smp_lstate stays L_READ, l_off where it was) */
+}
+
 void smp_load(void)                             /* load (again) whatever the image holds */
 {
+    l_rd_tries = 0;
     smp_hi = header_read();
     dir_ok = smp_hi != 0;
     meta_read();
@@ -1621,6 +1639,8 @@ int smp_pv_state __attribute__((section(".data"))) = 0;  /* 0 none, 1 asked, 2 l
 static void load_poll(void)
 {
     if (smp_lstate == L_READ) {
+        if (l_rd_tries && (int)(periods - l_rd_at) < 0)
+            return;                                         /* v1.24: (refused) a quarter of a second between two tries */
         if (!range_held()) {                                /* v1.18: its slot was emptied: not over a new take */
             smp_dropped++;
             l_entry = -1;
@@ -1641,9 +1661,10 @@ static void load_poll(void)
             }
             if (l_area_read) {
                 if (image_read(l_off, n, STAGE(0)) != 0) {
-                    smp_lstate = L_IDLE;
+                    read_refused();
                     return;
                 }
+                l_rd_tries = 0;
                 for (u32 k = 0; k < n; k++)
                     ram[k] = STAGE(0)[k];
             } else {
@@ -1693,9 +1714,10 @@ static void load_poll(void)
             }
         } else if (l_kind == K_FRAMES) {
             if (image_read(l_off, n, STAGE(0)) != 0) {
-                smp_lstate = L_IDLE;                            /* the +Drive refused: stop */
+                read_refused();
                 return;
             }
+            l_rd_tries = 0;
             overview_add(l_off, n, STAGE(0));
             slices_add(l_off, n, STAGE(0));
         } else {                                            /* a directory page's: from its RAM */
@@ -3391,7 +3413,9 @@ static void rs_poll(void)
         rs_slot = -1;
     }
     rs_drop = 0;
-    if (smp_pl_busy() || sstate || dir_due || lp_k >= 0 || lp_head != lp_tail
+    extern int smp_pl_state;
+    if ((smp_pl_busy() && smp_pl_state != 2)         /* v1.24 (RIFT's): a switch waits for the copy, its six seconds at most (smp_pl_idle) */
+        || sstate || dir_due || lp_k >= 0 || lp_head != lp_tail
         || (smp_lstate != L_DONE && smp_lstate != L_IDLE) || smp_pv_state == 1 || smp_pv_state == 2 || smp_er_lock)
         return;
     if (rs_slot < 0) {
@@ -3639,8 +3663,9 @@ int smp_pl_idle(int force)
     extern int rec_busy(void);
     int quiet = smp_tables != 1 && (smp_lstate == L_DONE || smp_lstate == L_IDLE) && !sstate
                 && !dir_due && area_slot_due < 0 && lp_k < 0;
-    if (quiet && (force || !rec_busy()))
-        return 1;
+    extern int smp_pl_state;
+    if (quiet && (force || (!rec_busy() && !(smp_pl_state == 2 && (rs_slot >= 0 || rs_head != rs_tail)))))
+        return 1;                               /* v1.24: (a take named just before is copied into RECORDED first) */
     if (ed_tries >= 2u) {                       /* v1.22: the +Drive refuses the old pool's last write: given up, or no project would open */
         if (dir_due || area_slot_due >= 0)
             ed_giveup();                        /* said and counted (audit F94) */

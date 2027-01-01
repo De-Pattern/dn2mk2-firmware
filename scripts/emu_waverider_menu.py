@@ -153,6 +153,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         sector, n, buf = struct.unpack(">3I", bytes(uc.mem_read(sp + 4, 12)))
         if address == BLK_READ:
             io["reads"] += 1
+            for x, left in io.get("refuse_times", {}).items():      # v1.24 (emu_pools 17): this sector's next LEFT reads refused (d0 -1)
+                if left > 0 and sector <= x < sector + n // 512:
+                    io["refuse_times"][x] = left - 1
+                    io["wfail"] = True
+                    return
             data = b"".join(disk.get(sector + k, bytes(512)) for k in range(n // 512))
             fl = io.get("flaky")                # v0.92 (emu_pools 14c): a sector that reads wrong N times, then right
             if fl:

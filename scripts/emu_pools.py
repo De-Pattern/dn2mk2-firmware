@@ -951,6 +951,61 @@ def run(cx):
             k16 not in pool_names(page16) and k16 not in pool_names(l16[0]) and l16[1][k16] == 0
             and sb16[7] == csum(page16) and case16 == 9 and after16.get(o16) == "ONEMORE" and k16 not in after16)
 
+    # 17. v1.24 (the sibling firmware's P1): the +Drive refuses reads while a pool loads at power-on: the same read again, eight times at
+    #     most, and the pool whole. Control: it refuses for good: nine tries, and the load stops
+    if "smp_rd_refused" in syms:
+        pools17 = sorted(pool_names(image_dir()))
+
+        def refused(n):
+            ent = dsp_entry(pools17[-1])
+            at_ = STORE_SECTOR + 1 + (ent[0] - base) // 512 + 1      # inside its frames
+            was = i32("smp_rd_refused")
+            io["refuse_times"] = {at_: n}
+            power_cycle(7)
+            out = {"slots": sorted(dsp_pool()), "refused": i32("smp_rd_refused") - was, "state": i32("smp_lstate")}
+            io.pop("refuse_times")
+            return out
+        few, never = refused(3), None
+        never = refused(1000)
+        power_cycle(7)
+        notes["17"] = {"pool": pools17, "3 refused": few, "for good": never, "after": sorted(dsp_pool())}
+        facts["17 v1.24: the +Drive refuses three reads mid-load: read again, the pool whole (control: refused for good, nine tries, the load stops)"] = (
+            few == {"slots": pools17, "refused": 3, "state": 4} and never["refused"] == 9 and never["state"] == 0
+            and len(never["slots"]) < len(pools17) and notes["17"]["after"] == pools17)
+
+    # 18. v1.24 (the sibling firmware's lost take): two takes named and the project changed at once: both copies are in RECORDED, whole,
+    #     before the switch (six seconds at most). Control: a build before it, where neither is
+    watch["where"] = "18"
+    call("smp_pl_dirp")
+    dirp = guest_call.returned["d0"] & 0xFFFFFFFF
+    takes = {}
+    for q_, (k_, n_) in enumerate(((96, 40000), (97, 9000))):
+        at_ = SM.REC_OFFSET + 0x60000 + 0x20000 * q_
+        fr_ = bytes(rng.randrange(256) for _ in range(2 * n_))
+        pd_ = fr_ + bytes((-len(fr_)) % 512)
+        for j_ in range(len(pd_) // 512):
+            disk[STORE_SECTOR + 1 + at_ // 512 + j_] = pd_[512 * j_:512 * j_ + 512]
+        m.write(dirp + 8 + 16 * k_, struct.pack("<III", base + at_, n_, 0x3F800000) + bytes([1, 0, 0, 0]))
+        m.write(dirp + SM.LIBID_OFFSET + 4 * k_, bytes(4))
+        known[base + at_] = fr_
+        m.write(nm, f"ROAD {q_}".encode().ljust(36, b"\0"))
+        takes[f"ROAD {q_}"] = fr_
+        call("smp_rec_store_named", k_, nm)
+    done18, fails18 = long("smp_rs_done"), long("smp_rs_fails")
+    other18 = 5 if i32("smp_pl_owner") != 5 else 6
+    r18 = switch(os_load, other18)
+    lib18 = {}
+    for j_ in range(2048):
+        e_ = on_disk(LIB + 1 + j_ // 8, 1)[64 * (j_ % 8):64 * (j_ % 8) + 64]
+        n18 = e_[24:60].split(b"\0")[0].decode("latin-1")
+        if n18 in takes:
+            st_, fn_ = struct.unpack_from("<II", e_, 0)
+            lib18[n18] = 2 * fn_ == len(takes[n18]) and on_disk(st_, (2 * fn_ + 511) // 512)[:2 * fn_] == takes[n18]
+    notes["18"] = {"done": long("smp_rs_done") - done18, "fails": long("smp_rs_fails") - fails18, "in_recorded_whole": lib18, "owner": r18["owner"]}
+    facts["18 v1.24: two takes named and the project changed at once: both are in RECORDED, whole, and nothing says they failed"] = (
+        notes["18"]["done"] == 2 and notes["18"]["fails"] == 0 and lib18 == {n_: True for n_ in takes} and r18["owner"] == other18)
+    settle()
+
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0
     notes["dsp_watch"] = {"checked": watch["checked"], "bad": watch["bad"], "edit_lag": watch.get("edit_lag", 0)}
     io.pop("log", None)
