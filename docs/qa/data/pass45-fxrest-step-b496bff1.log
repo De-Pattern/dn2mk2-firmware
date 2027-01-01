@@ -1,0 +1,28 @@
+
+step 3x: silent send effects rest, and wake in the same block (v1.17)
+    fxrest tempo, what ran a block: {'still': [[0, 1, 2], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []], 'wander': [[0, 1, 2], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []], 'jump': [[0, 1, 2], [], [], [], [], [], [], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]]}
+    fxrest, blocks not finite: {'the build': {'chorus': 0, 'delay': 0, 'reverb': 0}, "stock's calls": {'chorus': 32, 'delay': 32, 'reverb': 32}, "stock's calls, last block": {'chorus': 1, 'delay': 1, 'reverb': 1}, '3e38, the build': {'chorus': 0, 'delay': 0, 'reverb': 0}, "3e38, stock's calls, last block": {'chorus': 1, 'delay': 1, 'reverb': 1}}
+  PASS  control: every effect sounds after the burst
+  PASS  never at rest: the three outputs are stock's calls' bit for bit, every block, the settings moving
+  PASS  at rest: none of the three runs, their outputs are zeros
+  PASS  a burst wakes each in its own block
+  PASS  and into one, that one alone
+  PASS  after the rest the chorus and the delay play what they would have, within 1e-6
+  PASS  and the plate the same level within 1 dB
+  PASS  a setting that moves makes the resting effect run, the others rest
+  PASS  silent blocks are counted: three short of its rest, three blocks more
+  PASS  at rest a tempo that stands wakes nothing
+  PASS  nor does a followed clock's wander (0.05 BPM)
+  PASS  a new tempo wakes the delay, whose time follows it
+  PASS  samples that are no numbers in every effect's input: no output is ever broken, and each effect plays what it plays with zeros there, bit for bit (F97)
+  PASS  the control (stock's own calls) is still broken at the end, all three
+  PASS  a finite 3e38 in every word breaks nothing, and plays what zeros play, bit for bit (F100)
+  PASS  its control (stock's own calls): the chorus is still broken at the end
+  PASS  and 5e5 goes through: the limit takes no sound
+  PASS  one NaN alone wakes its own effect, and plays the silent run bit for bit
+  PASS  the guard holds back what may run, no more
+  PASS  and a setting that moves: the guard holds the effect's time in every block it runs (audit F68)
+
+WAVs:
+
+  PASS  (1051 s; report: out/waverider/m5_report.json)
