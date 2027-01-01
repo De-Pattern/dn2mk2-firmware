@@ -1015,3 +1015,17 @@ scripts into it untracked.
   - The container's `date` is New York time, and runs slow against the wall clock.
 - **The runner's `fxrest` step on trial CE:** 16 PASS in 800 s (`docs/qa/data/pass44-fxrest-step-trialCE.log`).
 - **No long task is under way.** Next pass: the decision on F100; when v1.23-t1 is built or gated: the guard's constant in its `fxrest.asm`, its `fxrest` step's rows (and, if CE is taken, the gate case's three rows with their controls), its gate record; F99 when the freeze ends. Candidates: stock's send gains (a real-send scene), the master mix (what a NaN on the dry path leaves), whether stock's init clears the delay's DDR lines (a NaN kept over a restart that keeps DDR would outlive both guards).
+
+### Pass 45, 2026-12-31 22:47 to about 01:30 (scheduled task)
+- **Setup.** A fresh container: the bench's `setup.sh` with the five stock files from the project's files (as pass 44), `BENCH_UNICORN_REBUILD_MAY_DIFFER=1`; `bench_selfcheck` 162 OK (about 8 minutes). Worktrees under `/home/claude/dn2`: `g123` (`rel/v123` `b496bff1`) and `g123ay` (the same with trial AY), each with `00_Resources` and, in `g123`, `out/waverider/` from the bench's snapshots. Builds rebuilt with `dnfw mods apply` (`7ae0bf5e` = the worklog's; AY `f46d9fba`). Gone with the container.
+- **New since pass 44:** no reply document; `rel/v123` to `b496bff1` (Q-D-64, F73, F99, F91's residue, `ddea2c52`'s conditional compute, F100 as trial CE); the bench's worklog to 21:10 and the 21:10 update of the effects-guard handoff. v1.23-t1 is in its gate on `7ae0bf5e`.
+- **Checked:** F100 (read; the runner's `fxrest` step on `b496bff1`: 20 PASS, 1,051 s); `ddea2c52` (right); F73 (read: holds); F99 (read: holds; two notes).
+- **Measured:** F91's residue fix in the ColdFire emulator (`scripts/audit_drop_scenario.py`, on the gate's `losttake` set-up, control `smp_unsaved_out = 0`): F101. Trial AY measured: every fault gone.
+- **New finding:** **F101** (data, medium; in v1.23-t1's tree, not in any published build).
+- **Handoff:** `claude/HANDOFF-auditor-to-dn2mk2-pass-45-f101-unsaved-take-drop-loses-another-projects-take-2026-12-31.md` (written early, while v1.23-t1 gates). **Owner:** no message (no unit risk; the decision is the build session's); nothing added to his page.
+- **Traps:**
+  - The link16 layout (`W.SPEC["layout"]`) exports only listed names; a C function the scenario calls that is not listed needs its address from a compile of the same tree (`audit_drop_scenario.py syms`, which refuses a C chunk that differs from the committed one).
+  - A failed save (case F: `dsp["nosend"]`) writes no directory page by itself: something must write the page (a rename, `smp_name_set`) before "the page does not name it" means anything. My first run lacked it (`pass45-auditdrop.log`); run 2 has it.
+  - `smp_pl_read_image` in a scenario reloads RAM's DIR from the image: later `rec_slot()` can hand back a slot emptied by it.
+  - Run 2's emulator summary also holds one fetch from unmapped `0x6609e00` (no step named in the record); run 1 (no rename, no step 4) does not. Not traced this pass: see whether the gate's own `losttake` run holds it too (the AY run's summary has `losttake` and `auditdrop` together).
+  - The link16 scenarios take about 5 minutes each here; a SHARC runner step beside them doubles both times (2 CPUs).

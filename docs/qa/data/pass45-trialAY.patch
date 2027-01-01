@@ -1,0 +1,181 @@
+diff --git a/csrc/sampler/link.c b/csrc/sampler/link.c
+index 343206ff..adeff000 100644
+--- a/csrc/sampler/link.c
++++ b/csrc/sampler/link.c
+@@ -642,6 +642,47 @@ static int image_write(u32 off, u32 bytes, const void *buf)
+  * copied to the edits' stage, that slot's entry and name empty. s_unsaved < 0 (every ordinary write): DIR itself */
+ static int s_unsaved __attribute__((section(".data"))) = -1;
+ int smp_unsaved_out __attribute__((section(".data"))) = 1;   /* 0: v1.22's (the gate's control) */
++/* audit F101 (trial AY): every take whose save has not succeeded, by its slot and its whole entry as the save began (a ring:
++ * the oldest goes past UNS_N). s_unsaved alone forgot a failed take at the next save, and found its slot by place alone, so
++ * after a switch another project's take there was dropped. A save removes only its own; a new DIR forgets them all */
++#define UNS_N 8
++static int uns_slot[UNS_N] __attribute__((section(".data"))) = { -1, -1, -1, -1, -1, -1, -1, -1 };
++static u32 uns_e[UNS_N][4] __attribute__((section(".data")));
++static u32 uns_next __attribute__((section(".data"))) = 0;
++static int uns_any(void)
++{
++    for (int i = 0; i < UNS_N; i++)
++        if (uns_slot[i] >= 0)
++            return 1;
++    return 0;
++}
++static int uns_has(int k)
++{
++    for (int i = 0; i < UNS_N; i++)
++        if (uns_slot[i] == k)
++            return 1;
++    return 0;
++}
++static void uns_del(int k)
++{
++    for (int i = 0; i < UNS_N; i++)
++        if (uns_slot[i] == k)
++            uns_slot[i] = -1;
++}
++static void uns_add(int k, const u8 *e)
++{
++    uns_del(k);
++    int i = (int)(uns_next++ % UNS_N);
++    for (int j = 0; j < 4; j++)
++        uns_e[i][j] = le32(e + 4 * j);
++    uns_slot[i] = k;
++}
++void smp_unsaved_forget(void)                    /* DIR replaced (a switch, a pool from the computer): none of them is in it */
++{
++    for (int i = 0; i < UNS_N; i++)
++        uns_slot[i] = -1;
++    s_unsaved = -1;
++}
+ static __attribute__((noinline)) void zero_at(u8 *p, int n)  /* (inlined, the name's store is an index scaled by 8: not on V4e) */
+ {
+     while (n-- > 0)
+@@ -651,20 +692,24 @@ static u32 s_place, s_frames, s_fmt;                         /* (below: the last
+ /* D, a copy of DIR: without the unsaved take. Only while its slot still names that take: another sample put there since stays */
+ void smp_pl_drop_unsaved(u8 *d)
+ {
+-    int u = s_unsaved;
+-    if (u < 0 || u >= POOL_SLOTS || !smp_unsaved_out)
++    if (!smp_unsaved_out)
+         return;
+-    u8 *e = d + (u32)(ENTRY(u) - DIR), *n = d + (u32)((u8 *)NAME(u) - DIR);
+-    u32 lo = SMP_POOL_DDR + REC_OFFSET + s_place, a = le32(e);
+-    if (a < lo || a >= lo + s_frames * FRAME_BYTES(s_fmt) || (u < REC_FIRST && le32(LIBID(u)) != 0))
+-        return;
+-    zero_at(e, 16);
+-    zero_at(n, 1);
++    for (int i = 0; i < UNS_N; i++) {
++        int u = uns_slot[i];
++        if (u < 0 || u >= POOL_SLOTS)
++            continue;
++        u8 *e = d + (u32)(ENTRY(u) - DIR), *n = d + (u32)((u8 *)NAME(u) - DIR);
++        if (le32(e) != uns_e[i][0] || le32(e + 4) != uns_e[i][1] || le32(e + 8) != uns_e[i][2] || le32(e + 12) != uns_e[i][3]
++            || (u < REC_FIRST && le32(LIBID(u)) != 0))
++            continue;                                /* that take no longer: whatever is there now is written */
++        zero_at(e, 16);
++        zero_at(n, 1);
++    }
+ }
+ static int dir_due __attribute__((section(".data"))) = 0;
+ static const u8 *dir_page(void)
+ {
+-    if (s_unsaved < 0 || !smp_unsaved_out)
++    if (!uns_any() || !smp_unsaved_out)
+         return DIR;
+     u8 *d = STAGE(1);
+     for (u32 j = 0; j < DIR_BYTES; j++)
+@@ -1963,6 +2008,7 @@ int smp_save_recording(int slot, u32 off, u32 frames, u32 fmt)
+     s_keep = smp_save_keep;
+     smp_save_keep = 0;
+     s_unsaved = slot;
++    uns_add(slot, e);                                /* audit F101: until this save succeeds */
+     sstate = 1;
+     return 0;
+ }
+@@ -2131,10 +2177,18 @@ static void save_poll(void)
+                 put_le32(DIR + 4, s_slot + 1);
+             u32 bytes = smp_hi > s_end ? smp_hi : s_end;
+             s_unsaved = -1;                                  /* (its frames are there: the directory may name it) */
++            int uns_i = -1;                                  /* audit F101: this take's, put back if the write fails */
++            for (int i = 0; i < UNS_N; i++)
++                if (uns_slot[i] == (int)s_slot)
++                    uns_i = i;
++            if (uns_i >= 0)
++                uns_slot[uns_i] = -1;
+             if (dir_write() != 0 || header_write(bytes) != 0) {
+                 sstate = 0;
+                 smp_saved = -1;
+                 s_unsaved = (int)s_slot;
++                if (uns_i >= 0)
++                    uns_slot[uns_i] = (int)s_slot;
+                 dir_due |= 1;                                /* the page and its header agree again, without the take */
+                 return;
+             }
+@@ -3348,9 +3402,9 @@ static void rs_poll(void)
+         int k = rs_q[rs_tail % RSQ];
+         /* v1.21 (F92): queued under another project's pool: slot K is not that take any more */
+         int other = rs_gen[rs_tail % RSQ] != bk_gen;
+-        if (other || !dir_ok || !store_ok() || smp_slot_empty(k) || le32(LIBID(k)) != 0 || k == s_unsaved) {
++        if (other || !dir_ok || !store_ok() || smp_slot_empty(k) || le32(LIBID(k)) != 0 || k == s_unsaved || uns_has(k)) {
+             rs_tail++;                               /* gone, or already a library sample's */
+-            if (k == s_unsaved)
++            if (k == s_unsaved || uns_has(k))
+                 smp_rs_last = 3;                     /* v1.21 (F90): not copied: the take before's 1 does not stand for it (its failed save was said) */
+             else if (other || !dir_ok || !store_ok() || smp_slot_empty(k) || !is_recording((u32)k)
+                      || le32(ENTRY(k)) != rs_qa[(rs_tail - 1u) % RSQ])      /* v1.22: said (or something else took its slot) */
+@@ -3838,10 +3892,11 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
+         put32(rp + r, smp_hi); r += 4;
+     } else if (cmd == 7) {                      /* FORGET */
+         extern void smp_pl_reset(void), smp_pl_after_send(void);
+-        if (smp_pl_busy()) {
++        if (smp_pl_busy() || sstate) {          /* audit F101: not beside a save */
+             rp[3] = 1;
+         } else {
+             smp_pl_reset();                     /* v0.38: every project's pool goes with it */
++            smp_unsaved_forget();
+             if (header_write(0) != 0)
+                 rp[3] = 1;
+             smp_hi = 0;
+@@ -3850,9 +3905,9 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
+     } else if (cmd == 8) {                      /* BEGIN */
+         u32 bytes = n >= 7 ? get32(rq + 3) : 0;
+         extern void smp_pl_reset(void);
+-        if (bytes < DIR_BYTES || bytes > POOL_BYTES || smp_pl_busy()) {
++        if (bytes < DIR_BYTES || bytes > POOL_BYTES || smp_pl_busy() || sstate) {   /* audit F101: not beside a save */
+             rp[3] = 1;
+-        } else if (smp_pl_reset(), header_write(0) != 0) {   /* v0.38: a whole new pool, every project's */
++        } else if (smp_pl_reset(), smp_unsaved_forget(), header_write(0) != 0) {   /* v0.38: a whole new pool, every project's */
+             rp[3] = 1;
+         } else {
+             smp_lstate = L_IDLE;                    /* no load runs while the image changes */
+@@ -3879,7 +3934,9 @@ void smp_rx(const u8 *msg, u32 len, u32 source)
+         bytes = (bytes + 511u) & ~511u;
+         if (bytes > POOL_BYTES)
+             bytes = POOL_BYTES;
+-        if (!up_bytes || le32(DIR) != POOL_MAGIC || dir_write() != 0
++        if (sstate) {                           /* audit F101: not beside a save (the tool sends END again) */
++            rp[3] = 1;
++        } else if (!up_bytes || le32(DIR) != POOL_MAGIC || (smp_unsaved_forget(), dir_write()) != 0
+             || header_write(bytes) != 0) {
+             rp[3] = 1;
+         } else {
+diff --git a/csrc/sampler/pools.c b/csrc/sampler/pools.c
+index 73ae3578..42c2b3cc 100644
+--- a/csrc/sampler/pools.c
++++ b/csrc/sampler/pools.c
+@@ -147,6 +147,7 @@ extern int smp_dir_ok, smp_meta_ok;
+ extern u32 smp_hi;
+ extern u8 *smp_pl_dirp(void);
+ extern void smp_pl_drop_unsaved(u8 *d);
++extern void smp_unsaved_forget(void);
+ extern u8 *smp_pl_metap(void);
+ extern u8 *smp_pl_areap(void);
+ extern int smp_pl_image_read(u32 off, u32 bytes, void *buf);
+@@ -930,6 +931,7 @@ static int apply(int kind, int slot)
+     if (sb_store() != 0)
+         return -1;
+     u8 *dir = smp_pl_dirp();
++    smp_unsaved_forget();                       /* audit F101: the old pool's failed takes are not in this one */
+     copy(dir, W_DIR, DIR_BYTES);
+     smp_dir_ok = 1;
+     for (int k = 0; k < POOL_SLOTS; k++) {
