@@ -192,6 +192,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             if shared["io"].pop("wfail", False):
                 uc.reg_write(K.UC_M68K_REG_D0, 0xFFFFFFFF)
         uc.hook_add(UC_HOOK_CODE, refused, begin=BLK_WRITE + 2, end=BLK_WRITE + 2)
+        uc.hook_add(UC_HOOK_CODE, refused, begin=BLK_READ + 2, end=BLK_READ + 2)      # v1.24: a refused read too (refuse_times)
     machine.write(BLK_READY, struct.pack(">I", 1))
     machine.write(BLK_SECTORS, struct.pack(">I", 0x3A00000))   # 29 GiB
 
