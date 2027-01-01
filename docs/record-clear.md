@@ -84,4 +84,5 @@ that byte, by one, and nothing else.
 
 So the step now looks for a pair that can be compared: of four periods (75,000, 74,700, 75,300, 75,600) it judges the
 first at which both clear as many steps, by every fact as before, byte for byte. With no such period it fails. The
-control (`--break`) must still fail fact 3.
+control (`--break`) first finds a period at which the unbroken build agrees with stock, then runs the break there, and
+must still fail fact 3.

@@ -49,22 +49,22 @@ def _take(rows):
 
 def test_the_first_period_with_as_many_clears_is_judged_and_no_later_one():
     take, seen = _take({1: (3, 4, False, True), 2: (4, 4, False, True), 3: (4, 4, True, True)})
-    facts = R.judged(take, (1, 2, 3))
-    assert seen == [1, 2] and facts["3 same"][0] is False      # takes that can be compared and differ: a failure, not another try
+    clock, facts = R.judged(take, (1, 2, 3))
+    assert clock == 2 and seen == [1, 2] and facts["3 same"][0] is False      # takes that can be compared and differ: a failure, not another try
 
 
 def test_no_period_to_compare_fails_fact_2_and_says_nothing_of_fact_3():
     take, seen = _take({1: (3, 4, False, True), 2: (3, 4, False, True)})
-    facts = R.judged(take, (1, 2))
-    assert seen == [1, 2] and facts["2 as often"][0] is False and "3 same" not in facts
+    clock, facts = R.judged(take, (1, 2))
+    assert clock is None and seen == [1, 2] and facts["2 as often"][0] is False and "3 same" not in facts
 
 
 def test_a_fault_is_judged_where_it_happens():
     take, seen = _take({1: (3, 4, False, False), 2: (4, 4, True, True)})
-    facts = R.judged(take, (1, 2))
-    assert seen == [1] and facts["3 same"][0] is False
+    clock, facts = R.judged(take, (1, 2))
+    assert clock == 1 and seen == [1] and facts["3 same"][0] is False
 
 
 def test_one_period_is_judged_as_it_is():
     take, _ = _take({1: (3, 4, False, True)})
-    assert R.judged(take, (1,))["3 same"][0] is False
+    assert R.judged(take, (1,))[1]["3 same"][0] is False

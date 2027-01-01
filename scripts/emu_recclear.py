@@ -145,16 +145,16 @@ def is_stock_moved(early: dict[int, bytes], end: dict[int, bytes], at: int) -> b
         return False
 
 
-def judged(take, clocks) -> dict[str, tuple[bool, str]]:
-    """the facts of the first period at which both takes clear as many steps. A fault is a fault at any period: judged
+def judged(take, clocks) -> tuple[int | None, dict[str, tuple[bool, str]]]:
+    """(the period judged, its facts): the first period at which both takes clear as many steps. A fault is a fault at any period: judged
     there, and fails. With no such period fact 2 fails and fact 3 is left out: nothing was compared, and a control must not
     count it as failed. One period: its facts as they are"""
     for clock in clocks:
         facts, n_ours, n_stock, nofault = take(clock)
         if len(clocks) == 1 or n_ours == n_stock or not nofault:
-            return facts
+            return clock, facts
         print(f"not compared  clock {clock}: step clears {n_ours} / {n_stock}, the takes crossed a step's edge differently", flush=True)
-    return {k: v for k, v in facts.items() if k[0] in "02"}
+    return None, {k: v for k, v in facts.items() if k[0] in "02"}
 
 
 def main() -> int:
@@ -182,10 +182,15 @@ def main() -> int:
     if a.stock_twice:
         hooked[SITE - BASE:SITE - BASE + 8] = STOCK
     control[SITE - BASE:SITE - BASE + 8] = STOCK
-    def take(clock: int):
+    have: dict[str, int] = {}                                   # the period stock's run on disk was made at
+
+    def take(clock: int, brk: bool = False):
         """both runs with the audio interrupt every `clock` instructions: the facts, and each run's step clears"""
         runs = {}
         for name, image in (("hooked", hooked), ("control", control)):
+            if name == "control" and have.get(name) == clock:
+                runs[name] = json.loads((work / f"{name}.json").read_text())
+                continue
             d = work / name
             d.mkdir(exist_ok=True)
             (work / f"{name}.json").unlink(missing_ok=True)      # the last period's
@@ -195,7 +200,7 @@ def main() -> int:
             early = ["ramdump:early"] if a.take == "live" and name == "control" else []
             steps = ["wait:6", "tap:18", "wait:4", *early, *start,
                      "wait:4", f"call:{LIVE_ON:#x}:{SEQ_OBJ:#x}", KEYS, KEYS, KEYS, KEYS, f"mem:{counters:#x}:8", f"ramdump:{name}"]
-            if a.brk and name == "hooked":
+            if brk and name == "hooked":
                 # grid: `pea 0x7801` -> `pea 0x7800` (held-step maintenance's batch); live: the recorded note's trig bit not set
                 steps.insert(0, f"poke:{lay['rc_note_mask']:#x}:0002" if a.take == "live" else f"poke:{lay['rc_mask']:#x}:7800")
             cmd = [a.venv, "-u", str(HERE / "emu_waverider_menu.py"), "--root", str(ROOT), "--build", str(d),
@@ -206,6 +211,7 @@ def main() -> int:
             if r.returncode != 0 or not (work / f"{name}.json").exists():
                 raise SystemExit(f"FAIL: the {name} run did not finish: {(r.stdout + r.stderr)[-800:]}")
             runs[name] = json.loads((work / f"{name}.json").read_text())
+            have[name] = clock
 
         facts: dict[str, tuple[bool, str]] = {}
         h, c = runs["hooked"], runs["control"]
@@ -245,7 +251,17 @@ def main() -> int:
                 del facts["2 the step clear as often, the setter fewer times than stock's"]
         return facts, hs[hex(SITE)], cs[hex(SITE)], nofault
 
-    facts = judged(take, CLOCKS if a.take == "live" and not a.stock_twice else CLOCKS[:1])
+    if a.brk and a.take == "live":
+        # the control at a period where the build as it is agrees with stock in every fact: what differs then is the break's
+        # doing, not the clock's (the break itself changes how often a step is cleared: 28 against 4)
+        clock, facts = judged(take, CLOCKS)
+        if clock is None or not all(good for good, _ in facts.values()):
+            print("NO CONTROL: no period at which the build unbroken agrees with stock")
+            return 1
+        print(f"the control's period: {clock}, where the build unbroken agrees with stock", flush=True)
+        facts = take(clock, True)[0]
+    else:
+        _, facts = judged(lambda clock: take(clock, a.brk), CLOCKS if a.take == "live" and not a.stock_twice else CLOCKS[:1])
     ok = True
     for k, (good, why) in facts.items():
         print(f"{'PASS' if good else 'FAIL'}  {k}: {why}")
