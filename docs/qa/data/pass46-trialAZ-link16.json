@@ -1,0 +1,67 @@
+{
+ "build": "f46d9fba (v1.23-t1, rebuilt from rel/v123 cb530b9c)",
+ "harness": "emu_waverider_menu.py of cb530b9c with trial AZ (scripts/audit_emu_rte.py, AUDIT_ISR_FRAME=1)",
+ "run 1 (one process, the gate's 21 link16 scenarios but dead, then pools, banks)": {
+  "ok": {
+   "save": "true",
+   "fast": "true",
+   "high": "true",
+   "lowram": "true",
+   "slices": "true",
+   "stereo": "true",
+   "lib": "true",
+   "live": "true",
+   "nest": "true",
+   "recstore": "true",
+   "stcycle": "true",
+   "stcycle0": "true",
+   "losttake": "true",
+   "losttake0": "true",
+   "notcopied": "true",
+   "norm": "true",
+   "savemax": "true",
+   "saverace": "true",
+   "saverace0": "true",
+   "dropload": "true",
+   "dropload0": "true",
+   "pools": "true",
+   "banks": "false"
+  },
+  "fault_reports": 0,
+  "machine_faults": [
+   {
+    "page": "0x47200000",
+    "first_addr": "0x47282000",
+    "first_pc": "0x46adde70",
+    "kinds": {
+     "write-unmapped": 1
+    },
+    "count": "0x1",
+    "addrs": [
+     "0x47282000"
+    ]
+   }
+  ],
+  "pools_facts": "24/24",
+  "banks_note": "failed after the others in one process; the gate runs it alone: run 2"
+ },
+ "run 2 (banks alone, as the gate runs it)": {
+  "ok": true,
+  "facts": "10/10",
+  "fault_reports": 0,
+  "machine_faults": [
+   {
+    "page": "0x47200000",
+    "first_addr": "0x47282000",
+    "first_pc": "0x46adde70",
+    "kinds": {
+     "write-unmapped": 1
+    },
+    "count": "0x1",
+    "addrs": [
+     "0x47282000"
+    ]
+   }
+  ]
+ }
+}
