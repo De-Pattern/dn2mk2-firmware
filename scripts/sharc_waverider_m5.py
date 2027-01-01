@@ -2511,7 +2511,7 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
         st_swap = (keep + ins("R10 = R10 - R8;"), ins("R10 = PASS R13;") + ins("R10 = R10 - R8;") + ins("NOP;") + ins("NOP;"))
         assert len(st_swap[0]) == len(st_swap[1]), "the F76 control changes an instruction's length"
         real_call = m4.unpack_call
-        for label in ("stlate", "stlate_control"):
+        for label in ("stlate", "stlate_control") if SM.STEREO else ():     # (no stereo slot to promise without it)
             if label == "stlate_control":
                 def time_left():
                     o = dict(real())
@@ -2568,11 +2568,12 @@ def step_lateguard(dk, snap, m2mach, stock, sound, machines, hit=1.6, blocks=20)
     def f76(g):
         s0, s1, _ = g["stref"]
         return s1 == s0 and g["promised"] == ST.SLOTS - s1 >= 1
-    sl = got["stlate"]
-    checks["four stereo notes struck on a block 0.15 of a frame late: as many promised a slot as on time, and it ends before its tick (F76)"] = \
-        f76(sl) and sl["past"] < 0 and sl["lost"] == 0
-    checks["the control (the promise judged on the time left, as before 2811e54a) refuses more"] = \
-        got["stlate_control"]["stref"][1] > got["stlate_control"]["stref"][0]
+    if SM.STEREO:
+        sl = got["stlate"]
+        checks["four stereo notes struck on a block 0.15 of a frame late: as many promised a slot as on time, and it ends before its tick (F76)"] = \
+            f76(sl) and sl["past"] < 0 and sl["lost"] == 0
+        checks["the control (the promise judged on the time left, as before 2811e54a) refuses more"] = \
+            got["stlate_control"]["stref"][1] > got["stlate_control"]["stref"][0]
     return {"ok": all(checks.values()), "checks": checks, "numbers": got}
 
 
@@ -4122,12 +4123,19 @@ def step_smp(init, sound, machines, blocks) -> dict:
         "frames) plays as an empty slot: silent, finite, bit-exact (above)":
             all(runs[k]["ok"] and all(x == 0.0 for x in smp_series(runs[k], 0))
                 for k in ("bad_below", "bad_above", "bad_long", "bad_end", "bad_fmt", "bad_zero", "bad_slices")),
-        "stereo: a format-2 sample renders L in the voice's block and R in its slot's R block, each bit for bit the int16 mono sample of that channel, and both sound":
-            runs["stereo"]["ok"] and runs["stereo_l"]["ok"] and runs["stereo_r"]["ok"]
-            and V.peak(smp_series(runs["stereo"], 0)) > 0.05 and V.peak(smp_rseries(runs["stereo"], 0)) > 0.02
-            and smp_series(runs["stereo"], 0) == smp_series(runs["stereo_l"], 0)
-            and smp_rseries(runs["stereo"], 0) == smp_series(runs["stereo_r"], 0)
-            and smp_series(runs["stereo"], 0) != smp_series(runs["stereo_r"], 0),
+        **({
+            "stereo: a format-2 sample renders L in the voice's block and R in its slot's R block, each bit for bit the int16 mono sample of that channel, and both sound":
+                runs["stereo"]["ok"] and runs["stereo_l"]["ok"] and runs["stereo_r"]["ok"]
+                and V.peak(smp_series(runs["stereo"], 0)) > 0.05 and V.peak(smp_rseries(runs["stereo"], 0)) > 0.02
+                and smp_series(runs["stereo"], 0) == smp_series(runs["stereo_l"], 0)
+                and smp_rseries(runs["stereo"], 0) == smp_series(runs["stereo_r"], 0)
+                and smp_series(runs["stereo"], 0) != smp_series(runs["stereo_r"], 0),
+        } if SM.STEREO else {
+            # 2027-01-01, a build without stereo: what a stereo build left in the pool
+            "no stereo in this build: a format-2 sample is silence, bit for bit; each of its channels as a mono sample sounds":
+                runs["stereo"]["ok"] and runs["stereo_l"]["ok"] and runs["stereo_r"]["ok"]
+                and bool(smp_series(runs["stereo"], 0)) and all(x == 0.0 for x in smp_series(runs["stereo"], 0))
+                and V.peak(smp_series(runs["stereo_l"], 0)) > 0.05 and V.peak(smp_series(runs["stereo_r"], 0)) > 0.02}),
         "SAMP 0 (OFF), an empty slot and no trigger are silent":
             all(s and all(x == 0.0 for x in s) for s in (off, empty, silent)),
         "a second note restarts the sample": bool(rt) and rt[:BLOCK * RETRIG] == one[:BLOCK * RETRIG]
@@ -5321,10 +5329,14 @@ def step_reserve(warm, sound, machines, dk=None, snap=None, m2mach=None, stock=N
     if dk is not None:
         ring = _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks)
         rows["ring"] = ring
-        b_, c_ = ring["build"], ring["control"]
-        checks[f"audit F77: four looping stereo notes beside twelve TRX-CY over PERC's limit: none ended in {blocks} blocks, "
-               f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
-        checks["the control (trial AP undone: the two terms 0, the floor 12,000) ends one at least"] = bool(c_["ended"])
+        if not SM.STEREO:                       # four mono notes in their place: none may end
+            checks[f"without stereo: four looping mono notes beside twelve TRX-CY: none ended in {blocks} blocks, no frame lost"] = (
+                not ring["build"]["ended"] and ring["build"]["lost"] == 0 and ring["build"]["on_from_strike"] > 0)
+        else:
+            b_, c_ = ring["build"], ring["control"]
+            checks[f"audit F77: four looping stereo notes beside twelve TRX-CY over PERC's limit: none ended in {blocks} blocks, "
+                   f"no frame lost"] = not b_["ended"] and b_["lost"] == 0 and b_["perc_left_out"] > 0
+            checks["the control (trial AP undone: the two terms 0, the floor 12,000) ends one at least"] = bool(c_["ended"])
         print(f"    reserve ring: {ring}", flush=True)
     return {"ok": all(checks.values()), "checks": checks, "numbers": rows}
 
@@ -5373,17 +5385,18 @@ def _reserve_ring(dk, snap, m2mach, stock, sound, machines, blocks) -> dict:
     def stereo_pool(state):          # the pool's fifth slot: BEAT on the left, the same a quarter later on the right
         pcm = [max(-32767, min(32767, round(x * 32767))) for x in SL.test_samples()[3]]
         at_ = dsp.SMP_POOL_DDR + 0x100000
-        for k, x in enumerate(pcm):
-            m2.poke(state, at_ + 4 * k, (x & 0xFFFF) | (pcm[(k + len(pcm) // 4) % len(pcm)] & 0xFFFF) << 16)
+        for k, x in enumerate(pcm if SM.STEREO else pcm[:-1:2]):     # (a mono sample: two frames a word)
+            y = pcm[(k + len(pcm) // 4) % len(pcm)] if SM.STEREO else pcm[2 * k + 1]
+            m2.poke(state, at_ + 4 * k, (x & 0xFFFF) | (y & 0xFFFF) << 16)
         rate = struct.unpack("<I", struct.pack("<f", SL.test_rates()[3]))[0]
-        for k, w in enumerate((at_, len(pcm), rate, SM.FMT_I16S)):
+        for k, w in enumerate((at_, len(pcm) & ~1, rate, SM.FMT_I16S if SM.STEREO else SM.FMT_I16)):
             m2.poke(state, dsp.SMP_POOL_DDR + 8 + 16 * 4 + 4 * k, w)
         m2.poke(state, dsp.SMP_POOL_DDR + 4, 5)
     real, real_call = dsp.objects, m4.unpack_call
     counts, undo = _count_memory()
     got = {}
     try:
-        for label in ("build", "control"):
+        for label in ("build", "control") if SM.STEREO else ("build",):
             if label == "control":
                 def zero():
                     o = dict(real())
