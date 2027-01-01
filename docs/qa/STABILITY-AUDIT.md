@@ -5670,3 +5670,9 @@ So: (1) with a failed take in RAM, the fix holds only while no other take is sav
 **Trial AY measured** (a scratch tree, `b496bff1` with the patch, `gen_waverider_code.py` (91 edits; replays byte for byte), `dnfw mods apply`: build `f46d9fba`; the same scenario; `docs/qa/data/pass45-auditdrop-trialAY.log`): every fact true, **every fault false**: after the next take the page still leaves slot 1 out (its entry in the ring); the other project's take in slot 3 (12,000 frames: not the failed take's entry) is written, in the list copy, and there after the power-on read; step 4's take (9,000 frames) is written. What this scenario does not reach: part 2 (the ring forgotten at `apply()`, BEGIN, END, FORGET: it calls `smp_pl_dir_commit` itself, not `apply()`), so a take of another project with *exactly* the failed take's entry (the same place, length, rate and format: two fixed-length takes at one tempo) is covered by part 2 alone, by reading; and part 3 (BEGIN/FORGET/END refused while `sstate`). The gate's own `losttake` (cases A..H, with G's control) on the trial build: LOSTTAKE-AY.
 
 **Applies to the sibling firmware** if it took the same residue fix (its `link.c`/`pools.c` are the same lineage): the same three points to check.
+
+### Where the findings stand
+
+- **New this pass:** F101 (data, medium; measured with a control; trial AY measured).
+- **Taken and checked:** F100 (trial CE: holds, the runner's step 20 PASS), F73 (holds by reading), F99 (holds by reading, two notes). **Waiting for a decision:** F101. One undecided; the limit is eight.
+- **Not run here:** a whole project switch through the OS's LOAD with a failed or cut save (steps 3 and 4 model `apply()`'s last two steps); the pool send from a computer during a save (F101's `STAGE(1)` point); Q-D-64's stereo slot handover beyond reading its gate step (`sthand`); the memory map with the new DSP words; anything on a unit.
