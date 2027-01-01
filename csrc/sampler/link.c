@@ -3413,7 +3413,7 @@ static void rs_poll(void)
         rs_slot = -1;
     }
     rs_drop = 0;
-    extern int smp_pl_state;
+    extern int smp_pl_state; (void)smp_pl_state;
     if ((smp_pl_busy())         /* v1.24 (RIFT's): a switch waits for the copy, its six seconds at most (smp_pl_idle) */
         || sstate || dir_due || lp_k >= 0 || lp_head != lp_tail
         || (smp_lstate != L_DONE && smp_lstate != L_IDLE) || smp_pv_state == 1 || smp_pv_state == 2 || smp_er_lock)
@@ -3663,7 +3663,7 @@ int smp_pl_idle(int force)
     extern int rec_busy(void);
     int quiet = smp_tables != 1 && (smp_lstate == L_DONE || smp_lstate == L_IDLE) && !sstate
                 && !dir_due && area_slot_due < 0 && lp_k < 0;
-    extern int smp_pl_state;
+    extern int smp_pl_state; (void)smp_pl_state;
     if (quiet && (force || !rec_busy()))
         return 1;                               /* v1.24: (a take named just before is copied into RECORDED first) */
     if (ed_tries >= 2u) {                       /* v1.22: the +Drive refuses the old pool's last write: given up, or no project would open */
