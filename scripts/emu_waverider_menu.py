@@ -632,6 +632,12 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S and an_rc == 0 and an == 2
                      and near and len(ons) == 4 and bool(ptr) and got == want_f and out["frames_sound"] > 5000
                      and not route.get("changed"))
+        if not SM.STEREO:
+            # 2027-01-01, a build without stereo (SM.STEREO 0) opening a project a stereo build left: every byte of the
+            # stereo sample and its entry still reach the DSP as they lie (going back to a stereo build finds it whole);
+            # SLICE's read and the editor's frames are refused, nothing is read as the wrong thing
+            out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S
+                         and an_rc == 0xFFFFFFFF and not ptr and not route.get("changed"))
     elif scenario == "slicebusy":
         # v0.40 (a user: "sometimes EDIT SLICE POINTS or CREATE SLICE GRID returns CANNOT READ
         # IT ... the slices are created on page 2 without the Slice Editor opening ...
@@ -1446,23 +1452,24 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         facts["the slot changed mid-copy: the copy stops, nothing in the library"] = (
             lib_rows() == rows0 and libid(slot2) == 0)
         # 2b. 2026-12-26 (the owner: stereo recording): a stereo take (a frame a word), trimmed from frame 6 (24 bytes)
-        machine.write(SENTINEL + 0x3200, b"WIDE\0")
-        words3 = [rng.randrange(1 << 32) for _ in range(30000)]
-        facts["a stereo take saved into slot 42"] = record(42, 8 << 20, words3, 2)
-        call("smp_trim", 42, 6, 30000)
-        run_until(lambda: False, 300)
-        e3 = entry_of(42)
-        want3 = img_at(e3[0], e3[1] * 4)
-        rows_s, d_s = lib_rows(), long("smp_rs_done")
-        call("smp_rec_store_named", 42, SENTINEL + 0x3200)
-        run_until(lambda: long("smp_rs_done") > d_s, 2000)
-        run_until(lambda: False, 300)
-        got3 = [r for r in lib_rows() if r not in rows_s]
-        en3 = lib_entry(got3[0][0]) if len(got3) == 1 else bytes(64)
-        facts["stereo, trimmed and copied: 29,994 frames, format 2, 4 bytes a frame, every one exact"] = (
-            e3 == (base + SM.REC_OFFSET + (8 << 20) + 24, 29994, e3[2], 2) and len(got3) == 1
-            and struct.unpack_from("<I", en3, 4)[0] == 29994 and en3[12] == 2 and len(want3) == 119976
-            and want3 == struct.pack("<29994I", *words3[6:]) and on_disk(struct.unpack_from("<I", en3)[0], len(want3)) == want3)
+        if SM.STEREO:                           # (no CHAN STEREO without it: CHAN is held to L+R, L, R)
+            machine.write(SENTINEL + 0x3200, b"WIDE\0")
+            words3 = [rng.randrange(1 << 32) for _ in range(30000)]
+            facts["a stereo take saved into slot 42"] = record(42, 8 << 20, words3, 2)
+            call("smp_trim", 42, 6, 30000)
+            run_until(lambda: False, 300)
+            e3 = entry_of(42)
+            want3 = img_at(e3[0], e3[1] * 4)
+            rows_s, d_s = lib_rows(), long("smp_rs_done")
+            call("smp_rec_store_named", 42, SENTINEL + 0x3200)
+            run_until(lambda: long("smp_rs_done") > d_s, 2000)
+            run_until(lambda: False, 300)
+            got3 = [r for r in lib_rows() if r not in rows_s]
+            en3 = lib_entry(got3[0][0]) if len(got3) == 1 else bytes(64)
+            facts["stereo, trimmed and copied: 29,994 frames, format 2, 4 bytes a frame, every one exact"] = (
+                e3 == (base + SM.REC_OFFSET + (8 << 20) + 24, 29994, e3[2], 2) and len(got3) == 1
+                and struct.unpack_from("<I", en3, 4)[0] == 29994 and en3[12] == 2 and len(want3) == 119976
+                and want3 == struct.pack("<29994I", *words3[6:]) and on_disk(struct.unpack_from("<I", en3)[0], len(want3)) == want3)
         # 3. no room: the library's device ends just past what it holds
         rows1 = lib_rows()
         before = {s: d for s, d in disk.items() if s >= 0x700000}
@@ -1552,7 +1559,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             return (b_ << 16 ^ a_) & 0xFFFFFFFF
         status_out()
         until(lambda: long("smp_booted") == 2, 200)
-        takes = {42: (8 << 20, [rng.randrange(1 << 32) for _ in range(40000)], 2),      # 40,000 stereo frames
+        takes = {42: (8 << 20, [rng.randrange(1 << 32) for _ in range(40000)], 2 if SM.STEREO else 1),      # 40,000 stereo frames (a build without stereo: 80,000 mono)
                  43: (12 << 20, [rng.randrange(1 << 32) for _ in range(5000)], 1)}       # 10,000 mono frames
         for slot, (place, words, fmt) in takes.items():
             for k, x in enumerate(words):
@@ -1563,7 +1570,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         if scenario == "stcycle0":
             n_dir = SM.DATA_OFFSET
             d = bytearray(b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(n_dir // 512)))
-            struct.pack_into("<I", d, 8 + 16 * 42 + 12, 1)
+            struct.pack_into("<I", d, 8 + 16 * 42 + 12, 1 if SM.STEREO else 2)     # the other format
             for k in range(n_dir // 512):
                 disk[STORE_SECTOR + 1 + k] = bytes(d[512 * k:512 * k + 512])
             h = list(struct.unpack(">5I", disk[STORE_SECTOR][:20]))
@@ -2730,7 +2737,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         # 2026-12-26 (the owner: stereo recording): a sixth and seventh, stereo (format 2, a frame a word), L's peak 4,000 and
         # R's a quarter of it: normalised by one gain for both, so the sides keep their balance; and kept as it lies
         for j, pk in enumerate((4000, 32000, 10, 0, 4000, 4000, 4000)):
-            keep, two = j in (4, 6), j >= 5
+            keep, two = j in (4, 6), j >= 5 and bool(SM.STEREO)      # (without stereo: two more mono takes)
             nslot, nplace, nfr = 41 + j, (20, 24, 28, 12, 16, 4, 8)[j] << 20, 2000
             # (the silent take lay at 32 MB until 2026-12-26: past the area's end, so it was refused and nothing was tested)
             assert nplace + 4 * nfr <= SM.REC_BYTES
@@ -2811,7 +2818,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         ok_two = (sum(n["mark_judged"] for n in norms) >= 3        # (a send-back of one period shows no move either way)
                   and norms[5]["peak_out"] in (32767, 32768) and not norms[5]["clipped"] and norms[5]["mark_moves_in_reload"]
                   and norms[6]["peak_out"] == 4000 and norms[6]["normalising_states"] == [] and norms[6]["keep_cleared"]
-                  and [n["entry"] for n in norms] == [[2000, 1]] * 5 + [[2000, 2]] * 2)
+                  and [n["entry"] for n in norms] == [[2000, 1]] * 5 + [[2000, 2 if SM.STEREO else 1]] * 2)
         out["ok"] = bool(ok_norm and ok_two)
     out["log"] = log[-8:]
     return out

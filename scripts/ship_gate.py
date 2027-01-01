@@ -445,6 +445,12 @@ def own_inputs(own=None) -> dict[str, str]:
     return out
 
 
+def _stereo_on() -> bool:
+    """whether the tree ships stereo (SM.STEREO); `rebuild` ties the build to the tree"""
+    from dnfw.sampler import machines as SM    # noqa: PLC0415
+    return bool(SM.STEREO)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -991,9 +997,12 @@ def main() -> int:
                               + ("; v1.21: a take and LOAD TO PROJECT never share a slot, in either order; a refused or failed "
                                  "save never reads as saved nor is copied; a computer's send that stops lets go after 20 s "
                                  "(losttake; a take with nothing beside it: losttake0)" if "losttake" in scen else "")
-                              + ("; stereo: a stereo sample beside a mono one loads at power-on, every byte and its "
-                                 "format; SLICE's read finds its hits on either side; the editor's frames are "
-                                 "(L + R) / 2 (stereo)" if "stereo" in scen else "")
+                              + (("; stereo: a stereo sample beside a mono one loads at power-on, every byte and its "
+                                  "format; SLICE's read finds its hits on either side; the editor's frames are "
+                                  "(L + R) / 2 (stereo)" if _stereo_on() else
+                                  "; no stereo in this build: a stereo sample a stereo build left loads at power-on, every "
+                                  "byte and its format, and SLICE's read and the editor refuse it (stereo)")
+                                 if "stereo" in scen else "")
                               + ("; v0.41: takes at 4,000, 32,000 and 10 (-70 dBFS) normalised to full scale, every frame "
                                  "exact, none clipped; an all-zero take stays zero (norm)" if "norm" in scen else "")
                               + ("; v1.18: a take that ends on the area's last byte saved whole (savemax), and one saved while "
