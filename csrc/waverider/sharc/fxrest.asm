@@ -180,7 +180,7 @@ wr_fx_iloud.:
       R0 = 0x0;
       DM(0, I4) = R0;
       // v1.23 (auditor's F97): a sample that is no number (an exponent of all ones) would stay in the effect's own lines and
-      // silence all three until power-off: such words are made 0 here, before the effect reads them (0 x NaN is NaN, so
+      // silence all three until power-off: such words (and any of 2^20 or more) are made 0 here, before the effect reads them (0 x NaN is NaN, so
       // they come in with every send at 0 too). The largest |bits| first, four a turn; the words one by one only if need be
       R0 = DM(3, I4);
       I0 = R0;
@@ -203,7 +203,8 @@ wr_fx_nscan.:
       R2 = MAX(R2, R4);
       R12 = R12 - 1;
       IF NE JUMP 0xbdca94;                 // -> wr_fx_nscan.
-      R8 = 0x7f800000;
+      // v1.23 (auditor's F100): 2^20 and up too: a finite 3e38 breaks the chorus eight blocks later. Sixteen tracks sum to about 130
+      R8 = 0x49800000;
       COMP(R2, R8);
       IF LT JUMP 0xbdcac2;                 // -> wr_fx_run.
       I0 = R0;

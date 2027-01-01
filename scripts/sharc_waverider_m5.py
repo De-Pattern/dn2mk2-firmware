@@ -5889,8 +5889,8 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
         bootstream.write_span(plain, dsp.sw_to_load(site), stock_j)
     plain_img = Image(dk, bytes(plain))
 
-    def play(state, n=N, hit=(0, 1, 2), rest_at=None, less=0, move=None, at_block=None, echo=None, tempo=None, bad=None):
-        """BAD: (word of the 64: bits) put over the burst's second block in all three inputs. ECHO: the delay's smoothed time from block HIT on, with a burst in its line where it reads next. TEMPO: (from this
+    def play(state, n=N, hit=(0, 1, 2), rest_at=None, less=0, move=None, at_block=None, echo=None, tempo=None, bad=None, quiet=False):
+        """QUIET: the burst is zeros (BAD comes alone). BAD: (word of the 64: bits) put over the burst's second block in all three inputs. ECHO: the delay's smoothed time from block HIT on, with a burst in its line where it reads next. TEMPO: (from this
         block on, the frame's tempo word a block, BPM x 120)"""
         rows, i7 = [], m2.word_reg(state, "I7")
         for b in range(n):
@@ -5908,7 +5908,7 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
                     on = HIT <= b < HIT + 3 and k in hit
                     for j in range(64):
                         m2.poke(r.state, e.inp + 4 * j, bad[j] if bad and on and b == HIT + 1 and j in bad else
-                                noise[64 * (b - HIT) + j] if on else 0)
+                                noise[64 * (b - HIT) + j] if on and not quiet else 0)
                     if b == 0:
                         m2.poke(r.state, FX.rec(k) + 4 * FX.R_NEED, FAR)
                     if b == rest_at:
@@ -5966,11 +5966,23 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
     nf_b, _ = play(settled, n=HIT + 40, bad=BAD)
     nf_z, _ = play(settled, n=HIT + 40, bad=dict.fromkeys(BAD, 0))
     nf_s, _ = play(init_on(snap, m2mach, plain_img, warm=True), n=HIT + 40, bad=BAD)
+    # v1.23 (auditor's F100): a finite 3e38 in every word for one block breaks the chorus eight blocks later (stock's calls: to the
+    # end of the run); the build makes that block zeros. 5e5, far over any sum of ours, still goes through. And one NaN alone into
+    # an effect at rest is the silent run, bit for bit
+    def every(x):
+        return dict.fromkeys(range(64), struct.unpack("<I", struct.pack("<f", x))[0])
+    big_b, _ = play(settled, n=HIT + 40, bad=every(3e38))
+    big_z, _ = play(settled, n=HIT + 40, bad=dict.fromkeys(range(64), 0))
+    big_s, _ = play(init_on(snap, m2mach, plain_img, warm=True), n=HIT + 40, bad=every(3e38))
+    under, _ = play(settled, n=HIT + 12, bad=every(5e5))
+    hush, _ = play(settled, n=HIT + 20, rest_at=1, quiet=True)
+    alone = {k: play(settled, n=HIT + 20, rest_at=1, quiet=True, hit=(k,), bad={63: 0x7FC00000})[0] for k in range(3)}
 
     def broken(rows):
         """per effect, the blocks whose output holds a word that is no number"""
         return {E3[k].name: sum(any(w & 0x7F800000 == 0x7F800000 for w in x["out"][k]) for x in rows) for k in range(3)}
-    nf = {"the build": broken(nf_b), "stock's calls": broken(nf_s), "stock's calls, last block": broken(nf_s[-1:])}
+    nf = {"the build": broken(nf_b), "stock's calls": broken(nf_s), "stock's calls, last block": broken(nf_s[-1:]),
+          "3e38, the build": broken(big_b), "3e38, stock's calls, last block": broken(big_s[-1:])}
     print("    fxrest, blocks not finite:", nf, flush=True)
 
     # the guard's side, on a moving clock: a frame every EC-sized period, the effects' costs known, the sends as poked
@@ -6041,6 +6053,12 @@ def step_fxrest(init, sound, machines, snap, m2mach, dk) -> dict:
         "samples that are no numbers in every effect's input: no output is ever broken, and each effect plays what it plays with "
         "zeros there, bit for bit (F97)": not any(nf["the build"].values()) and all(x["out"] == y["out"] for x, y in zip(nf_b, nf_z)),
         "the control (stock's own calls) is still broken at the end, all three": all(nf["stock's calls, last block"].values()),
+        "a finite 3e38 in every word breaks nothing, and plays what zeros play, bit for bit (F100)":
+            not any(nf["3e38, the build"].values()) and all(x["out"] == y["out"] for x, y in zip(big_b, big_z)),
+        "its control (stock's own calls): the chorus is still broken at the end": nf["3e38, stock's calls, last block"]["chorus"] > 0,
+        "and 5e5 goes through: the limit takes no sound": any(x["out"][0] != y["out"][0] for x, y in zip(under, big_z)),
+        "one NaN alone wakes its own effect, and plays the silent run bit for bit":
+            all(alone[k][HIT + 1]["ran"] == {k} and all(x["out"] == y["out"] for x, y in zip(alone[k], hush)) for k in range(3)),
         "the guard holds back what may run, no more": all(held_got[k] == v[1] for k, v in want.items()),
         "and a setting that moves: the guard holds the effect's time in every block it runs (audit F68)":
             any(1 in x["ran"] for x in mvh) and all(x.get("held", 0) >= d for x in mvh if 1 in x["ran"]),

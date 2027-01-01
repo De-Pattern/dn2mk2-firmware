@@ -46,7 +46,8 @@ PERC's table of 2^x (513 words) ships as its first 16; PERC's first block makes 
 
 One block of NaN in an effect's input stays in its lines, and the three feed each other, so all sends went silent until power-off, even
 with every send at 0 (0 x NaN is NaN). The input is read here anyway: a word whose exponent is all ones is made 0 before the effect sees
-it. Every machine's own output guard stays; this catches what one of them, or a stock voice, might let through. The dry path is not covered.
+it. So is any word of 2^20 or more (auditor's F100): a finite 3e38 for one block breaks the chorus eight blocks later, and a voice running away passes
+through such values first. All our tracks at full send sum to about 130. Every machine's own output guard stays; this catches what one of them, or a stock voice, might let through. The dry path is not covered.
 
 ## Gates
 
