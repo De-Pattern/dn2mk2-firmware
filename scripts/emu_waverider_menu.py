@@ -2376,6 +2376,66 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
                 rename(b"GONE")
                 diag["G"] = {"others": others, "wrote": wrote, "back_ok": back_ok, "drive": [hex(x) for x in drive_entry(pg, sF)]}
+            # I. v1.23 (audit F101): a failed take stays off the +Drive after the next save too, and it alone: another project's take
+            #    in its slot at its place is written, in the page and in the project's list; a new DIR forgets every failed take;
+            #    a pool send from the computer waits for a save. Controls: b496bff1, where I2 to I4 fail; I5's first half
+            if "smp_uns_slot" in syms:
+                def i_entry(s_):
+                    return struct.unpack_from("<IIII", drive_dir(), 8 + 16 * s_)
+
+                def i_fail(place_):
+                    dsp["nosend"] = True
+                    s_ = rec_slot()
+                    _, a_ = save_take(s_, place_, 20000, 16000)
+                    bad_ = sval(long("smp_saved")) == -1
+                    dsp["nosend"] = False
+                    run_until(lambda: False, 3000)
+                    return s_, a_, bad_
+
+                def i_put(s_, e_):
+                    machine.write(SM.MIRROR + 8 + 16 * s_, struct.pack("<IIII", *e_))
+                s1, a1, bad1 = i_fail(2 << 20)
+                s2 = rec_slot()
+                _, a2 = save_take(s2, 6 << 20, 20000)
+                good2 = sval(long("smp_saved")) == 1
+                run_until(lambda: False, 3000)
+                i2 = [i_entry(s1)[:2], i_entry(s2)[0]]
+                facts["I2: after the next take is saved, the failed one is still not named, and plays"] = (
+                    bad1 and good2 and s1 != s2 and i2 == [(0, 0), a2] and entry_of(s1)[0] == a1)
+                s3, a3, bad3 = i_fail(10 << 20)
+                i_put(s3, (a3, 12000, 0x3F800000, 1))               # another project's own take: its slot, its place
+                rc3 = fn("smp_pl_dir_commit", long("smp_hi"))
+                e3 = i_entry(s3)
+                scr = SENTINEL + 0x6000
+                machine.write(scr, bytes(machine.read(SM.MIRROR, SM.DATA_OFFSET)))
+                call("smp_pl_drop_unsaved", scr)
+                l3 = struct.unpack_from("<IIII", machine.read(scr, SM.DATA_OFFSET), 8 + 16 * s3)
+                facts["I3: another take in a failed one's slot, at its place, is written: the page and the project's list"] = (
+                    bad3 and rc3 == 0 and e3[:2] == (a3, 12000) and l3[:2] == (a3, 12000))
+                machine.write(syms["smp_saved"], bytes(4))
+                s4 = rec_slot()
+                call("smp_count_cover", s4)
+                call("smp_save_recording", s4, 14 << 20, 20000, 1)
+                run_until(lambda: False, 20)
+                ref = sx(8, struct.pack(">I", 8 << 20))[0], sx(7)[0], sx(9)[0]
+                mid = sval(long("smp_saved")) == 0
+                fn("smp_pl_idle", 1)                                # a switch ends it after six seconds
+                a4 = base + SM.REC_OFFSET + (14 << 20)
+                cut = entry_of(s4)
+                i_put(s4, (a4, 9000, 0x3F800000, 1))
+                rc4 = fn("smp_pl_dir_commit", long("smp_hi"))
+                facts["I4: a save ended by a switch: the next project's take there is written"] = (
+                    mid and sval(long("smp_saved")) == -1 and rc4 == 0 and i_entry(s4)[:2] == (a4, 9000))
+                facts["I4: BEGIN, FORGET and END from the computer refused while it ran"] = ref == (1, 1, 1)
+                i_put(s4, cut)                                      # the same entry to the byte (two takes of one fixed length)
+                fn("smp_pl_dir_commit", long("smp_hi"))
+                e5 = i_entry(s4)[:2]
+                call("smp_unsaved_forget")                          # apply(): a new DIR
+                fn("smp_pl_dir_commit", long("smp_hi"))
+                facts["I5: an entry the same to the byte: left out (control) until DIR is another project's, then written"] = (
+                    cut[1] == 20000 and e5 == (0, 0) and i_entry(s4)[:2] == cut[:2])
+                diag["I"] = {"slots": [s1, s2, s3, s4], "i2": [hex(x) for x in (*i2[0], i2[1])], "e3": [hex(x) for x in e3],
+                             "l3": [hex(x) for x in l3], "refused": ref, "e5": e5, "cut": [hex(x) for x in cut]}
             # H. v1.23 (audit F99): the DSP is told which banks are off, only when that changes, and told when they are on again
             if "smp_bkoff_sent" in syms:
                 before = dsp["cmds"].count(SM.CMD_BANKS)

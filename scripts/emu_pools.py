@@ -918,6 +918,16 @@ def run(cx):
         and r14c.get("queued") == 0 and r14c.get("moved") is False and r14c.get("plays") is True)
     settle()
 
+    # 15. v1.23 (audit F101): a switch forgets the old pool's failed takes (link.c smp_uns_slot); control: no switch, kept
+    if "smp_uns_slot" in syms:
+        put("smp_uns_slot", 5)
+        step(20)
+        kept = long("smp_uns_slot") == 5
+        switch(os_load, 9 if i32("smp_pl_owner") != 9 else 7)
+        facts["15 v1.23: a LOAD forgets the old project's failed takes (control: kept until then)"] = (
+            kept and i32("smp_uns_slot") == -1)
+        settle()
+
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0
     notes["dsp_watch"] = {"checked": watch["checked"], "bad": watch["bad"], "edit_lag": watch.get("edit_lag", 0)}
     io.pop("log", None)

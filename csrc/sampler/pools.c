@@ -147,6 +147,7 @@ extern int smp_dir_ok, smp_meta_ok;
 extern u32 smp_hi;
 extern u8 *smp_pl_dirp(void);
 extern void smp_pl_drop_unsaved(u8 *d);
+extern void smp_unsaved_forget(void);
 extern u8 *smp_pl_metap(void);
 extern u8 *smp_pl_areap(void);
 extern int smp_pl_image_read(u32 off, u32 bytes, void *buf);
@@ -930,6 +931,7 @@ static int apply(int kind, int slot)
     if (sb_store() != 0)
         return -1;
     u8 *dir = smp_pl_dirp();
+    smp_unsaved_forget();                       /* audit F101: the old pool's failed takes are not in this one */
     copy(dir, W_DIR, DIR_BYTES);
     smp_dir_ok = 1;
     for (int k = 0; k < POOL_SLOTS; k++) {
