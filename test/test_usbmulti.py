@@ -46,6 +46,13 @@ def test_um_sites_on_stock_111():
     code = json.loads((ROOT / "src" / "dnfw" / "mods" / "waverider_code.json").read_text())
     by_va = {e["va"]: e for e in code["edits"]}
     assert len(UM_SITES) == 9
+    from dnfw.sampler import machines as SM
+    if not SM.USB_MULTI:                        # a build without it: no edit touches a byte of any of the nine sites
+        for va, stock, *_ in UM_SITES:
+            end = va + len(stock) // 2
+            hit = [hex(e["va"]) for e in code["edits"] if e["va"] < end and e["va"] + len(e["new"]) // 2 > va]
+            assert not hit, f"{va:#x}: {hit}"
+        return
     for va, stock, kind, sym, _ in UM_SITES:
         e = by_va.get(va)
         assert e is not None, f"{va:#x}: no edit"

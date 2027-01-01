@@ -1120,6 +1120,24 @@ def test_v044_a_bounce_take_plays_from_the_buffer_directory_for_its_steps_at_the
     assert all(x == 0.0 for x in play(120, SM.BUF_SAMP0 + 5)[0][32:])                  # never recorded
 
 
+@pytest.fixture
+def stereo_on():
+    """The stereo tests hold whatever the tree ships: a build without stereo (SM.STEREO 0) still proves the stereo
+    source. What such a build does with a stereo sample is the negative in the first of them"""
+    import importlib
+    was = SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES
+    SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES = 1, 3, ("L+R", "L", "R", "STEREO")
+    importlib.reload(P)
+    importlib.reload(SL)
+    try:
+        yield
+    finally:
+        SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES = was
+        importlib.reload(P)
+        importlib.reload(SL)
+
+
+@pytest.mark.usefixtures("stereo_on")
 def test_stereo_format_2_plays_its_left_plus_right_halved_on_every_reader():
     """stereo stage 2a (docs/stereo-assessment.md): a stereo sample (format 2, int16 L R a frame)
     plays (L + R) / 2 -- every reader (ONESHOT's fast and edge taps, REPITCH, STRETCH, WERP, GRID),
@@ -1152,14 +1170,18 @@ def test_stereo_format_2_plays_its_left_plus_right_halved_on_every_reader():
         SM.STEREO = 0
         importlib.reload(P)
         importlib.reload(SL)
-        silent = run(st, SM.FMT_I16S, SM.TYPE_OF["ONESHOT"], 60.0, 127)
-        assert max(abs(x) for x in silent) == 0.0
+        for name in ("ONESHOT", "REPITCH", "STRETCH", "WERP", "GRID"):      # 2027-01-01: every reader, not ONESHOT alone
+            silent = run(st, SM.FMT_I16S, SM.TYPE_OF[name], 60.0, 127)
+            assert max(abs(x) for x in silent) == 0.0, name
+            heard = run(mix, SM.FMT_F32, SM.TYPE_OF[name], 60.0, 127)       # (its control: the same build plays a mono one)
+            assert max(abs(x) for x in heard) > 0.01, name
     finally:
-        SM.STEREO = 1
+        SM.STEREO = 1                           # (stereo_on puts back what the tree ships)
         importlib.reload(P)
         importlib.reload(SL)
 
 
+@pytest.mark.usefixtures("stereo_on")
 def test_stereo_2b_a_stereo_voice_renders_l_and_r_each_as_its_own_mono_sample():
     """stereo stage 2b (dnfw.sampler.program.stereo_voice): a format-2 sample on a voice with a
     stereo slot renders L into the voice's block and R into the slot's R block, each bit for bit
@@ -1307,6 +1329,7 @@ def test_v105_a_sample_voice_never_puts_a_nonfinite_or_runaway_sample_out():
 from dnfw.perc.program import OUT_LIMIT as PP_OUT_LIMIT  # noqa: E402
 
 
+@pytest.mark.usefixtures("stereo_on")
 def test_int_stereo_r_guard_clamps_and_wipes_the_r_block(monkeypatch):
     """int/stereo-usb: r_guard holds a stereo voice's R block (RBLK[slot]) as v1.05's out_guard holds L: every sample to
     +-OUT_LIMIT, the whole block zeroed when one is not finite; a clean block bit for bit. Poisoned values are put in R's
@@ -1426,6 +1449,7 @@ def test_a_sample_sliced_on_the_instrument_is_no_take():
             assert (b, sb) == (a, sa), (mach, slot)
 
 
+@pytest.mark.usefixtures("stereo_on")
 def test_a_stereo_note_owed_a_slot_takes_one_in_mid_note_and_fades_from_the_mix():
     """v1.23 (Q-D-64): a stereo note that began as the mix (no slot free) takes one while it sounds, when it is owed one (ST.STOW).
     That block's two sides have the mix for their mean, and start together. The control: not owed, it stays the mix."""
