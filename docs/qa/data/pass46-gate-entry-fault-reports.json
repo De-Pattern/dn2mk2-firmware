@@ -1,0 +1,57 @@
+{
+ "build": "f46d9fba",
+ "harness": "the gate's emu_waverider_menu.py (cb530b9c), one process: losttake, pools, banks",
+ "fault_reports_by_step": {
+  "losttake": 96101,
+  "pools": 23915,
+  "banks": 1997
+ },
+ "by_step_and_vector": {
+  "losttake vector 4": 96101,
+  "pools vector 11": 315,
+  "pools vector 4": 23600,
+  "banks vector 4": 1997
+ },
+ "fault_pc_by_step": {
+  "losttake 0x00000004": 29716,
+  "pools 0x446cabf0": 18401,
+  "losttake 0x00000005": 16005,
+  "losttake 0x00000006": 15005,
+  "losttake 0x00000008": 15005,
+  "losttake 0x07413a00": 12000,
+  "pools 0x00000000": 4301,
+  "losttake 0x00000007": 3351,
+  "losttake 0x00000002": 2362,
+  "banks 0x00000000": 1288,
+  "losttake 0x00000003": 961,
+  "losttake 0x0000003f": 696,
+  "pools 0x00000001": 650,
+  "losttake 0x00000000": 577,
+  "banks 0x00000084": 400,
+  "losttake 0x0000000a": 351,
+  "pools 0x46a21400": 315,
+  "pools 0x00000002": 200,
+  "banks 0x446cabf0": 159,
+  "banks 0x0000007f": 150,
+  "losttake 0x0000003d": 50,
+  "pools 0x00000005": 32,
+  "losttake 0x00000009": 20,
+  "pools 0x00000800": 16,
+  "losttake 0x00000001": 2
+ },
+ "ok": {
+  "losttake": "true",
+  "pools": "false",
+  "banks": "false"
+ },
+ "note": "pools and banks fail here because they follow losttake in one process (the gate runs each alone): pools alone with this entry passes (poolsB); losttake then pools with trial AZ fails the same fact 1b (ltpT), 0 fault reports",
+ "pools alone, gate entry": {
+  "pools": "true"
+ },
+ "pools alone, fault reports": 24148,
+ "losttake then pools, trial AZ": {
+  "losttake": "true",
+  "pools": "false"
+ },
+ "losttake then pools, trial AZ, fault reports": 0
+}
