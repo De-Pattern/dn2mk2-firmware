@@ -1566,7 +1566,7 @@ u32 smp_rd_refused __attribute__((section(".data"))) = 0;        /* (the gate re
 static void read_refused(void)
 {
     smp_rd_refused++;
-    if (++l_rd_tries > 8u) {
+    if (++l_rd_tries > 0u) {
         l_rd_tries = 0;
         smp_lstate = L_IDLE;
         return;
@@ -3414,7 +3414,7 @@ static void rs_poll(void)
     }
     rs_drop = 0;
     extern int smp_pl_state;
-    if ((smp_pl_busy() && smp_pl_state != 2)         /* v1.24 (RIFT's): a switch waits for the copy, its six seconds at most (smp_pl_idle) */
+    if ((smp_pl_busy())         /* v1.24 (RIFT's): a switch waits for the copy, its six seconds at most (smp_pl_idle) */
         || sstate || dir_due || lp_k >= 0 || lp_head != lp_tail
         || (smp_lstate != L_DONE && smp_lstate != L_IDLE) || smp_pv_state == 1 || smp_pv_state == 2 || smp_er_lock)
         return;
@@ -3664,7 +3664,7 @@ int smp_pl_idle(int force)
     int quiet = smp_tables != 1 && (smp_lstate == L_DONE || smp_lstate == L_IDLE) && !sstate
                 && !dir_due && area_slot_due < 0 && lp_k < 0;
     extern int smp_pl_state;
-    if (quiet && (force || (!rec_busy() && !(smp_pl_state == 2 && (rs_slot >= 0 || rs_head != rs_tail)))))
+    if (quiet && (force || !rec_busy()))
         return 1;                               /* v1.24: (a take named just before is copied into RECORDED first) */
     if (ed_tries >= 2u) {                       /* v1.22: the +Drive refuses the old pool's last write: given up, or no project would open */
         if (dir_due || area_slot_due >= 0)
