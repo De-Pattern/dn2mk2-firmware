@@ -1,0 +1,104 @@
+--- /home/claude/dn2/g123/scripts/emu_waverider_menu.py	2026-12-31 22:57:33.948868316 -0500
++++ /home/claude/dn2/g123/scripts/audit_emu_drop2.py	2026-12-31 23:11:43.424918811 -0500
+@@ -2104,7 +2104,7 @@
+                          and got_room >= 4 * n_take and place % 512 == 0)
+         else:                                    # the control passes when the old loader spoils the take, as it did
+             out["ok"] = out["loading_at_drop"] and out["over_the_old"] and spoiled > 0 and out["dropped"] == 0
+-    elif scenario in ("losttake", "losttake0"):
++    elif scenario in ("losttake", "losttake0", "auditdrop", "auditdrop0"):
+         # audit pass 39 (the sibling firmware's handoff "ways a recording is lost without a word", 2026-12-28): its items 6, 2
+         # and 1 on this firmware. ok = every take kept, every answer true (a fixed build passes it). losttake0 runs part A only:
+         # the control, a take with nothing in flight beside it, kept and copied (it must pass on any build).
+@@ -2242,6 +2242,92 @@
+             okA and long("smp_saved") == 1 and entry_of(sA)[0] == addrA and libid(sA) != 0
+             and any(r[3] == "TAKEA" and r[2] == 1 for r in rowsA) and long("smp_rs_last") == 1)
+         diag["A"] = {"slot": sA, "entry": [hex(x) for x in entry_of(sA)], "rows": rowsA, "rs_last": long("smp_rs_last")}
++        if scenario in ("auditdrop", "auditdrop0"):
++            # audit pass 45 (F101). auditdrop0: smp_unsaved_out 0 (v1.22's writes), the control
++            if scenario == "auditdrop0":
++                machine.write(syms["smp_unsaved_out"], struct.pack(">I", 0))
++
++            def drive_dir():
++                return b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(SM.DATA_OFFSET // 512))
++
++            def drive_entry(pg_, s_):
++                return struct.unpack_from("<IIII", pg_, 8 + 16 * s_)
++
++            def hx(e_):
++                return [hex(x) for x in e_]
++            # 1. a save that fails (the DSP answers no SEND): its slot's entry stays in RAM, the page written without it
++            dsp["nosend"] = True
++            sF = rec_slot()
++            okF, addrF = save_take(sF, 2 << 20, 20000, 16000)
++            savedF = sval(long("smp_saved"))
++            dsp["nosend"] = False
++            run_until(lambda: False, 3000)
++            machine.write(SENTINEL + 0x3500, b"RENAMED\0")    # any write of the page: another slot's name
++            n0w = io["writes"]
++            call("smp_name_set", sA, SENTINEL + 0x3500)
++            run_until(lambda: False, 300)
++            facts["1: a rename of another slot wrote the page"] = io["writes"] > n0w
++            pg1 = drive_dir()
++            facts["1: the save failed (-1), the take in RAM"] = savedF == -1 and entry_of(sF)[0] == addrF
++            facts["1: the +Drive's page does not name it (v1.23's fix)"] = drive_entry(pg1, sF)[:2] == (0, 0)
++            # 2. the next take, into the next empty slot, saved whole
++            sX = rec_slot()
++            okX, addrX = save_take(sX, 6 << 20, 20000)
++            savedX = sval(long("smp_saved"))
++            run_until(lambda: False, 3000)
++            pg2 = drive_dir()
++            facts["2: the next take saved (1), its own slot named"] = savedX == 1 and sX != sF and drive_entry(pg2, sX)[0] == addrX
++            faults["2: after it, the page names the failed take's frames again (never written)"] = drive_entry(pg2, sF)[0] == addrF
++            diag["X1"] = {"sF": sF, "sX": sX, "addrF": hex(addrF), "ram_F": hx(entry_of(sF)), "page1_F": hx(drive_entry(pg1, sF)),
++                          "page2_F": hx(drive_entry(pg2, sF)), "page2_X": hx(drive_entry(pg2, sX))}
++            # 3. another failed save (slot sY), then the pool as a project switch leaves it (pools.c apply(): the project's
++            #    directory copied into DIR, then smp_pl_dir_commit): that project's own take, saved, in slot sY at the
++            #    same place (each project's first take goes to the area's largest free stretch), 12,000 frames
++            dsp["nosend"] = True
++            sY = rec_slot()
++            okY, addrY = save_take(sY, 10 << 20, 20000, 16000)
++            savedY = sval(long("smp_saved"))
++            dsp["nosend"] = False
++            run_until(lambda: False, 3000)
++            other = (addrY, 12000, 0x3F800000, 1)
++            machine.write(SM.MIRROR + 8 + 16 * sY, struct.pack("<IIII", *other))
++            rc = fn("smp_pl_dir_commit", long("smp_hi"))
++            pg3 = drive_dir()
++            facts["3: the second failed save (-1); the commit answers 0"] = savedY == -1 and rc == 0
++            faults["3: the other project's saved take in that slot is left out of the +Drive's page"] = drive_entry(pg3, sY)[:2] == (0, 0)
++            # and the project's list: pools.c snapshot() drops it from its copy the same way (smp_pl_drop_unsaved on W_DIR)
++            scr = SENTINEL + 0x6000
++            machine.write(scr, bytes(machine.read(SM.MIRROR, SM.DATA_OFFSET)))
++            call("smp_pl_drop_unsaved", scr)
++            lst = struct.unpack_from("<IIII", machine.read(scr, SM.DATA_OFFSET), 8 + 16 * sY)
++            faults["3: and out of the project's list (snapshot's copy)"] = lst[:2] == (0, 0)
++            call("smp_pl_read_image")
++            facts["3: the image reads back (header and page agree)"] = long("smp_dir_ok") == 1
++            faults["3: after a power-on read the slot is empty"] = entry_of(sY)[:2] == (0, 0)
++            diag["X2"] = {"sY": sY, "addrY": hex(addrY), "page3_Y": hx(drive_entry(pg3, sY)), "list_Y": hx(lst),
++                          "ram_after_read": hx(entry_of(sY))}
++            # 4. a save cut by a project switch (pools.c waits six seconds, then smp_pl_idle(1) ends a save that still runs,
++            #    smp_saved -1): then, as apply() does, the next project's directory in DIR and smp_pl_dir_commit; that project's
++            #    own take in the cut take's slot, at its place (9,000 frames)
++            machine.write(syms["smp_saved"], bytes(4))
++            sZ = rec_slot()
++            placeZ = 14 << 20
++            rec_offZ = SM.REC_OFFSET + placeZ
++            for k in range(20000 // 2):
++                pool[rec_offZ // 4 + k] = rng.randrange(1 << 32)
++            call("smp_count_cover", sZ)
++            call("smp_save_recording", sZ, placeZ, 20000, 1)
++            run_until(lambda: False, 20)
++            midZ = sval(long("smp_saved")) == 0
++            fn("smp_pl_idle", 1)
++            savedZ = sval(long("smp_saved"))
++            addrZ = base + rec_offZ
++            machine.write(SM.MIRROR + 8 + 16 * sZ, struct.pack("<IIII", addrZ, 9000, 0x3F800000, 1))
++            rc4 = fn("smp_pl_dir_commit", long("smp_hi"))
++            pg4 = drive_dir()
++            facts["4: a save under way, ended by the switch's force (-1); the commit answers 0"] = midZ and savedZ == -1 and rc4 == 0
++            faults["4: the next project's take in that slot at that place is left out of the page"] = drive_entry(pg4, sZ)[:2] == (0, 0)
++            diag["X3"] = {"sZ": sZ, "addrZ": hex(addrZ), "mid": midZ, "saved": savedZ, "page4_Z": hx(drive_entry(pg4, sZ))}
+         if scenario == "losttake":
+             # B. item 6: the load first, the take saved while it still copies
+             big = lib_send("BIGLOAD", fold, bytes(rng.randrange(1, 256) for _ in range(2 * 70000)))   # 140 KB: three 64 KB passes
