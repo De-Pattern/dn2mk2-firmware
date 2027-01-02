@@ -1292,7 +1292,7 @@ def program(L: M.Layout, rings_sw: int, prefix: str = "pk") -> str:
     p.iconst(0, 0)
     p.st(L.C["mcost"], 0)                      # v0.26: no Monomachine voice rendered yet this block
     p.ld(1, L.md.mnm.scratch + OWED_OFF)       # audit trial AA (F51): a note owed on a machine the track has left is
-    p.ifz(1, "NE", lambda: drop_changed_owed(p, L))   # dropped (only on a block with an owed note)
+    # CONTROL, never for a unit: F51's fix taken out
     p.ld(0, TRIG_WORD)                         # v1.02 (audit F21): this block's triggers, and the notes owed
     p.ld(1, L.md.mnm.scratch + OWED_OFF)       # from voices left out on their strike block: a note to the
     p.iop(0, 0, "OR", 1)                       # ages (a new note: no strikes, not resting) and to the voice
