@@ -1,0 +1,12 @@
+# pass 47: trials BA + BB (docs/qa/data/pass47-trialBA-BB.patch) on v1.24 de0f71c0, ship_gate --only, partial runs
+[PASS] the arp on MIDI tracks (ColdFire): the arp on a MIDI track: menu-free routing checked on the key forks (synth road with the arp on, MIDI sender with it off), the ISR's voice trigger turned into
+[PASS] KEYBOARD HOLD: PTN + KEYBOARD, held notes, chords, release (ColdFire): PTN + KEYBOARD turns stock's sustain on and off on every track (KEYBOARD and DIRECT JUMP untouched, the PTN view closed, t
+[PASS] microtuning: KB SETUP's TUNE, the TUNING page, the frame's retune (ColdFire): tn_retune tunes only tuned tracks' voices by their pitch class; KB SETUP's H and the TUNING / EDIT pages work; H el
+[FAIL] EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire): a read below 0x40000000 by our code (the v0.44 freeze's kind), a bad free (the USB MULTI crash's kind), or a CPU
+[PASS] PROJECT RAM banks B..D: loaded, played, edited, LOAD TO PROJECT, controls (ColdFire): banks B..D: B005 plays from B's page, A005 does not, C and D empty; rows A127 > B001; an edit and a LOAD TO
+[PASS] per-project pools (ColdFire): per-project pools: LOAD / NEW / SAVE AS through the OS's own code, each project its own slots, old projects today's pool, lists kept across a power cycle, a corrup
+[PASS] the arp's offsets and the track's transpose in key: arpscale, degreetranspose (ColdFire): arp offsets move by degrees with ARP OFS IN SCALE on and by semitones off; a track's degrees move its n
+# pools facts: 27 of 27 true (17 and 18 included)
+# the exctrap control's log on the trial:
+FAIL control: exit 96, 0 fault report(s), builder []; EXCTRAP FAIL: 1 CPU exception(s): [{"vector": 4, "pc": "0x00000000", "callers": []}]; 0 fetch(es) from an unmapped page: []
+RuntimeError: guest call 0x40025e36 stopped at 0x4011eb0e before its return (54,309 instructions; digikit halt_vec 257)

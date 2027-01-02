@@ -5768,3 +5768,17 @@ What held: every exception tried reaches the printer and is counted, so no excep
 **Measured** (above): `move.l d0, 0x100` in our own code: exit 0 with every trap on; the same address loaded: LOWTRAP, exit 97. Stock's `memcpy` (`0x40134490`, which our code can reach through stock's routines; our own `dn2_memcpy` and `dn2_memset` are inline, so our PCs) to or from 0x100: exit 0, both ways. The snapshot maps `0x0..0xFFFFF` as zero RAM, so a store there lands and reads back; the unit has no RAM there (v0.44's freeze was a load from `0xEE`). The emulator's first-touch records would not help: the low page is mapped.
 
 **Suggested: trial BB** (the same patch): LOWTRAP's hook on `UC_HOOK_MEM_WRITE` too, over the same range with the same stock test. Measured: the store fails (exit 97). For the second half (not measured): count a stock-PC access below 0x40000000 when a return address into our chunks is on the stack (the build's installed runs, not a fixed range: v1.24 places one of 89,636 bytes at `0x47000000`, outside the `0x46700000..0x46B00000` that LOWTRAP's and EXCTRAP's caller lists keep, a nit for those lists too); stale stack words can hold such addresses, so it needs a control run of every step first. **Applies to the sibling firmware** if its harness has the same LOWTRAP.
+
+### Trials BA and BB against the gate's own steps (v1.24, `ship_gate.py --only`, partial runs; `docs/qa/data/pass47-trialBA-BB-regression.txt`)
+
+With both trials in the tree (scripts only; the build is the same file): **midiarp, kbhold, tune, inkey, banks and pools PASS** (pools 27 facts of 27, your 17 and 18 included). So on v1.24 none of these steps' calls, counted or not, ended anywhere but at its return. As foretold, **`exctrap` FAILS** with BA: its old-entry run now ends at its first `frame:` with `RuntimeError: guest call 0x40025e36 stopped at 0x4011eb0e ... halt_vec 257` and exit 96, so no JSON and no two reports. The control wants the change named under F103. Not run with the trials: link16's 21 scenarios and `dead`, the coupled steps (`bounded.run` through `emu_coupled`), the fuzz, PERFORM walk, the machines steps.
+
+### (c) Read on the candidate, no finding
+
+Pass 46's note, whether SLICE's read can start on a slot whose own save still runs: it cannot. `smp_analyse_ui` waits while `sstate && s_slot == k`, and both menus go through it. The one path that writes slices without the read (`wait_failed`'s grid with TR.DET off) needs the two-minute wait to run out or three failed reads, and a save's wait is neither. The editor's own live writes (`edit_poll`) are for a slot already read. No finding.
+
+### Where the findings stand
+
+- **New this pass:** F103 (gate, low: a halted or cut call read as returned; with it the correction [C] to pass 46's "returns to the sentinel") and F104 (gate, low: low stores, and low accesses by stock routines our code calls). Trials BA and BB measured: each catches its cases, and the six steps above pass with them.
+- **Taken and checked:** F102 (`aece7f08`, `5daaaf2e`: the entry and the trap, the `exctrap` step passes on v1.24; attacked: every exception tried is caught). **Waiting for a decision:** F103, F104. Two undecided; the limit is eight.
+- **Not run here:** v1.24's full gate (the build session's); link16 and the coupled steps with the trials.
