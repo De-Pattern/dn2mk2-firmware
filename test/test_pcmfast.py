@@ -1,6 +1,7 @@
 """v1.08 (kittito's fork, T20 + T25, docs/t20-retrigger.md there): the fast PCM reader. A forward mono int16 sample voice at
 phase 0 whose step is exactly 1, 1/2, 1/4 or 1/8, with its whole read inside its window, makes the block's 64 oversampled
 ticks in one pass (coefficient rows copied once, PCM words reused across phases). Anything else takes the old tick path.
+v1.17: at any step up to RATE_MAX frames a 96 kHz tick (docs/stereo-cost.md).
 Held bit for bit to the old path, voice, decimator and block, including a retrigger's second fade pass (his T25 test,
 adapted). The control: a reader that rounds one tick differently is seen."""
 from __future__ import annotations
@@ -52,8 +53,16 @@ def test_v108_fast_reader_is_the_old_path_bit_for_bit(monkeypatch, rate):
     assert fast.steps < slow.steps
 
 
-def test_v108_other_pitches_never_batch(monkeypatch):
-    fast, slow, batches, diffs = _pair(monkeypatch, 1.0594630943592953)
+@pytest.mark.parametrize("rate", [1.0594630943592953, 1 / 3, 0.9438743126816935, 1.7771, 3.71, 4.4])
+def test_v117_any_pitch_up_to_the_limit_batches_the_same_words(monkeypatch, rate):
+    """v1.17: until v1.16 these took the old path (`test_v108_other_pitches_never_batch`), a third dearer"""
+    fast, slow, batches, diffs = _pair(monkeypatch, rate)
+    assert batches and not any(diffs)
+    assert fast.steps < slow.steps
+
+
+def test_v117_over_the_limit_takes_the_old_path(monkeypatch):
+    fast, slow, batches, diffs = _pair(monkeypatch, 2 * P.RATE_MAX + 0.5)        # (a rate is frames a 48 kHz sample)
     assert not batches and not any(diffs)
 
 

@@ -49,14 +49,19 @@ from ..mnm import machines as _mnm           # noqa: E402
 # PERC; the Monomachine's machines (docs/mnm.md: 6, 7, then 14.. after the sample machines);
 # the Digitakt II's sample machines (docs/sampler.md, 8..13): all WaveTone clones
 from ..sampler import machines as _smpm         # noqa: E402
-NEW_TYPES = tuple(range(5, max(13, *_mnm.TYPES, _smpm.BOUNCE_TYPE) + 1))   # v0.44: to 17, BOUNCE
+from ..smear.params import SMEAR_TYPE        # noqa: E402  (32)
+LAST_RUN = max(13, *_mnm.TYPES, _smpm.BOUNCE_TYPE)          # 5..20: a machine each
+NO_MACHINE = tuple(range(LAST_RUN + 1, SMEAR_TYPE))          # 21..31: no machine here (the sibling's numbers): a row in each table by
+                                        # type, so 32 has its own, and LOAD turns them into FM Tone (type_keep)
+NEW_TYPES = tuple(range(5, SMEAR_TYPE + 1))   # v0.44: to 17, BOUNCE; 2026-12-26: to 32, SMEAR
 CLONE = 1                               # WaveTone
 LONG_NAME, SHORT_NAME = "Perc", "PRC"           # v0.11: PERC in Waverider's place
 MACHINE_NAMES = {5: ("Perc", "PRC"),
                  8: ("Oneshot", "ONE"), 9: ("Werp", "WRP"), 10: ("Stretch", "STR"),
                  11: ("Repitch", "RPT"), 12: ("Grid", "GRD"), 13: ("Slice", "SLC"),
                  _smpm.BOUNCE_TYPE: ("Flex", "FLX"),       # v0.44: a section of its own, after the sample machines
-                 **{t: _mnm.LIST_NAMES[n] for t, n in zip(_mnm.TYPES, _mnm.NAMES)}}   # v0.26
+                 **{t: _mnm.LIST_NAMES[n] for t, n in zip(_mnm.TYPES, _mnm.NAMES)},   # v0.26
+                 **{t: ("-", "-") for t in NO_MACHINE}, SMEAR_TYPE: ("Smear", "SMR")}
 if set(MACHINE_NAMES) != set(NEW_TYPES):
     raise ImportError(f"machine types {sorted(set(NEW_TYPES) - set(MACHINE_NAMES))} have no machine")
 # RESONATOR (2026-10-18): the shims, the name table, the attribute rows and the list
@@ -72,7 +77,7 @@ LIST_STOCK_VA = 0x401DDD58             # {0, 2, 1, 3, 4}, five longs
 LIST_STOCK = (0, 2, 1, 3, 4)
 # PERC, RESONATOR, CZ after Swarmer; then the Digitakt II's sample machines in its own
 # order (v0.15: all five; v0.13 offered ONESHOT and GRID); then MIDI
-LIST_NEW = (0, 2, 1, 3, 5, *_mnm.TYPES, 8, 9, 10, 11, 13, 12, *((_smpm.BOUNCE_TYPE,) if _smpm.BOUNCE_LISTED else ()), 4)   # v0.19: SLICE before GRID, the DT2's order; v0.44 BOUNCE after them (group 3: its own divider)
+LIST_NEW = (0, 2, 1, 3, 5, *_mnm.TYPES, 8, 9, 10, 11, 13, 12, SMEAR_TYPE, *((_smpm.BOUNCE_TYPE,) if _smpm.BOUNCE_LISTED else ()), 4)   # v0.19: SLICE before GRID, the DT2's order; v0.44 BOUNCE after them (group 3: its own divider)
 LIST_ALLOC = 0x4004D8E0                 # pea 0x14 -- the vector's storage, 5 longs
 LIST_END = 0x4004D900                   # pea 0x401ddd6c -- the copy's end
 LIST_CAP = 0x4004D906                   # lea %a0@(20),%a0 -- the vector's capacity
@@ -106,7 +111,8 @@ SLOT_RESUME = 0x400DC03A
 # `d1 = (stored[244] + 1) & 0xff; keep the type if 6 > d1, else 0`. The bound is
 # a `moveq #6,%d2` reused for nothing else before the compare (the filter type
 # loads its own `moveq #7`). SAVE copies `sound+0xDE` to `stored+244` as it is.
-LOAD_BOUND = 0x400DD286
+LOAD_BOUND = 0x400DD286                 # stock's bound, left as it is since 2026-12-26 (type_keep, below)
+LOAD_KEEP, LOAD_KEEP_STOCK = 0x400DD2B4, bytes.fromhex("52817381b48152c1")     # addq #1 ; mvz.b ; cmp.l d1,d2 ; shi d1
 
 # the caves: clean runs from `dnfw cave scan` that no other mod writes, entered
 # 4 bytes in and left 4 bytes short, as arpmodes does (docs/memory-map.md).
@@ -114,6 +120,9 @@ LOAD_BOUND = 0x400DD286
 
 # Read, never written: what the edits rely on.
 GUARDS = (
+    (0x400DD286, "7406", "stored-sound LOAD: stock's bound (type_keep has the rule since 2026-12-26)"),
+    (0x400DD2AE, "102b00f42200", "... the stored type into d0, d1"),
+    (0x400DD2BC, "143c0007", "... and d2 written again before it is read"),
     (0x400DC02A, "2f027264206f0008", "slot_to_id: saves d2, d1 = 100, a0 = slot"),
     (0x400DC03A, "b288", "slot_to_id resumes with cmpl %a0,%d1"),
     (0x400DC040, "7402", "... and overwrites d2 before it reads it"),
@@ -352,7 +361,22 @@ canon_valid:
     move.l  %d2,%sp@-
     jmp     %a1@
 """
-SHIM2_LABELS = ("canon_valid",)
+SHIMS2 += f"""
+| the stored-sound LOAD (0x400dd1ea), from {LOAD_KEEP:#010x} by jsr, in place of `addq.l #1,%d1 ; mvz.b %d1,%d1 ; cmp.l %d1,%d2 ; shi %d1`:
+| d1 = the stored type byte -> its low byte 0xff to keep the type (-1..{LAST_RUN}, {SMEAR_TYPE}), 0 to load FM Tone (stock keeps -1..4;
+| {NO_MACHINE[0]}..{NO_MACHINE[-1]} are no machine here). d2 (stock's bound, 6) is overwritten next and not read here
+type_keep:
+    addq.l  #1,%d1
+    mvz.b   %d1,%d1
+    cmpi.l  #{SMEAR_TYPE + 1},%d1
+    beq.s   1f
+    cmpi.l  #{LAST_RUN + 2},%d1
+    scs     %d1
+    rts
+1:  moveq   #-1,%d1
+    rts
+"""
+SHIM2_LABELS = ("canon_valid", "type_keep")
 
 # -- 7. getMachineType(track): WaveTone for the UI, the real type for identity ----------
 TRACK_TYPE_READ = 0x4004B816            # mvs.b %a0@(222),%d0 ; bra.s exit
@@ -450,6 +474,19 @@ JUMP_ISR_SITES = (                       # (site, stock bytes, its symbol, the i
 )
 JUMP_KEY_SLOT = 0x402008CC               # the PTN view's key handler, in its vtable
 JUMP_KEY_STOCK = 0x400FA6BE
+# USB MULTI/MIDI's sites on stock 1.11 (docs/usb-multi.md): (va, stock bytes, jsr|jmp|bytes, symbol or new bytes, why)
+UM_SITES = (
+    (0x400040E6, "203c40380000", "jsr", "um_dqh", "mode 5's endpoints: EP 0x83 IN's dQH word (56 or 882 bytes)"),
+    (0x40027772, "4eb940003d00", "jsr", "um_send", "the block handler, USB AUDIO mode: the stereo sender, or the 42"),
+    (0x400279D4, "4eb940003d00", "jsr", "um_mute", "the block handler's silent path: the same"),
+    (0x4000655E, "4eb940003b32", "jsr", "um_start", "SET_INTERFACE: the stream's start, the stock's or ours"),
+    (0x40006880, "10bc0022f4684e75", "jmp", "um_desc", "the descriptors' run-time values: the stock's last write, then mode 5's"),
+    (0x400CF0C8, "6606", "bytes", "6e06", "the start-up's USB mode: bne -> bgt, so a saved 3 starts mode 5"),
+    (0x40104F40, "205242a72f06", "jsr", "um_menu_hook", "the USB CFG menu: a fourth item, USB MULTI/MIDI"),
+    (0x40104A74, "4eb9400bb634", "jsr", "um_cfg_get", "USB AUDIO/MIDI's check box: 0-3, so a 3 does not tick it"),
+    (0x40104B22, "4ef940006c16", "jmp", "um_mode_set", "USB AUDIO/MIDI's choice: USB restarted when only the descriptors change"),
+)
+
 JUMP_GUARDS = (                          # what the shims jump back to and rely on
     (0x400DA40C, "7c027b01bc85", "jmp_tick resumes: moveq #2,%d6 ; mvs.b %d1,%d5 ; cmp.l %d5,%d6"),
     (0x400DA416, "227942c5aac0", "the queue's path: movea.l 0x42c5aac0,%a1"),
@@ -646,8 +683,9 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
              _long(ATTR_STOCK_VA + col))
 
     # 5. the stored-sound LOAD keeps type 5 (stock turns it into FM Tone)
-    edit(LOAD_BOUND, bytes([0x74, top + 2]), f"stored-sound LOAD: machine types -1..{top} are "
-         "kept (stock keeps -1..4; anything else loads as FM Tone)", bytes.fromhex("7406"))
+    edit(LOAD_KEEP, bytes.fromhex("4eb9") + _long(layout["type_keep"]) + bytes.fromhex("4e71"),
+         f"stored-sound LOAD: machine types -1..{LAST_RUN} and {SMEAR_TYPE} are kept (stock keeps -1..4; anything else loads as FM Tone)",
+         LOAD_KEEP_STOCK)
 
     # 4. slot_to_id
     edit(SLOT_HOOK, bytes.fromhex("4ef9") + _long(layout["slot_shim"]) + bytes.fromhex("4e71"),
@@ -894,12 +932,13 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
     for name in ("smp_hi", "smp_walk", "smp_booted", "smp_cmds", "smp_tdm_sent", "smp_tdm_heard",
                  "smp_lfo_hook", "smp_lfo_fix", "smp_bank_live", "smp_bank_count", "smp_bank_blocked", "smp_lp_bank",   # v0.65
                  "smp_row_step", "smp_word_row", "smp_row_word", "smp_name", "smp_discard", "smp_set_samp_word", "smp_samp_word",
-                 "smp_retries", "smp_saved", "smp_boot", "smp_save_recording", "smp_save_mark", "smp_load", "smp_lstate",
+                 "smp_overview", "smp_retries", "smp_saved", "smp_boot", "smp_save_recording", "smp_save_mark", "smp_work_pct", "smp_load", "smp_lstate",
                  "rec_overlay", "rec_src", "rec_dest", "smp_ram", "rec_phase", "trim_slot",
                  "trim_n", "trim_s", "trim_e", "nm_cur", "nm_text", "slc_state", "slc_page_seen", "slc_seen_draw", "slc_letgo", "slc_open_track",
                  "smp_analyse", "smp_analysis", "smp_onsets", "smp_slices_set", "smp_slices_get",
-                 "slc_nfr", "slc_sl", "slc_ns", "slc_cur", "slc_grid_n", "smp_pos", "smp_pos_at", "smp_periods", "smp_dir_ok", "smp_meta_ok", "smp_lst_open", "smp_fb_open", "smp_fb_folder", "smp_fb_cur", "smp_fb_count", "smp_fb_mark_count", "smp_fb_mark_unused", "smp_fb_marked", "smp_fb_menu", "smp_mod_apply", "smp_quant", "smp_samp_turned", "smp_overlay_dirty", "rec_pv_on", "smp_func_held", "smp_question_up", "sl_readouts", "smp_autopv", "smp_ap_starts", "sn_opens", "sn_results", "sn_up", "smp_machine_commit", "smp_rx", "smp_fb_store", "smp_lib_refresh", "smp_lib_pending", "smp_lp_queued", "smp_lib_state", "smp_lib_writes", "smp_lib_load", "smp_fb_load_project", "smp_fb_load_poll", "smp_fb_mark", "smp_lib_slot_of", "smp_lib_preview", "smp_lib_preview_stop", "smp_fb_rowtext", "smp_mq_off", "smp_fb_mcur", "smp_lp_done", "smp_lp_full", "smp_rec_store_named", "smp_name_set", "smp_formats", "smp_rs_done", "smp_rs_last", "smp_trim", "smp_l_order", "smp_walk_total", "smp_held_lo", "smp_held_hi", "smp_knob_d", "smp_knob_at", "smp_dsp_load", "smp_load_peak", "smp_load_seen", "smp_load_at", "wr_screen_obj", "rec_state", "rec_heard", "slc_kb_c", "slc_fold_n", "slc_keynotes", "slc_alloc_n", "smp_tables", "smp_pv_state", "trim_zoom", "trim_head_x", "sl_ui_table_now", "smp_push_slot", "sl_rec_knob", "sl_rec_held", "sl_rec_table", "rec_view", "rec_rlen", "rec_link", "rec_room", "as_done", "rec_saved_slot", "rec_rstrt", "rec_thres", "rec_src", "rec_chan", "sl_rec_page", "smp_rec_place", "smp_pl_reload", "smp_pl_soft", "smp_pl_soft_used", "smp_pool_room", "smp_pl_res_soft", "smp_bk_queued", "smp_bk_back", "smp_bk_lost", "smp_bk_told", "smp_bk_busy", "smp_pl_res_count", "smp_bk_why", "smp_pl_again", "smp_pl_changed", "smp_rec_held", "rec_any_empty", "smp_slot_empty", "smp_pl_dirp", "rec_combo", "rec_overlay", "rt_on", "rt_play", "rt_rplace", "rt_rbytes", "rt_pend", "rt_cur", "rt_cur_end", "rt_manual", "rt_qrec", "rt_qplay", "rt_pos", "rt_steps", "rt_nx_place", "rt_nx_room", "rt_nx_need", "rt_w", "rt_gen", "q_gen", "q_fire", "q_cancel", "rt_fired", "rt_refused", "rt_swaps", "rt_qfired", "rt_why", "rt_why_at", "rt_trig", "rt_bounce_samp", "rt_is_bounce", "rt_buf_of", "rt_trig_get", "rt_trig_toggle", "rt_rearm", "rt_count", "rt_take_handover", "rt_regions", "rt_rsteps", "rt_last_step", "rt_used", "rt_fired_at", "rt_fired_trk", "rt_why_trk", "rt_last_key", "rt_late", "bn_page", "bn_yes_at", "bn_active", "bn_led_walk", "bn_led_poll", "bn_led_claims", "bn_open", "bn_save", "bn_pages", "bn_said_at", "bn_said_n", "bn_nothing_at", "rt_frame", "rt_poll", "rt_cut", "smp_rt_sent", "rec_rt_take", "rt_q_set", "rt_q_waiting", "rt_knob", "rt_state", "rt_arm", "rt_req", "bn_sub", "rt_flex_req", "rt_req_waiting", "rt_buf_value", "rt_buf_code", "rt_samp_buf", "smp_samp_direct", "rec_gain", "sl_knob_push", "rt_clear", "bn_clear_ask", "bn_cleared", "bn_cleared_at", "fx_get", "fx_set", "fx_valid", "ms_frame", "ms_mask", "ms_frames", "ms_playing_mask", "ms_play_force", "rt_mute_knob", "bn_mute", "rec_peak", "rec_mon", "rec_sent_chan", "slc_view0", "slc_fv_n", "slc_fv_lo", "slc_fv_hi", "slc_fine_views", "slc_live_sends", "slc_grid_jumps", "smp_save_keep", "kh_on", "kh_close", "kh_set", "slc_follows", "slc_snaps", "smp_fine_reads", "smp_frames_read", "tn_retune", "tn_poll", "tn_pop", "tn_draw", "tn_kb_draw", "tn_kb_up", "tn_visible", "tn_set", "tn_offset", "tn_publish", "tn_cur", "tn_root", "tn_mask", "tn_ui", "tn_user", "tn_snap", "tn_sel", "tn_frames", "tn_writes", "tn_reads", "tn_bad", "tn_owner", "tn_opens", "tn_note", "tn_from", "pf_ui", "pf_refused", "pf_sel", "pf_col", "pf_mute", "pf_opens", "pf_frames", "pf_writes", "pf_reads", "pf_bad", "pf_owner", "pf", "pf_set", "pf_tab", "pf_tsel", "pf_dbg", "pf_poll", "pf_publish", "pf_apply", "pf_mark", "gr_refused", "gr_total", "gr_kit_total", "gr_allowed", "vc_track_voices", "vc_cfg_seen", "vc_one_voice", "vc_back", "vc_back_pat", "vc_back_prj", 
+                 "wr_names", "wr_short_on", "wr_lfo_mask_on", "smp_pos_hi", "slc_nfr", "slc_sl", "slc_ns", "slc_cur", "slc_grid_n", "smp_pos", "smp_pos_at", "smp_periods", "smp_save_skip", "smp_save_skipped", "bn_nothing_why", "smp_drop_on", "smp_dropped", "smp_rd_refused", "smp_dir_ok", "smp_meta_ok", "smp_lst_open", "smp_fb_open", "smp_fb_folder", "smp_fb_cur", "smp_fb_count", "smp_fb_mark_count", "smp_fb_mark_unused", "smp_fb_marked", "smp_fb_menu", "smp_mod_apply", "smp_quant", "smp_samp_turned", "smp_overlay_dirty", "rec_pv_on", "smp_func_held", "smp_question_up", "sl_readouts", "smp_autopv", "smp_ap_starts", "sn_opens", "sn_results", "sn_up", "smp_machine_commit", "smp_rx", "smp_fb_store", "smp_lib_refresh", "smp_lib_pending", "smp_lp_queued", "smp_lib_state", "smp_lib_writes", "smp_lib_load", "smp_fb_load_project", "smp_fb_load_poll", "smp_fb_mark", "smp_lib_slot_of", "smp_lib_preview", "smp_lib_preview_stop", "smp_fb_rowtext", "smp_mq_off", "smp_fb_mcur", "smp_lp_done", "smp_lp_full", "smp_rec_store_named", "smp_name_set", "smp_formats", "smp_rs_done", "smp_rs_last", "rec_taken", "rec_store_due", "rec_not_saved", "smp_slot_open", "smp_trim", "smp_l_order", "smp_walk_total", "smp_held_lo", "smp_held_hi", "smp_knob_d", "smp_knob_at", "smp_dsp_load", "smp_load_peak", "smp_load_seen", "smp_load_at", "wr_screen_obj", "rec_state", "rec_heard", "slc_kb_c", "slc_fold_n", "slc_keynotes", "slc_alloc_n", "smp_tables", "smp_pv_state", "trim_zoom", "trim_head_x", "sl_ui_table_now", "smp_push_slot", "sl_rec_knob", "sl_rec_held", "sl_rec_table", "rec_view", "rec_rlen", "rec_link", "rec_room", "as_done", "rec_saved_slot", "rec_rstrt", "rec_thres", "rec_src", "rec_chan", "sl_rec_page", "smp_rec_place", "smp_pl_reload", "smp_pl_soft", "smp_pl_soft_used", "smp_pool_room", "smp_pl_res_soft", "smp_bk_queued", "smp_bk_back", "smp_bk_lost", "smp_bk_told", "smp_bk_busy", "smp_pl_res_count", "smp_bk_why", "smp_pl_again", "smp_pl_changed", "smp_rec_held", "rec_any_empty", "smp_slot_empty", "smp_pl_dirp", "rec_combo", "rec_overlay", "rt_on", "rt_play", "rt_rplace", "rt_rbytes", "rt_pend", "rt_cur", "rt_cur_end", "rt_manual", "rt_qrec", "rt_qplay", "rt_pos", "rt_steps", "rt_nx_place", "rt_nx_room", "rt_nx_need", "rt_w", "rt_gen", "q_gen", "q_fire", "q_cancel", "rt_fired", "rt_refused", "rt_swaps", "rt_qfired", "rt_why", "rt_why_at", "rt_trig", "rt_bounce_samp", "rt_is_bounce", "rt_buf_of", "rt_trig_get", "rt_trig_toggle", "rt_rearm", "rt_count", "rt_take_handover", "rt_regions", "rt_rsteps", "rt_rst", "rt_take_stereo", "rt_last_step", "rt_used", "rt_fired_at", "rt_fired_trk", "rt_why_trk", "rt_last_key", "rt_late", "bn_page", "bn_yes_at", "bn_active", "bn_led_walk", "bn_led_poll", "bn_led_claims", "bn_open", "bn_save", "bn_pages", "bn_said_at", "bn_said_n", "bn_nothing_at", "rt_frame", "rt_poll", "rt_cut", "smp_rt_sent", "rec_rt_take", "rt_q_set", "rt_q_waiting", "rt_knob", "rt_state", "rt_arm", "rt_req", "bn_sub", "rt_flex_req", "rt_req_waiting", "rt_buf_value", "rt_buf_code", "rt_samp_buf", "smp_samp_direct", "rec_gain", "sl_knob_push", "rt_clear", "bn_clear_ask", "bn_cleared", "bn_cleared_at", "fx_get", "fx_set", "fx_valid", "ms_frame", "ms_mask", "ms_frames", "ms_playing_mask", "ms_play_force", "rt_mute_knob", "bn_mute", "rec_peak", "rec_mon", "rec_sent_chan", "slc_view0", "slc_fv_n", "slc_fv_lo", "slc_fv_hi", "slc_fine_views", "slc_live_sends", "slc_grid_jumps", "smp_save_keep", "kh_on", "kh_close", "kh_set", "slc_follows", "slc_snaps", "smp_fine_reads", "smp_frames_read", "tn_retune", "tn_poll", "tn_pop", "tn_draw", "tn_kb_draw", "tn_kb_up", "tn_visible", "tn_set", "tn_offset", "tn_publish", "tn_cur", "tn_root", "tn_mask", "tn_ui", "tn_user", "tn_snap", "tn_sel", "tn_frames", "tn_writes", "tn_reads", "tn_bad", "tn_owner", "tn_opens", "tn_note", "tn_from", "pf_ui", "pf_refused", "pf_sel", "pf_col", "pf_mute", "pf_opens", "pf_frames", "pf_writes", "pf_reads", "pf_bad", "pf_owner", "pf", "pf_set", "pf_tab", "pf_tsel", "pf_dbg", "pf_poll", "pf_publish", "pf_apply", "pf_mark", "gr_refused", "gr_total", "gr_kit_total", "gr_allowed", "vc_track_voices", "vc_cfg_seen", "vc_one_voice", "vc_back", "vc_back_pat", "vc_back_prj", 
                  "jmp_on", "jmp_armed", "jmp_pending", "jmp_count", "jmp_last", "jmp_loaded", "jmp_dirty", "boot_rec", "boot_shown", "smp_lp_told", "smp_lp_left",
+                 "smp_unsaved_out", "smp_uns_slot", "uns_e", "smp_unsaved_forget", "smp_pl_drop_unsaved", "smp_pl_dir_commit", "smp_bkoff_sent", "smp_pl_read_image", "smp_rs_fails", "smp_ed_refused", "smp_ed_given", "smp_pl_idle",   # v1.22: copies not made, a refused slot list
                  "jmp_reads", "jmp_writes", "jmp_to", "jmp_from", "jmp_key", "jmp_poll", "jmp_forced",
                  # v0.38: per-project pools
                  "smp_pj_begins", "smp_pj_ends", "smp_pj_loads", "smp_pj_news", "smp_pj_slot", "smp_pj_newslot", "smp_pj_last", "smp_blank_req", "smp_blank_sent", "smp_pl_on", "smp_pl_owner", "smp_pl_state", "smp_pl_writes", "smp_pl_switches", "smp_pl_lists_written", "smp_pl_events", "smp_pl_src", "smp_pl_boot_case", "smp_pl_gen", "smp_pl_skipped", "smp_pl_mismatch", "smp_discard", "smp_rename",
@@ -912,9 +951,24 @@ def compose(stock: bytes, assemble, compile_c) -> dict:
                  "smp_er_retries", "smp_er_waits", "smp_er_resume",   # v0.41
                  # v0.40: the slice menus' wait, LINKED points, the playhead's redraw (gate: slice, samplist)
                  "slc_pop", "slc_poll", "slc_stock_asked", "slc_fails", "slc_linked", "smp_norm_state",
-                 "smp_pl_quiesce", "smp_analysis_slot", "smp_slot_frames", "wr_draws", "smp_pos_in", "smp_playhead",
+                 "smp_pl_quiesce", "smp_analysis_slot", "smp_slot_frames", "smp_slot_fmt", "wr_draws", "smp_pos_in", "smp_playhead",
                  # v0.40: folders inside folders
                  "smp_lib_fpar", "smp_fb_titletext", "smp_fb_delete"):   # the sample link's state (v0.15)
+        layout[name] = csyms[name]
+    # USB MULTI/MIDI (owner, 2026-12-04: "multi track out over usb"): a fourth USB CONFIG choice that
+    # sends all 42 DSP channels as a class-compliant USB Audio 2.0 device (csrc/usbmulti, ported to 1.11
+    # from naturarum's usb-multi 0.4, GPL-2.0-or-later; docs/usb-multi.md). Nine sites, each falling back to
+    # the stock code unless the choice is on; USB MIDI and OVERBRIDGE are untouched
+    for va, stock, kind, sym, what in (UM_SITES if _smpm.USB_MULTI else ()):
+        st = bytes.fromhex(stock)
+        if kind == "bytes":
+            edit(va, bytes.fromhex(sym), what, st)
+        else:
+            op = "4eb9" if kind == "jsr" else "4ef9"
+            new = bytes.fromhex(op) + _long(csyms[sym])
+            edit(va, new + bytes(len(st) - len(new)).replace(b"\0\0", bytes.fromhex("4e71")) if len(st) > len(new) else new,
+                 what, st)
+    for name in ("um_on",):
         layout[name] = csyms[name]
     # v0.45: PING removed (owner, 2026-11-08): its chunk (the FLTR list's 'Ping', the filter
     # names, the LOAD bound, slot_to_id, the descriptor, the curve) is no longer composed, so

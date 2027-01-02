@@ -57,6 +57,9 @@ COND = {"EQ": lambda c: c == 0, "NE": lambda c: c != 0, "LT": lambda c: c < 0,
 NOT = {"EQ": "NE", "NE": "EQ", "LT": "GE", "GE": "LT", "LE": "GT", "GT": "LE"}
 
 
+PAIR = True                                    # dnfw.perc.pair on the emitted text of PERC's and the sampler's programs
+
+
 class Mem:
     """Run mode's memory: word reads and writes at byte addresses; READ supplies what
     this run has not written (the DSP's own memory, in the runner)."""
@@ -230,6 +233,12 @@ class Prog:
             self.setF(d, f32(float(s32(self.r[a])) * 2.0 ** s32(self.r[s])))
 
     # -- integer ------------------------------------------------------------------------
+    def float0(self, d: int, a: int, note: str = "") -> None:
+        """v1.18: Fd = float(Ra), with no scale: float_ by a register that holds 0, without the register"""
+        self.e(f"F{d} = FLOAT R{a};", note)
+        if self.run:
+            self.setF(d, f32(float(s32(self.r[a]))))
+
     def iop(self, d: int, a: int, op: str, b: int, note: str = "") -> None:
         if op == "+":
             assert 8 <= a <= 15, "integer adds take R8..R15 first (docs/waverider-m5-dsp.md, G5)"
@@ -281,6 +290,18 @@ class Prog:
         self.e(f"IF {cond} R{d} = R{d} + 1;")
         if self.run and COND[cond](self._cmp(a, b, kind)):
             self.setR(d, self.r[d] + 1)
+
+    def if_fop(self, a: int, cond: str, b: int, d: int, x: int, op: str, y: int) -> None:
+        """v1.18: if (Fa COND Fb) Fd = Fx OP Fy, one conditional instruction after the compare: no jump"""
+        self.e(f"COMP(F{a}, F{b});")
+        take = COND[cond](self._cmp(a, b, "f")) if self.run else False
+        self.e(f"IF {cond} F{d} = F{x} {op} F{y};")
+        if take:
+            fx, fy = self.F(x), self.F(y)
+            if math.isnan(fx) or math.isnan(fy):
+                self.r[d] = 0xFFFFFFFF                      # as fop: the core's result for a NaN input
+            else:
+                self.setF(d, f32(fx + fy if op == "+" else fx - fy))
 
     def _step_down(self, reg: int, one: int) -> None:
         """a loop's count, one less: Rreg = Rreg - 1 when FAST; else Rone = 1, Rreg = Rreg - Rone"""
@@ -379,6 +400,45 @@ class Prog:
             self.r[d] = self.mem.get(self.i[i])
             self.i[i] += 4
 
+    # -- one cycle, several operations (2026-12-23) --------------------------------------
+    def par(self, *ops, note: str = "") -> None:
+        """One instruction doing several of these at once, as the SHARC does and stock's own loops are written: a compute
+        (or F0..3 * F4..7 with F8..11 + or - F12..15; the PRM has MIN and MAX there too, but selas drops them
+        without a word and the emulator does not know them: 2026-12-28, caught by the decode part) and one DM load or store. OPS: ("fop", d, a, op, b), ("ldpost", d, i),
+        ("stpost", i, s), ("ldi", d, k, i) or (v1.21) ("sti", k, i, s) with k in -32..31. v1.21: the one compute may also be an
+        ("iop", d, a, op, b), ("float0", d, a), ("trunc", d, a) or ("ipass", d, a). Every source is read before anything is written."""
+        units = ("fop", "iop", "float0", "trunc", "ipass")
+        comps, moves = [o for o in ops if o[0] in units], [o for o in ops if o[0] not in units]
+        assert ops and len(comps) <= 2 and len(moves) <= 1, ops
+        assert len(comps) < 2 or all(o[0] == "fop" for o in comps), ops
+        if len(comps) == 2:
+            m, a = comps
+            assert m[3] == "*" and m[2] in range(0, 4) and m[4] in range(4, 8), ("multiplier's registers", m)
+            assert a[3] in ("+", "-") and a[2] in range(8, 12) and a[4] in range(12, 16), ("adder's registers", a)
+        stores = ("stpost", "sti")
+        dests = [o[1] for o in ops if o[0] not in stores]
+        assert len(set(dests)) == len(dests), ("two writes of one register", ops)
+        for o in moves:
+            assert o[0] in ("ldpost", "stpost", "ldi", "sti"), o
+            assert -32 <= {"ldi": o[2], "sti": o[1]}.get(o[0], 0) <= 31, o
+        texts, r0, i0, r1, i1, steps = [], list(self.r), list(self.i), list(self.r), list(self.i), self.steps
+        lines, known = self.lines, dict(self.known)
+        for o in ops:
+            self.r, self.i, self.lines = list(r0), list(i0), []
+            getattr(self, o[0])(*o[1:])
+            texts += [ln.split("//")[0].strip().rstrip(";") for ln in self.lines]
+            if o[0] not in stores:
+                r1[o[1]] = self.r[o[1]]
+            i1 = [n if n != b else c for n, b, c in zip(self.i, i0, i1)]
+        self.r, self.i, self.lines, self.steps, self.known = r1, i1, lines, steps, known
+        for d in dests:
+            self.known.pop(d, None)
+        if self.run:
+            self.steps += 1
+        else:
+            line = "      " + ", ".join(texts) + ";"
+            self.lines.append(line.ljust(40) + f"// {note}" if note else line)
+
     # -- structured control flow ------------------------------------------------------
     def _cmp(self, a: int, b: int, kind: str) -> int:
         if kind == "f":
@@ -465,6 +525,22 @@ class Prog:
         self._step_down(counter, one)
         self.jump("NE", top)
 
+    def again(self, left: int, body) -> None:
+        """v1.18: do body() while R(LEFT) is not 0: BODY takes from it what it has done, 1 or more a turn, never past 0."""
+        top = self.label("again")
+        self.place(top)
+        if self.run:
+            while True:
+                before = s32(self.r[left])
+                body()
+                assert 0 <= s32(self.r[left]) < before, f"again: R{left} went from {before} to {s32(self.r[left])}"
+                if self.r[left] == 0:
+                    break
+            return
+        body()
+        self.ipass(left, left)
+        self.jump("NE", top)
+
     # -- leaf subroutines ---------------------------------------------------------------
     def call(self, name: str, body) -> None:
         """A leaf subroutine: run mode runs BODY here; emit mode jumps to its one copy with
@@ -498,4 +574,10 @@ class Prog:
             self.e("JUMP (M14, I12);")
 
     def text(self) -> str:
-        return "\n".join(self.lines) + "\n"
+        t = "\n".join(self.lines) + "\n"
+        if self.fast and PAIR:
+            from .pair import pair              # 2026-12-23: a compute and a memory move in one cycle, where nothing can tell
+            from .regs import counts            # and a loop's count in a register the program leaves free there
+            from .regs import floats            # v1.18: plain conversions, and no constant that nothing reads
+            t = pair(counts(floats(t)))
+        return t

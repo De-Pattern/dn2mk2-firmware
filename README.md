@@ -68,19 +68,19 @@ icons: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patc
 | <img src="https://de-pattern.github.io/dn2mk2/icons/machines/par.png" width="46" height="32" alt=""> | **FM+ PAR** | Three operators side by side, each with its own envelope. |
 | <img src="https://de-pattern.github.io/dn2mk2/icons/machines/dyn.png" width="46" height="32" alt=""> | **FM+ DYN** | Two operators with continuous ratios and an envelope on the frequency. |
 | <img src="https://de-pattern.github.io/dn2mk2/icons/machines/dt2.png" width="46" height="32" alt=""> | **WERP** | The Digitakt II's WERP: a loop cut into segments and replayed in time. |
-| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/smear.png" width="46" height="32" alt=""> | **SMEAR** | A granular, time-stretching looper for samples and live takes, after the Qu-Bit Nebulae. In the newest test build. |
+| <img src="https://de-pattern.github.io/dn2mk2/icons/machines/smear.png" width="46" height="32" alt=""> | **SMEAR** | A granular, time-stretching looper for samples and live takes, after the Qu-Bit Nebulae. |
 
 **Only in this firmware**
 
 - **The Monomachine in chords**: The original plays one note a track. Here all eight of its machines are polyphonic, on pages drawn like the Monomachine's, with its moving controls.
 - **PERFORM macros**: Eight macros, after the Analog Four MKII. Each moves up to five parameters on any tracks, on top of their LFOs and p-locks. [MOD] + [FX]
-- **PERFORM recording** *(TEST build)*: Turn a macro while live recording and the move is written into the pattern as parameter locks, on every track it reaches.
+- **PERFORM recording**: Turn a macro while live recording and the move is written into the pattern as parameter locks, on every track it reaches.
 - **Four sample banks**: 508 sample slots a project (A to D).
 - **AUTO-PREVIEW**: Samples play as you move through the browser.
 - **DSP load meter**: Hold [FUNC] on a PERC or Monomachine page.
 - **Stereo samples** *(TEST build)*: On every sample machine; SMEAR plays them in mono.
 - **Stereo recording** *(TEST build)*: The recorder and FLEX takes keep both sides when CHAN is on STEREO.
-- **250 library folders** *(TEST build)*: Up from 128. Samples you already have stay where they are.
+- **250 library folders**: Up from 128. Samples you already have stay where they are.
 - **USB MULTI** *(TEST build)*: Every track, the main mix, the send effects and the inputs as 42 USB audio channels, with no driver and no Overbridge. Not yet confirmed on a real unit: turn your speakers down first.
 
 **Sampling**
@@ -91,7 +91,7 @@ icons: [the patcher's Features section](https://de-pattern.github.io/dn2mk2/patc
 - **Your own samples over USB**: Send WAV, AIFF, FLAC, MP3 and more from the browser page or the Transmit app for Windows, Mac and Linux.
 - **Project sample backup**: Save a project's samples to a .zip with their names, folders and slices, and put them back.
 - **P-lock and LFO the sample**: SAMP and SLCE take p-locks and LFOs, so a track can step through your samples.
-- **The sample knob turns like a Digitakt II's** *(TEST build)*: A slow turn moves one sample at a time, a fast one skips ahead.
+- **The sample knob turns like a Digitakt II's**: A slow turn moves one sample at a time, a fast one skips ahead.
 
 **Slicing**
 

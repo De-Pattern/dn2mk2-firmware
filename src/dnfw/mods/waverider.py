@@ -106,7 +106,8 @@ def _tables() -> tuple[int, bytes, str]:
     import struct
     from ..md import core as md_core
     from ..sampler import machines as SM
-    data = md_core.tables_bytes()
+    from ..waverider import dsp
+    data = dsp.link_tables(md_core.tables_bytes())
     if len(data) > SM.TABLE_ROOM - 512:
         raise ModError(f"the tables ({len(data):,} B) do not fit the DSP's table area")
     return (SM.TABLE_LOAD, struct.pack("<II", SM.TABLE_MAGIC, len(data)) + data,
@@ -121,14 +122,54 @@ def _md_ui() -> tuple[int, bytes, str] | None:
     from ..waverider import pages
     if not md_rom.available():
         return None
-    return (pages.MDUI_LOAD, md_ui.blob(),
+    blob = md_ui.blob()
+    assert len(blob) <= pages.MDUI_SPAN, f"the MD graphics ({len(blob)} B) outgrew their {pages.MDUI_SPAN:#x}"
+    return (pages.MDUI_LOAD, blob,
             "the Machinedrum's knob, pointers, clip and fonts (read from your MD OS, v0.20)")
+
+
+# The two facts about our CODE chunks that the ship gate's ColdFire step and `ramcheck` both read
+# (moved here from scripts/ship_gate.py by the audit's trial AK, F66, so the two cannot drift):
+# the chunks that are data, never called, and the ranges of the others that execute.
+DATA_ONLY: dict[int, str] = {       # (Waverider's wave-display bytes were one, until v0.11)
+    # the Monomachine build: the tables csrc/sampler/link.c sends the DSP at power-on (read
+    # as bytes from TABLE_LOAD, never called; _tables)
+    0x47000000: "the DSP's tables, sent at power-on by the sample link (data, never called)",
+}
+
+
+# ramcheck reads every word of a changed run of MAIN OS. An eight-byte patch `jmp ADDRESS; nop` (4ef9 aaaaaaaa 4e71) has a word
+# at + 4 made of the address's low half and the nop: two halves of two instructions, never an address (v1.20: 0x4684 and 0x4e71
+# read as 0x46844e71, by where that build's code happened to end). Those places alone, taken from the patches' own bytes; the
+# jump's target, at + 2, is checked as ever
+NOT_RAM = tuple(e["va"] + 4 for e in SPEC["edits"]
+                if len(e["new"]) == 16 and e["new"].startswith("4ef9") and e["new"].endswith("4e71"))
+
+
+def code_ranges() -> dict[int, list[tuple[int, int]]]:
+    """CODE chunks whose code and data the build itself has recorded: {load: [(start,
+    end)]}, the ranges that execute. Waverider's page chunk is assembly (is_wr up to its
+    label table) and then C (C_LOAD up to __text_end); between and after them are its
+    descriptors, strings, rodata and data, which a scan would misread as instructions
+    (W2: a descriptor's two pointers read as `and.l %d0,%a4@(70,%d4:w:8)`). Any other
+    CODE chunk is checked whole."""
+    lay = SPEC["layout"]
+    out = {lay["is_wr"]: [(lay["is_wr"], lay["labels"])],
+           lay["c_load"]: [(lay["c_load"], lay["c_text_end"])]}      # v0.13: a chunk of its own
+    if "mchunk_code_end" in lay:  # the machines chunk: the shims, then strings and tables
+        out[lay["slot_shim"]] = [(lay["slot_shim"], lay["name_long_5"])]
+    return out
 
 
 def ram() -> list[Extent]:
     from ..sampler import machines as SM
     from . import bootscreen as B
+    from . import inkey as IK
     return ([Extent(RAM, load, len(code), what) for load, code, what in _chunks()]
+            # their own CODE chunks, applied with ours: undeclared until the audit's F66 (pass 26), so the
+            # platform's pairwise comparison could not see another mod placed on them
+            + [Extent(RAM, load, len(code), "arpscale's and degreetranspose's code and state (inkey, v0.70)")
+               for load, code in IK.chunks()]
             + B.ram()
             + [Extent(RAM, SM.MIRROR, SM.MIRROR_BYTES,
                       "the sample link's mirror of the pool (csrc/sampler/link.c, v0.14)"),

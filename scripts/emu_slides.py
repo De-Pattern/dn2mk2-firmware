@@ -717,9 +717,12 @@ def main() -> int:
                 end = seen[-1]
                 res[f"{slot} glides"] = (abs(end - b) <= 0x40 and max(seen[-10:]) - min(seen[-10:]) <= 4
                                          and sum(1 for x in seen if min(a, end) + 0x40 < x < max(a, end) - 0x40) > 20)
-            for slot in land:                       # (steady: within 4 of the modulation's own drift)
+            for slot in land:
+                # on its lock from the first frame to the last, within the modulation (0x40 of a 0x4000 move). Until 2026-12-24
+                # "within 4 of each other": the sound's own LFO moves slot 25 by 53 over these frames, and the emulator's halved
+                # products (emulib/emacfix.py) had hidden it
                 seen = [r["out"][slot] for r in rows]
-                res[f"{slot} lands"] = abs(seen[0] - locks_to[slot]) <= 0x40 and max(seen) - min(seen) <= 4
+                res[f"{slot} lands"] = all(abs(x - locks_to[slot]) <= 0x40 for x in seen)
             return res
         own_case.n = 0
         machine.write(table + REC * 2, b"\xff" * (REC * (RECS - 2)))   # (records 2.. for these)
@@ -733,6 +736,7 @@ def main() -> int:
         r3 = own_case(5, 16 << 8, {TUNE_S: 0x2000}, {TUNE_S: 0x6000}, (), (TUNE_S,), "TRX-CP")
         r0 = own_case(1, None, {TUNE_S: 0x2000}, {TUNE_S: 0x6000}, (TUNE_S,), (), "WAVETONE")
         check("v0.41: the control: stock WaveTone's TUN1 (the same slot 25) glides as before", all(r0.values()), r0)
+        r3["no slide started"] = report["own_cases"]["TRX-CP"]["started"] == 0
         check("v0.41: PERC on TRX-CP (its controls taken at the trig): PTCH lands at once", all(r3.values()), r3)
         machine.write(snd + 222, bytes([0]))
         call(SYNC, snd, V)

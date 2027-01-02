@@ -38,6 +38,7 @@ EMARK_LINE = f"JUMP {dsp.EMARK_SW:#x};"
 SLIP_LINE = f"IF NOT SZ JUMP {dsp.SLIP_SW:#x};"   # v1.06 (audit F28): the audio task's skip, via the page flip
 LOOKUP_LINE = f"I5 = {dsp.LOOKUP16_DM:#x};"
 PLATE_LINE = f"JUMP {dsp.PLATE_SW:#x};"           # v0.91: the stock reverb core's call, via the plate
+CLICK_LINE = f"CJUMP {dsp.CLICK_SW:#x} (DB);"     # v1.17: the metronome's click player, into our buffer
 PVMIX_LINE = f"JUMP {dsp.PVMIX_SW:#x};"           # v0.25: the driver's call of 0x1c9d3f, via the preview        # the machine lookup's base (v0.13)
 
 
@@ -88,9 +89,29 @@ def main(argv=None) -> int:
             sjump = one_jump(SLIP_LINE, dsp.SLIP_SITE_SW, work)
             ping = assemble("ping", dsp.PING_SW, work)
             pvmix = assemble("pvmix", dsp.PVMIX_SW, work)
+            from dnfw.sampler import stereo as ST  # noqa: PLC0415
+            stereo = assemble("stereo", ST.CODE_SW, work)
+            import sharc_resolve_jumps as RJ  # noqa: PLC0415
+            from dnfw.sampler import stereo as ST  # noqa: PLC0415
+            lab = RJ.labels((SHARC / "stereo.asm").read_text(encoding="utf-8"))
+            sjumps = [one_jump(f"CJUMP {ST.CODE_SW + stereo['instruction_offsets'][lab[f'wr_st_t{k}']] // 2:#x} (DB);",
+                               site, work) for site, k in ST.SITES]
+            sjumps += [one_jump(f"JUMP {ST.CODE_SW + stereo['instruction_offsets'][lab[name]] // 2:#x};", site, work)
+                       for name, site in (("wr_st_smid", ST.MID_SITE), ("wr_st_spre", ST.SUM_PRE_SITE),
+                                          ("wr_st_spost", ST.SUM_POST_SITE), ("wr_st_span", ST.PAN_SITE))]
+            sjumps.append(one_jump(f"CJUMP {ST.CODE_SW + stereo['instruction_offsets'][lab['wr_st_comb']] // 2:#x} (DB);",
+                                   ST.COMB_SITE, work))          # v0.84-t7: the comb filters' wrapper
             pjump = one_jump(PVMIX_LINE, dsp.PVMIX_SITE_SW, work)
+            clk = assemble("click", dsp.CLICK_SW, work)
+            cjump = one_jump(CLICK_LINE, dsp.CLICK_SITE_SW, work)
             plate = assemble("plate", dsp.PLATE_SW, work)
             park = assemble("park", dsp.PARK_SW, work)
+            smear = assemble("smear", dsp.SMEAR_SW, work)
+            from dnfw.waverider import fxrest as FX  # noqa: PLC0415
+            fxr = assemble("fxrest", dsp.FXR_SW, work)
+            lab = RJ.labels((SHARC / "fxrest.asm").read_text(encoding="utf-8"))
+            fjumps = [one_jump(f"CJUMP {dsp.FXR_SW + fxr['instruction_offsets'][lab[f'wr_fx_{e.name}']] // 2:#x} (DB);",
+                               e.site, work) for e in FX.EFFECTS]
             pljump = one_jump(PLATE_LINE, dsp.PLATE_SITE_SW, work)
             ejump = one_jump(EMARK_LINE, dsp.CALL_SITE_SW, work)
             lptr = one_jump(LOOKUP_LINE, dsp.LOOKUP_SITE_SW, work)
@@ -106,9 +127,14 @@ def main(argv=None) -> int:
             sjump = old["slip_jump"]
             ping = committed("ping")
             pvmix = committed("pvmix")
+            stereo = committed("stereo")
+            sjumps = old["stereo_jumps"]
             pjump = old["pvmix_jump"]
+            clk, cjump = committed("click"), old["click_jump"]
             plate = committed("plate")
             park = committed("park")
+            smear = committed("smear")
+            fxr, fjumps = committed("fxrest"), old["fxrest_jumps"]
             pljump = old["plate_jump"]
             ejump = old["emark_jump"]
             lptr = old["lookup_ptr"]
@@ -119,6 +145,7 @@ def main(argv=None) -> int:
             "perc": {k: v for k, v in perc.items() if k != "instruction_offsets"},
             "smp": {k: v for k, v in smp.items() if k != "instruction_offsets"},
             "entry_jump": jump,
+            "smear": {k: v for k, v in smear.items() if k != "instruction_offsets"},
             "idle_load": {k: v for k, v in idle.items() if k != "instruction_offsets"},
             "idle_jump": ijump,
             "block_count": {k: v for k, v in count.items() if k != "instruction_offsets"},
@@ -130,9 +157,15 @@ def main(argv=None) -> int:
             "ping": {k: v for k, v in ping.items() if k != "instruction_offsets"},
             "pvmix": {k: v for k, v in pvmix.items() if k != "instruction_offsets"},
             "pvmix_jump": pjump,
+            "click": {k: v for k, v in clk.items() if k != "instruction_offsets"},
+            "click_jump": cjump,
             "plate": {k: v for k, v in plate.items() if k != "instruction_offsets"},
             "plate_jump": pljump,
-            "park": {k: v for k, v in park.items() if k != "instruction_offsets"}}
+            "stereo": {k: v for k, v in stereo.items() if k != "instruction_offsets"},
+            "stereo_jumps": sjumps,
+            "park": {k: v for k, v in park.items() if k != "instruction_offsets"},
+            "fxrest": {k: v for k, v in fxr.items() if k != "instruction_offsets"},
+            "fxrest_jumps": fjumps}
     dsp.CODE.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {dsp.CODE.relative_to(ROOT)}: perc {len(perc['object_parcels_be']) // 2} B, ping {len(ping['object_parcels_be']) // 2} B, entry {len(jump['object_parcels_be']) // 2} B")
     return 0

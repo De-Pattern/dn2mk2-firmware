@@ -172,6 +172,9 @@ def main() -> int:
                         "(sound+0xDE, stored+244); repeatable")
     p.add_argument("--machine-max", type=int, default=4,
                    help="the highest machine type the build's LOAD keeps (4 stock, 5 waverider)")
+    p.add_argument("--machine-kept", default=None,
+                   help="the machine types the build's LOAD keeps, comma-separated, when they are not 0..MACHINE_MAX in a run "
+                        "(2026-12-26: 0..20 and 32)")
     p.add_argument("--filter-type", type=int, action="append", default=[],
                    help="after the engine, SAVE and LOAD a sound with this filter type "
                         "(sound+0xDF, stored+245); repeatable")
@@ -182,6 +185,7 @@ def main() -> int:
     p.add_argument("--filter-max", type=int, default=5,
                    help="the highest filter type the build's LOAD keeps (5 stock; 6 with PING, v0.27..v0.44)")
     args = p.parse_args()
+    kept = ({int(x) for x in args.machine_kept.split(",")} if args.machine_kept else set(range(args.machine_max + 1)))
 
     build = os.path.join(ROOT, args.build)
     # **A build with no symbols still needs its engine run.** This harness grew
@@ -368,7 +372,7 @@ def main() -> int:
         after.call(LOAD, back, stored)
         got = bytes(after.uc.mem_read(back + MACHINE_TYPE, 1))[0]
         values_same = (bytes(after.uc.mem_read(back + 20, 202)) == bytes(s[20:222]))
-        want = v if 0 <= v <= args.machine_max else 0
+        want = v if v in kept else 0
         ok = on_disk == v and got == want
         print(f"  {'ok  ' if ok else 'FAIL'}  machine type {v}: saved {on_disk}, loaded {got} "
               f"(want {want}); value array {'kept' if values_same else 'changed'} by the round trip")
@@ -416,7 +420,7 @@ def main() -> int:
         after.call(LOAD, back, stored)
         got = bytes(after.uc.mem_read(back + FILTER_TYPE, 1))[0]
         machine_same = bytes(after.uc.mem_read(back + MACHINE_TYPE, 1))[0] == s[MACHINE_TYPE] or \
-            s[MACHINE_TYPE] > args.machine_max
+            s[MACHINE_TYPE] not in kept
         want = v if 0 <= v <= args.filter_max else 0
         ok = on_disk == v and got == want and machine_same
         print(f"  {'ok  ' if ok else 'FAIL'}  filter type {v}: saved {on_disk}, loaded {got} "

@@ -250,6 +250,47 @@ def main() -> int:
           f"tick {late} frames, frames {fr[:3]}, named then {named + 1}, waited {waited}, fired +{L('rt_fired') - f_c}, into buffer {cur_c + 1} "
           f"(refused {L('rt_refused')}, why {L('rt_why')})")
 
+    # ---- 2026-12-26 (the owner: stereo in FLEX recording too): FLEX REC's CHAN on STEREO: the room planned is
+    # twice a mono take's, the DSP is told channel 3, the take is 4 bytes a frame and its time shown is a mono
+    # take's of the same length; CHAN turned to STEREO after the plan: a take cut to the room planned, never past it
+    w_out = machine.alloc(8)
+
+    def one_take(plan_chan, chan):
+        put32(FRAMES, machine.long(FRAMES) + 40000)         # past any take before
+        call(lay["fx_set"], T, 1, plan_chan)
+        for _ in range(3):
+            call(lay["rt_poll"])
+            put32(FRAMES, machine.long(FRAMES) + 200)
+        need = machine.long(lay["rt_nx_need"])
+        call(lay["fx_set"], T, 1, chan)
+        got = call(lay["rt_trig"], T, 4, 0)[0]
+        w3, w5 = (machine.long(lay["rt_w"] + 4 * k) for k in (3, 5))
+        byts, two = machine.long(lay["rt_rbytes"]), machine.read(lay["rt_rst"], 1)[0]
+        call(lay["rt_state"], 0, w_out, w_out + 4)
+        return {"ok": got != 0, "need": need, "chan": w3 & 0xFF, "frames": w5 & 0xFFFFFF, "bytes": byts, "stereo": two,
+                "tenths": machine.long(w_out), "handover": call(lay["rt_take_stereo"], T)[0]}
+    call(lay["fx_set"], T, 2, 4)                            # four steps: past the tenth of a second a take must last
+    m_t, s_t, c_t = one_take(0, 0), one_take(3, 3), one_take(0, 3)
+    from dnfw.sampler import machines as SMst                # noqa: PLC0415
+    if SMst.STEREO:
+        check("FLEX REC, CHAN STEREO: twice the room, channel 3 to the DSP, 4 bytes a frame, the same time shown",
+              m_t["ok"] and s_t["ok"] and (m_t["chan"], s_t["chan"]) == (0, 3) and s_t["frames"] == m_t["frames"]
+              and m_t["bytes"] == 2 * m_t["frames"] and s_t["bytes"] == 4 * s_t["frames"]
+              and s_t["bytes"] <= s_t["need"] and abs(s_t["need"] - 2 * m_t["need"]) <= 512
+              and (m_t["stereo"], s_t["stereo"], m_t["handover"], s_t["handover"]) == (0, 1, 0, 1)
+              and m_t["tenths"] == s_t["tenths"] > 0, f"mono {m_t}, stereo {s_t}")
+        check("CHAN turned to STEREO after a mono plan: the take stays inside the room planned",
+              c_t["ok"] and c_t["chan"] == 3 and 0 < c_t["bytes"] <= c_t["need"] and c_t["frames"] < m_t["frames"], f"{c_t}")
+    else:                                                   # 2027-01-01, a build without stereo: CHAN ends at R
+        check("no stereo in this build: CHAN asked for STEREO is R: a mono take's room, 2 bytes a frame, never marked stereo",
+              all(x["ok"] and x["bytes"] == 2 * x["frames"] and x["need"] == m_t["need"] and not x["stereo"] and not x["handover"]
+                  and x["frames"] == m_t["frames"] for x in (m_t, s_t, c_t)) and (m_t["chan"], s_t["chan"], c_t["chan"]) == (0, 2, 2),
+              f"mono {m_t}, asked {s_t}, {c_t}")
+    call(lay["fx_set"], T, 1, 0)
+    call(lay["fx_set"], T, 2, 1)
+    put32(FRAMES, machine.long(FRAMES) + 40000)
+    call(lay["rt_poll"])
+
     # ---- the sequencer plays over the recorder trigs: the trig every pass, the one-shot once -----
     SAMP_SLOT, VOICE_SOUND, MIRROR = 43, 0x800052A8, 0x800068E4
     snd0 = kit + 52 + SOUND_STRIDE * T
@@ -404,6 +445,36 @@ def main() -> int:
     faults = getattr(machine.m, "faults", [])[faults0:]
     check("no memory faults", not faults, faults[:3])
 
+    # ---- v1.21: a PLEN take with a per-track pattern whose master length is INF ------------------
+    def plen_fires(mode, length, counts):
+        """the counts at which a take waiting for PLEN goes, the master counter run over COUNTS"""
+        mode0, len0 = machine.read(pat + PAT_MODE, 1), machine.read(pat + PAT_LENGTH, 2)
+        machine.write(pat + PAT_MODE, bytes([mode]))
+        machine.write(pat + PAT_LENGTH, struct.pack(">h", length))
+        setv("rt_qrec", 8)
+        put32(SEQ_PLAYING, 1)
+        qw = machine.alloc(24)
+        machine.write(qw, struct.pack(">6I", 0x0101, 2, 1, 0, 33, 5 << 24 | 4800))
+        went = []
+        for c in counts:
+            put16(A(0x42C5A91C), c)
+            f0 = L("rt_qfired")
+            put32(FRAMES, machine.long(FRAMES) + 200)
+            frame()
+            if L("rt_qfired") != f0:
+                went.append(c)
+            if L("q_gen") in (L("q_fire"), L("q_cancel")):                   # none waiting: the next is asked for
+                call(lay["rt_q_set"], qw)
+        setv("q_cancel", L("q_gen"))
+        put32(SEQ_PLAYING, 0)
+        setv("rt_qrec", 0)
+        machine.write(pat + PAT_MODE, mode0)
+        machine.write(pat + PAT_LENGTH, len0)
+        return went
+    inf, twelve = plen_fires(1, 1, range(18, 52)), plen_fires(1, 12, range(18, 52))
+    check("v1.21: Q.REC PLEN, per-track pattern: master length INF goes every bar (it waited for ever), 12 every 12",
+          inf == [32, 48] and twelve == [24, 36, 48], f"INF {inf}, 12 {twelve}")
+
     # ---- the RECORDER through the panel (last: it changes the UI) ----------------------------
     if a.png_dir:
         from emulib.panel import Panel                         # noqa: PLC0415
@@ -433,12 +504,22 @@ def main() -> int:
                 got = leds()
             return got
         led_stock = leds_whole()
+        # v1.21 (the owner's report): the RECORDER's own settings, and a FLEX track's that differ in every one
+        SETS = ("rec_src", "rec_chan", "rec_rlen", "rec_gain", "rt_qrec", "rt_arm", "bn_mute")
+        MINE, FLEX = (2, 1, 32, 6, 0, 1, 0), (1, 2, 16, 0, 8, 0, 1)     # Q.REC 8: PLEN
+        fx_was = [call(lay["fx_get"], T, k)[0] for k in range(7)]
+        for n_, v_ in zip(SETS, MINE):
+            put32(lay[n_], v_)
+        for k_, v_ in enumerate(FLEX):
+            call(lay["fx_set"], T, k_, v_)
+        sets = lambda: tuple(L(n_) for n_ in SETS)          # noqa: E731
         call(lay["rec_combo"])                              # FUNC + VOICE on the FLEX track
         panel.settle(10_000_000)
         panel.screen("flex_rec")
         check("FUNC + VOICE on the FLEX track opens FLEX REC",
               L("rec_overlay") == 1 and L("rec_phase") == 0 and call(lay["bn_active"])[0] & 0xFF == 1,
               f"overlay {L('rec_overlay')}, phase {L('rec_phase')}, bn_active {call(lay['bn_active'])[0]}")
+        check("v1.21: FLEX REC shows the FLEX track's settings", sets() == FLEX, f"{sets()}")
         led_up = leds_whole()
         check(".. and the trig LEDs show its recorder trigs (not stock's)", led_up != led_stock,
               f"{led_up[:4]} vs {led_stock[:4]}")
@@ -472,6 +553,46 @@ def main() -> int:
         call(lay["rec_combo"])                              # FUNC + VOICE again: closes
         panel.settle(10_000_000)
         check("FUNC + VOICE again closes it", L("rec_overlay") == 0)
+        check("v1.21: FLEX REC closed: the RECORDER's own SRC, CHAN, R.LEN, GAIN are back and it waits for no Q.REC",
+              sets() == MINE, f"{sets()}, want {MINE}")
+        call(lay["rec_combo"])                              # up again on the FLEX track, and its machine changes under it
+        panel.settle(10_000_000)
+        up_ = sets()
+        type_put(T, 8)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        check("v1.21: the machine changed with FLEX REC up: the same", up_ == FLEX and sets() == MINE, f"{up_} then {sets()}")
+        # v1.21 (the owner's report, its last case): FLEX REC up on the FLEX track, and another project comes in under it with no FLEX
+        # track at all (as a load leaves things: every track's machine another, smp_blank_req moved): the RECORDER's own settings,
+        # and YES below starts at once in the new project
+        type_put(T, BOUNCE)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        if L("rec_overlay") != 1:
+            call(lay["rec_combo"])
+            panel.settle(10_000_000)
+        up_ = sets()
+        for t_ in range(16):
+            type_put(t_, 8)
+        put32(lay["smp_blank_req"], L("smp_blank_req") + 1)
+        put32(lay["smp_overlay_dirty"], 1)
+        panel.settle(10_000_000)
+        check("v1.21: a project with no FLEX track loaded with FLEX REC up: the same", up_ == FLEX and sets() == MINE,
+              f"{up_} then {sets()}")
+        if L("rec_overlay") != 1:
+            call(lay["rec_combo"])
+            panel.settle(10_000_000)
+        q0_ = L("q_gen")
+        put32(lay["rec_link"], 0xFFFFFFFF)
+        put32(SEQ_PLAYING, 1)
+        panel.tap(key(10))                                  # YES on the normal track, the sequencer playing
+        panel.settle(3_000_000)
+        put32(SEQ_PLAYING, 0)
+        panel.screen("recorder_yes_after_flex")
+        check("v1.21: YES on the normal track starts the take at once: sent, nothing queued for FLEX's Q.REC",
+              L("q_gen") == q0_ and L("rec_link") != 0xFFFFFFFF, f"queued +{L('q_gen') - q0_}, link {L('rec_link'):#x}")
+        for k_, v_ in enumerate(fx_was):
+            call(lay["fx_set"], T, k_, v_)
         # (v0.50: FLEX REC's knobs C and G, and the SYN page's BUF, are emu_coupled_flex.py's links 1e,
         # 1f, 8: here a knob turned on a FLEX track sent the UI task through this harness's SENTINEL
         # -- stock's event loop jumped to 0x46a20400, the crash dump -- on v0.49's build as on v0.50's,
@@ -491,6 +612,24 @@ def main() -> int:
         panel.settle(10_000_000)
         panel.screen("recorder_chan_l")
         check("knob B on the RECORDER turns CHAN (L+R -> L)", L("rec_chan") == 1, f"chan {L('rec_chan')}")
+        # 2026-12-26: on past R to STEREO, the last; with a take armed the knob goes between the mono kinds only
+        panel.push_and_turn(1, 1, times=20)
+        panel.settle(10_000_000)
+        panel.screen("recorder_chan_stereo")
+        top = L("rec_chan")
+        put32(lay["rec_state"], 1)
+        panel.push_and_turn(1, -1, times=6)
+        held = L("rec_chan")
+        put32(lay["rec_state"], 0)
+        panel.push_and_turn(1, -1, times=6)
+        freed = L("rec_chan")
+        if SM.STEREO:
+            check("knob B goes on to STEREO and stops there; armed, it stays STEREO; idle again, it turns back",
+                  top == 3 and held == 3 and freed < 3, f"top {top}, armed {held}, idle {freed}")
+        else:
+            check("no stereo in this build: knob B stops at R; armed or idle it turns back", top == 2 and held < 2 and freed <= held,
+                  f"top {top}, armed {held}, idle {freed}")
+        put32(lay["rec_chan"], 0)
         check("the RECORDER is up on the ONESHOT track, phase REC", L("rec_overlay") == 1 and L("rec_phase") == 0)
 
         # ---- v0.44 F2: FILE NAME: UP/DOWN scroll the character at the cursor, LEFT/RIGHT move it

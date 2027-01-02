@@ -113,6 +113,11 @@ def main() -> int:
         print(f"{name}: {ref[name]['steps_a_block']:.1f} -> {r['steps_a_block']:.1f} instructions a block")
     print(("PASS" if not bad else "FAIL") + f": {sum(len(r['cases']) for r in res.values())} runs, "
           f"{len(bad)} differ{' (a partial check: ' + ','.join(only) + ')' if only else ''} " + " ".join(bad[:10]))
+    if bad:                                      # each machine's count: a change meant for some must leave the others at none
+        by: dict[str, int] = {}
+        for x in bad:
+            by[x.split(" ")[0].rstrip(":")] = by.get(x.split(" ")[0].rstrip(":"), 0) + 1
+        print("  by machine:", ", ".join(f"{k} {v}" for k, v in by.items()))
     return 0 if not bad else 1
 
 

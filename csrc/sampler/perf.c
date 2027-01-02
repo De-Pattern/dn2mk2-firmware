@@ -52,7 +52,9 @@ typedef signed char s8;
 #define GROUP_NAME ((u32 (*)(int))0x400DC3F0u)
 #define PARAM_TABLE 0x401F7F94u
 #define NSLOTS 101
-extern u32 wr_lfo_mask(u32 rec);
+extern u32 wr_lfo_mask_on(u32 trk, u32 rec);      /* page.c: by the track's own machine, not the active one's */
+extern const char *wr_short_on(u32 trk, u32 rec);
+extern int smp_pos_hi(int type, u32 id, int hi);        /* fmt.c: likewise the top of its range */
 
 #define PF_AT 0x6E0500u
 #define PF_END (PF_AT + 256u)
@@ -73,6 +75,7 @@ _Static_assert(PF_AT >= 0x6E0500u && PF_END <= 0x6E0600u, "the free range betwee
 enum { K_FX = 5, K_MOD = 6, K_YES = 10, K_UP = 11, K_NO = 12, K_LEFT = 13, K_DOWN = 14, K_RIGHT = 15,
        K_FUNC = 17, K_ENC_A = 41, K_ENC_H = 48 };
 
+#include "banks.h"
 extern int smp_er_lock;
 extern int smp_overlay_dirty;
 extern int smp_func_held;
@@ -141,6 +144,31 @@ static u32 owner_seq D = 0;
 static int owner_copy D = 1;
 static u8 rec[512] D = {0};
 
+/* v1.21 (the owner, 2026-12-27: "recording Perform moves into a pattern"): in LIVE RECORDING a macro turned on PERFORM is
+ * written as ordinary parameter locks on its targets, by stock's own routine for a knob turned then (plans in the bench,
+ * PERFORM-RECORDING.md). A lock holds the sound's own value plus what the move has added since the macro was taken hold of:
+ * where it stood before (from) still sounds on playback, and other macros too. Once it has not been turned for REC_REST the
+ * macro goes back to where it stood, so what is heard next is what the pattern plays, never the move twice. */
+#define LIVE_LOCK ((u32 (*)(u32, u32, u32, u32))0x4003F1AEu)     /* (owner, track, record id, value << 8 | fine): the step now playing */
+#define LIVE_ON   ((u32 (*)(u32))0x40055DECu)                    /* plays with LIVE RECORDING on (a byte) */
+#define SEQ_OBJ   ((u32 (*)(void))0x4018AFC4u)
+#define REC_SLOT  ((int (*)(u32))0x400DBCC4u)                    /* a record id's parameter slot */
+#define TRACK_STEP(t) (*(volatile u8 *)(0x42C5A984u + (u32)(t)))
+#define KIT_NOW   (*(volatile u32 *)0x800052A0u)
+#define SOUND_AT(t) (KIT_NOW + 52u + 1163u * (u32)(t))
+#define REC_REST  375u                                          /* a quarter second: about two steps at 120 */
+#define REC_AGAIN 90u                                           /* the same step again at most every 60 ms */
+static u8 h_on[PF_N] D = {0};                   /* a macro in hand: turned while recording (parallel arrays: no 8-byte stride) */
+static s8 h_from[PF_N] D = {0};
+static u32 h_at[PF_N] D = {0};
+static u8 rl_step[PF_N][PF_T] D = {{0}};
+static u16 rl_val[PF_N][PF_T] D = {{0}};
+static u32 rl_at[PF_N][PF_T] D = {{0}};
+static int rl_next D = 0;
+u32 pf_locks D = 0;                             /* (the gate's: locks written) */
+
+static int live_on(void) { return (LIVE_ON(SEQ_OBJ()) & 0xFFu) != 0; }
+
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int inited D = 0;
 
@@ -148,6 +176,7 @@ static void reset(void)
 {
     inited = 1;
     for (int m = 0; m < PF_N; m++) {
+        h_on[m] = 0;
         for (int k = 0; k <= PF_NAME; k++)
             pf[m].name[k] = 0;
         pf[m].bip = 0;
@@ -444,8 +473,10 @@ static int active(void)
 }
 
 /* the UI loop (rec_poll): follow the project, write a change once it has settled */
+static void pf_record(void);
 void pf_poll(void)
 {
+    pf_record();                                /* (needs no +Drive) */
     if (!ready())
         return;
     if (pf_owner == -2) {
@@ -573,14 +604,14 @@ refused:
 }
 
 u32 pf_dbg[4] D = {0};                          /* (the gate's: the set, a slot, its record, its mask) */
-static int dest_ok(void *set, int slot)
+static int dest_ok(int trk, void *set, int slot)
 {
     int rid = slot_rid(set, slot);
     pf_dbg[0] = (u32)set;
     pf_dbg[1] = (u32)slot;
     pf_dbg[2] = (u32)rid;
-    pf_dbg[3] = rid > 0 && rid < 321 ? wr_lfo_mask((u32)rid) : 0xFFFFFFFFu;
-    return rid > 0 && rid < 321 && (wr_lfo_mask((u32)rid) & 0x200u);
+    pf_dbg[3] = rid > 0 && rid < 321 ? wr_lfo_mask_on((u32)trk, (u32)rid) : 0xFFFFFFFFu;
+    return rid > 0 && rid < 321 && (wr_lfo_mask_on((u32)trk, (u32)rid) & 0x200u);
 }
 
 /* the target's two lines, as the LFO page's DEST names them (G and N: 5 bytes each) */
@@ -607,7 +638,7 @@ static void dest_names(int trk, int slot, char *g, char *n)
         n[4] = 0;
         return;
     }
-    safe_name(*(const char *const *)(PARAM_TABLE + 60u * (u32)rid + 0x30u), n, 4);
+    safe_name(wr_short_on((u32)trk, (u32)rid), n, 4);
     if (!n[0]) {
         n[0] = '-';
         n[1] = '-';
@@ -623,7 +654,7 @@ static int dest_step(int trk, int slot, int d)
         return slot;
     for (int k = 1; k <= NSLOTS; k++) {
         int s = ((slot + d * k) % NSLOTS + NSLOTS) % NSLOTS;
-        if (dest_ok(set, s))
+        if (dest_ok(trk, set, s))
             return s;
     }
     return slot;
@@ -846,6 +877,15 @@ static void knob(int k, int d)
             return;
         struct pf_macro *X = &pf[k - 1];
         pf_sel = k - 1;
+        if (!pf_mute && live_on()) {
+            if (!h_on[k - 1]) {
+                h_on[k - 1] = 1;
+                h_from[k - 1] = X->val;
+                for (int j = 0; j < PF_T; j++)
+                    rl_step[k - 1][j] = 0xFF;
+            }
+            h_at[k - 1] = NOW;
+        }
         X->val = (s8)(X->bip ? clamp(X->val + d, -64, 63) : clamp(X->val + d, 0, 127));
         changed();
         return;
@@ -869,7 +909,7 @@ static void knob(int k, int d)
         } else {
             t->trk = (u8)tr;
             void *set = pset(tr);
-            if (!set || !dest_ok(set, t->slot))
+            if (!set || !dest_ok(tr, set, t->slot))
                 t->slot = (u8)dest_step(tr, t->slot, 1);
         }
     } else if (k == 7) {                        /* G: its parameter */
@@ -886,6 +926,84 @@ static void knob(int k, int d)
     } else
         return;
     changed();
+}
+
+static int off_of(const struct pf_macro *M, int depth, int val)      /* pf_publish's, in 1/256 of a step */
+{
+    return M->bip ? depth * val * 256 / 64 : depth * val * 256 / 127;
+}
+
+/* the UI loop, each pass: at most one lock (stock's routine takes about 200,000 instructions) */
+static void pf_record(void)
+{
+    u32 any = 0;
+    for (int m = 0; m < PF_N; m++)
+        any |= h_on[m];
+    if (!any)
+        return;
+    int on = !pf_mute && live_on();
+    for (int m = 0; m < PF_N; m++)
+        if (h_on[m] && (!on || NOW - h_at[m] > REC_REST)) {
+            h_on[m] = 0;
+            if (pf[m].val != h_from[m]) {
+                pf[m].val = h_from[m];
+                changed();
+            }
+        }
+    if (!on || !KIT_NOW)
+        return;
+    for (int n = 0; n < PF_N * PF_T; n++) {
+        int i = rl_next;
+        rl_next = i + 1 < PF_N * PF_T ? i + 1 : 0;
+        int m = i / PF_T, k = i % PF_T;
+        const struct pf_macro *M = &pf[m];
+        const struct pf_target *t = &M->t[k];
+        if (!h_on[m] || t->trk >= 16 || t->slot >= NSLOTS || !t->depth)
+            continue;
+        if (*(volatile signed char *)(SOUND_AT(t->trk) + 0xDEu) == 4)       /* a MIDI track: not recorded */
+            continue;
+        int was = *(volatile u16 *)(SOUND_AT(t->trk) + 20u + 2u * t->slot);
+        int sum = 0;                            /* every macro in hand on this cell, once */
+        int first = 1;
+        for (int a = 0; a < PF_N; a++)
+            for (int b = 0; h_on[a] && b < PF_T; b++)
+                if (pf[a].t[b].trk == t->trk && pf[a].t[b].slot == t->slot) {
+                    sum += off_of(&pf[a], pf[a].t[b].depth, pf[a].val) - off_of(&pf[a], pf[a].t[b].depth, h_from[a]);
+                    if (a * PF_T + b < i && pf[a].t[b].depth)
+                        first = 0;
+                }
+        if (!first)
+            continue;
+        void *set = pset(t->trk);
+        if (!set || !dest_ok(t->trk, set, t->slot))
+            continue;
+        int rid = slot_rid(set, t->slot);
+        if (rid <= 0 || rid > 320 || REC_SLOT((u32)rid) != t->slot)
+            continue;
+        /* in whole steps, as the knob turns, and never outside the parameter's own range (its record's minimum and
+         * maximum, value << 8): a lock out of range would be stored. The low byte stays the sound's own: a sample
+         * track's SAMP keeps its bank there; elsewhere it is the fine part, dropped where it would pass the maximum */
+        const volatile int *R = (const volatile int *)(PARAM_TABLE + 60u * (u32)rid);
+        int ty = *(volatile signed char *)(SOUND_AT(t->trk) + 0xDEu);
+        int top = smp_pos_hi(ty, (u32)rid, R[3]), lo = R[2] >> 8, hi = top >> 8;
+        if (hi <= lo)
+            continue;
+        int whole = clamp((was >> 8) + ((sum + 128) >> 8), lo, hi);
+        u16 v = (u16)(whole << 8 | (was & 0xFF));
+        if ((int)v > top && !(t->slot == 43 && smp_type_samples(ty)))
+            v = (u16)(whole << 8);
+        if (rl_step[m][k] == 0xFF && whole == was >> 8)      /* (Q-D-63) the move is not yet a whole step: no lock that says nothing */
+            continue;
+        u8 st = TRACK_STEP(t->trk);
+        if (st == rl_step[m][k] && (v == rl_val[m][k] || NOW - rl_at[m][k] < REC_AGAIN))
+            continue;
+        rl_step[m][k] = st;
+        rl_val[m][k] = v;
+        rl_at[m][k] = NOW;
+        LIVE_LOCK(UI_A(), t->trk, (u32)rid, v);
+        pf_locks++;
+        return;
+    }
 }
 
 static int held_both(u32 code)
@@ -952,6 +1070,7 @@ int pf_pop(u8 *it)                              /* 1: the item was ours */
             if (pf_ui == 1) {
                 if (smp_func_held) {            /* FUNC + push: that macro back to 0 */
                     pf[k].val = 0;
+                    h_on[k] = 0;
                     pf_sel = k;
                     changed();
                 } else
@@ -992,6 +1111,7 @@ int pf_pop(u8 *it)                              /* 1: the item was ours */
                         M->t[k].depth = 0;
                     }
                     M->val = 0;
+                    h_on[pf_sel] = 0;
                     changed();
                 } else if (code == K_NO)
                     pf_ui = 1;

@@ -16,17 +16,31 @@ from __future__ import annotations
 
 import struct
 
-# v1.12: VO-6 re-measured after its float ramps, consonant biquad and crossfade (audit_cost_blocks.py, top, 10 blocks):
-# 40,902 -> 30,577
+# 2026-12-23 (v1.17): every machine measured again on this program (audit_cost_blocks.py, 10 blocks: PERC at its defaults with every
+# track effect on and with every knob at its top; the Monomachine machines at their top and defaults, and swept over notes 24..120 with
+# three knob sets, DENS over every semitone of two octaves, since their cost depends on the note). Sum 908,764 -> 675,044. Until now the
+# guard still expected v0.96's costs, so December's lighter code did not become room for notes.
+# 2026-12-24: all of them again after the loop counts in registers, VO-6's and DENS's recodes and the track effects' own loops:
+# sum 675,044 -> 630,519. DENS's figure is note 50 (D: one semitone in each octave crossfades two wave levels; 15,480 at 49).
+# VO-6 is its cost at note 108 (C8): it pays 2,500 a vocal pulse, 17,890 at note 60 and 32,765 at note 120. Its true worst here would refuse
+# ordinary notes for a pitch nobody plays; above C8 the first note is expected up to 15,000 short, once (guard.RECS keeps what a slot
+# has cost), inside the P/8 (83,333) the limit keeps clear before the frame's end (guard.tail_limit). Until v1.16: 30,577 against 53,895 at note 120.
+# 2026-12-25 (v1.18): all of them again, the same way, after the products on the core's multiplier, the machines with no calls in their
+# sample loops and PI-ML in words: sum 630,519 -> 554,073. DENS at note 50 and VO-6 at note 108 as above (32,294 at 120).
+# 2026-12-28 (v1.21): all of them again, the same way, after WAVE's and SID's decimator, FM+'s loops, the P-I drums' resonators and
+# the TRX filters' paired moves: sum 554,073 -> 525,960. The machines whose code did not change measured the same to the cycle.
+# DENS (unchanged code) keeps note 50's figure; VO-6 is note 108's as above.
+# 2026-12-29: DENS and DDRW again, their waves read as floats (dpro.DIGIF): DENS 20,936 -> 16,456 (note 50). DDRW's figure was its cost off
+# the crossfade: where its two mip levels cross (one semitone an octave) it is 21,296, now 20,408 (12,662 elsewhere), and that is the figure.
+# 2026-12-30: both at their costliest note (audit pass 41 swept every note): DDRW 20,888 (note 124), DENS 16,848 (note 110).
 HEAVIEST = {
-    "TRX-CY": 39254, "TRX-BD": 7759, "EFM-CY": 35335, "PI-SD": 28811, "PI-HH": 21227, "GND-SN": 8025,
-    "SID 6581": 12421, "DPRO-WAVE": 18771, "DPRO-DDRW": 20505, "DPRO-DENS": 39320, "VO-6": 30577,
-    "FM+STAT": 12798, "FM+PAR": 18748, "FM+DYN": 12957, "TRX-B2": 11081, "TRX-SD": 12910, "TRX-XT": 7965,
-    "TRX-CP": 36857, "TRX-RS": 12039, "TRX-CB": 22170, "TRX-CH": 25305, "TRX-OH": 25355, "TRX-MA": 31563,
-    "TRX-CL": 12189, "TRX-XC": 7992, "TRX-S2": 29412, "EFM-BD": 21490, "EFM-SD": 24402, "EFM-XT": 24025,
-    "EFM-CP": 25012, "EFM-RS": 28662, "EFM-CB": 29632, "EFM-HH": 22281, "GND-NS": 7667, "GND-IM": 7137,
-    "PI-BD": 26215, "PI-MT": 29425, "PI-ML": 30248, "PI-MA": 18388, "PI-RS": 28441, "PI-RC": 21521,
-    "PI-CC": 22872,
+    "TRX-BD": 6145, "TRX-B2": 8753, "TRX-SD": 9998, "TRX-XT": 6197, "TRX-CP": 14516, "TRX-RS": 9714, "TRX-CB": 9761,
+    "TRX-CH": 14048, "TRX-OH": 14096, "TRX-CY": 17321, "TRX-MA": 12598, "TRX-CL": 8403, "TRX-XC": 6224, "TRX-S2": 12938,
+    "EFM-BD": 9998, "EFM-SD": 13044, "EFM-XT": 11478, "EFM-CP": 11583, "EFM-RS": 15287, "EFM-CB": 14540, "EFM-HH": 12378,
+    "EFM-CY": 15958, "GND-SN": 6083, "GND-NS": 5593, "GND-IM": 5370, "PI-BD": 16280, "PI-SD": 16974, "PI-MT": 18133,
+    "PI-ML": 12335, "PI-MA": 10482, "PI-RS": 16628, "PI-RC": 18219, "PI-CC": 19291, "PI-HH": 17826, "SID 6581": 7089,
+    "DPRO-WAVE": 8632, "DPRO-DDRW": 20888, "DPRO-DENS": 16848, "VO-6": 24289, "FM+STAT": 9626, "FM+PAR": 14105,
+    "FM+DYN": 9717,
 }
 PERC_KNOBS = 128             # index 0..127: PERC by its TYPE knob
 MNM_BASE = 128               # 128 + frame type: a Monomachine machine

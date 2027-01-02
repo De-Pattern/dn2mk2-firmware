@@ -29,6 +29,7 @@ from sharc_waverider_m5 import dsp, fx, m1, m2, m4               # noqa: E402
 NAMES = ("FM TONE", "WAVETONE", "FM DRUM", "SWARMER")
 S = dsp.PARK_STATE_L2
 MASK, NPARK = S + 8, S + 12
+STILL = S + 0x2C0
 
 
 def f32(w):
@@ -42,6 +43,20 @@ def frames(sound, machines, a, typ, track=0):
             f.header(R.FR.MACHINE, track, typ)
         f.sound(track, machines.get(typ, {}))
         f.param(track, 85, a.release << 8)
+        if getattr(a, "phrt", None) is not None:
+            f.param(track, 33, a.phrt)               # FM TONE's PHASE RESET: 0x100 on, 0 off
+        if getattr(a, "moved", None) and b >= a.moved[2]:
+            f.param(track, a.moved[0], a.moved[1])   # (audit F70) one setting moved, and kept
+        if getattr(a, "swap", None):                 # (the sibling's F128) two settings that trade values on block AT, and keep them
+            s1, s2, v1, v2, at = a.swap
+            f.param(track, s1, v2 if b >= at else v1)
+            f.param(track, s2, v1 if b >= at else v2)
+        if getattr(a, "tune", None) and b >= a.tune[1]:
+            f.put(R.FR.MASTER_TUNE, a.tune[0])       # (audit F72) MASTER TUNE turned, and kept
+        if getattr(a, "noteword", None) and b >= a.noteword[1]:
+            f.header(R.FR.NOTE, track, a.noteword[0])            # (audit F72) the track's NOTE word moved with no trigger
+        if b >= a.second and getattr(a, "note2", None):
+            f.header(R.FR.NOTE, track, a.note2 << 8)
         if b in (1, a.second):
             f.trigger(track, masks=(34, 38))
         elif b == a.off:
@@ -52,7 +67,8 @@ def frames(sound, machines, a, typ, track=0):
     return fb
 
 
-def run(init, fb, blocks, counts, track=0):
+def run(init, fb, blocks, counts, track=0, still_at=None):
+    """STILL_AT: at this block the voice's page counts as having stood still for PARK_STILL blocks (128 ms the runner need not play)"""
     rows, state = [], init
     i7 = m2.word_reg(init, "I7")
     for b in range(blocks):
@@ -60,6 +76,8 @@ def run(init, fb, blocks, counts, track=0):
             counts[k] = 0
         counts["on"] = True
         m4.PARK_LAST.clear()
+        if b == still_at:
+            m2.poke(state.state, STILL + 4 * track, 0)
         r = m4.unpack_call(state, fb(b), i7=i7)
         park = (m4.PARK_LAST.get("instructions", 0), counts["L2"], counts["DDR"])
         for k in ("L1", "L2", "DDR"):

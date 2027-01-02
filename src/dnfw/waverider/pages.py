@@ -49,7 +49,7 @@ LOAD = 0x4670C000                 # RAM above BSS, clear of every declared range
 # v0.13: the C page renderer is a CODE chunk of its own, well above the others (it outgrew
 # the room after this assembly, LOAD + 0x600 .. PING's chunk)
 C_LOAD = 0x46AC0000                # clear of the emulator harnesses' stack and scratch (0x46a00000..)
-C_SPAN = 0x30000                   # v0.41: up to the MD graphics, now at 0x46af0000 (v0.29..v0.40: 0x20000,
+C_SPAN = 0x3E000                   # v0.84-t6: up to the MD graphics, moved to 0x46afe000 (v0.41..v0.84: 0x30000; v0.29..v0.40: 0x20000,
                                   # to them at 0x46ae0000, and v0.40's renderer was within 2.5 KB of it;
                                   # REC trigs took it past). 64 KB until v0.28; all unclaimed RAM above
                                   # BSS (docs/memory-map.md); the pool's mirror starts at 0x46b00000
@@ -60,7 +60,8 @@ SOUND_BASE, SOUND_STRIDE, SOUND_TYPE = 52, 1163, 0xDE
 NEW_TYPE, CLONE = 5, 1
 from ..mnm import machines as _mnm_types
 from ..sampler import machines as _smp
-TYPES_LAST = max(13, *_mnm_types.TYPES, _smp.BOUNCE_TYPE)   # dnfw.waverider.coldfire.TYPES_LAST: 5.. are ours (v0.20: 13,
+from ..smear import params as _smr
+TYPES_LAST = max(13, *_mnm_types.TYPES, _smp.BOUNCE_TYPE, _smr.SMEAR_TYPE)   # dnfw.waverider.coldfire.TYPES_LAST: 5.. are ours (v0.20: 13,
                                   # SLICE, had been left out here: its track got WaveTone's pages;
                                   # v0.26: the Monomachine's from 14 on)
 GET_SHORT_NAME = 0x400372DA
@@ -325,21 +326,25 @@ def mnm_c_header() -> str:
 # WaveTone records (dnfw.sampler.machines.PAGES); named per machine by wr_names, as PERC's
 from ..sampler import machines as _smp
 SMP_FIRST = _smp.FIRST_TYPE
-SMP_PAGES = tuple(tuple(r for r, _sh, _lo in _smp.PAGES.get(n, _smp.PAGES["ONESHOT"])) for n in _smp.NAMES)
-SMP_TITLES = _smp.SHORT
-SMP_SUBTITLES = tuple(n.capitalize() for n in _smp.NAMES)
+# 2026-12-26: SMEAR's row is after them all (FLEX's stays SMP_N0), its second page a descriptor after the rows
+SMP_UI = (*_smp.NAMES, "SMEAR")
+SMP_PAGES = (*(tuple(r for r, _sh, _lo in _smp.PAGES.get(n, _smp.PAGES["ONESHOT"])) for n in SMP_UI), tuple(r for r, _sh, _lo in _smp.SMEAR_PAGE2))
+SMP_TITLES = (*_smp.SHORT, "SMR 1", "SMR 2")
+SMP_SUBTITLES = (*(n.capitalize() for n in SMP_UI), "Smear")
+SMEAR_KIND = _smr.SMEAR_TYPE - 4                  # 28: is_wr's answer, the type - 4, as every machine's
 SMP_REC_IDS = tuple(r for r, _sh, _lo in _smp.REC_PAGE)            # every sample machine's page 2
 
 
 def smp_named(name: str) -> dict[int, tuple[str, str]]:
     """record -> (long, short) on a sample machine's track"""
-    out = {r: (lo, sh) for r, sh, lo in _smp.PAGES.get(name, _smp.PAGES["ONESHOT"]) if r}
+    out = {r: (lo, sh) for r, sh, lo in (*_smp.PAGES.get(name, _smp.PAGES["ONESHOT"]), *(_smp.SMEAR_PAGE2 if name == "SMEAR" else ())) if r}
     out.update({r: (UNUSED_LONG, UNUSED_SHORT) for r in range(238, 263) if r not in out})
     return out
 
 
 LABELS_OUT = ("is_wr", "wr_count", "wr_page", "wr_label", "wr_icons", "wr_grid", "wr_id9",
-              "wr_cell_tail", "labels", "descriptors")
+              "wr_cell_tail", "labels", "descriptors", "wr_ca_from")
+CTRL_ALL_RET = 0x40064ED4         # after 0x40064e76's `jsr 0x400c24ee`: a CONTROL ALL turn's knob, looked up on track %fp@(12)
 # every stock page cell's widget is drawn by 0x4006448a; its one exit
 CELL_EXIT = 0x400646CA            # movem.l %sp@,%d2-%d7/%a2-%fp ; lea %sp@(80),%sp ; rts
 CELL_EXIT_STOCK = "4cd77cfc4fef00504e75"
@@ -395,7 +400,7 @@ def c_header() -> str:
     wr = {r: (lo, sh) for r, lo, sh in named()}
     mnm = [mnm_named(k) for k in range(len(_mnm.MACHINES))]
     smp = [smp_named(n) for n in _smp.NAMES]
-    order = sorted(set(wr) | set(PARAM_IDS) | {r for m in mnm + smp for r in m})
+    order = sorted(set(wr) | set(PARAM_IDS) | {r for m in (*mnm, *smp, smp_named("SMEAR")) for r in m})
     # by kind (is_wr: the type - 4), from 1: PERC, the sample machines at SMP_FIRST_KIND..,
     # the Monomachine's at MNM_KINDS
     # (v0.44: a sample machine's kind is its type - 4: 4..9, and BOUNCE's 13)
@@ -403,7 +408,7 @@ def c_header() -> str:
                **{kd: m for kd, m in zip(MNM_KINDS, mnm)}}
     if sorted(by_kind) != list(range(1, len(by_kind) + 1)):
         raise ValueError(f"the kinds are not 1..n: {sorted(by_kind)}")
-    kinds = [by_kind[k] for k in sorted(by_kind)]
+    kinds = [by_kind[k] for k in sorted(by_kind)] + [smp_named("SMEAR")]      # (SMEAR's names after the run: WR_ROW)
 
     def row(m, col):
         return "{" + ", ".join(q + m[r][col] + q if r in m else "0" for r in order) + "}"
@@ -412,10 +417,28 @@ def c_header() -> str:
             f"static const char wr_labels[WR_PAGES][8][6] = {{\n{names}\n}};\n"
             f"#define WR_NAMED {len(order)}\n"
             f"static const unsigned short wr_named_ids[WR_NAMED] = {{{', '.join(map(str, order))}}};\n"
-            f"#define WR_KINDS {len(kinds)}\n"
+            f"#define WR_KINDS {len(kinds)}\n#define WR_ROW(kind) ((kind) == {SMEAR_KIND} ? {len(kinds) - 1} : (kind) - 1)\n"
             f"static const char *const wr_named_long[WR_KINDS][WR_NAMED] = {{{', '.join(row(m, 0) for m in kinds)}}};\n"
             f"static const char *const wr_named_short[WR_KINDS][WR_NAMED] = {{{', '.join(row(m, 1) for m in kinds)}}};\n"
             + perc_c_header() + smp_c_header() + mnm_c_header())
+
+
+def smear_c_header() -> str:
+    """2026-12-26: SMEAR's second page, its records by name, and what a track starts at when it becomes SMEAR (rec.c; the
+    records' own defaults are WaveTone's: SPD would start at its top)"""
+    from ..smear.params import DEFAULTS, FRZ_ON_RAW, KNOB_RECORDS as K, TOPS
+    rows = []
+    for name, r in K.items():
+        if name in ("TUNE", "SAMP"):
+            continue
+        _slot, lo, top = _smp.RECORDS[r]
+        t = TOPS.get(name, top)
+        rows.append((r, round(DEFAULTS[name] * t / 127) + lo << 8))
+    return (f"static const unsigned short smr_ids2[8] = {{{', '.join(str(r) for r, _s, _l in _smp.SMEAR_PAGE2)}}};\n"
+            + "".join(f"#define SMR_{n}_ID {K[n]}\n" for n in ("SPD", "STRT", "SIZE", "DENS", "OVLP", "SPRY", "PRND", "WIN", "FRZ"))
+            + f"#define SMR_FRZ_ON {FRZ_ON_RAW}\n#define SMR_N {len(rows)}\n"
+            f"static const unsigned short smr_rid[SMR_N] = {{{', '.join(str(r) for r, _w in rows)}}};\n"
+            f"static const unsigned short smr_default[SMR_N] = {{{', '.join(hex(w) for _r, w in rows)}}};\n")
 
 
 def smp_c_header() -> str:
@@ -423,14 +446,15 @@ def smp_c_header() -> str:
     records drawn as text, and the pool's sound names (the test sounds until loading)."""
     q = chr(34)
     from ..sampler import live as smp_live
-    ids = ",\n".join(" {" + ", ".join(str(r) for r in page) + "}" for page in SMP_PAGES)
-    names = ", ".join(q + n + q for n in _smp.NAMES)
+    ids = ",\n".join(" {" + ", ".join(str(r) for r in page) + "}" for page in SMP_PAGES[:-1])
+    names = ", ".join(q + n + q for n in SMP_UI)
     snd = ", ".join(q + n + q for n in smp_live.TEST_NAMES)
     # v0.44: the kinds 4..9 are the six DT2 machines, in a run; BOUNCE's kind is 13 (type 17),
     # its tables' row SMP_N0 (page.c's SMP_IDX(kind) gives the row, -1 for another kind)
-    return (f"#define SMP_KIND0 4\n#define SMP_N {len(_smp.NAMES)}\n#define SMP_N0 {len(_smp.NAMES) - 1}\n"
+    return (smear_c_header() + f"#define SMP_KIND0 4\n#define SMP_N {len(SMP_UI)}\n#define SMP_N0 {len(_smp.NAMES) - 1}\n"
             f"#define SMP_BOUNCE_KIND {_smp.BOUNCE_TYPE - 4}\n#define SMP_BUF_ID {_smp.BUF_REC}\n"
-            f"#define SMP_IDX(kind) ((kind) >= SMP_KIND0 && (kind) < SMP_KIND0 + SMP_N0 ? (kind) - SMP_KIND0 : (kind) == SMP_BOUNCE_KIND ? SMP_N0 : -1)\n"
+            f"#define SMP_IDX(kind) ((kind) >= SMP_KIND0 && (kind) < SMP_KIND0 + SMP_N0 ? (kind) - SMP_KIND0 : (kind) == SMP_BOUNCE_KIND ? SMP_N0 : (kind) == SMP_SMEAR_KIND ? SMP_N0 + 1 : -1)\n"
+            f"#define SMP_SMEAR_KIND {SMEAR_KIND}\n#define SMP_PLAYS_SAMP(row) ((row) >= 0 && (row) != SMP_N0)\n"
             f"#define WR_TYPES_LAST {TYPES_LAST}\n"
             f"static const unsigned short smp_ids[SMP_N][8] = {{\n{ids}\n}};\n"
             f"static const char smp_machine[SMP_N][8] = {{{names}}};\n"
@@ -480,7 +504,7 @@ def _knob_word(x, top, lo):
 def smp_quant_header() -> str:
     """v0.15: the one-detent-a-choice tables for csrc/sampler/fmt.c (dnfw.sampler.machines.QUANT)"""
     def mask(names):
-        return sum(1 << _smp.NAMES.index(n) for n in names)
+        return sum(1 << SMP_UI.index(n) for n in names)
     rows, steps = [], []
     for names, rec, th, rep in _smp.QUANT:
         slot = _smp.RECORDS[rec][0]
@@ -561,9 +585,12 @@ def perc_c_header() -> str:
             + md_c_header())
 
 
-MDUI_LOAD = 0x46AF0000                          # the Machinedrum's screen graphics (dnfw.md.ui; 6.8 KB;
-                                                # v0.41: up 64 KB, past the renderer's larger span)
-assert C_LOAD + C_SPAN <= MDUI_LOAD and MDUI_LOAD + 0x8000 <= 0x46B00000, "renderer, MD graphics, the pool's mirror"
+MDUI_LOAD = 0x46AFE000                          # the Machinedrum's screen graphics (dnfw.md.ui; 6.8 KB;
+                                                # v0.41: up 64 KB, past the renderer's larger span;
+                                                # v0.84-t6: to the last 8 KB below the pool's mirror,
+                                                # giving the renderer 56 KB more of the unclaimed RAM)
+MDUI_SPAN = 0x2000
+assert C_LOAD + C_SPAN <= MDUI_LOAD and MDUI_LOAD + MDUI_SPAN <= 0x46B00000, "renderer, MD graphics, the pool's mirror"
 MD_FX_NIBBLES = 0x31313311                      # AMD-AMF, EQF-EQG, FLTF-FLTW-FLTQ clipped, as the MD's
 TRACK_LEVEL_ID = 10                             # record 10, "Track Level" / LEV, 0..0x7f00 (read from the 1.11 record table)
 
@@ -623,6 +650,7 @@ is_wr:
     move.l  %d1,%sp@-
     moveq   #0,%d1
     move.b  {ACTIVE_TRACK:#010x},%d1
+iw_sound:
     mulu.w  #{SOUND_STRIDE},%d1
     movea.l {KIT_POINTER:#010x},%a0
     adda.l  %d1,%a0
@@ -636,6 +664,15 @@ is_wr:
 1:  move.l  %sp@+,%d1
     movea.l %sp@+,%a0
     rts
+| the same for the track CONTROL ALL is writing: the caller's own argument (its frame, %fp@(12)); not 0..15: the active one's
+is_wr_of:
+    moveq   #15,%d0
+    cmp.l   %fp@(12),%d0
+    bcs.s   is_wr
+    move.l  %a0,%sp@-
+    move.l  %d1,%sp@-
+    move.l  %fp@(12),%d1
+    bra.s   iw_sound
 
 | -- 0x400c24d2 pages(type), from its first instruction by jsr. The stack: our return
 | into the reader, the caller's return, the type. A Waverider track: 2, straight back
@@ -655,6 +692,9 @@ wr_count:
     moveq   #8,%d1
     cmp.l   %d1,%d0
     bls.s   5f
+    moveq   #{SMEAR_KIND - 1},%d1          | 2026-12-26: SMEAR, two pages
+    cmp.l   %d1,%d0
+    beq.s   5f
 4:  moveq   #1,%d0                         | a Monomachine machine: its one page
     rts
 5:  moveq   #2,%d0                         | a sample machine: its two pages (v0.22: the recorder is FUNC + VOICE)
@@ -672,8 +712,18 @@ wr_count:
 | stack: our return, the saved d2, the caller's return, the type, the page. A Waverider
 | track: our descriptor n (0..1) or the stock empty page, and back to the caller with d2
 | restored. Otherwise M5's canon_page.
+| 2026-12-25 (owner: CONTROL ALL is a feature, and stock moves the same KNOB on every track): the view's "what is this knob on track
+| t" (0x40064e76, its call here returns to {CTRL_ALL_RET:#010x}) is answered for track t's machine. It got the active track's page, so
+| ONESHOT's E moved FM TONE's B, and its A took FM TONE's slot 25 outside its range. wr_ca_from 0: as before (the gate's control)
 wr_page:
+    move.l  %sp@(8),%d0
+    cmp.l   wr_ca_from,%d0
+    beq.s   wp_track
     bsr.w   is_wr
+    bra.s   wp_kind
+wp_track:
+    bsr.w   is_wr_of
+wp_kind:
     tst.l   %d0
     beq.w   3f
     subq.l  #1,%d0
@@ -693,7 +743,20 @@ wr_page:
 | between VO-6 (12) and FM+ (14..16) broke: STAT got PAR's descriptor, PAR DYN's, and DYN read
 | past mnm_descriptors into the sample machines' (its knobs on ONESHOT's records, "unused").
 | v0.44: 12 (BOUNCE, kind 13) -> the sample row 6 (d0 9 at 4:, as 3..8 give 0..5)
-5:  moveq   #{_smp.BOUNCE_TYPE - 5},%d1
+5:  moveq   #{SMEAR_KIND - 1},%d1          | 2026-12-26: SMEAR: its row, or its second page's, the row after
+    cmp.l   %d1,%d0
+    bne.s   11f
+    moveq   #{len(SMP_UI) - 1},%d0
+    move.l  %sp@(16),%d1
+    beq.s   12f
+    subq.l  #1,%d1
+    bne.w   6b
+    addq.l  #1,%d0
+12: moveq   #44,%d1
+    mulu.w  %d1,%d0
+    addi.l  #smp_descriptors,%d0
+    bra.w   2f
+11: moveq   #{_smp.BOUNCE_TYPE - 5},%d1
     cmp.l   %d1,%d0
     bne.w   10f
     moveq   #{len(_smp.NAMES) + 2},%d0
@@ -845,6 +908,8 @@ labels:
     .long 0
 mnm_label_tables:
 {mtables}
+wr_ca_from:
+    .long {CTRL_ALL_RET:#010x}
 descriptors:
 {page_data}
 mnm_descriptors:

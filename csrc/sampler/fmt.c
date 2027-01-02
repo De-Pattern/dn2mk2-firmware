@@ -20,6 +20,7 @@ typedef unsigned char u8;
 
 #define SEG_DETENTS 3                           /* v0.25: WERP's SEG, detents a choice */
 #define CHOICE_DETENTS 4                        /* v0.26: PLAY, MODE, BARS, GRID */
+#define FRZ_COUNTS 4                            /* SMEAR's FRZ: the knob's own counts */
 #define PLAY_DETENTS 2                          /* v0.53 (owner: PLAY's four took too much turning, above all
                                                  * locking a trig): FWD .. RLOOP in 6 detents, not 12 */
 #define SOUND_TYPE 0xDE                         /* the sound's machine type byte */
@@ -239,6 +240,17 @@ static int func_kind(u8 *s, int slot, u32 id)
 
 /* from the setter's write (hooks.S, smp_quant_hook): S = the sound, SLOT, VALUE the
  * value about to be written (coarse << 8 | fine), ID its record -> the value to write */
+/* 2026-12-25: CONTROL ALL turns the same knob on every track (pages.py wr_page), each held to its record's range; but STRT, LEN and
+ * LOOP's records have the ACTIVE machine's range (smp_fine below), 127.99 from a machine without the fine controls, and a track
+ * that has them stops at 120.00 */
+int smp_fine_mask(int kind);
+#define POS_RANGE 0x7800
+static int pos_held(const u8 *s, u32 id, int value)
+{
+    int bit = id == SMP_STRT_ID ? 1 : id == SMP_LEN_ID ? 2 : id == SMP_LOOP_ID ? 4 : 0;
+    return bit && value > POS_RANGE && (smp_fine_mask((signed char)s[SOUND_TYPE] - 4) & bit) ? POS_RANGE : value;
+}
+
 int smp_samp_direct __attribute__((section(".data"))) = 0;   /* v0.55: smp_set_samp's own write */
 int smp_quant(u8 *s, int slot, int value, u32 id)
 {
@@ -249,6 +261,7 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
             return smp_samp_direct & 0xFFFF;
         return smp_samp_direct > 0 ? smp_samp_direct << 8 : value;
     }
+    value = pos_held(s, id, value);
     int fk = func_kind(s, slot, id);
     int old0 = *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
     if (fk == F_NONE)
@@ -316,16 +329,22 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         extern u32 smp_samp_turned;
         smp_samp_turned = *(volatile u32 *)0x4058E8D4u;
     }
-    if (slot == SMP_SAMP_SLOT && type < SMP_N0 && smp_knob_d
+    if (slot == SMP_SAMP_SLOT && SMP_PLAYS_SAMP(type) && smp_knob_d
         && *(volatile u32 *)0x4058E8D4u - smp_knob_at <= KNOB_FRESH) {
         /* v0.55: past SAMP 127 the list goes on to the eight FLEX buffers, turned by the knob's
          * own steps. v0.65 (docs/banks.md): one run of rows, OFF, A001..A127, B001.., C.., D..,
          * then the FLEX buffers (smp_page.c smp_row_step: banks not in use skipped); the word
          * written carries the row's bank in its low byte */
-        extern int smp_word_row(unsigned int w), smp_row_step(int r, int d);
+        extern int smp_word_row(unsigned int w), smp_row_turn(int r, int n);
         extern unsigned int smp_row_word(int r);
         int old = *(volatile u16 *)(s + SOUND_VALUES + 2 * slot);
-        return (int)smp_row_word(smp_row_step(smp_word_row((unsigned int)old), smp_knob_d));
+        /* v1.20: the steps stock made of the counts (samp_knob below), not the counts themselves */
+        int n = ((value >> 8) & 0xFF) - (old >> 8);
+        if (n < 0) n = -n;
+        if (old >= 0x7F00 || !n)                /* (stock holds its value to 127: the FLEX buffers are past it) */
+            n = (old >= 0x7F00);
+        if (smp_knob_d < 0) n = -n;
+        return n ? (int)smp_row_word(smp_row_turn(smp_word_row((unsigned int)old), n)) : old;
     }
     /* (v0.65: any other write -- a MIDI CC, a sound or kit loaded -- is written as it comes: a CC
      * names a slot of bank A, as before; a loaded sound keeps the bank it was saved with) */
@@ -335,8 +354,13 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
         const struct smp_q *q = &smp_q[k];
         if (q->slot != slot || !(q->types & (1 << type)))
             continue;
-        if (nc == oc)
+        /* 2026-12-26: SMEAR's FRZ sits on a record whose knob moves in fractions, about twenty turns to a whole step: each
+         * write of the knob's counts for it, a fraction too, FRZ_COUNTS of them a choice (83 counts before, PLAY's 11) */
+        int frac = nc == oc && id == SMR_FRZ_ID && value != old;
+        if (nc == oc && !frac)
             return value;                       /* a fine move: as it is */
+        if (frac)
+            d = value > old ? 1 : -1;
         int zo = zone_of(q, oc), z = zone_of(q, nc);
         if (d >= -8 && d <= 8) {
             /* a few detents a choice: v0.25, WERP's SEG three (owner: one detent each made
@@ -347,7 +371,8 @@ int smp_quant(u8 *s, int slot, int value, u32 id)
             static u32 q_at __attribute__((section(".data"))) = 0;
             static int q_slot __attribute__((section(".data"))) = -1;
             int need = fq_click ? 1 : slot == SMP_SEG_SLOT ? SEG_DETENTS
-                     : id == SMP_PLAY_REC ? PLAY_DETENTS : CHOICE_DETENTS;
+                     : id == SMR_FRZ_ID ? FRZ_COUNTS
+                     : id == SMP_PLAY_REC || id == SMR_WIN_ID ? PLAY_DETENTS : CHOICE_DETENTS;
             u32 now = *(volatile u32 *)0x4058E8D4u;
             int dir = d > 0 ? 1 : -1;
             if (now - q_at > 3000u || (q_acc > 0) != (dir > 0) || q_slot != slot)   /* 2 s */
@@ -534,6 +559,40 @@ void smp_fine(int kind);
 
 /* from wr_names, when the active track's machine changes: KIND as is_wr answers it
  * (SMP_KIND0.. for the sample machines) */
+/* 2026-12-26 SMEAR (dnfw.smear.live._speed): SPD, -4.00..+4.00 (64 frozen; halves within 0.05);
+ * WIN, the grain window's name (live.WIN_NAMES, k * 7 >> 7) */
+static void f_spd(int v, char *buf)
+{
+    int k = coarse(v, SMR_SPD_ID), x = (k - 64) * 400, h = x / 63;   /* x: hundredths x 63 */
+    if (h < -400) h = -400, x = -400 * 63;     /* -4.00 at 0 and 1, as +4.00 at 127 */
+    int m = (h >= 0 ? h + 25 : h - 25) / 50 * 50;   /* within 0.05 of a half: that half (2.03 -> 2.00), */
+    if (x - 63 * m < 315 && 63 * m - x < 315)  /* exactly as _speed: |x / 63 - m| < 5 hundredths */
+        h = m;
+    if (k == 64) {
+        put(buf, "FRZ", 4);
+        return;
+    }
+    int a = h < 0 ? -h : h;
+    buf[0] = h < 0 ? '-' : '+';
+    buf[1] = (char)('0' + a / 100);
+    buf[2] = '.';
+    buf[3] = (char)('0' + a / 10 % 10);
+    buf[4] = (char)('0' + a % 10);
+    buf[5] = 0;
+}
+
+static void f_win(int v, char *buf)
+{
+    static const char *n[7] = {"GAUS", "BHAR", "EXPO", "TRI", "RAMP", "SINC", "RECT"};
+    int k = coarse(v, SMR_WIN_ID) * 7 >> 7;
+    put(buf, n[k > 6 ? 6 : k], 5);
+}
+
+static void f_frz(int v, char *buf)             /* SMEAR's FRZ: OFF, ON (its raw 0..100, ON from SMR_FRZ_ON) */
+{
+    put(buf, ((v >> 8) & 0xFF) >= SMR_FRZ_ON ? "ON" : "OFF", 4);
+}
+
 void smp_formats(int kind)
 {
     if (!fmt_saved) {
@@ -553,11 +612,29 @@ void smp_formats(int kind)
         if (smp && (!grid_only || kind == SMP_GRID_KIND)
             && (!slices || kind == SMP_GRID_KIND || kind == SMP_SLICE_KIND)
             && (fmt_ids[k] != SMP_MODE_REC || kind == SMP_WERP_KIND)
-            && (fmt_ids[k] != SMP_BUF_ID || kind == SMP_BOUNCE_KIND))     /* v0.46: 244 is stock's elsewhere */
+            && (fmt_ids[k] != SMP_BUF_ID || kind == SMP_BOUNCE_KIND)      /* v0.46: 244 is stock's elsewhere */
+            && !(kind == SMP_SMEAR_KIND && (fmt_ids[k] == SMP_PLAY_REC || fmt_ids[k] == SMP_BARS_REC || fmt_ids[k] == SMP_SEG_REC)))   /* SMEAR's are its own */
             f = (void *)fmt_fns[k];
         RECORD_FMT(fmt_ids[k]) = f;
     }
     smp_fine(kind);
+    /* SMEAR's SPD, WIN and FRZ in words; stock's formatters back on any other track */
+    static const u16 smr_f_ids[3] = {SMR_SPD_ID, SMR_WIN_ID, SMR_FRZ_ID};
+    static void *smr_f_was[3] __attribute__((section(".data")));
+    static int smr_f_on __attribute__((section(".data"))) = 0;
+    if (kind == SMP_SMEAR_KIND) {
+        void *f[3] = {(void *)f_spd, (void *)f_win, (void *)f_frz};
+        for (int j = 0; j < 3; j++) {
+            if (!smr_f_on)
+                smr_f_was[j] = RECORD_FMT(smr_f_ids[j]);
+            RECORD_FMT(smr_f_ids[j]) = f[j];
+        }
+        smr_f_on = 1;
+    } else if (smr_f_on) {
+        for (int j = 1; j < 3; j++)             /* (SPD's record is PLAY's: the loop above has put it right) */
+            RECORD_FMT(smr_f_ids[j]) = smr_f_was[j];
+        smr_f_on = 0;
+    }
 }
 
 /* v0.48 (impbox, the owner: "exact dt2"): STRT, LEN and LOOP as the DT2's own controls.
@@ -570,7 +647,6 @@ void smp_formats(int kind)
  * two-decimal formatter (0x400e2ef6, generic); otherwise the stock words go back, so
  * WaveTone, GRID and SLICE see exactly what they had. To pull this out: drop the call above
  * (the records are never touched) and ctl_pos in dnfw.sampler.program (back to ctl). */
-#define POS_RANGE 0x7800
 #define FINE_REF 36u                            /* FREQ: stock's fine unipolar control */
 #define REC_W(id) ((int *)(0x401F7F94u + 60u * (id)))
 #define ENTRY_TYPE(id) ((u32 *)(0x4243325Cu + 68u * (id) + 4u))   /* the value type, 4 words */
@@ -585,13 +661,45 @@ int smp_fine_mask(int kind)
 {
     if (kind == SMP_KIND0)
         return 7;                               /* ONESHOT: STRT, LEN, LOOP */
-    if (kind == SMP_STRETCH_KIND || kind == SMP_REPITCH_KIND || kind == SMP_BOUNCE_KIND)
+    if (kind == SMP_STRETCH_KIND || kind == SMP_REPITCH_KIND || kind == SMP_BOUNCE_KIND || kind == SMP_SMEAR_KIND)
         return 3;                               /* STRT, LEN */
     return 0;
 }
 
+/* v1.20 (a tester: SAMP's knob too sensitive; the owner, 2026-12-26: "check exactly how digitakt 2 handles
+ * the sample knob and emulate that"): the DT2's SAMP has a value type of its own (OS 1.17: its runtime entry's
+ * 4 words 0x4020A378 = {1, 4, 0, type}, the type's 28 bytes written by 0x400C177C): four counts a sample,
+ * four samples a step with the knob pushed, and a rest after each step (its first byte 0: +48 on the rest
+ * counter, 3 off a count, moving again at 24), so about 12 to 20 slow counts a sample. The routine
+ * that turns counts into steps is the same code in both (DT2 0x40111CDA, here 0x4011336E). Until now SAMP
+ * moved a row a count. One byte differs from the DT2's: the second is 1 (the step in whole choices, << 8), as
+ * SAMP's number is in the word's high byte here and its low byte the bank */
+static const struct { u8 rest_off, coarse, coarse_push, pad; int turn[3], push[3]; } samp_step
+    __attribute__((aligned(4))) = {0, 1, 0, 0, {1, 4, 1}, {1, 4, 4}};
+static u32 samp_type[4] __attribute__((section(".data")));
+static int samp_state __attribute__((section(".data"))) = 0;   /* bit 0: stock's words kept; bit 1: ours in */
+
+static void samp_knob(int on)
+{
+    u32 *e = ENTRY_TYPE(SMP_SAMP_REC);
+    if (on && !(samp_state & 2)) {
+        for (int j = 0; j < 4; j++)
+            samp_type[j] = e[j];
+        e[0] = 1;                               /* the counts' factor, and with the knob pushed */
+        e[1] = 4;
+        e[2] = 0;
+        e[3] = (u32)&samp_step;
+        samp_state = 3;
+    } else if (!on && (samp_state & 2)) {
+        for (int j = 0; j < 4; j++)
+            e[j] = samp_type[j];
+        samp_state = 1;
+    }
+}
+
 void smp_fine(int kind)
 {
+    samp_knob(SMP_PLAYS_SAMP(SMP_IDX(kind)));
     if (!pos_saved) {
         for (int k = 0; k < 3; k++) {
             int *r = REC_W(pos_ids[k]);
@@ -626,4 +734,14 @@ void smp_fine(int kind)
         }
     }
     smp_fine_on = mask;
+}
+
+/* v1.23: the top of record ID's range on a track whose machine has type TYPE (the record itself holds the ACTIVE machine's): HI as
+ * read, but for STRT, LEN and LOOP */
+int smp_pos_hi(int type, u32 id, int hi)
+{
+    for (int k = 0; k < 3; k++)
+        if (pos_ids[k] == id)
+            return smp_fine_mask(type - 4) & (1 << k) ? POS_RANGE : pos_saved ? pos_rec[k][0] : hi;
+    return hi;
 }

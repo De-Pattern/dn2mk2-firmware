@@ -145,6 +145,8 @@ static int widget_of(u32 id, int kind)
         return W_BARS;                          /* GRID: the slice count, drawn as bars */
     if ((kind == SMP_GRID_KIND || kind == SMP_SLICE_KIND) && id == SMP_SLEN_ID)
         return W_KNOB;
+    if (kind == SMP_SMEAR_KIND && id != SMP_SAMP_ID && id != 241 && id != 238)
+        return W_KNOB;                          /* SMEAR: its controls are knobs (TUNE, SAMP, LEV as every machine's) */
     for (int k = 0; k < SMP_WIDGETS; k++)
         if (smp_widget_ids[k] == id)
             return smp_widget_kind[k];
@@ -834,6 +836,42 @@ int smp_row_step(int r, int d)                  /* D rows on from R, past the ba
     }
     return r;
 }
+/* v1.20: the list is one bank's at a time (the knob stops at a bank's ends, as the DT2's, 0x400184ea), with the eight
+ * FLEX buffers after the bank's 127 whichever bank it is (the owner, 2026-12-26). A place in it: 0 OFF (bank A's
+ * alone), 1..127 the slots, 128..135 the buffers. FUNC + UP / DOWN goes from bank to bank, RIGHT to the buffers and
+ * LEFT back (rec.c). lst_bank: the bank the buffers are shown after, the last one SAMP was in */
+#define WIN_FLEX 128
+#define WIN_LAST (WIN_FLEX + 7)
+static int lst_bank __attribute__((section(".data"))) = 0;
+static int win_place(int r)
+{
+    if (r >= ROW_FLEX) {
+        if (!smp_bank_live(lst_bank))
+            lst_bank = 0;
+        return WIN_FLEX + r - ROW_FLEX;
+    }
+    lst_bank = r <= 0 ? 0 : (r - ROW_BANK0) / 127;
+    return r <= 0 ? 0 : (r - ROW_BANK0) % 127 + 1;
+}
+static int win_row(int w)                       /* after win_place, which sets the bank */
+{
+    return w >= WIN_FLEX ? ROW_FLEX + w - WIN_FLEX : w <= 0 ? 0 : ROW_BANK0 + 127 * lst_bank + w - 1;
+}
+int smp_row_turn(int r, int n)
+{
+    int w = win_place(r) + n, lo = lst_bank ? 1 : 0;
+    return win_row(w < lo ? lo : w > WIN_LAST ? WIN_LAST : w);
+}
+int smp_row_bank(int r, int d)                  /* the next bank (D 1 or -1), the same slot; from a buffer, that bank's first */
+{
+    int w = win_place(r), b = lst_bank + d;
+    while (b >= 0 && b < 4 && !smp_bank_live(b))
+        b += d;
+    if (b < 0 || b > 3)
+        return r;
+    lst_bank = b;
+    return win_row(w >= WIN_FLEX || w < 1 ? 1 : w);
+}
 #define samp_row(w) smp_word_row((u32)(w))
 #define row_samp(r) smp_row_word(r)
 
@@ -1059,7 +1097,7 @@ int smp_samp_page(void)
 {
     u32 now = *(volatile u32 *)0x4058E8D4u;
     return now - lst_seen_at < 300u && list_trk == (int)UI_TRACK
-        && list_kind >= SMP_KIND0 && list_kind < SMP_KIND0 + SMP_N0;
+        && SMP_PLAYS_SAMP(SMP_IDX(list_kind));
 }
 
 int smp_list_elsewhere(void)
@@ -1097,10 +1135,12 @@ void smp_list_draw(void *c)
     LABEL(c, x0 + 51, 47, "%s", bk);
     box(c, x0 + 45, 45, x0 + 57, 53, 0);
     /* five slots around the chosen one, it outlined */
+    int w0 = win_place(slot), wlo = lst_bank ? 1 : 0;
     for (int r = 0; r < 5; r++) {
-        int k = slot - 2 + r, y = 36 - 9 * r;
-        if (k < 0 || k >= LIST_ROWS)
+        int w = w0 - 2 + r, y = 36 - 9 * r;
+        if (w < wlo || w > WIN_LAST)
             continue;
+        int k = win_row(w);
         char ln[64], nm[19], num[4];
         slot_name(k, ln, 63);
         fit_name(ln, LIST_W, k == slot ? mq_off(LIST_KEY(row_samp(slot))) : -1, nm);   /* v0.39 */
@@ -1116,7 +1156,7 @@ void smp_list_draw(void *c)
         if (k == slot)
             box(c, x0 + 1, y - 2, x1 - 4, y + 7, 0);
     }
-    scrollbar(c, x1 - 1, 1, 43, slot, LIST_ROWS);
+    scrollbar(c, x1 - 1, 1, 43, w0, WIN_LAST + 1);
 }
 
 /* -- v0.25: the folder browser (ASSIGN SAMPLE), FUNC + YES in the list, as the DT2's +Drive
@@ -1148,13 +1188,19 @@ int smp_fb_store __attribute__((section(".data"))) = -1;
 int smp_fb_last_store __attribute__((section(".data"))) = 0;   /* where the top's cursor lands (PROJECT RAM until +DRIVE is used) */
 #define FB_DRIVE (-4)
 #define FB_RAM (-5)
-/* v0.43: the +Drive library's folders (lib.c LIB_FOLDERS: 64 until v0.42, 128 since; a
+/* v0.43: the +Drive library's folders (lib.c LIB_FOLDERS: 64 until v0.42, 128 until v1.19, 250 since; a
  * static assert in lib.c holds the two together) */
-#define SMP_LIB_FOLDERS 128
+#define SMP_LIB_FOLDERS 250                     /* v1.20 */
+#define LF_WORDS ((SMP_LIB_FOLDERS + 31) / 32)
 #define LB_CAP 16384                            /* v0.45: the library's 16,384 (lib.c) */
 static u32 lb_marks[LB_CAP / 32] __attribute__((section(".data")));
 extern int smp_lib_used(int k), smp_lib_folder_of(int k), smp_lib_slot_of(int k);
 extern const char *smp_lib_name(int k), *smp_lib_folder_name(int f);
+extern int smp_lib_fmt(int k), smp_slot_fmt(int k);
+/* stereo: a stereo sample's row says ST before its slot, its name three characters shorter */
+#define FB_ST_FMT 2
+#define FB_ST_CHARS 3
+static int fb_st(int slot) { return (smp_fb_store == 1 ? smp_lib_fmt(slot) : smp_slot_fmt(slot)) == FB_ST_FMT; }
 extern int smp_lib_delete(int k), smp_lib_load(int k), smp_lib_pending(void);
 
 static int lb_in(int k, int folder) { return smp_lib_used(k) && smp_lib_folder_of(k) == folder; }
@@ -1272,7 +1318,7 @@ int smp_fb_unused_scan(u32 used[SMP_ALL / 32])   /* v0.65: by global slot, each 
         for (u32 t = 0; t < 16; t++) {
             const u8 *snd = k + 52u + 1163u * t;
             u8 ty = snd[0xDE];
-            if (ty < 8 || ty > 13)
+            if (!smp_type_samples(ty))
                 continue;
             int g = smp_word_g((u32)snd[20 + 2 * SAMP_FSLOT] << 8 | snd[21 + 2 * SAMP_FSLOT]);   /* -1 OFF */
             if (g >= 0)
@@ -1332,8 +1378,8 @@ static int fb_size_d(int folder, int *marked, int deep)
 {
     int n = 0, m = 0;
     if (smp_fb_store == 1) {                    /* v0.40: the folders it covers, then lib.c's */
-        u32 in[SMP_LIB_FOLDERS / 32];
-        for (int w_ = 0; w_ < SMP_LIB_FOLDERS / 32; w_++)
+        u32 in[LF_WORDS];
+        for (int w_ = 0; w_ < LF_WORDS; w_++)
             in[w_] = 0;                     /* counts and only the marked entries (each */
         for (int g = 0; g < SMP_LIB_FOLDERS; g++)            /* folder row asks this, each redraw) */
             if (deep ? smp_lib_folder_under(g, folder) : g == folder) {
@@ -1419,8 +1465,8 @@ void smp_fb_delete(int slot, int folder)
         /* v0.40: the folders that go, deepest first (lib.c refuses one that still holds a
          * sample or a folder, so a folder goes only once all inside it has gone: a power cut
          * between any two writes leaves every sample not yet deleted in a folder shown) */
-        u32 drop[SMP_LIB_FOLDERS / 32];
-        for (int w_ = 0; w_ < SMP_LIB_FOLDERS / 32; w_++)
+        u32 drop[LF_WORDS];
+        for (int w_ = 0; w_ < LF_WORDS; w_++)
             drop[w_] = 0;
         int chain[8], nc = 0;                   /* where the browser is, and the folders above */
         for (int g = smp_fb_folder; g >= 0 && nc < 8; g = smp_lib_folder_parent(g))
@@ -1806,6 +1852,8 @@ void smp_marquee_poll(void)
             slot_name(G_ROW(slot), ln, 63);
             w = smp_fb_menu ? FB_MENU_W : FB_SLOT_W;
         }
+        if (slot >= 0 && !smp_fb_menu && fb_st(slot))
+            w -= FB_ST_CHARS;
         mq_follow(key, nm, w);
     } else if (smp_lst_open && list_slot >= 0) {
         char ln[64];
@@ -1888,9 +1936,12 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
             char sn[4];
             int s = smp_lib_slot_of(slot);
             char nm[FB_W + 3];                       /* v0.39: head...tail; the selected one scrolls */
-            fit_name(smp_lib_name(slot), smp_fb_menu ? FB_MENU_W : FB_W, i == smp_fb_cur ? mq_off(fb_key()) : -1, nm);
+            int st = !smp_fb_menu && fb_st(slot);
+            fit_name(smp_lib_name(slot), smp_fb_menu ? FB_MENU_W : FB_W - (st ? FB_ST_CHARS : 0), i == smp_fb_cur ? mq_off(fb_key()) : -1, nm);
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
+            if (st)
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu && s >= 0) {
                 num3(sn, (int)G_SLOT(s) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(s)], sn);
@@ -1900,9 +1951,12 @@ void smp_fb_draw(void *c, int sw)              /* v0.65: SW, the track's SAMP wo
         } else {
             char ln[64], nm[FB_W + 3], sn[4];
             slot_name(G_ROW(slot), ln, 63);
-            fit_name(ln, smp_fb_menu ? FB_MENU_W : FB_SLOT_W, i == smp_fb_cur ? mq_off(fb_key()) : -1, nm);
+            int st = !smp_fb_menu && fb_st(slot);
+            fit_name(ln, smp_fb_menu ? FB_MENU_W : FB_SLOT_W - (st ? FB_ST_CHARS : 0), i == smp_fb_cur ? mq_off(fb_key()) : -1, nm);
             TEXT(c, FONT, 3, y, 0, "%s", nm);
             row_text(r, nm);
+            if (st)
+                LABEL(c, 90, y, "%s", "ST");       /* clear of the slot label, 97..121 */
             if (!smp_fb_menu) {
                 num3(sn, (int)G_SLOT(slot) + 1);
                 LABEL(c, 109, y, ">%c%s", bl[G_BANK(slot)], sn);  /* the slot it plays from */
@@ -2022,6 +2076,115 @@ static void slice_readout(void *view, int kind, const u32 *ids)
     sl_readouts++;
 }
 
+/* 2026-12-26, from the sibling's v0.19 (owner: "a granular sampler type waveform display" on SMEAR): under page 2's knobs, the
+ * sample's waveform strip, SMEAR's loop (STRT, SIZE: live.py's lstart and lsize), the read point (the
+ * DSP's own: smear's stage writes it as the voice's playhead) and a cloud of grains around it. The
+ * cloud is drawn from the knobs, not the DSP's grains: as many as DENS asks (2..10), spread as far
+ * as SPRY reaches round the read point, each as long as OVLP makes it, at heights that move with
+ * the frame clock: it moves with the playhead and answers every knob, but is not grain for grain */
+static void smr_cloud(void *c, void *view)
+{
+    int slot = value(view, SMP_SAMP_ID, 0);
+    int x0 = CELL_X(0) - 1, w = SMP_WAVE_W, cy = 21;   /* the sibling's v0.22: ONESHOT's page 2's strip (v0.19..v0.21: 13, under labelled knobs) */
+    waveform(c, slot, x0, cy);
+    if (slot < 1 || !smp_overview(GSLOT(slot))) {
+        ph_was = -1;
+        ph_draw_n = wr_draws - 1u;
+        return;
+    }
+    int st = value(view, SMR_STRT_ID, 0), sz = value(view, SMR_SIZE_ID, 0);
+    if (st > 127) st = 127;
+    if (sz > 127) sz = 127;
+    int a = st * (w - 1) / 128;                 /* lstart = STRT / 128 of the sample */
+    int b = a + (sz * sz) * (w - 1 - a) / (127 * 127);   /* lsize = SIZE^2 of the rest */
+    if (b < a + 1) b = a + 1;
+    marker(c, x0 + a, cy, 0);
+    marker(c, x0 + b, cy, 0);
+    playhead(c, x0, w, cy);
+    int ph = ph_was;
+    if (ph < 0)
+        return;
+    int xp = x0 + (int)((unsigned)ph * (unsigned)(w - 2) / POS_ONE);
+    int spry = value(view, SMR_SPRY_ID, 0), dens = value(view, SMR_DENS_ID, 0), ovlp = value(view, SMR_OVLP_ID, 0);
+    int reach = 1 + spry * spry * (b - a) / (127 * 127 * 2);   /* half the loop at SPRY's top */
+    int n = 2 + dens / 16, len = 1 + ovlp / 32;
+    u32 seed = (*(volatile u32 *)0x4058E8D4u >> 4) * 2654435761u + (u32)ph;
+    for (int g = 0; g < n; g++) {
+        seed = seed * 1664525u + 1013904223u;
+        int dx = (int)((seed >> 8) % (u32)(2 * reach + 1)) - reach;
+        int dy = (int)((seed >> 20) % (u32)(2 * SMP_WAVE_AMP - 1)) - (SMP_WAVE_AMP - 1);
+        int gx = xp + dx;
+        for (int k = 0; k < len; k++) {
+            int x = gx + k;
+            if (x >= x0 && x < x0 + w) {
+                invert(c, x, cy + dy, x, cy + dy + 1);      /* inverted: seen over the wave too */
+            }
+        }
+    }
+}
+
+/* The sibling's v0.22 (owner: SMEAR's page 2 "crammed in with the top row knobs ... change the icons to something
+ * that fit better, closer to what WERP or slice does"): page 2 drawn as ONESHOT's is -- the top row's
+ * four controls as small unlabelled pictures of what they do, the sample's strip under them, the bottom
+ * row's labels -- each picture in its 25 x 17 place at (X, Y):
+ *   OVLP two grains, closer together and more overlapped as it rises;
+ *   SPRY grains scattered round the read point, wider as it rises;
+ *   PRND grains at random pitches, further from the line as it rises;
+ *   WIN  the window itself (live.WIN_NAMES, k * 7 >> 7), from dnfw.smear.model.WINDOWS.  */
+static const u8 smr_wins[7][19] = {
+    {0, 0, 0, 0, 0, 0, 2, 5, 10, 12, 10, 5, 2, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 1, 2, 4, 6, 9, 11, 12, 11, 9, 6, 4, 2, 1, 0, 0, 0},
+    {0, 6, 8, 6, 4, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 11, 9, 8, 7, 5, 4, 3, 1, 0},
+    {0, 1, 1, 2, 3, 4, 4, 5, 6, 6, 7, 8, 9, 9, 10, 11, 11, 11, 0}, {0, 1, 3, 5, 7, 8, 10, 11, 12, 12, 12, 11, 10, 8, 7, 5, 3, 1, 0},
+    {12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12}};
+static const signed char smr_scat[7] = {-6, 3, -2, 7, -9, 1, 5};    /* where the grains fall, in ninths of the reach */
+
+static void smr_hump(void *c, int x, int y, int w)               /* a grain's envelope, W wide, 10 high */
+{
+    int h2 = (w - 1) * (w - 1), prev = -1;
+    for (int k = 0; k < w; k++) {
+        int d = 2 * k - (w - 1);
+        int yy = y + 10 - 10 * d * d / (h2 ? h2 : 1);
+        if (prev >= 0)
+            vline(c, x + k, prev, yy, 0);       /* joined to its neighbour: a line, not dots */
+        else
+            on(c, x + k, yy);
+        prev = yy;
+    }
+}
+
+static void smr_icon(void *c, void *view, u32 id, int x, int y)
+{
+    int top, v = value(view, id, &top);
+    if (top <= 0) top = 127;
+    hline(c, x + 2, x + 22, y + 1, 0);                              /* the ground line */
+    if (id == SMR_OVLP_ID) {
+        int gap = 10 - v * 9 / top;                                 /* 10 apart .. 1 */
+        int x1 = x + 12 - (gap + 11) / 2;
+        smr_hump(c, x1, y + 2, 11);
+        smr_hump(c, x1 + gap, y + 2, 11);
+    } else if (id == SMR_SPRY_ID) {
+        int reach = 1 + v * 9 / top;
+        vline(c, x + 12, y + 2, y + 14, 1);                          /* the read point */
+        for (int g = 0; g < 7; g++) {
+            int gx = x + 12 + smr_scat[g] * reach / 9;
+            int gy = y + 4 + (g * 5) % 10;
+            on(c, gx, gy); on(c, gx + 1, gy); on(c, gx, gy + 1); on(c, gx + 1, gy + 1);
+        }
+    } else if (id == SMR_PRND_ID) {
+        int reach = v * 6 / top;
+        hline(c, x + 2, x + 22, y + 8, 1);                          /* the note's pitch */
+        for (int g = 0; g < 5; g++) {
+            int gx = x + 3 + 4 * g, gy = y + 8 + smr_scat[g + 1] * reach / 9;
+            hline(c, gx, gx + 2, gy, 0);
+        }
+    } else {                                                        /* WIN */
+        int k = v * 7 >> 7;
+        const u8 *h = smr_wins[k > 6 ? 6 : k];
+        for (int j = 0; j < 19; j++)
+            vline(c, x + 3 + j, y + 2, y + 2 + h[j], 0);
+    }
+}
+
 void smp_page_draw(void *view, void *c, int kind, int wave)
 {
     u32 ids[8];
@@ -2032,6 +2195,47 @@ void smp_page_draw(void *view, void *c, int kind, int wave)
     for (int i = 0; i < 8; i++)
         ids[i] = smp_ids[SMP_IDX(kind)][i];
     slice_readout(view, kind, ids);             /* v0.80: "Slice Select=7" in the title bar */
+    if (wave && kind == SMP_SMEAR_KIND) {        /* SMEAR's page 2, its grains' controls */
+        /* laid out as ONESHOT's page 2 (above smr_icon) */
+        for (int i = 0; i < 4; i++) {
+            u32 id = smr_ids2[i];
+            if (!id)
+                continue;
+            smr_icon(c, view, id, CELL_X(i), TOP_Y + 3);
+            if (shows(i)) {
+                char vb[32];
+                vb[0] = 0;
+                val_text(view, id, vb);
+                vb[6] = 0;
+                LABEL(c, CELL_X(i) + 12, TOP_Y + 3 - 7, "%s", vb);
+            }
+            if (locked(view, id))
+                invert(c, CELL_X(i) - 1, TOP_Y + 3, CELL_X(i) + 24, TOP_Y + 19);
+        }
+        smr_cloud(c, view);                     /* the sample, its loop, the read point and its grains */
+        for (int i = 4; i < 8; i++) {           /* the bottom row: its labels (FRZ: lit while frozen) */
+            u32 id = smr_ids2[i];
+            if (!id)
+                continue;
+            int x = CELL_X(i - 4);
+            if (shows(i)) {
+                char vb[32];
+                vb[0] = 0;
+                val_text(view, id, vb);
+                vb[6] = 0;
+                LABEL(c, x + 12, 0, "%s", vb);
+            } else
+                LABEL(c, x + 12, 0, "%.5s", NAME_SHORT(id));
+            if (id == SMR_FRZ_ID && value(view, id, 0) >= SMR_FRZ_ON) {
+                fill(c, x + 1, 8, x + 23, 9);      /* frozen: a bar over the label */
+            }
+            if (locked(view, id))
+                invert(c, x - 1, 0, x + 24, 6);
+        }
+        u8 fl3;
+        sample_list(c, view, (int)((u32)GET_VALUE(view, SMP_SAMP_ID, &fl3) & 0xFFFFu), kind);
+        return;
+    }
     if (!wave) {                                /* page 1: the widgets and their labels */
         for (int i = 0; i < 8; i++) {
             cell_i = i;
@@ -2495,6 +2699,7 @@ static void bn_view_draw(void *c, int heard)
 {
     extern int rt_on, rt_qrec, rt_arm, rec_rlen, bn_page, bn_sub, rec_src, rec_chan, rec_gain;
     extern u32 rt_why, rt_why_at, rt_why_trk, rt_fired_at, rt_fired_trk, bn_said_at, bn_nothing_at;
+    extern int bn_nothing_why;
     extern int bn_said_n;
     extern int rt_state(int b, int *tenths, int *steps);
     extern u32 rt_buf_of(u32 t);
@@ -2524,7 +2729,7 @@ static void bn_view_draw(void *c, int heard)
         LABEL_TEXT(c, LABEL_FONT, 2, 57, 0, 0, 0, "T%02d FLEX REC SETUP", (int)t + 1);
         hline(c, 0, 127, 54, 0);
         const char *src = smp_rec_src[rec_src > SMP_REC_SOURCES - 1 ? SMP_REC_SOURCES - 1 : rec_src < 0 ? 0 : rec_src];
-        static const char *const CH[3] = {"L+R", "L", "R"};
+        static const char *const CH[4] = {"L+R", "L", "R", "STEREO"};
         char bufs[4], rl[6];
         bufs[0] = '0'; bufs[1] = (char)('1' + b); bufs[2] = 0;
         if (rec_rlen <= 0) {
@@ -2537,7 +2742,7 @@ static void bn_view_draw(void *c, int heard)
             rl[k] = 0;
         }
         choice(c, 0, TOP_Y, src, "SRC", 0);
-        choice(c, 1, TOP_Y, CH[rec_chan < 0 ? 0 : rec_chan > 2 ? 2 : rec_chan], "CHAN", 0);
+        choice(c, 1, TOP_Y, CH[rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan], "CHAN", 0);
         choice(c, 2, TOP_Y, bufs, "BUF", 1);
         choice(c, 3, TOP_Y, rl, "RLEN", 0);
         choice(c, 0, BOT_Y, rt_arm ? "ON" : "OFF", "ARM", rt_arm);
@@ -2632,7 +2837,8 @@ static void bn_view_draw(void *c, int heard)
     if (rt_req_waiting())
         LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "WAIT REC: QREC %s", rt_qname(rt_qrec));
     else if (bn_nothing_at && now - bn_nothing_at < 3000u)
-        LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%s", "NOTHING TO SAVE");
+        LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%s", bn_nothing_why == 1 ? "BANK A IS FULL" : bn_nothing_why == 2 ? "STILL RECORDING"
+                   : bn_nothing_why == 3 ? "NOT SAVED: TRY AGAIN" : "NOTHING TO SAVE");
     else if (bn_said_at && now - bn_said_at < 3000u)
         LABEL_TEXT(c, LABEL_FONT, 2, y2, 0, 0, 0, "%d ONE-SHOTS ARMED", bn_said_n);
     else if (rt_why_at && now - rt_why_at < 4500u && rt_why_trk == t && rt_why >= 1 && rt_why <= 4)
@@ -2721,7 +2927,12 @@ void rec_screen_draw(void *c)
     {
         int ch = rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan;
         int cy0 = 41, cy1 = 47;
-        for (int k = 0; k < 2; k++) {
+        if (ch == 3) {                          /* STEREO: one filled cell, ST */
+            fill(c, 6, cy0, 20, cy1);
+            glyph(c, 9, cy0 + 1, 'S', 0);
+            glyph(c, 14, cy0 + 1, 'T', 0);
+        }
+        for (int k = 0; k < 2 && ch != 3; k++) {
             int x0 = 6 + 8 * k, x1 = x0 + 6;
             int lit = ch == 0 || ch == k + 1;   /* L+R, or this side */
             if (lit) {
@@ -2781,7 +2992,8 @@ void rec_screen_draw(void *c)
             LABEL(c, cx, by0 + 2, "%d ON TRK %d", rec_saved_slot + 1, as_done + 1);
         else if (state == 3 && rec_saved_slot >= 0) {
             extern int smp_rs_last;             /* v0.46: RECORDED full: the take is in the pool only */
-            LABEL(c, cx, by0 + 2, smp_rs_last == 2 ? "%d +DRV FULL" : "SAVED %d", rec_saved_slot + 1);
+            LABEL(c, cx, by0 + 2, smp_saved < 0 ? "%d NOT SAVED" : smp_rs_last == 2 ? "%d +DRV FULL" : "SAVED %d",
+                  rec_saved_slot + 1);          /* v1.21 (F91): never SAVED for one that was not */
         }
     }
 

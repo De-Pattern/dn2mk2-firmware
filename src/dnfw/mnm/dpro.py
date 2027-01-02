@@ -152,8 +152,115 @@ def start(p: Prog, L: C.Layout) -> None:
     p.call("dp_start", lambda: _start(p, L))
 
 
+def need(p: Prog, L: C.Layout) -> None:
+    """R15 = the samples of BUF that interp reads this half: its last index is trunc(fr + (N2 - 1) il) + 4, so
+    that + 5, and one more for the rounding of its N2 - 1 additions; at most NBUF. The waves are in DDR: each sample not
+    built is three words not read. Clobbers R2, R3, R12."""
+    p.ld(2, L.W["il"])
+    p.fconst(12, float(N2 - 1))
+    p.fop(2, 2, "*", 12)
+    p.ld(3, L.W["fr"])
+    p.fop(2, 2, "+", 3)
+    p.trunc(2, 2)
+    p.iconst(12, 6)
+    p.iop(2, 12, "+", 2)
+    p.iconst(12, NBUF)
+    p.iop(15, 2, "MIN", 12)
+
+
+def runs(p: Prog, left: int, i0: int, msk: int, n: int, t: int, waves, sample) -> None:
+    """v1.18 (the budget): SAMPLE() once for each of the R(LEFT) samples from index R(I0), its wave words read by pointers that step,
+    not by an address worked out each time. The wave is a ring of R(MSK) + 1 words, so the samples come in runs, each to the
+    ring's end at most: at a run's start each pointer is set (WAVES: (I register, R base, log2 bytes an index)). The words and
+    their order are the ones read before. R(N) counts a run; R(T) and R12 are clobbered between runs; SAMPLE keeps I0, MSK, N,
+    LEFT and the bases; I0 ends past the last sample, as it did."""
+    def run():
+        p.iop(t, i0, "AND", msk)                # the run's first index
+        p.iop(n, msk, "-", t)
+        p.inc(n)
+        p.iop(n, n, "MIN", left)                # to the ring's end, or all that is left
+        p.iop(i0, i0, "+", n)
+        p.iop(left, left, "-", n)
+        for i, base, sh in waves:
+            p.lsh(12, t, sh)
+            p.iop(12, base, "+", 12)
+            p.seti(i, 12)
+        p.loop_r(n, None, sample)
+    p.again(left, run)
+
+
 # -- interp -------------------------------------------------------------------------------
+def _interp_fast(p: Prog, L: C.Layout) -> None:
+    """2026-12-23 (budget): _interp with its words in L1, the taps overlapped: a multiply, an add and a load in one cycle,
+    three cycles a tap (seven instructions before). The same operations on the same values in the same order, so the same
+    words. Long-lived: R2 P, R3 il, R6 g, R7 the count, R10 BUF, R11 0, R14 32.0, R15 1.0; I5 the output.
+    v1.18: no jump inside the loop: the wrap is a conditional subtract, and the first oscillator (m = 0: nothing to add to) has
+    a loop of its own."""
+    W = L.W
+    p.ld(2, W["fr"])
+    p.ld(3, W["il"])
+    p.ld(6, W["g"])
+    p.ld(0, W["out"])
+    p.seti(5, 0)
+    p.iconst(10, L.BUF)
+    p.iconst(11, 0)
+    p.fconst(14, 32.0)
+    p.fconst(15, 1.0)
+
+    def one(add):
+        p.trunc(0, 2)                           # the buffer index
+        p.float_(1, 0, 11)
+        p.fop(1, 2, "-", 1)
+        p.fconst(12, 0.5)
+        p.fop(1, 1, "+", 12)
+        p.if_fop(1, "GE", 15, 1, 1, "-", 15)
+        p.fop(1, 1, "*", 14)
+        p.trunc(5, 1)                           # the phase, 0..31
+        p.float_(8, 5, 11)
+        p.fop(4, 1, "-", 8)                     # the residual
+        p.lsh(0, 0, 2)
+        p.iop(0, 10, "+", 0)
+        p.seti(1, 0)
+        p.lsh(8, 5, 4)
+        p.lsh(9, 5, 2)
+        p.iop(9, 8, "+", 9)                     # 20 bytes a phase
+        p.iconst(12, L.INTERP_L1)
+        p.iop(9, 12, "+", 9)
+        p.seti(2, 9)                            # the a's
+        p.iconst(12, C.INTERP_B_OFF)
+        p.iop(9, 12, "+", 9)
+        p.seti(0, 9)                            # the b's (I0: no machine keeps it across a call; I3 is the slot)
+        p.fconst(8, 0.0)
+        # tap k: F0 b, F12 b res, F9 a, F1 a + b res, F5 the sample, F13 its product, F8 the sum
+        p.ldpost(0, 0)
+        p.par(("fop", 12, 0, "*", 4), ("ldpost", 9, 2))
+        p.par(("fop", 1, 9, "+", 12), ("ldpost", 5, 1))
+        for _ in range(4):
+            p.par(("fop", 13, 1, "*", 5), ("ldpost", 0, 0))
+            p.par(("fop", 12, 0, "*", 4), ("fop", 8, 8, "+", 13), ("ldpost", 9, 2))
+            p.par(("fop", 1, 9, "+", 12), ("ldpost", 5, 1))
+        p.fop(13, 1, "*", 5)
+        p.par(("fop", 8, 8, "+", 13))
+        C.sat(p, 8)
+        p.fop(8, 8, "*", 6)
+        if add:
+            p.ldi(9, 0, 5)
+            p.fop(8, 8, "+", 9)
+        p.par(("fop", 2, 2, "+", 3), ("stpost", 5, 8))
+    p.ld(0, W["m"])
+    p.ifz(0, "NE", lambda: p.loop_r(7, N2, lambda: one(True)), lambda: p.loop_r(7, N2, lambda: one(False)))
+    p.st(W["P"], 2)
+    p.ld(0, W["out"])
+    p.iconst(12, 4 * N2)
+    p.iop(0, 12, "+", 0)
+    p.st(W["out"], 0)
+    p.st(W["t"], 7)
+    p.st(W["k"], 7)
+
+
 def _interp(p: Prog, L: C.Layout) -> None:
+    if L.INTERP_L1 is not None:
+        return _interp_fast(p, L)
     W = L.W
     # v0.42: P, il, g and out held in registers (R0, R11, R13, R14) and the count in R15, the
     # five taps unrolled (v0.41 loaded them from L2 every sample, and counted the taps in a
@@ -328,6 +435,15 @@ def unsigned(p: Prog, d: int, f: int) -> None:
 
 
 # -- the Digibank stand-in, built by the DSP ------------------------------------------------
+def _mirror(p: Prog, L: C.Layout, a: int, w: int, t: int) -> None:
+    """the level word R(W), just written at address R(A), as a float beside it (L.DIGIF). Clobbers I1, R(T), R12"""
+    p.iconst(12, L.DIGIF - L.DIGI)
+    p.iop(12, 12, "+", a)
+    p.seti(1, 12)
+    q23(p, t, w)
+    p.sti(0, 1, t)
+
+
 BUILD_PER_BLOCK = 8                           # outputs a call (at most about 1,900 instructions)
 
 
@@ -433,6 +549,7 @@ def _build_one(p: Prog, L: C.Layout) -> None:
         addr(p, 4, 4, 5)
         p.seti(1, 4)
         p.sti(0, 1, 8)
+        _mirror(p, L, 4, 8, 6)
 
     def mainl():                                # level l, word j / 2, j even, l <= 8
         p.iconst(12, 1)
@@ -449,9 +566,24 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             addr(p, 4, 4, 5)
             p.seti(1, 4)
             p.sti(0, 1, 8)
+            _mirror(p, L, 4, 8, 6)
         p.ifz(4, "EQ", lambda: p.if_(1, "LT", 12, go, kind="i"))
 
         def partner():                          # level l-2: words 2j, 2j+1, offset 2048 - 4N
+            # .. and as one float: level l-1's partner j (offset 2048 - 2N) in L.DIGIF's second half
+            p.lsh(4, 2, 2)
+            p.lsh(5, 3, 1)
+            p.iconst(12, 2048)
+            p.iop(5, 12, "-", 5)
+            p.lsh(5, 5, 2)
+            addr(p, 4, 4, 5)
+            p.ld(5, W["cb"])
+            addr(p, 4, 4, 5)
+            p.iconst(12, C.DIGIF_PARTNER)
+            p.iop(4, 12, "+", 4)
+            p.lsh(6, 9, 16)
+            p.lsh(6, 6, -8)
+            _mirror(p, L, 4, 6, 6)
             p.lsh(4, 2, 3)
             p.lsh(5, 3, 2)
             p.iconst(12, 2048)
@@ -469,6 +601,9 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             p.iop(6, 6, "AND", 12)
             p.iop(5, 5, "OR", 6)
             p.sti(0, 1, 5)
+            p.ipass(7, 4)
+            _mirror(p, L, 4, 5, 6)
+            p.seti(1, 7)
             p.iconst(12, -0x100)
             p.ldi(5, 1, 1)
             p.iop(5, 5, "AND", 12)
@@ -476,6 +611,9 @@ def _build_one(p: Prog, L: C.Layout) -> None:
             p.iop(6, 9, "AND", 12)
             p.iop(5, 5, "OR", 6)
             p.sti(1, 1, 5)
+            p.iconst(12, 4)
+            p.iop(4, 12, "+", 7)
+            _mirror(p, L, 4, 5, 6)
         p.iconst(12, 2)
         p.if_(1, "GE", 12, partner, kind="i")
     p.ifz(1, "EQ", main0, mainl)
@@ -629,21 +767,43 @@ def digibank_reference(L: C.Layout | None = None) -> tuple[int, ...]:
     return _REF
 
 
+def float_words(L: C.Layout) -> dict[int, int]:
+    """L.DIGIF from the stand-in's words, by what they mean: each word a Q23 fraction; a level's sample's partner the two low
+    bytes of the finer level's words 2j and 2j + 1, a Q15 fraction (level 0 has none: 0). `build` writes the same, word by
+    word (the golden step holds it to this)"""
+    ref, out = digibank_reference(L), {}
+
+    def s(v, n):
+        return v - (1 << n) if v >> (n - 1) else v
+    for k, v in enumerate(ref):
+        out[L.DIGIF + 4 * k] = bits(s(v, 24) / 8388608.0)
+    for w in range(32):
+        for l in range(1, 9):
+            size = 1024 >> l
+            at, fine = 2048 - 2 * size, 2048 - 4 * size
+            for j in range(size):
+                a, b = ref[2048 * w + fine + 2 * j], ref[2048 * w + fine + 2 * j + 1]
+                out[L.DIGIF + C.DIGIF_PARTNER + 4 * (2048 * w + at + j)] = bits(s((a & 255) << 8 | b & 255, 16) / 32768.0)
+    return out
+
+
 def bench_words(L: C.Layout) -> dict[int, int]:
     """the bench's memory past the shipped tables: the stand-in, built (and its done word)"""
     out = {L.DIGI + 4 * k: v for k, v in enumerate(digibank_reference(L))}
+    out.update(float_words(L))
     out[L.DG["w"]] = 32
-    if L.DT_AT is not None:                    # v0.36: and the DPRO tables' copy in L2, as build() leaves it
+    if L.DT_AT is not None or L.INTERP_L1 is not None:
         from ..perc.dsl import bits
         words = rom.table_words()
         k0 = (L.DT_FROM - L.tables) // 4
+    if L.INTERP_L1 is not None:
+        i0 = k0 + _interp_first()
+        for j in range(C.INTERP_PAIRS):
+            out[L.INTERP_L1 + 4 * j] = bits(words[i0 + 2 * j] * C.Q23)
+            out[L.INTERP_L1 + C.INTERP_B_OFF + 4 * j] = bits(words[i0 + 2 * j + 1] * C.Q23)
+    if L.DT_AT is not None:                    # v0.36: and the DPRO tables' copy in L2, as build() leaves it
         for j in range(L.DT_WORDS):
             out[L.DT_AT + 4 * j] = bits(words[k0 + j] * C.Q23)
-        if L.INTERP_L1 is not None:
-            i0 = k0 + _interp_first()
-            for j in range(C.INTERP_PAIRS):
-                out[L.INTERP_L1 + 4 * j] = bits(words[i0 + 2 * j] * C.Q23)
-                out[L.INTERP_L1 + C.INTERP_B_OFF + 4 * j] = bits(words[i0 + 2 * j + 1] * C.Q23)
         out[L.DG["c"]] = 1
     return out
 

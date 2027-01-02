@@ -136,6 +136,9 @@ def test_the_host_tool_codec_and_pool(tmp_path):
 def test_the_pages_follow_the_dt2_layout():
     # v0.15: A TUNE (or nothing), B PLAY, C empty, D SAMP on every machine
     for name, page in SM.PAGES.items():
+        if name == "SMEAR":                          # 2026-12-26: not one of the DT2's: SPD and BLND on B and C
+            assert [r for r, _s, _l in page] == [238, 254, 255, 256, 239, 258, 257, 241]
+            continue
         assert page[1][0] == SM.PLAY_REC, name
         # v0.44: BOUNCE's D is BUF (its track's buffer), the rest D SAMP
         assert page[3][0] == (SM.BUF_REC if name == "FLEX" else SM.SAMP_REC), name
@@ -1052,7 +1055,7 @@ def test_v038_slot_plays_is_the_dsps_own_rule(case):
     slot = {"below": 1, "at": count, "past": count + 5, "rec": SM.REC_FIRST + 1}.get(case, 2)
     ent = list(kick)
     if case == "fmt":
-        ent[3] = (ent[3] & ~0xFF) | 2
+        ent[3] = (ent[3] & ~0xFF) | ((SM.FMT_I16S if SM.STEREO else SM.FMT_I16) + 1)   # past the last format (stereo: 3)
     if case == "base":
         ent[0] = pool + 0x800
     if case == "frames":
@@ -1115,6 +1118,120 @@ def test_v044_a_bounce_take_plays_from_the_buffer_directory_for_its_steps_at_the
     # (the first block fades the note before out, as the DT2's retrigger does)
     assert all(x == 0.0 for x in play(120, SM.BUF_SAMP0 + SM.BUF_HALVES)[0][32:])      # past the halves
     assert all(x == 0.0 for x in play(120, SM.BUF_SAMP0 + 5)[0][32:])                  # never recorded
+
+
+@pytest.fixture
+def stereo_on():
+    """The stereo tests hold whatever the tree ships: a build without stereo (SM.STEREO 0) still proves the stereo
+    source. What such a build does with a stereo sample is the negative in the first of them"""
+    import importlib
+    was = SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES
+    SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES = 1, 3, ("L+R", "L", "R", "STEREO")
+    importlib.reload(P)
+    importlib.reload(SL)
+    try:
+        yield
+    finally:
+        SM.STEREO, SM.CHAN_MAX, SM.CHAN_NAMES = was
+        importlib.reload(P)
+        importlib.reload(SL)
+
+
+@pytest.mark.usefixtures("stereo_on")
+def test_stereo_format_2_plays_its_left_plus_right_halved_on_every_reader():
+    """stereo stage 2a (docs/stereo-assessment.md): a stereo sample (format 2, int16 L R a frame)
+    plays (L + R) / 2 -- every reader (ONESHOT's fast and edge taps, REPITCH, STRETCH, WERP, GRID),
+    bit for bit the same output as a float32 sample holding (L + R) / 65536, exact in float32.
+    Stereo voices past the cap play this; it is also the whole of a stereo sample before stage 2b.
+    The negative: a build without STEREO trusts no format 2 entry: silence"""
+    n = 6000
+    pairs = [(((k * 37) % 4001 - 2000) * 7, -(((k * 11) % 3001) - 1500) * 9) for k in range(n)]
+    st = [(l / 32768, r / 32768) for l, r in pairs]
+    mix = [(l + r) / 65536 for l, r in pairs]
+
+    def run(sample, fmt, mtype, note, play):
+        h = SL.Harness(0, samples=[sample], rates=[1.0], fmts=[fmt])
+        h.defaults()
+        h.set(SM.PLAY_REC, play)
+        _tempo(h, 120)
+        out = []
+        for b in range(40):
+            out += h.block(mtype, note, b == 0)
+        return out
+    for name, note, play in (("ONESHOT", 67.0, 127), ("ONESHOT", 55.0, 40), ("REPITCH", 60.0, 127),
+                             ("STRETCH", 60.0, 127), ("WERP", 60.0, 127), ("GRID", 60.0, 127)):
+        mt = SM.TYPE_OF[name]
+        a, b = run(st, SM.FMT_I16S, mt, note, play), run(mix, SM.FMT_F32, mt, note, play)
+        assert max(abs(x) for x in b) > 0.01, name
+        assert [struct.pack("<f", x) for x in a] == [struct.pack("<f", x) for x in b], (name, note, play)
+    # the negative: STEREO 0 (a build without it) refuses the entry, the voice silent
+    import importlib
+    try:
+        SM.STEREO = 0
+        importlib.reload(P)
+        importlib.reload(SL)
+        for name in ("ONESHOT", "REPITCH", "STRETCH", "WERP", "GRID"):      # 2027-01-01: every reader, not ONESHOT alone
+            silent = run(st, SM.FMT_I16S, SM.TYPE_OF[name], 60.0, 127)
+            assert max(abs(x) for x in silent) == 0.0, name
+            heard = run(mix, SM.FMT_F32, SM.TYPE_OF[name], 60.0, 127)       # (its control: the same build plays a mono one)
+            assert max(abs(x) for x in heard) > 0.01, name
+    finally:
+        SM.STEREO = 1                           # (stereo_on puts back what the tree ships)
+        importlib.reload(P)
+        importlib.reload(SL)
+
+
+@pytest.mark.usefixtures("stereo_on")
+def test_stereo_2b_a_stereo_voice_renders_l_and_r_each_as_its_own_mono_sample():
+    """stereo stage 2b (dnfw.sampler.program.stereo_voice): a format-2 sample on a voice with a
+    stereo slot renders L into the voice's block and R into the slot's R block, each bit for bit
+    what an int16 mono sample of that channel alone renders (every reader: ONESHOT fast and
+    edge taps, REPITCH, STRETCH, WERP, GRID), block after block, with R's own decimator. The
+    slot is taken on the note's first block (rendered again as L), freed when the voice plays
+    a mono sample. The negative: the same stereo sample without the wrapper is the mix."""
+    from dnfw.sampler import stereo as ST
+    n = 6000
+    pairs = [(((k * 37) % 4001 - 2000) * 7, -(((k * 11) % 3001) - 1500) * 9) for k in range(n)]
+    st = [(l / 32768, r / 32768) for l, r in pairs]
+    left = [l / 32768 for l, _ in pairs]
+    right = [r / 32768 for _, r in pairs]
+
+    def run(sample, fmt, mtype, note, play, stereo, blocks=24):
+        h = SL.Harness(0, samples=[sample], rates=[1.0], fmts=[fmt])
+        h.stereo = stereo
+        h.defaults()
+        h.set(SM.PLAY_REC, play)
+        _tempo(h, 120)
+        out, rb, slots = [], [], []
+        for b in range(blocks):
+            out += h.block(mtype, note, b == 0)
+            rb += [struct.unpack("<f", struct.pack("<I", h.mem.get(ST.RBLK + 4 * k)))[0] for k in range(32)]
+            slots.append(h.mem.get(ST.laddr(0, 0)))
+        return out, rb, slots, h
+    bits = lambda xs: [struct.pack("<f", x) for x in xs]          # noqa: E731
+    for name, note, play in (("ONESHOT", 67.0, 127), ("ONESHOT", 55.0, 40), ("REPITCH", 60.0, 127),
+                             ("STRETCH", 60.0, 127), ("WERP", 60.0, 127), ("GRID", 60.0, 127)):
+        mt = SM.TYPE_OF[name]
+        lo, ro, slots, _h = run(st, SM.FMT_I16S, mt, note, play, True)
+        lm, *_ = run(left, SM.FMT_I16, mt, note, play, False)
+        rm, *_ = run(right, SM.FMT_I16, mt, note, play, False)
+        assert max(abs(x) for x in lm) > 0.01 and max(abs(x) for x in rm) > 0.01, name
+        assert bits(lo) == bits(lm), (name, "L")
+        assert bits(ro) == bits(rm), (name, "R")
+        # the slot held until the voice's sample ends, then free for good (v0.76-t2: an ended note
+        # kept it); every block after the slot is freed silent on both sides
+        held = [bool(x) for x in slots]
+        k = held.index(False) if False in held else len(held)
+        assert k > 0 and not any(held[k:]), (name, held)
+        assert all(x == 0.0 for x in lo[32 * (k + 1):] + ro[32 * (k + 1):]), (name, "after the slot")
+    # a mono sample on the wrapper: one run, as voice() alone, no slot
+    mo, _, mslots, _ = run(left, SM.FMT_I16, SM.TYPE_OF["ONESHOT"], 60.0, 127, True)
+    mv, *_ = run(left, SM.FMT_I16, SM.TYPE_OF["ONESHOT"], 60.0, 127, False)
+    assert bits(mo) == bits(mv) and not any(mslots)
+    # the negative: without the wrapper a stereo sample is the mix, not L
+    mix, *_ = run(st, SM.FMT_I16S, SM.TYPE_OF["ONESHOT"], 60.0, 127, False)
+    lone, *_ = run(left, SM.FMT_I16, SM.TYPE_OF["ONESHOT"], 60.0, 127, False)
+    assert bits(mix) != bits(lone)
 
 
 def _pv_entry(h, page, slot, base, frames, fmt=1):
@@ -1212,6 +1329,50 @@ def test_v105_a_sample_voice_never_puts_a_nonfinite_or_runaway_sample_out():
 from dnfw.perc.program import OUT_LIMIT as PP_OUT_LIMIT  # noqa: E402
 
 
+@pytest.mark.usefixtures("stereo_on")
+def test_int_stereo_r_guard_clamps_and_wipes_the_r_block(monkeypatch):
+    """int/stereo-usb: r_guard holds a stereo voice's R block (RBLK[slot]) as v1.05's out_guard holds L: every sample to
+    +-OUT_LIMIT, the whole block zeroed when one is not finite; a clean block bit for bit. Poisoned values are put in R's
+    block right before r_guard runs. The control: without r_guard they reach the mix."""
+    from dnfw.sampler import stereo as ST
+    n = 6000
+    pairs = [(((k * 37) % 4001 - 2000) * 7, -(((k * 11) % 3001) - 1500) * 9) for k in range(n)]
+    st = [(l / 32768, r / 32768) for l, r in pairs]
+    real = P.r_guard
+    f2i = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]          # noqa: E731
+    i2f = lambda w: struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]   # noqa: E731
+
+    def run(poison, guard=True):
+        def wrapped(p):
+            if p.run and poison is not None:
+                sl = p.mem.get(ST.STSL)
+                for k, x in poison.items():
+                    p.mem.put(ST.RBLK + 128 * sl + 4 * k, x)
+            if guard:
+                real(p)
+        monkeypatch.setattr(P, "r_guard", wrapped)
+        h = SL.Harness(0, samples=[st], rates=[1.0], fmts=[SM.FMT_I16S])
+        h.stereo = True
+        h.defaults()
+        _tempo(h, 120)
+        rb = []
+        for b in range(6):
+            h.block(SM.TYPE_OF["ONESHOT"], 60.0, b == 0)
+            rb.append([h.mem.get(ST.RBLK + 4 * k) for k in range(32)])
+        monkeypatch.setattr(P, "r_guard", real)
+        return rb
+    clean = run(None)
+    assert any(any(w for w in blk) for blk in clean)
+    assert run({}) == clean                                        # a clean block: bit for bit
+    loud = run({3: f2i(1e6), 9: f2i(-1e6)})
+    assert all(abs(i2f(w)) <= P.PP.OUT_LIMIT for blk in loud for w in blk)
+    nan = run({5: 0x7FC00000})
+    assert any(all(w == 0 for w in blk) for blk in nan[1:])
+    assert all(i2f(w) == i2f(w) for blk in nan for w in blk)        # no NaN left
+    ctrl = run({5: 0x7FC00000}, guard=False)                       # the control: the NaN stays
+    assert any(w == 0x7FC00000 for blk in ctrl for w in blk)
+
+
 @pytest.mark.parametrize("name", ["ONESHOT", "REPITCH", "GRID", "STRETCH"])
 def test_v114_decimator_coefficients_in_l1_play_the_same_samples(monkeypatch, name):
     """v1.14 (budget; kittito's A1-lite): the decimator's c0..c3 copied to L1 once a voice block give the same
@@ -1255,3 +1416,68 @@ def test_v114_grid_slce_127_plays_the_64th_cell_and_cells_meet_exactly():
     assert lo1 == 0 and hi1 == lo2 == fr // 64
     lo, hi, _ = _grid_bounds(127, slen=126)          # LEN 64 from the last cell: held at the end
     assert (lo, hi) == (63 * fr // 64, fr)
+
+
+def test_a_sample_sliced_on_the_instrument_is_no_take():
+    """v1.23 (RIFT's find): 'sla' holds a take's steps tagged negative, or the slice area's address, which is in DDR and so
+    negative too: tempo() fitted a sliced sample to steps read from the address. One slice over the whole length must play
+    as none does, in every machine that reads BARS and in ONESHOT, and leave the same step ('sr')."""
+    n = 4000
+    ramp = [math.sin(k / 9.0) * 0.5 for k in range(n)]
+
+    def play(mach, sliced, slot):
+        h = SL.Harness(0, samples=[ramp] * (slot + 1), rates=[1.0] * (slot + 1), fmts=[0] * (slot + 1))
+        h.defaults()
+        h.set(SM.SAMP_REC, slot + 1)
+        h.tempo(120)
+        if sliced:
+            ent = h.L.pool + 8 + 16 * slot
+            h.mem.put(ent + 12, h.mem.get(ent + 12) | 1 << 8 | 1 << 16)
+            at = h.L.pool + SM.SLICE_AREA + SM.SLICE_TABLE_BYTES * slot
+            assert s32(at) < 0                                 # the fault's own condition: an address in DDR
+            for w, x in enumerate((0, n, 0)):
+                h.mem.put(at + 4 * w, x)
+        out = []
+        for b in range(12):
+            out += h.block(SM.TYPE_OF[mach], 60.0, b == 1)
+        return out, h.mem.get(h.L.C["sr"])
+    for mach in ("ONESHOT", "REPITCH", "STRETCH"):
+        for slot in (0, 2):
+            a, sa = play(mach, False, slot)
+            b, sb = play(mach, True, slot)
+            assert max(map(abs, a)) > 0.05, mach
+            assert (b, sb) == (a, sa), (mach, slot)
+
+
+@pytest.mark.usefixtures("stereo_on")
+def test_a_stereo_note_owed_a_slot_takes_one_in_mid_note_and_fades_from_the_mix():
+    """v1.23 (Q-D-64): a stereo note that began as the mix (no slot free) takes one while it sounds, when it is owed one (ST.STOW).
+    That block's two sides have the mix for their mean, and start together. The control: not owed, it stays the mix."""
+    from dnfw.sampler import stereo as ST
+    n = 6000
+    st = [((((k * 37) % 4001) - 2000) * 7 / 32768, -(((k * 11) % 3001) - 1500) * 9 / 32768) for k in range(n)]
+    i2f = lambda w: struct.unpack("<f", struct.pack("<I", w & 0xFFFFFFFF))[0]   # noqa: E731
+
+    def run(owed):
+        h = SL.Harness(0, samples=[st], rates=[1.0], fmts=[SM.FMT_I16S])
+        h.stereo = True
+        h.defaults()
+        _tempo(h, 120)
+        got = []
+        for b in range(8):
+            h.mem.put(ST.ANY, ST.SLOTS if b < 3 else 0)
+            if b == 3 and owed:
+                h.mem.put(ST.STOW, 1)
+            left = h.block(SM.TYPE_OF["ONESHOT"], 60.0, b == 0)
+            got.append((left, [i2f(h.mem.get(ST.RBLK + 4 * k)) for k in range(32)], h.mem.get(ST.laddr(0, 0)), h.mem.get(ST.STOW)))
+            h.mem.put(ST.ANY, 0)
+        return got
+    a, c = run(True), run(False)
+    assert [bool(x[2]) for x in a] == [False] * 3 + [True] * 5 and not any(x[2] for x in c)
+    assert a[3][3] == 0
+    lo, r, mix = a[3][0], a[3][1], c[3][0]
+    wide = max(abs(x - y) for x, y in zip(lo, r))
+    assert max(abs(x) for x in mix) > 1e-3 and wide > 1e-3
+    assert max(abs((x + y) / 2 - z) for x, y, z in zip(lo, r, mix)) < 1e-4       # (the reader rounds to 16 bits: about one step)
+    assert abs(lo[0] - r[0]) <= wide / 16
+    assert max(abs(x - y) for x, y in zip(a[4][0], a[4][1])) > 1e-3

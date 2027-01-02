@@ -10,6 +10,10 @@ ONESHOT track, SRC IN, R.STRT THRES; ARM is knob H's turn, as a person arms it.
   B. THRES 110: its tick at -5 dB, over the tone: armed, nothing starts; THRES turned down to
      30 while armed: the take starts, without re-arming.
 
+  C. v1.21 (stereo recording): CHAN STEREO and the tone on the right side alone, THRES 30: the
+     take starts, so a stereo take listens to both sides.
+  D. C's control: the same tone with CHAN L: armed, nothing starts in as many periods.
+
 Each run's numbers: the periods to the ARM's echo and to the start, the status words."""
 
 from __future__ import annotations
@@ -36,6 +40,10 @@ def tone(block):
     return s, s
 
 
+def right_only(block):
+    return [0.0] * 32, tone(block)[0]
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--build", required=True)
@@ -43,24 +51,26 @@ def main() -> int:
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
     p.add_argument("--json", default=None)
-    p.add_argument("--only", default="AB")
+    p.add_argument("--only", default="ABCD")
     a = p.parse_args()
     lay = json.loads(pathlib.Path(a.layout).read_text())["layout"]
     report = {"checks": {}, "numbers": {}}
 
-    def setup():
+    def setup(chan=None, inp=tone):
         c = Coupled(a.build, a.snapshot, a.stock, verbose=True)
         from dnfw.sampler import machines as SM                 # noqa: PLC0415
         kit = c.long(KIT)
         c.poke(kit + 52 + SOUND_STRIDE * 0 + 0xDE, bytes([ONESHOT]))
         c.poke(SM.MIRROR + 8, b"\x00" * 16 * SM.POOL_SLOTS)     # every slot empty: room to record
         c.put32(lay["smp_dir_ok"], 1)
-        c.input = tone
+        c.input = inp
         c.periods(4)
         c.call(lay["rec_combo"])                                # FUNC + VOICE: the RECORDER
         c.put32(lay["rec_src"], 0)                              # IN
         if "rec_rstrt" in lay:                                  # (v0.47 did not export it: 0 there)
             c.put32(lay["rec_rstrt"], 0)                        # R.STRT THRES
+        if chan is not None:
+            c.put32(lay["rec_chan"], chan)                      # 0 L+R, 1 L, 2 R, 3 STEREO (knob B's value)
         # v0.73: the RECORDER's own MONITOR (sent as it opens, SRC set) is taken by the DSP before
         # the ARM, as a person's turn comes long after the screen opens. Without this the ARM raced
         # that MONITOR in one settle: on 1.11 it went first, on 1.12 second, and the DSP takes one
@@ -117,6 +127,24 @@ def main() -> int:
         print("  B:", report["numbers"]["B"], flush=True)
         report["checks"]["B: THRES 110 (tick -5 dB) holds the -34 dB tone back; THRES 30 while armed: it starts"] = bool(
             armed and held and started and started <= 8)
+    from dnfw.sampler import machines as SMst                   # noqa: PLC0415
+    for run_, chan, label in (("C", 3, "C: CHAN STEREO, the tone on the right side alone, THRES 30: the take starts" if SMst.STEREO else
+                               "C: no stereo in this build, CHAN left at STEREO by one that has it is R: the right side's tone starts the take"),
+                              ("D", 1, "D: the control: CHAN L with the same tone: armed, and it does not start")):
+        if run_ not in a.only:
+            continue
+        c = setup(chan, right_only)
+        c.put32(lay["rec_thres"], 30)
+        arm(c)
+        if run_ == "C":
+            started, armed = run_until(c, 2, 30), None
+        else:
+            armed = run_until(c, 1, 30)
+            started = run_until(c, 2, 20) if armed else None
+        report["numbers"][run_] = {"armed_after": armed, "started_after": started, "status": c.last_status,
+                                   "halt": c.halt, "faults": len(c.faults())}
+        print(f"  {run_}:", report["numbers"][run_], flush=True)
+        report["checks"][label] = bool(started and started <= 6) if run_ == "C" else bool(armed and not started and not c.halt)
     ok = all(report["checks"].values()) and bool(report["checks"])
     report["ok"] = ok
     if a.json:

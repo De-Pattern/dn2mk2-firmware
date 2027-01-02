@@ -1,0 +1,156 @@
+--- orig/test/um_host_test.c	2026-12-18 11:51:36.372726689 -0500
++++ work/test/um_host_test.c	2026-12-18 11:52:53.807635840 -0500
+@@ -24,7 +24,7 @@
+ static unsigned char spi_mem[32 * 84];
+ static unsigned char ring_mem[15 * 882];
+ static unsigned long g_on, g_restart, g_skip, g_unmute, g_fill, g_cur, g_idx, g_cnt, g_frac, g_target, g_est,
+-    g_rate, g_flag_a, g_flag_b, g_start_p, g_txpos;
++    g_rate, g_flag_a, g_flag_b, g_start_p, g_txpos, g_half;
+ static unsigned long dtd_pool[64][16];
+ static int dtd_next, n_est, n_start2;
+ struct primed { unsigned long ep, buf, page1, tok, bytes, cb; };
+@@ -38,13 +38,41 @@
+     t[0] = 0xdead0001;
+     return (unsigned long)t;
+ }
++/* the host: after each packet primed it has taken all but the newest host_keep (-1: the test says when it reads) */
++static int host_keep = 5;
+ static int ep_prime(unsigned long ep, unsigned long tp)
+ {
+     unsigned long *t = (unsigned long *)tp;
+     struct primed p = { ep, t[2], t[3], t[1], t[8], t[9] };
+     log_[n_log++] = p;
++    if (host_keep >= 0)
++        dtd_pool[(dtd_next - 1 - host_keep) & 63][1] &= ~0x80ul;
+     return 0;
+ }
++static void host_reads(int k)                  /* the host takes the k oldest packets still waiting */
++{
++    int i;
++    for (i = 63; i >= 0 && k > 0; i--)
++        if (dtd_pool[(dtd_next - 1 - i) & 63][1] & 0x80) {
++            dtd_pool[(dtd_next - 1 - i) & 63][1] &= ~0x80ul;
++            k--;
++        }
++}
++static int waiting(void)                       /* packets primed and not yet taken */
++{
++    int i, n = 0;
++    for (i = 0; i < 64; i++)
++        n += (dtd_pool[i][1] & 0x80) != 0;
++    return n;
++}
++static int overlaps(void)                      /* two waiting packets in one slot: the older one's audio is gone */
++{
++    int i, j, n = 0;
++    for (i = 0; i < 64; i++)
++        for (j = i + 1; j < 64; j++)
++            n += (dtd_pool[i][1] & 0x80) && (dtd_pool[j][1] & 0x80) && dtd_pool[i][2] == dtd_pool[j][2];
++    return n;
++}
+ static unsigned long rate_est(unsigned long est, unsigned long *r)
+ {
+     (void)r;
+@@ -131,6 +159,8 @@
+ #define START_P g_start_p
+ #define TXPOS   g_txpos
+ #define TXHALF  100ul
++#define HALF    g_half
++#define DTD_TOK(k) dtd_pool[(dtd_next - 1 - (int)(k)) & 63][1]
+ #define SSI0    ((unsigned long)ssi_mem)
+ #define SPI0    ((unsigned long)spi_mem)
+ #define RING    ((unsigned long)ring_mem)
+@@ -227,6 +257,7 @@
+         int h = b & 1, s0 = 0;
+         g_rate = rates[b / 100];
+         g_txpos = h ? 50 : 150;                       /* < TXHALF: the handler's half is the second */
++        g_half = (unsigned long)h;
+         fill_block(b);
+         if (b == 5) {
+             g_skip = 3;
+@@ -497,6 +528,85 @@
+                "to first\n", ok ? "PASS" : "FAIL");
+         (void)menu_called;
+     }
++    {
++        /* the SSI half is the one the handler latched at its entry, wherever the DMA is when the sender runs */
++        unsigned char *d;
++        unsigned long v;
++        um_on = 1;
++        g_on = g_unmute = g_restart = 1;
++        g_skip = 0;
++        g_rate = 6ul << 16;
++        fill_block(2);
++        g_half = 1;
++        g_txpos = 150;                                 /* since the entry the DMA has gone on into the other half */
++        n_log = 0;
++        um_send(NULL, 32);
++        d = (unsigned char *)log_[0].buf;
++        v = d[0] | d[1] << 8 | (unsigned long)d[2] << 16;
++        CHECK(n_log > 0 && v == sample(2, 1, 0, 2), "the handler's half: track 1 L is %06lx, not %06lx", v,
++              sample(2, 1, 0, 2));
++        printf("%s  a late sender (the DMA already in the next half): the SSI channels from the handler's half\n",
++               n_log > 0 && v == sample(2, 1, 0, 2) ? "PASS" : "FAIL");
++        g_half = 0;
++    }
++    {
++        /* the host misses microframes, then stops reading, then reads again: no waiting packet is written over,
++           no frame is lost to the misses, and the queue comes back to its place */
++        int bad = 0, deep = 0, sent = 0, w, ok;
++        memset(dtd_pool, 0, sizeof dtd_pool);
++        host_keep = -1;
++        um_on = 1;
++        g_on = g_unmute = 1;
++        g_skip = 0;
++        g_rate = 6ul << 16;
++        g_txpos = 150;
++        n_log = 0;
++        um_start(0);
++        host_reads(1);
++        for (b = 0; b < 400; b++) {
++            host_reads((b % 3 == 2 ? 6 : 5) - (b >= 20 && b < 28));     /* 16 in 3 blocks; 8 microframes missed */
++            um_send(NULL, 32);
++            bad += overlaps();
++            deep += waiting() > 14;
++            for (; n_log > 11; n_log--)
++                sent += (int)(log_[n_log - 1].bytes / 126);
++        }
++        host_reads(5);
++        w = waiting();
++        ok = bad == 0 && deep == 0 && sent + (int)g_fill == 400 * 32 && w >= 3 && w <= 7;
++        CHECK(ok, "8 missed microframes: %d overwritten, %d blocks too deep, %d frames of %d, %d waiting", bad, deep,
++              sent + (int)g_fill, 400 * 32, w);
++        printf("%s  8 missed microframes: no waiting packet written over, every frame sent, %d waiting at a block's "
++               "start\n", ok ? "PASS" : "FAIL", w);
++        bad = deep = 0;
++        for (b = 0; b < 40; b++) {                     /* the host reads nothing */
++            um_send(NULL, 32);
++            bad += overlaps();
++            deep += waiting() > 14;
++        }
++        for (b = 0; b < 60; b++) {                     /* and reads again */
++            host_reads(b % 3 == 2 ? 6 : 5);
++            um_send(NULL, 32);
++            bad += overlaps();
++            deep += waiting() > 14;
++        }
++        host_reads(5);
++        w = waiting();
++        ok = bad == 0 && deep == 0 && w >= 3 && w <= 7;
++        CHECK(ok, "the host stops reading: %d overwritten, %d blocks too deep, %d waiting after", bad, deep, w);
++        printf("%s  the host stops reading for 40 blocks: nothing waiting written over, at most 14 waiting, %d at a "
++               "block's start once it reads again\n", ok ? "PASS" : "FAIL", w);
++        n_log = 0;                                     /* a stream stopped with packets unsent (flushed, still marked) */
++        um_start(0);
++        ok = n_log == 11 && waiting() == 11;
++        um_send(NULL, 32);
++        ok &= n_log > 11;
++        CHECK(ok, "a start after a stop with packets unsent: %d primed, %d waiting", n_log, waiting());
++        printf("%s  a start after a stop with packets unsent: only its own packets count, the stream goes on\n",
++               ok ? "PASS" : "FAIL");
++        host_keep = 5;
++        g_on = 0;
++    }
+     printf(failed ? "%d failed\n" : "usb-multi: all passed\n", failed);
+     return failed ? 1 : 0;
+ }

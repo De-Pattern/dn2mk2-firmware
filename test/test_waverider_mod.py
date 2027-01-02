@@ -124,7 +124,7 @@ def test_the_list_offers_our_machines_then_the_sample_machines_before_midi(appli
     # v0.26: the Monomachine's machines after PERC (6, 7, then 14..)
     from dnfw.mnm import machines as MM
     # v0.19: SLICE before GRID; v0.44: BOUNCE (17) last of the sample machines
-    assert types == [0, 2, 1, 3, 5, *MM.TYPES, 8, 9, 10, 11, 13, 12, *([17] if SMB.BOUNCE_LISTED else []), 4]
+    assert types == [0, 2, 1, 3, 5, *MM.TYPES, 8, 9, 10, 11, 13, 12, 32, *([17] if SMB.BOUNCE_LISTED else []), 4]
     n = 4 * len(types)
     assert at(main, CF.LIST_ALLOC, 4) == bytes.fromhex("4878") + n.to_bytes(2, "big")   # v0.19: 14 longs
     assert at(main, CF.LIST_CAP, 4) == bytes.fromhex("41e8") + n.to_bytes(2, "big")
@@ -153,8 +153,38 @@ def test_attribute_rows_5_to_12_are_wavetones(applied, stock):
     assert at(main, 0x400DC19C, 2) == bytes([0x74, CF.TYPES_LAST])   # v0.19: to 13 (v0.26: TYPES_LAST)
 
 
-def test_the_stored_sound_load_keeps_types_5_to_12(applied):
-    assert at(applied.payloads[3], CF.LOAD_BOUND, 2) == bytes([0x74, CF.TYPES_LAST + 2])   # v0.19: 13 SLICE kept
+def test_the_stored_sound_load_keeps_our_types_and_no_other(applied):
+    """2026-12-26: LOAD's test is ours (type_keep): run on every byte a stored sound can hold. -1..20 and 32 stay, 21..31 (the
+    sibling's machines) and the rest load as FM Tone: d1's low byte is stock's `shi`, 0xff to keep"""
+    main = applied.payloads[3]
+    site = at(main, CF.LOAD_KEEP, 8)
+    assert site[:2] == bytes.fromhex("4eb9") and site[6:] == bytes.fromhex("4e71")
+    c = waverider.SPEC["machines_chunk"]
+    code = bytes.fromhex(c["code"])[struct.unpack(">I", site[2:6])[0] - c["load"]:][:64]
+
+    def keep(byte):
+        d1, pc, cy, z = byte, 0, False, False
+        for _ in range(20):
+            op = struct.unpack_from(">H", code, pc)[0]
+            pc += 2
+            if op == 0x5281:                                 # addq.l #1,%d1
+                d1 += 1
+            elif op == 0x7381:                               # mvz.b %d1,%d1
+                d1 &= 0xFF
+            elif op == 0x0C81:                               # cmpi.l #k,%d1
+                k = struct.unpack_from(">I", code, pc)[0]
+                pc, cy, z = pc + 4, d1 < k, d1 == k
+            elif op & 0xFF00 == 0x6700:                      # beq.s
+                pc += (op & 0xFF) if z else 0
+            elif op == 0x55C1:                               # scs %d1
+                d1 = d1 & ~0xFF | (0xFF if cy else 0)
+            elif op == 0x72FF:                               # moveq #-1,%d1
+                d1 = 0xFFFFFFFF
+            elif op == 0x4E75:
+                return d1 & 0xFF
+            else:
+                raise AssertionError(f"opcode {op:#06x} at {pc - 2:#x}")
+    assert {b for b in range(256) if keep(b)} == {0xFF, *range(21), 32}
 
 
 def test_the_group_function_gives_the_sample_machines_their_own_section(applied):
@@ -387,7 +417,12 @@ def test_v039_the_mod_version_comes_from_VERSION_and_fails_when_bad(tmp_path, mo
     from dnfw import modversion as M
     v = M.mod_version()
     assert v == (M.FILE.read_text().strip()) and M.c_define() == f'#define MOD_VERSION "{v}"\n'
-    for bad in ("", "v0.39", "0.39 beta", "0.39\n\n", "1"):
+    for good in ("0.54-t1", "0.54-t12"):
+        f = tmp_path / "VERSION"
+        f.write_text(good + "\n")
+        monkeypatch.setattr(M, "FILE", f)
+        assert M.mod_version() == good
+    for bad in ("", "v0.39", "0.39 beta", "0.39\n\n", "1", "0.54-T1", "0.54-t", "0.54-beta"):
         f = tmp_path / "VERSION"
         f.write_text(bad)
         monkeypatch.setattr(M, "FILE", f)

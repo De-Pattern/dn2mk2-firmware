@@ -56,6 +56,46 @@ batch, so bit 0 (the step's trig) is never cleared, and fact 3 must fail.
 
 ## Not covered
 
-A recorded note's step (caller `0x4004523a`) was not reached by the emulator's live recording;
-it is checked by reading the stock code above, not by a run. Key-to-sound latency on a unit is
-not measured.
+Key-to-sound latency on a unit is not measured.
+
+## Correction, 2026-12-27: what the runs above were
+
+The harness sent one key of a panel row at a time, so with RECORD held, PLAY let RECORD go: every
+"live recording" described above was GRID RECORDING with keyboard notes, and keys "held together"
+were held in turn (`scripts/emulib/panel.py`, fixed in 783cf384). The step `recclear` keeps that take,
+now asked for by name (`--take grid`). The new step `reclive` (`--take live`) is real LIVE RECORDING:
+4 step clears, all from a recorded note's step (`0x4004523a`, never reached before), the patterns and
+the kit identical to stock's. Its control leaves the note's trig bit unset and fails fact 3.
+
+A live take follows the clock: stock against itself with the audio interrupt 1 % apart
+(`--stock-twice`) moves whole notes to other steps. Ours runs fewer instructions than stock, so a note
+may fall one tick away in micro-timing (seen once in the first runs, not in the gate's); fact 3 allows
+that byte, by one, and nothing else.
+
+## 2027-01-01: a chord on a step's edge
+
+`reclive` failed on v1.23-t1: 3 step clears against stock's 4, and a chord on step 2 (its seven notes 2 ticks early to
+5 late) in our take and not in stock's. It is the clock, not the hook:
+
+- Stock's own code keeps that chord with the interrupt every 75,750 instructions and loses it at 75,000 (both takes of
+  2026-12-27, stock against itself).
+- Ours has kept it and lost it too, on other builds, each time as stock did in the same pair.
+- On the same v1.23-t1 build at 74,700 both lose it, and the takes agree note for note.
+
+So the step now looks for a pair that can be compared: of four periods (75,000, 74,700, 75,300, 75,600) it judges the
+first at which both clear as many steps, by every fact as before, byte for byte. With no such period it fails. The
+control (`--break`) first finds a period at which the unbroken build agrees with stock, then runs the break there, and
+must still fail fact 3.
+
+## 2027-01-02: the same in the grid take
+
+`recclear` failed on v1.24 at 75,000: 16 step clears against stock's 18, the patterns and the kit identical. It is the
+clock again:
+
+- Stock against itself with the interrupt 1 % apart (`--stock-twice`, grid): 19 step clears against 18, and patterns that
+  differ.
+- The same v1.24 build at 74,700: 18 against 18, the setter 62 times against 90, patterns and kit identical.
+
+So the grid take is judged as the live one is: at the first of the four periods where both clear as many steps, by every
+fact, byte for byte; none, and it fails. Its control first finds a period where the unbroken build agrees with stock, and
+must still fail fact 3 there.

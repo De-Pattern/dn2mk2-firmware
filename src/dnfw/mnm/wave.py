@@ -28,6 +28,7 @@ S_PH, S_POS, S_SYNC, S_DEC = 0, 1, 2, 3
 # round lets the 2x read's images through, 59 of 78 golden cases out of shape by 16..20 dB)
 OS = 4
 N = 16 * OS
+FAST = True                                  # v1.21: the sample loop in registers (half)
 
 
 def s24(v: int) -> int:
@@ -258,7 +259,48 @@ def half(p: Prog, L: C.Layout) -> None:
             p.iop(1, 12, "+", 1)
         p.if_(1, "GE", 2, back, kind="i")
         C.sts(p, S_PH, 1)
-    p.loop(W["n4"], N, one)
+    def fast():
+        """v1.21 (the budget): the loop above with its words in registers. nb = n0 + h = (i + h) / 2, so s1 = 2 nb + 1 - h is
+        i + 1, or i + 1 - 512 once i + h reaches 2 hlf: once i reaches 2 hlf - 1 (odd). The same two words of the table, the same
+        products. R8 the phase, R9 the table, R2 the increment, R3 the window's end, R4 the phase where s1 folds."""
+        C.st(p, 8, S_PH)
+        p.ld(9, W["base"])
+        p.ld(2, W["inc"])
+        p.ld(3, W["len"])
+        p.ld(4, W["hlf"])
+        p.lsh(4, 4, 1)
+        p.dec(4)
+        p.lsh(4, 4, FRAC)
+        p.iconst(5, (1 << FRAC) - 1)
+        p.iconst(6, -FRAC)
+        p.fconst(13, C.TOP)
+        p.fconst(14, -1.0)
+
+        def step():
+            p.lsh(10, 8, -FRAC)
+            p.lsh(10, 10, 2)
+            p.iop(10, 10, "+", 9)
+            p.seti(1, 10)
+            p.iop(7, 8, "AND", 5)
+            p.float_(7, 7, 6)                     # f
+            p.ldi(0, 0, 1)                        # T[s0]
+            p.ldi(1, 1, 1)                        # T[s1]
+            p.if_(8, "GE", 4, lambda: (p.iconst(12, -511 * 4), p.iop(12, 10, "+", 12), p.seti(1, 12), p.ldi(1, 0, 1)), kind="i")
+            p.fop(1, 1, "-", 0)
+            p.iop(8, 8, "+", 2)                   # the phase moves on
+            p.fop(1, 1, "*", 7)
+            p.if_(8, "GE", 3, lambda: (p.iconst(12, -(512 << FRAC)), p.iop(8, 8, "+", 12)), kind="i")
+            p.fop(0, 0, "+", 1)
+            p.fop(0, 0, "+", 0)
+            p.fop(0, 0, "MIN", 13)
+            p.fop(0, 0, "MAX", 14)
+            p.stpost(5, 0)
+        p.loop_r(15, N, step)
+        C.sts(p, S_PH, 8)
+    if FAST:
+        fast()
+    else:
+        p.loop(W["n4"], N, one)
     # decimate
     coefs(p, L, COEF, GAIN, OS - 2, 5)
     p.iconst(12, L.IN)
@@ -269,4 +311,4 @@ def half(p: Prog, L: C.Layout) -> None:
     p.iconst(12, 4 * (K.S0 + S_DEC))
     p.iop(13, 12, "+", 14)
     p.seti(2, 13)
-    dec.decimate(p, L)
+    (dec.decimate4 if dec.FAST4 and OS == 4 else dec.decimate)(p, L)

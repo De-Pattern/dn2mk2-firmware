@@ -86,7 +86,9 @@ SUB = 32
 INV_T = F(F(1.0) / F(32512.0))        # a frame word: 0x7f00 is 1.0
 IN_MAX = F(64.0)
 WMASK = 0xFFFFFF
-CHUNK = 4096                          # words cleared a block while a fresh instance starts (silent)
+CHUNK = 4096                          # words cleared a block while a fresh instance starts (silent): 17 blocks, the last one
+                                      # 2,048 words past TOTAL, inside dsp.PLATE_DDR_END (F96). 4,224 (16 blocks) was tried:
+                                      # 1,664 cycles more after our voices, and LIMIT that much lower (F79's scene failed)
 KR = F(F(48000.0) / F(29761.0))      # Dattorro's lengths are at 29,761 Hz
 
 # the lines: the plate's tank and input allpasses, and the pre-delay (0.3 s: 14,400 samples)

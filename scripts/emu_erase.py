@@ -76,7 +76,7 @@ DEVICE = 48_340_992                     # the Kingston 32 GB part, reconfigured 
 POOL0, POOL_END = 0x600000, 0x6C8001
 PL0, PL_END = 0x6D0000, 0x6E0300
 SET = 0x6FF000
-HI, HI_END = 0x6FF800, 0x6FF805                 # v0.43: the library's folders 64..127 (lib.c)
+HI, HI_END = 0x6FF800, 0x6FF80E                 # v0.43: the library's folders 64..127 (lib.c); v1.20: and 128..249
 LIB0, LIB_DATA = 0x700000, 0x700105
 XA, XA_END = 0x6F0000, 0x6F0701                 # v0.45: the library's entries 2,048..16,383 (lib.c LIB_X_AT)
 BLA, BLA_END = 0x6E0600, 0x6E0600 + 2 * 64 * 464   # v0.65: the bank lists, projects 0..63 (pools.c)
@@ -309,7 +309,7 @@ def fill(disk, rng):
     mod += [rng.randrange(POOL0, POOL_END) for _ in range(60)] + [rng.randrange(LIB0, disk.dev) for _ in range(60)]
     other = [0x0, 0x800, 0x1000, 0x2000, 0x58000, 0x457FFF, 0x458000, 0x500000, 0x5D7FFF, 0x5D8000, 0x5FFFFF,
              0x6C8001, 0x6CFFFF, 0x6E0300, 0x6E05FF, 0x6EEE00, 0x6EFFFF, 0x6F0701, 0x6F07FF, 0x6FF001,
-             0x6FF7FF, 0x6FF805, 0x6FFFFF]   # (v0.65: 0x6FEFFF is the bank lists' now; their gaps instead)
+             0x6FF7FF, 0x6FF80E, 0x6FFFFF]   # (v0.65: 0x6FEFFF is the bank lists' now; their gaps instead)
     other += [rng.randrange(0, 0x600000) for _ in range(60)]
     for s in mod + other:
         disk.put(s, junk())

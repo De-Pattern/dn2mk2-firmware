@@ -118,20 +118,24 @@ def run(cx):
 
     import random
     rng = random.Random(38)
-    libx = bytes(rng.randrange(256) for _ in range(2 * 1500))
+    # 2026-12-23: in a stereo build LIBX is a stereo sample (format 2, 4 bytes a frame), so every path below (the load into a
+    # project, the lists, the power cycles, the switch, the give-back) carries one beside mono ones. bk_next gave a stereo
+    # sample half its room and its second half was lost; no check had a stereo sample come back
+    XT, XB = (SM.FMT_I16S, 4) if SM.STEREO else (SM.FMT_I16, 2)
+    libx = bytes(rng.randrange(256) for _ in range(XB * 1500))
     liby = bytes(rng.randrange(256) for _ in range(2 * 800))
 
-    def lent(start, frames, folder, name, data):
+    def lent(start, frames, folder, name, data, fmt=1):
         e = bytearray(64)
         struct.pack_into("<III", e, 0, start, frames, 0x3F800000)
-        e[12], e[13] = 1, folder
+        e[12], e[13] = fmt, folder
         struct.pack_into("<I", e, 16, adler(data))
-        struct.pack_into("<I", e, 20, (frames * 2 + 511) // 512)
+        struct.pack_into("<I", e, 20, (len(data) + 511) // 512)
         e[24:24 + len(name)] = name.encode()
         struct.pack_into("<I", e, 60, adler(bytes(e[:60])) ^ 0x4C494245)
         return bytes(e)
     xs, ys = LIB_DATA, LIB_DATA + (len(libx) + 511) // 512
-    idx = lent(xs, 1500, 0, "LIBX ONE", libx) + lent(ys, 800, 0, "LIBY TWO", liby)
+    idx = lent(xs, 1500, 0, "LIBX ONE", libx, XT) + lent(ys, 800, 0, "LIBY TWO", liby)
     sb = [0x444E324C, 1, 2048]
     sb.append((~sb[0] ^ sb[1] ^ sb[2] ^ 0x5AA5C33C) & 0xFFFFFFFF)
     disk[LIB] = struct.pack(">4I", *sb).ljust(512, b"\0")
@@ -422,7 +426,7 @@ def run(cx):
     l9 = list_dir(9)
     y_ent = entries(image_dir())[1]
     known[y_ent[0]] = liby
-    xa, xb = x_ent[0] - base, x_ent[0] - base + 2 * 1500
+    xa, xb = x_ent[0] - base, x_ent[0] - base + XB * 1500
     ya, yb = y_ent[0] - base, y_ent[0] - base + 2 * 800
     facts["4b changes in 9 (slot 2 emptied, LIBY loaded): 9's own list; LIBY clear of 7's LIBX"] = (
         l9 is not None and pool_names(l9[0]) == {0: "KICK", 1: "LIBY TW", 2: "HAT"}
@@ -491,6 +495,38 @@ def run(cx):
     case = power_cycle(7)
     notes["7"] = {"case": case, "dsp": dsp_pool()}
     order = list(struct.unpack(">2H", m.read(syms["smp_l_order"], 4)))   # (v0.65: u16 global slots)
+
+    # 7b. 2026-12-27 (from RIFT's 6f68ef1f): a track given its sample while the pool loads (a cleared one brought back, another
+    # kit): that slot goes next. The control: order_live off, the slot's old turn, last
+    def came(live, ty=8):
+        m.write(syms["smp_l_order"] + 2 * 4 * 128, struct.pack(">H", not live))   # (the word past the 512 slots)
+        types = [kit + 52 + 1163 * t + 0xDE for t in range(16)]
+        was = [m.read(a_, 1) for a_ in types]
+        for a_ in types:
+            m.write(a_, bytes([1]))                          # no sample track as the load begins
+        call("smp_load")
+        seen = []
+        for _ in range(200):                                 # until the blank lands: the DSP still holds the pool
+            if not dsp_pool():
+                break
+            step()
+        for _ in range(3000):
+            step()
+            for k_ in dsp_pool():
+                if k_ not in seen:
+                    seen.append(k_)
+            if len(seen) == 1:
+                m.write(types[0], bytes([ty]))               # track 1: a ONESHOT (or a SMEAR) on SAMP 4
+            if len(seen) == 4 and i32("smp_lstate") in (0, 4):
+                break
+        for a_, b_ in zip(types, was):
+            m.write(a_, b_)
+        return seen
+    if kit:
+        notes["7b"] = {"live": came(1), "smear": came(1, 32), "control": came(0)}
+        facts["7b a track given its sample mid-load: its slot goes next (control: its old turn, last)"] = (
+            notes["7b"]["live"][:1] == [0] and 3 in notes["7b"]["live"] and notes["7b"]["live"].index(3) < 3
+            and sorted(notes["7b"]["live"]) == [0, 1, 2, 3] and notes["7b"]["smear"] == notes["7b"]["live"] and notes["7b"]["control"] == [0, 1, 2, 3])
     r9 = switch(os_load, 9)
     facts["7 a power cycle: 7's pool loads (its kit's sample first); 9's change kept"] = (
         case == 9 and notes["7"]["dsp"] == {0: "KICK", 1: "SNARE", 2: "HAT", 3: "LIBX ON"}
@@ -769,7 +805,7 @@ def run(cx):
         X = SM.REC_OFFSET - 0x10000                 # LIBX's copy here in the other list; all else of both areas held
         xa = base + X
         ents = [struct.pack("<IIII", base + SM.DATA_OFFSET, (X - SM.DATA_OFFSET) // 2, 0x3F800000, 1),
-                struct.pack("<IIII", xa, 1500, 0x3F800000, 1),
+                struct.pack("<IIII", xa, 1500, 0x3F800000, XT),
                 struct.pack("<IIII", base + X + 0x1000, (SM.REC_OFFSET - X - 0x1000) // 2, 0x3F800000, 1),
                 struct.pack("<IIII", base + SM.REC_END, (SM.POOL_BYTES - SM.REC_END) // 2, 0x3F800000, 1)]
         m.write(ld + 8 + 16 * 60, b"".join(ents))
@@ -842,13 +878,13 @@ def run(cx):
             settle()
             disk[sec14] = bytes(b ^ 0x55 for b in disk[sec14])   # (put back: the old place is no one's now)
             e1 = entries(image_dir())[k14]
-            got14 = on_disk(STORE_SECTOR + 1 + (e1[0] - base) // 512, (2 * 1500 + 1023) // 512)
+            got14 = on_disk(STORE_SECTOR + 1 + (e1[0] - base) // 512, (XB * 1500 + 1023) // 512)
             o14 = (e1[0] - base) % 512
             known[e1[0]] = libx
             r14.update(queued=long("smp_bk_queued") - q0, back=long("smp_bk_back") - b0,
                        lost=long("smp_bk_lost") - l0, why=hex(long("smp_bk_why")), told=long("smp_bk_told") - t0,
                        mismatch=long("smp_pl_mismatch") - mis14, again=long("smp_pl_again") - ag14, moved=e1[0] != e0[0], same_rest=e1[1:] == e0[1:],
-                       whole=got14[o14:o14 + 2 * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
+                       whole=got14[o14:o14 + XB * 1500] == libx, plays=dsp_pool().get(k14, "").startswith("LIBX"),
                        named=pool_names(image_dir()).get(k14, ""), steps=i, at=[hex(e0[0]), hex(e1[0])])
     notes["14b"] = r14
     facts["14b v0.92: a loaded project's sample whose room another took comes back from the library, whole, and plays"] = (
@@ -880,6 +916,94 @@ def run(cx):
     facts["14c v0.92: one bad read of a slot is read again: not marked, not moved, and it plays"] = (
         r14c.get("read_wrong") is True and r14c.get("again") == 1 and r14c.get("mismatch") == 0
         and r14c.get("queued") == 0 and r14c.get("moved") is False and r14c.get("plays") is True)
+    settle()
+
+    # 15. v1.23 (audit F101): a switch forgets the old pool's failed takes (link.c smp_uns_slot); control: no switch, kept
+    if "smp_uns_slot" in syms:
+        put("smp_uns_slot", 5)
+        step(20)
+        kept = long("smp_uns_slot") == 5
+        switch(os_load, 9 if i32("smp_pl_owner") != 9 else 7)
+        facts["15 v1.23: a LOAD forgets the old project's failed takes (control: kept until then)"] = (
+            kept and i32("smp_uns_slot") == -1)
+        settle()
+
+    # 16. v1.24 (the sibling firmware's note of 2027-01-01): a take never saved is left out of the image's page; the superblock's sum
+    #     is that page's, so the next power-on does not take the image for newer than its list (case 6), and the list keeps no
+    #     sum for the slot left out. Control: a build before it, where both fail
+    if "uns_e" in syms:
+        switch(os_load, 7)
+        settle()
+        names16 = pool_names(image_dir())
+        k16, o16 = sorted(names16)[1], sorted(names16)[0]
+        put("smp_uns_slot", k16)
+        m.write(syms["uns_e"], struct.pack(">4I", *entries(image_dir())[k16]))
+        m.write(nm, b"ONEMORE\0")
+        call("smp_rename", o16, nm)
+        step(400)
+        page16 = on_disk(STORE_SECTOR + 1, 8)
+        l16, sb16 = list_dir(7), sb_read()
+        put("smp_uns_slot", -1)                 # (as the chunk loads it)
+        case16 = power_cycle(7)
+        after16 = pool_names(image_dir())
+        notes["16"] = {"slot": k16, "case": case16, "list_sum": l16[1][k16], "sb_sum": sb16[7], "page_sum": csum(page16), "names": after16}
+        facts["16 v1.24: a take never saved: not in the page nor the list, no sum kept, the next power-on finds them in step"] = (
+            k16 not in pool_names(page16) and k16 not in pool_names(l16[0]) and l16[1][k16] == 0
+            and sb16[7] == csum(page16) and case16 == 9 and after16.get(o16) == "ONEMORE" and k16 not in after16)
+
+    # 17. v1.24 (the sibling firmware's P1): the +Drive refuses reads while a pool loads at power-on: the same read again, eight times at
+    #     most, and the pool whole. Control: it refuses for good: nine tries, and the load stops
+    if "smp_rd_refused" in syms:
+        pools17 = sorted(pool_names(image_dir()))
+
+        def refused(n):
+            ent = dsp_entry(pools17[-1])
+            at_ = STORE_SECTOR + 1 + (ent[0] - base) // 512 + 1      # inside its frames
+            was = i32("smp_rd_refused")
+            io["refuse_times"] = {at_: n}
+            power_cycle(7)
+            out = {"slots": sorted(dsp_pool()), "refused": i32("smp_rd_refused") - was, "state": i32("smp_lstate")}
+            io.pop("refuse_times")
+            return out
+        few, never = refused(3), None
+        never = refused(1000)
+        power_cycle(7)
+        notes["17"] = {"pool": pools17, "3 refused": few, "for good": never, "after": sorted(dsp_pool())}
+        facts["17 v1.24: the +Drive refuses three reads mid-load: read again, the pool whole (control: refused for good, nine tries, the load stops)"] = (
+            few == {"slots": pools17, "refused": 3, "state": 4} and never["refused"] == 9 and never["state"] == 0
+            and len(never["slots"]) < len(pools17) and notes["17"]["after"] == pools17)
+
+    # 18. v1.24 (the sibling firmware's lost take): two takes named and the project changed at once: both copies are in RECORDED, whole,
+    #     before the switch (six seconds at most). Control: a build before it, where neither is
+    watch["where"] = "18"
+    call("smp_pl_dirp")
+    dirp = guest_call.returned["d0"] & 0xFFFFFFFF
+    takes = {}
+    for q_, (k_, n_) in enumerate(((96, 40000), (97, 9000))):
+        at_ = SM.REC_OFFSET + 0x60000 + 0x20000 * q_
+        fr_ = bytes(rng.randrange(256) for _ in range(2 * n_))
+        pd_ = fr_ + bytes((-len(fr_)) % 512)
+        for j_ in range(len(pd_) // 512):
+            disk[STORE_SECTOR + 1 + at_ // 512 + j_] = pd_[512 * j_:512 * j_ + 512]
+        m.write(dirp + 8 + 16 * k_, struct.pack("<III", base + at_, n_, 0x3F800000) + bytes([1, 0, 0, 0]))
+        m.write(dirp + SM.LIBID_OFFSET + 4 * k_, bytes(4))
+        known[base + at_] = fr_
+        m.write(nm, f"ROAD {q_}".encode().ljust(36, b"\0"))
+        takes[f"ROAD {q_}"] = fr_
+        call("smp_rec_store_named", k_, nm)
+    done18, fails18 = long("smp_rs_done"), long("smp_rs_fails")
+    other18 = 5 if i32("smp_pl_owner") != 5 else 6
+    r18 = switch(os_load, other18)
+    lib18 = {}
+    for j_ in range(2048):
+        e_ = on_disk(LIB + 1 + j_ // 8, 1)[64 * (j_ % 8):64 * (j_ % 8) + 64]
+        n18 = e_[24:60].split(b"\0")[0].decode("latin-1")
+        if n18 in takes:
+            st_, fn_ = struct.unpack_from("<II", e_, 0)
+            lib18[n18] = 2 * fn_ == len(takes[n18]) and on_disk(st_, (2 * fn_ + 511) // 512)[:2 * fn_] == takes[n18]
+    notes["18"] = {"done": long("smp_rs_done") - done18, "fails": long("smp_rs_fails") - fails18, "in_recorded_whole": lib18, "owner": r18["owner"]}
+    facts["18 v1.24: two takes named and the project changed at once: both are in RECORDED, whole, and nothing says they failed"] = (
+        notes["18"]["done"] == 2 and notes["18"]["fails"] == 0 and lib18 == {n_: True for n_ in takes} and r18["owner"] == other18)
     settle()
 
     facts["the DSP never held another project's sample, nor one half sent"] = not watch["bad"] and watch["checked"] > 0

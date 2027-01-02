@@ -22,6 +22,7 @@ import shutil
 import time
 
 SKIP = ("/proc/", "/sys/", "/dev/", "/run/", "/tmp/pytest-")
+REPO = pathlib.Path(__file__).resolve().parents[1]
 KEEP = 6                                    # records kept a step
 
 
@@ -86,6 +87,12 @@ def inputs(trace_dir: pathlib.Path, work: pathlib.Path, logs: pathlib.Path) -> d
             src = p.parent.parent / (p.name.split(".")[0] + ".py")
             if src.is_file():
                 reads.add(str(src))
+    # 2026-12-28: a source of this checkout stays an input even if the trace says the step wrote it (out/ is where a step
+    # writes): a wrong note of a write must not drop an input again
+    own = {w for w in written if w.startswith(str(REPO) + os.sep) and not w.startswith((str(REPO / "out") + os.sep, str(REPO / ".git") + os.sep))
+           and "__pycache__" not in w}
+    written -= own
+    reads |= own
     out = {}
     lg = str(logs)
     for r in sorted(reads - written):

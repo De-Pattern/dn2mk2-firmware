@@ -30,7 +30,8 @@ Everything around the core is stock's.
     its 29 saved registers at `0x200aff00`;
   - the five short lines (the input diffusers and the A side's modulated allpass, 16 KB) at L2 `0x20098400`;
   - its 48 words at L1 `0x2e6c00..0x2e6cc0` (REGION's tail);
-  - its state and the long lines (0x100 + 63,488 words, 254 KB) in DDR `0x82690000..0x826ce100`. The
+  - its state and the long lines (0x100 + 63,488 words, 254 KB) in DDR `0x82690000..0x826d2100`; the start's clear
+    runs 8 KB on, to `0x826d4100`, which is kept free for it. The
     state's first 256 bytes load as zeros, so every power-on starts a fresh instance.
 - Float32 after every operation; no tanh, pow or division. The program equals the model bit for bit.
 

@@ -106,6 +106,7 @@ GETTER_RTS = 0x4003647C                 # rts of the machine-type getter 0x40036
 TRACK_GETTER_EXIT = 0x4004B81E          # getMachineType(track) 0x4004b7f2: the common exit
 ISR = 0x40025E36                        # the audio frame handler: modulation, frame, send
 ISR_RTE = 0x40027BC6                    # its only rte (docs/usbprobe.md)
+ISR_VECTOR = 191                        # the forced interrupt that enters it
 SEQ_ISR, SEQ_VECTOR = A(0x400D987A), 121   # the sequencer's timer ISR (emu_jump.py)
 SEQ_CALLS_A_TICK = 4                    # its entries a tick (emu_jump.py, measured)
 HEAP_FREE = A(0x40120270)                  # the heap's free (operator delete 0x4001a0d2 jumps here)
@@ -153,6 +154,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         sector, n, buf = struct.unpack(">3I", bytes(uc.mem_read(sp + 4, 12)))
         if address == BLK_READ:
             io["reads"] += 1
+            for x, left in io.get("refuse_times", {}).items():      # v1.24 (emu_pools 17): this sector's next LEFT reads refused (d0 -1)
+                if left > 0 and sector <= x < sector + n // 512:
+                    io["refuse_times"][x] = left - 1
+                    io["wfail"] = True
+                    return
             data = b"".join(disk.get(sector + k, bytes(512)) for k in range(n // 512))
             fl = io.get("flaky")                # v0.92 (emu_pools 14c): a sector that reads wrong N times, then right
             if fl:
@@ -163,6 +169,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             uc.mem_write(buf, data)
         else:
             io["writes"] += 1
+            rf = io.get("wrefuse")              # v1.22 (notcopied): [first sector, end, times]: writes there refused (d0 -1)
+            if rf and rf[2] > 0 and sector < rf[1] and sector + n // 512 > rf[0]:
+                rf[2] -= 1
+                io["wfail"] = True
+                return
             data = bytes(uc.mem_read(buf, n))
             for k in range(n // 512):
                 disk[sector + k] = data[512 * k:512 * k + 512]
@@ -175,6 +186,14 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         for va in (BLK_READ, BLK_WRITE):
             machine.write(va, bytes.fromhex("70004e75"))
             uc.hook_add(UC_HOOK_CODE, blk, begin=va, end=va)
+
+        def refused(uc_, address, size, user):
+            """the write blk_ refused answers -1. Here, once and for good, before the block is first translated: a hook put on this
+            address by a later scenario was not called once an earlier one had had its own there and taken it off"""
+            if shared["io"].pop("wfail", False):
+                uc.reg_write(K.UC_M68K_REG_D0, 0xFFFFFFFF)
+        uc.hook_add(UC_HOOK_CODE, refused, begin=BLK_WRITE + 2, end=BLK_WRITE + 2)
+        uc.hook_add(UC_HOOK_CODE, refused, begin=BLK_READ + 2, end=BLK_READ + 2)      # v1.24: a refused read too (refuse_times)
     machine.write(BLK_READY, struct.pack(">I", 1))
     machine.write(BLK_SECTORS, struct.pack(">I", 0x3A00000))   # 29 GiB
 
@@ -215,7 +234,10 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 y = (y + x) & 0xFFFFFFFF
             dsp.update(vsum=x, vsum2=y, vdone=seq)
         elif cmd == SM.CMD_SEND:
-            dsp["send"] = [a0, a0 + a1]
+            if not dsp.get("nosend"):           # (losttake F: a DSP that answers no SEND)
+                dsp["send"] = [a0, a0 + a1]
+        elif cmd == SM.CMD_BANKS:               # v1.23: the banks that are off on the ColdFire
+            dsp["bkoff"] = a0
         elif cmd == SM.CMD_PROBE:               # v0.22: the RAM check's verdict, at once
             dsp["ram"] = dsp["ram_answer"]
         elif cmd == SM.CMD_PREVIEW:             # v0.39: (src, first, end) as asked
@@ -268,6 +290,9 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 command(words)
                 continue
             assert 4 * (off + n) <= SM.CMD_OFFSET or 4 * off >= SM.CMD_OFFSET + 4 * SM.CMD_WORDS
+            w_ = dsp.get("watch")                   # (savemax, saverace: what the loader sends over the take)
+            if w_ and off < w_[1] and off + n > w_[0]:
+                dsp.setdefault("watch_hits", []).append((hex(4 * off), n, sum(1 for x in words if x == 0)))
             for j, x in enumerate(words):
                 pool[off + j] = x
 
@@ -489,9 +514,10 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             period()
             call("smp_boot")
             periods += 1
-            if long("smp_lstate") == 4:
+            # (booted too: the scenarios share one machine, and one before may leave its own load's DONE in smp_lstate)
+            if long("smp_booted") == 2 and long("smp_lstate") == 4:
                 break
-        loaded = long("smp_lstate") == 4
+        loaded = long("smp_booted") == 2 and long("smp_lstate") == 4
         call("smp_analyse", 0)
         for _ in range(400):
             call("smp_boot")
@@ -534,6 +560,91 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         out["ok"] = (loaded and an == 2 and near and len(ons) == 4 and set_rc == 0
                      and order == ["area", "entry"] and back_n == 3 and back == table
                      and out["disk_table"] == table and not route.get("changed"))
+    elif scenario == "stereo":
+        # stereo (v0.54-t1's field reports, docs/stereo-assessment.md): a stereo sample (format 2,
+        # int16 L R) on the +Drive beside a mono one, as after a power cycle. Hits 0 and 2 are on
+        # its L side only, hits 1 and 3 on its R side only. Checked: the loader gives the DSP every
+        # byte of both (4 bytes a frame for the stereo one) and the directory with its format;
+        # SLICE's read runs to its end (v0.54-t1: NO SAMPLE) and finds all four hits (the louder
+        # side); the editor's frames are (L + R) / 2 of the sample's own; the slot says stereo
+        n = 96000
+        hits = [0, 24000, 48000, 72000]
+        st_l, st_r = [0.0] * n, [0.0] * n
+        for j, h in enumerate(hits):
+            for k in range(6000):
+                (st_l if j % 2 == 0 else st_r)[h + k] = 0.8 * ((k * 37 % 50) / 25 - 1) * (1 - k / 6000)
+        mono_s = [0.3 * ((k % 50) / 25 - 1) for k in range(700)]
+        img = SL.pool_bytes([list(zip(st_l, st_r)), mono_s], base, [1.0, 1.0], [SM.FMT_I16S, SM.FMT_I16], ["WIDE", "TRI"])
+        img = bytearray(img + bytes((-len(img)) % 512))
+        hdr_dir = bytes(img[:SM.DATA_OFFSET])
+
+        def adler_st(b):
+            a_, b_ = 1, 0
+            for x in b:
+                a_ = (a_ + x) & 0xFFFFFFFF
+                b_ = (b_ + a_) & 0xFFFFFFFF
+            return (b_ << 16 ^ a_) & 0xFFFFFFFF
+        magic, nbytes, ck = 0x444E3251, len(img), adler_st(hdr_dir)
+        disk[STORE_SECTOR] = struct.pack(">5I", magic, 2, nbytes, ck,
+                                         (~magic ^ nbytes ^ ck) & 0xFFFFFFFF).ljust(512, b"\0")
+        for k in range(len(img) // 512):
+            disk[STORE_SECTOR + 1 + k] = bytes(img[512 * k:512 * k + 512])
+        periods = 0
+        # (the scenarios run in turn on one machine: the one before leaves the loader done, state 4,
+        # with its own pool; this +Drive and this DSP are new, and the loader starts again once it
+        # sees them. Loaded is state 4 again after that restart, not the state left over)
+        restarted = long("smp_lstate") != 4
+        while periods < 6000:
+            period()
+            call("smp_boot")
+            periods += 1
+            restarted = restarted or long("smp_lstate") != 4
+            if restarted and long("smp_lstate") == 4:
+                break
+        loaded = restarted and long("smp_lstate") == 4
+        frames_wrong, dir_wrong = 0, 0
+        for slot in range(2):
+            addr, fr, _r, fmt = struct.unpack_from("<IIfI", img, 8 + 16 * slot)
+            lo = addr - base
+            for k in range(lo // 4, (lo + fr * (4 if fmt & 0xFF == SM.FMT_I16S else 2) + 3) // 4):
+                if pool.get(k) != struct.unpack_from("<I", img, 4 * k)[0]:
+                    frames_wrong += 1
+            for k in range((8 + 16 * slot) // 4, (8 + 16 * slot) // 4 + 4):
+                if pool.get(k) != struct.unpack_from("<I", img, 4 * k)[0]:
+                    dir_wrong += 1
+        call("smp_slot_fmt", 0)
+        fmt0 = returned_d0()
+        call("smp_analyse", 0)
+        an_rc = returned_d0()
+        for _ in range(600):
+            call("smp_boot")
+            call("smp_analysis", 0)
+            if returned_d0() == 2:
+                break
+        an = returned_d0()
+        buf = STACK_TOP - 0x2000
+        call("smp_onsets", buf, 16)
+        nos = returned_d0()
+        ons = list(struct.unpack(f">{nos}I", machine.read(buf, 4 * nos))) if 0 < nos <= 16 else []
+        f0, nf = 24000 - 64, 256                # across the second hit's start (R only there)
+        call("smp_frames_read", 0, f0, nf)
+        ptr = returned_d0()
+        got = list(struct.unpack(f"<{nf}h", machine.read(ptr, 2 * nf))) if ptr else []
+        q = lambda x: max(-32768, min(32767, round(x * 32768)))        # noqa: E731
+        want_f = [(q(st_l[f0 + i]) + q(st_r[f0 + i])) >> 1 for i in range(nf)]
+        near = all(any(abs(o - h) <= 400 for o in ons) for h in hits)
+        out.update(loaded=loaded, periods=periods, frames_wrong=frames_wrong, dir_wrong=dir_wrong, fmt0=fmt0,
+                   analyse_rc=an_rc, analysis=an, onsets=ons, frames_read=bool(ptr), frames_same=got == want_f,
+                   frames_sound=max((abs(x) for x in got), default=0), routing_changed=route.get("changed", 0))
+        out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S and an_rc == 0 and an == 2
+                     and near and len(ons) == 4 and bool(ptr) and got == want_f and out["frames_sound"] > 5000
+                     and not route.get("changed"))
+        if not SM.STEREO:
+            # 2027-01-01, a build without stereo (SM.STEREO 0) opening a project a stereo build left: every byte of the
+            # stereo sample and its entry still reach the DSP as they lie (going back to a stereo build finds it whole);
+            # SLICE's read and the editor's frames are refused, nothing is read as the wrong thing
+            out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S
+                         and an_rc == 0xFFFFFFFF and not ptr and not route.get("changed"))
     elif scenario == "slicebusy":
         # v0.40 (a user: "sometimes EDIT SLICE POINTS or CREATE SLICE GRID returns CANNOT READ
         # IT ... the slices are created on page 2 without the Slice Editor opening ...
@@ -801,7 +912,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 a_ = ((k * seed) % 600) * 10 - 3000
                 b_ = ((k * seed + 7) % 600) * 10 - 3000
                 pool[toff // 4 + k] = (a_ & 0xFFFF) | (b_ & 0xFFFF) << 16
-            call("smp_save_recording", 0, place, tfr)
+            call("smp_save_recording", 0, place, tfr, 1)
         take(11)
         attempt("a take into the slot, just saving", "edit", limit=6000)
         take(13)
@@ -1004,8 +1115,17 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
               # (v0.43: and folders 64..127's header and four sectors, lib.c LIB_HI_AT, written
               # when the library is made; v0.45: the extension's header, lib.c LIB_X_AT, cleared then
               # so an older library's extension never counts again)
-              and all(s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF805
+              and all(s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF80E    # (v1.20: and 128..249's, LIB_H2_AT 0x6FF805: a header and eight sectors)
                       or 0x6F0000 <= s < 0x6F0701 for s in wrote))
+        # v1.20 (250 folders, not a multiple of the four or 64 a reply holds): the last replies end at 249, the rest empty
+        ends = {}
+        for name_, cmd_, at_, off_, step_ in (("FOLDERS", 23, 248, 0, 0), ("FTAILS", 35, 248, 0, 0), ("TREE", 31, 192, 1, 0)):
+            st_e, r_e = sx(cmd_, bytes([at_]))
+            ends[name_] = [st_e, len(r_e), r_e.hex() if cmd_ != 31 else r_e[1 + 58:].hex()]
+        out["last_folders"] = ends
+        ok = ok and ends["FOLDERS"] == [0, 96, "00" * 96] and ends["FTAILS"] == [0, 28, "00" * 28] and ends["TREE"] == [0, 65, "ff" * 6]
+        out["outside"] = [hex(s) for s in wrote if not (s >= LIB or 0x6D0000 <= s < 0x6E0300 or 0x6FF800 <= s < 0x6FF805
+                                                        or 0x6F0000 <= s < 0x6F0701)]
         # LOAD TO PROJECT: SNARE B and HAT C into the first empty pool slots (no pool yet:
         # a directory made), each slot's frames on the +Drive's pool image and sent to the DSP
         lp_ok = False
@@ -1254,11 +1374,11 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                     return True
             return False
 
-        def record(slot, place, words):
+        def record(slot, place, words, fmt=1):
             rec_off = SM.REC_OFFSET + place
             for k, x in enumerate(words):
                 pool[rec_off // 4 + k] = x
-            call("smp_save_recording", slot, place, 2 * len(words))
+            call("smp_save_recording", slot, place, (2 if fmt == 1 else 1) * len(words), fmt)
             return run_until(lambda: long("smp_saved") != 0) and run_until(lambda: False, 300) is False
 
         status_out()
@@ -1338,6 +1458,25 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         run_until(lambda: False, 800)
         facts["the slot changed mid-copy: the copy stops, nothing in the library"] = (
             lib_rows() == rows0 and libid(slot2) == 0)
+        # 2b. 2026-12-26 (the owner: stereo recording): a stereo take (a frame a word), trimmed from frame 6 (24 bytes)
+        if SM.STEREO:                           # (no CHAN STEREO without it: CHAN is held to L+R, L, R)
+            machine.write(SENTINEL + 0x3200, b"WIDE\0")
+            words3 = [rng.randrange(1 << 32) for _ in range(30000)]
+            facts["a stereo take saved into slot 42"] = record(42, 8 << 20, words3, 2)
+            call("smp_trim", 42, 6, 30000)
+            run_until(lambda: False, 300)
+            e3 = entry_of(42)
+            want3 = img_at(e3[0], e3[1] * 4)
+            rows_s, d_s = lib_rows(), long("smp_rs_done")
+            call("smp_rec_store_named", 42, SENTINEL + 0x3200)
+            run_until(lambda: long("smp_rs_done") > d_s, 2000)
+            run_until(lambda: False, 300)
+            got3 = [r for r in lib_rows() if r not in rows_s]
+            en3 = lib_entry(got3[0][0]) if len(got3) == 1 else bytes(64)
+            facts["stereo, trimmed and copied: 29,994 frames, format 2, 4 bytes a frame, every one exact"] = (
+                e3 == (base + SM.REC_OFFSET + (8 << 20) + 24, 29994, e3[2], 2) and len(got3) == 1
+                and struct.unpack_from("<I", en3, 4)[0] == 29994 and en3[12] == 2 and len(want3) == 119976
+                and want3 == struct.pack("<29994I", *words3[6:]) and on_disk(struct.unpack_from("<I", en3)[0], len(want3)) == want3)
         # 3. no room: the library's device ends just past what it holds
         rows1 = lib_rows()
         before = {s: d for s, d in disk.items() if s >= 0x700000}
@@ -1395,6 +1534,86 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         uc.hook_del(hs)
         out["recstore"] = facts
         out["ok"] = all(facts.values())
+    elif scenario in ("stcycle", "stcycle0"):
+        # v1.21 (the owner's stereo recording): a stereo take saved, the power cycled, the project's samples loaded
+        # again: "recstore" shows the save exact and "stereo" a power-on load of an image made here, nothing joined the
+        # two. The mod's RAM goes back to what it held before the save (nothing the save left there can help the load),
+        # the DSP's memory is empty and its RAM check not run. Then the loader has to give the DSP every byte of the
+        # stereo take and of the mono one beside it, and the directory with their formats, from the +Drive alone.
+        # stcycle0, the control: the take's format on the +Drive reads mono after the save (the directory's sum put
+        # right, so the image is taken): the check must fail
+        # (the parts of the mod's RAM the emulator has mapped)
+        ram0 = [(max(a_, 0x46000000), min(z_ + 1, 0x48000000)) for a_, z_, _p in uc.mem_regions()
+                if z_ >= 0x46000000 and a_ < 0x48000000]
+        ram0 = [(a_, bytes(machine.read(a_, z_ - a_))) for a_, z_ in ram0]
+        assert any(a_ <= SM.MIRROR < a_ + len(m_) for a_, m_ in ram0) and any(
+            a_ <= syms["smp_booted"] < a_ + len(m_) for a_, m_ in ram0)
+        facts = {}
+
+        def until(cond, n):
+            for _ in range(n):
+                period()
+                call("smp_boot")
+                if cond():
+                    return True
+            return False
+
+        def adler_c(b):
+            a_, b_ = 1, 0
+            for x in b:
+                a_ = (a_ + x) & 0xFFFFFFFF
+                b_ = (b_ + a_) & 0xFFFFFFFF
+            return (b_ << 16 ^ a_) & 0xFFFFFFFF
+        status_out()
+        until(lambda: long("smp_booted") == 2, 200)
+        takes = {42: (8 << 20, [rng.randrange(1 << 32) for _ in range(40000)], 2 if SM.STEREO else 1),      # 40,000 stereo frames (a build without stereo: 80,000 mono)
+                 43: (12 << 20, [rng.randrange(1 << 32) for _ in range(5000)], 1)}       # 10,000 mono frames
+        for slot, (place, words, fmt) in takes.items():
+            for k, x in enumerate(words):
+                pool[(SM.REC_OFFSET + place) // 4 + k] = x
+            call("smp_save_recording", slot, place, len(words) * (1 if fmt == 2 else 2), fmt)
+            facts[f"slot {slot} saved"] = until(lambda: long("smp_saved") != 0, 3000)
+            until(lambda: False, 300)
+        if scenario == "stcycle0":
+            n_dir = SM.DATA_OFFSET
+            d = bytearray(b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(n_dir // 512)))
+            struct.pack_into("<I", d, 8 + 16 * 42 + 12, 1 if SM.STEREO else 2)     # the other format
+            for k in range(n_dir // 512):
+                disk[STORE_SECTOR + 1 + k] = bytes(d[512 * k:512 * k + 512])
+            h = list(struct.unpack(">5I", disk[STORE_SECTOR][:20]))
+            h[3] = adler_c(bytes(d))
+            h[4] = (~h[0] ^ h[2] ^ h[3]) & 0xFFFFFFFF
+            disk[STORE_SECTOR] = struct.pack(">5I", *h) + disk[STORE_SECTOR][20:]
+        for a_, m_ in ram0:                     # the power off and on
+            machine.write(a_, m_)
+        machine.write(syms["smp_booted"], bytes(4))
+        pool.clear()
+        last.clear()
+        dsp.update(seq=None, state=0, vdone=0, vsum=0, vsum2=0, send=None, sseq=0, ram=0)
+        status_out()
+        went = [long("smp_lstate") != 4]
+
+        def loaded():
+            went[0] = went[0] or long("smp_lstate") != 4
+            return went[0] and long("smp_lstate") == 4 and long("smp_booted") == 2
+        facts["the loader ran and finished after the power cycle"] = until(loaded, 6000)
+        until(lambda: False, 100)
+        for slot, (place, words, fmt) in takes.items():
+            lo = SM.REC_OFFSET + place
+            wrong = sum(1 for k, x in enumerate(words) if pool.get(lo // 4 + k) != x)
+            ent = [pool.get((8 + 16 * slot) // 4 + k) for k in range(4)]
+            fr = len(words) * (1 if fmt == 2 else 2)
+            call("smp_slot_fmt", slot)
+            facts[f"slot {slot} on the DSP: every word, its frames and its format"] = (
+                wrong == 0 and ent[0] == base + lo and ent[1] == fr and ent[3] == fmt)
+            facts[f"slot {slot}'s format as the pages read it"] = returned_d0() == fmt
+            out[f"slot{slot}"] = {"words_wrong": wrong, "entry": [hex(x) if x is not None else None for x in ent]}
+        facts["the frame's routing words stock's"] = not route.get("changed")
+        out["stcycle"] = facts
+        ok = all(facts.values())
+        out["ok"] = ok if scenario == "stcycle" else (not ok and facts["the loader ran and finished after the power cycle"]
+                                                      and not facts["slot 42 on the DSP: every word, its frames and its format"]
+                                                      and facts["slot 43 on the DSP: every word, its frames and its format"])
     elif scenario == "nest":
         # v0.40: folders inside folders over the link (csrc/sampler/lib.c): scripts/emu_lib_nest.py
         sys.path.insert(0, str(HERE))
@@ -1654,7 +1873,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 period()
                 call("smp_boot")
             during = SL.slot_plays(word, base, slot)
-            call("smp_save_recording", slot, place, frames)
+            call("smp_save_recording", slot, place, frames, 1)
             for _ in range(4000):
                 period()
                 call("smp_boot")
@@ -1690,7 +1909,7 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
             call("smp_boot")
             if long("smp_booted") == 2:
                 break
-        call("smp_save_recording", slot, place, 3000)
+        call("smp_save_recording", slot, place, 3000, 1)
         periods = 0
         while periods < 3000:
             period()
@@ -1754,6 +1973,748 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                      and entry[1] == 3000 and entry[3] == 1 and hdr[:4] == b"DN2Q"
                      and name == b"REC041" and count >= slot + 1
                      and not route.get("changed") and peek_ok)
+    elif scenario in ("savemax", "saverace", "saverace0"):       # (saverace0: smp_save_skip off, the control: it must fail)
+        # 2026-12-21 (from the sibling firmware): a take whose last byte is the recordings area's last byte (the DSP records exactly
+        # the room it was given), peak 4,000 so it is normalised (states 3 and 4: the bar's second half), saved through
+        # to the end. SAVEMAX_FRAMES sets its length (default 64 Ki frames; 3,168,000 is 66 s, the DSP's longest)
+        import math as _m
+        if scenario != "savemax":                # a pool with a 3 s sample in its first slot, so the load has work to do
+            img = SL.pool_bytes([[0.5 * _m.sin(k / 7.0) for k in range(144000)]], base, [1.0], [SM.FMT_I16], ["LONG"])
+            img = bytearray(img + bytes((-len(img)) % 512))
+            a_, b_ = 1, 0
+            for x in bytes(img[:SM.DATA_OFFSET]):
+                a_ = (a_ + x) & 0xFFFFFFFF
+                b_ = (b_ + a_) & 0xFFFFFFFF
+            magic, nbytes, ck = 0x444E3251, len(img), (b_ << 16 ^ a_) & 0xFFFFFFFF
+            disk[STORE_SECTOR] = struct.pack(">5I", magic, 2, nbytes, ck, (~magic ^ nbytes ^ ck) & 0xFFFFFFFF).ljust(512, b"\0")
+            for k in range(len(img) // 512):
+                disk[STORE_SECTOR + 1 + k] = bytes(img[512 * k:512 * k + 512])
+        status_out()
+        for _ in range(3000):
+            period()
+            call("smp_boot")
+            if long("smp_booted") == 2 and (scenario == "savemax" or (long("smp_dir_ok") and long("smp_lstate") in (1, 2, 3)
+                                                                     and pool.get(SM.DATA_OFFSET // 4 + 1000))):
+                break
+        out["loading_at_save"] = long("smp_lstate") in (1, 2, 3)
+        # savemax: the boot's load long over. saverace: the save begun while the boot's load still walks
+        # the slots (link.c smp_save_skip: before it, the loader loaded the saved slot from the +Drive, not yet written,
+        # and its zeros went over the DSP's take: the take's end saved as silence)
+        if scenario == "savemax":
+            for k_ in range(20000):             # (link.c: L_IDLE 0, L_DONE 4)
+                if long("smp_lstate") in (0, 4):
+                    break
+                period()
+                call("smp_boot")
+            out["loader_idle_after"] = k_
+        nfr = int(os.environ.get("SAVEMAX_FRAMES", 65536))
+        nfr -= nfr % 256                         # (a place on 512 bytes, as smp_rec_place gives)
+        place = SM.REC_BYTES - 2 * nfr           # its end the area's end
+        noff = SM.REC_OFFSET + place
+        for k in range(nfr // 2):
+            a_ = int(round(4000 * _m.sin(2 * _m.pi * (2 * k) / 997.0)))
+            b_ = int(round(4000 * _m.sin(2 * _m.pi * (2 * k + 1) / 997.0)))
+            pool[noff // 4 + k] = (a_ & 0xFFFF) | (b_ & 0xFFFF) << 16
+        slot = 42
+        dsp["watch"] = (noff // 4, noff // 4 + nfr // 2)
+        out["zero_before_save"] = sum(1 for k in range(nfr // 2) if not pool.get(noff // 4 + k, 0))
+        writes_before = io["writes"]
+        io["log"] = []
+        if scenario == "saverace0":
+            machine.write(syms["smp_save_skip"], struct.pack(">I", 0))
+            if "smp_drop_on" in syms:           # range_held stops the old loader here too: off as well, or no fault shows
+                machine.write(syms["smp_drop_on"], struct.pack(">I", 0))
+        skipped0 = long("smp_save_skipped")
+        call("smp_save_recording", slot, place, nfr, 1)
+        periods, states, limit = 0, set(), int(os.environ.get("SAVEMAX_LIMIT", 40 + nfr // 4))
+        while periods < limit:
+            period()
+            call("smp_boot")
+            periods += 1
+            if "smp_save_mark" in syms:
+                call("smp_save_mark")
+                states.add((returned_d0() & 0xFFFFFFFF) >> 28)
+            if long("smp_saved"):
+                break
+        last_sector = STORE_SECTOR + 1 + (SM.REC_OFFSET + SM.REC_BYTES) // 512
+        past = sorted(s_ for s_ in disk if last_sector <= s_ < STORE_SECTOR + 1 + (SM.TABLE_AREA + (8 << 20)) // 512)
+        d = b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(8))
+        entry = struct.unpack_from("<IIfI", d, 8 + 16 * slot)
+        tail = disk.get(STORE_SECTOR + 1 + (noff + 2 * nfr) // 512 - 1, bytes(512))
+        first_s = STORE_SECTOR + 1 + noff // 512
+        n_s = (2 * nfr + 511) // 512
+        missing = [k for k in range(n_s) if (first_s + k) not in disk]
+        zero = [k for k in range(n_s) if (first_s + k) in disk and not any(disk[first_s + k])]
+        out.update(watch_hits=dsp.get("watch_hits", [])[:8], watch_n=len(dsp.get("watch_hits", [])))
+        out.update(pool_zero_after=sum(1 for k in range(nfr // 2) if not pool.get(noff // 4 + k, 0)),
+                   pool_first_zero=next((k for k in range(nfr // 2) if not pool.get(noff // 4 + k, 0)), None))
+        wl = [(hex(sec_), len(dat) // 512, sum(1 for k in range(len(dat) // 512) if not any(dat[512 * k:512 * k + 512])))
+              for sec_, dat in io.pop("log")]
+        out.update(write_log=wl[:12])
+        out.update(sectors=n_s, missing=missing[:6] + ([len(missing)] if len(missing) > 6 else []),
+                   zero=zero[:6] + ([len(zero)] if len(zero) > 6 else []))
+        out.update(frames=nfr, place=hex(place), periods=periods, limit=limit,
+                   saved=struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0],
+                   entry=[hex(entry[0]), entry[1]], sectors_past_area=[hex(x) for x in past[:8]],
+                   writes=io["writes"] - writes_before, last_sector_nonzero=any(tail), states=sorted(states))
+        machine.write(syms["smp_save_skip"], struct.pack(">I", 1))
+        if "smp_drop_on" in syms:
+            machine.write(syms["smp_drop_on"], struct.pack(">I", 1))
+        out["skipped"] = long("smp_save_skipped")
+        out["ok"] = (out["saved"] == 1 and entry[0] == base + noff and entry[1] == nfr and not past
+                     and not missing and not zero
+                     and (scenario == "savemax" or (out["loading_at_save"] and out["skipped"] > skipped0)))
+        if scenario == "saverace0":              # the control passes when the old loader spoils the take, as it did
+            out["ok"] = bool(zero) and out["loading_at_save"] and out["skipped"] == skipped0
+    elif scenario in ("dropload", "dropload0"):                 # (dropload0: smp_drop_on off, the control: it must fail)
+        # 2026-12-25 (the stability auditor's question): a recording's slot emptied while its frames still load, and a take
+        # recorded at once into the room it left (link.c range_held). The rest of the old sample must not go over the take
+        import math as _m
+        off_on = scenario == "dropload"
+        nf = 262144                              # 5.5 s: eight of the loader's chunks
+        img = bytearray(SL.pool_bytes([[0.5] * 64], base, [1.0], [SM.FMT_I16], ["OLD"]))
+        struct.pack_into("<II", img, 8, base + SM.REC_OFFSET, nf)
+        img += bytes((-len(img)) % 512)
+        a_, b_ = 1, 0
+        for x in bytes(img[:SM.DATA_OFFSET]):
+            a_ = (a_ + x) & 0xFFFFFFFF
+            b_ = (b_ + a_) & 0xFFFFFFFF
+        magic, nbytes, ck = 0x444E3251, len(img), (b_ << 16 ^ a_) & 0xFFFFFFFF
+        disk[STORE_SECTOR] = struct.pack(">5I", magic, 2, nbytes, ck, (~magic ^ nbytes ^ ck) & 0xFFFFFFFF).ljust(512, b"\0")
+        for k in range(len(img) // 512):
+            disk[STORE_SECTOR + 1 + k] = bytes(img[512 * k:512 * k + 512])
+        old_w, take_w = 0x11111111, 0x22222222
+        for k in range(2 * nf // 512):
+            disk[STORE_SECTOR + 1 + SM.REC_OFFSET // 512 + k] = struct.pack("<I", old_w) * 128
+        status_out()
+        machine.write(syms["smp_drop_on"], struct.pack(">I", 1 if off_on else 0))
+        at = SM.REC_OFFSET // 4
+        for _ in range(6000):                    # into the third chunk or so
+            period()
+            call("smp_boot")
+            if pool.get(at + 2 * 16384 + 100) == old_w:
+                break
+        out["loading_at_drop"] = long("smp_lstate") in (1, 2, 3)
+        call("smp_discard", 0)
+        room = syms["smp_dropped"]               # (a long of ours to hold ROOM: its count is read as a change from here)
+        call("smp_rec_place", 42, room)
+        place, got_room = returned_d0() & 0xFFFFFFFF, long("smp_dropped")
+        machine.write(room, struct.pack(">I", 0))
+        n_take = 6 * 16384                       # words: past the loader's chunk, over the old sample's end
+        t0 = at + place // 4
+        for k in range(n_take):
+            pool[t0 + k] = take_w
+        for k_ in range(20000):
+            period()
+            call("smp_boot")
+            if long("smp_lstate") in (0, 4):
+                break
+        spoiled = sum(1 for k in range(n_take) if pool.get(t0 + k) != take_w)
+        out.update(place=place, room=got_room, spoiled=spoiled, dropped=long("smp_dropped"), lstate=long("smp_lstate"), waited=k_)
+        machine.write(syms["smp_drop_on"], struct.pack(">I", 1))
+        out["over_the_old"] = place < 2 * nf     # (2026-12-30: elsewhere, neither scene tests anything)
+        if off_on:
+            out["ok"] = (out["loading_at_drop"] and out["over_the_old"] and spoiled == 0 and out["dropped"] == 1 and out["lstate"] == 4
+                         and got_room >= 4 * n_take and place % 512 == 0)
+        else:                                    # the control passes when the old loader spoils the take, as it did
+            out["ok"] = out["loading_at_drop"] and out["over_the_old"] and spoiled > 0 and out["dropped"] == 0
+    elif scenario in ("losttake", "losttake0"):
+        # audit pass 39 (the sibling firmware's handoff "ways a recording is lost without a word", 2026-12-28): its items 6, 2
+        # and 1 on this firmware. ok = every take kept, every answer true (a fixed build passes it). losttake0 runs part A only:
+        # the control, a take with nothing in flight beside it, kept and copied (it must pass on any build).
+        # A. control: a take into the recorder's slot (rec_combo's rec_dest, next_empty), named, copied into RECORDED.
+        # B. item 6: LOAD TO PROJECT copying into the first empty slot when the recorder takes the same one; the take saved,
+        #    then the load's end writes its entry. The take: in no slot, not in RECORDED, smp_saved 1, the word 1 (SAVED n).
+        # C. item 6, the other order: the load ends while the take records; the take's save writes over it.
+        # D. item 2: a refused save leaves the last save's answer (rec.c opens TRIM on smp_saved != 0).
+        # F. item 3: a save that fails (-1, the DSP answering no SEND) is read as saved; its RECORDED copy is not the take.
+        # E. item 1 (last: it leaves the library held): a computer's send begun and never ended: a take's copy and a LOAD TO
+        #    PROJECT wait (no time-out in lib.c).
+        sys.path.insert(0, str(HERE.parent / "tools"))
+        from dn2probe import pack7, unpack7     # noqa: PLC0415
+        buf = SENTINEL + 0x1000
+        replies = []
+
+        def at_sender(uc_, address, size, user):
+            sp = uc.reg_read(K.UC_M68K_REG_A7)
+            b, n, _ab, _port = struct.unpack(">4I", bytes(uc.mem_read(sp + 4, 16)))
+            replies.append(bytes(uc.mem_read(b, n)))
+        hs = uc.hook_add(UC_HOOK_CODE, at_sender, begin=SYSEX_SENDER, end=SYSEX_SENDER)
+
+        def sx(cmd, payload=b""):
+            msg = bytes([0xF0, 0, 0x20, 0x3C, 0x7D, 1]) + pack7(struct.pack(">HB", 7, cmd) + payload) + b"\xF7"
+            machine.write(buf, msg)
+            replies.clear()
+            call("smp_rx", buf, len(msg), 2)
+            if not replies:
+                return None, b""
+            m_ = unpack7(replies[-1][6:-1])
+            return m_[3], m_[4:]
+
+        def adler(b, s=1):
+            a_, b_ = s & 0xFFFF, s >> 16
+            for x in b:
+                a_ = (a_ + x) % 65521
+                b_ = (b_ + a_) % 65521
+            return b_ << 16 | a_
+
+        def lib_send(name, folder, data):
+            st, r = sx(18, struct.pack("<IBBI", len(data) // 2, 1, folder, 0x3F800000) + name.encode())
+            if st != 0:
+                return None
+            idx = struct.unpack_from("<II", r)[0]
+            for o in range(0, len(data), 300):
+                if sx(19, struct.pack("<I", o) + data[o:o + 300])[0] != 0:
+                    return None
+            return idx if sx(20, struct.pack("<I", adler(data)))[0] == 0 else None
+
+        def lib_rows():
+            machine.write(syms["smp_lib_state"], bytes(4))
+            rows, k = [], 0
+            st, r = sx(21, struct.pack("<H", 0))
+            total = struct.unpack_from("<I", r)[0] if st == 0 and r else 0
+            while len(rows) < total and k < 64:
+                st, r = sx(21, struct.pack("<H", k))
+                for j in range(4):
+                    o = 4 + 31 * j
+                    kk, fr, fo = struct.unpack_from("<H", r, o)[0], struct.unpack_from("<I", r, o + 2)[0], r[o + 6]
+                    if fo != 0xFF:
+                        rows.append((kk, fr, fo, r[o + 7:o + 31].split(b"\0")[0].decode("latin-1")))
+                k += 4
+            return rows
+
+        def sval(v):
+            return v - (1 << 32) if v >= 1 << 31 else v
+
+        def fn(name, *args):
+            call(name, *args)
+            return sval(returned_d0() & 0xFFFFFFFF)
+
+        def entry_of(slot):
+            return struct.unpack_from("<IIII", machine.read(SM.MIRROR + 8 + 16 * slot, 16))
+
+        def libid(slot):
+            return struct.unpack("<I", machine.read(SM.MIRROR + SM.LIBID_OFFSET + 4 * slot, 4))[0]
+
+        def step():
+            period()
+            call("smp_boot")
+
+        def run_until(cond, n=6000):
+            for _ in range(n):
+                step()
+                if cond():
+                    return True
+            return False
+
+        def rec_slot():
+            """the slot the recorder takes: rec_combo (FUNC + VOICE) opens the overlay and sets rec_dest = next_empty(0),
+            as send() sets it for a take (rec.c)"""
+            if long("rec_overlay"):
+                call("rec_combo")               # (closed, to open it again)
+            call("rec_combo")
+            return sval(long("rec_dest"))
+
+        def save_take(slot, place, frames, n=6000):
+            """a take at PLACE in the recordings' area, saved into SLOT as rec.c saves one at its end"""
+            rec_off = SM.REC_OFFSET + place
+            for k in range(frames // 2):
+                pool[rec_off // 4 + k] = rng.randrange(1 << 32)
+            call("smp_count_cover", slot)
+            machine.write(syms["smp_saved"], bytes(4))
+            call("smp_save_recording", slot, place, frames, 1)
+            got = run_until(lambda: long("smp_saved") != 0, n)
+            return got, base + rec_off
+
+        def take_named(slot, name, at):
+            machine.write(SENTINEL + at, name + b"\0")
+            call("smp_name_set", slot, SENTINEL + at)
+            call("smp_rec_store_named", slot, SENTINEL + at)
+
+        def named_by(addr):
+            return [s_ for s_ in range(SM.REC_FIRST) if entry_of(s_)[0] == addr and entry_of(s_)[1]]
+
+        status_out()
+        run_until(lambda: long("smp_booted") == 2, 200)
+        for s_ in [s_ for s_ in disk if s_ >= 0x6F0000]:
+            del disk[s_]
+        machine.write(syms["smp_lib_state"], bytes(4))
+        st_f, rf = sx(17, b"DRUMS")
+        fold = rf[0] if rf else 0
+        machine.write(syms["smp_lp_bank"], bytes(4))      # bank A first (the default; smp_page.c sets it from the track's sample)
+        facts, faults, diag = {}, {}, {}
+        facts["a library"] = st_f == 0
+        # A. the control
+        sA = rec_slot()
+        okA, addrA = save_take(sA, 4 << 20, 20000)
+        rsA = long("smp_rs_done")
+        take_named(sA, b"TAKEA", 0x3000)
+        run_until(lambda: long("smp_rs_done") > rsA and libid(sA) != 0, 3000)
+        run_until(lambda: False, 200)
+        rowsA = lib_rows()
+        facts["A: a take with nothing beside it: saved (1), in its slot, in RECORDED under its name, the word 1"] = (
+            okA and long("smp_saved") == 1 and entry_of(sA)[0] == addrA and libid(sA) != 0
+            and any(r[3] == "TAKEA" and r[2] == 1 for r in rowsA) and long("smp_rs_last") == 1)
+        diag["A"] = {"slot": sA, "entry": [hex(x) for x in entry_of(sA)], "rows": rowsA, "rs_last": long("smp_rs_last")}
+        if scenario == "losttake":
+            # B. item 6: the load first, the take saved while it still copies
+            big = lib_send("BIGLOAD", fold, bytes(rng.randrange(1, 256) for _ in range(2 * 70000)))   # 140 KB: three 64 KB passes
+            facts["B: a library sample of 70,000 frames sent"] = big is not None
+            done0, rs0 = long("smp_lp_done"), long("smp_rs_done")
+            call("smp_lib_load", big)
+            w0 = io["writes"]
+            step()                              # the pass that takes it from the queue (lp_k, lp_slot set)
+            step()                              # its first 64 KB copied: mid-copy, its entry not written yet
+            diag["B_writes"] = io["writes"] - w0
+            mid = fn("smp_lib_pending") == 1 and long("smp_lp_done") == done0
+            sB = rec_slot()
+            emptyB = fn("smp_slot_empty", sB)
+            okB, addrB = save_take(sB, 8 << 20, 20000)
+            savedB = sval(long("smp_saved"))
+            take_named(sB, b"TAKEB", 0x3100)
+            run_until(lambda: long("smp_lp_done") > done0 and fn("smp_lib_pending") == 0, 3000)
+            run_until(lambda: False, 2000)      # the RECORDED copy's chance
+            rowsB = lib_rows()
+            loaded_at = fn("smp_lib_slot_of", big)
+            diag["B"] = {"mid_copy": mid, "recorder_slot": sB, "slot_empty_then": emptyB, "saved": savedB,
+                         "load_slot": loaded_at, "entry": [hex(x) for x in entry_of(sB)], "take_addr": hex(addrB),
+                         "named_by": named_by(addrB), "libid": hex(libid(sB)), "lp_done": long("smp_lp_done") - done0,
+                         "rs_done": long("smp_rs_done") - rs0, "rs_last": long("smp_rs_last"),
+                         "in_recorded": any(r[3] == "TAKEB" for r in rowsB)}
+            faults["B (item 6): the recorder takes the slot LOAD TO PROJECT is copying into"] = mid and emptyB == 1 and loaded_at == sB
+            faults["B (item 6): the take, saved (1), is in no slot and not in RECORDED; the word still 1 (SAVED n)"] = (
+                okB and savedB == 1 and not named_by(addrB) and not diag["B"]["in_recorded"]
+                and long("smp_rs_done") == rs0 and long("smp_rs_last") == 1)
+            # C. item 6, the other order: the take starts (its slot chosen, nothing written), the load ends meanwhile
+            big2 = lib_send("SECOND", fold, bytes(rng.randrange(1, 256) for _ in range(2 * 30000)))
+            sC = rec_slot()
+            done1 = long("smp_lp_done")
+            if "rec_taken" in syms:             # (v1.21: send() has set it when a take is armed or runs)
+                machine.write(syms["rec_taken"], struct.pack(">i", sC))
+            call("smp_lib_load", big2)
+            run_until(lambda: long("smp_lp_done") > done1 and fn("smp_lib_pending") == 0, 3000)
+            run_until(lambda: False, 200)
+            loaded_c = fn("smp_lib_slot_of", big2)
+            if "rec_taken" in syms:             # (and its save clears it)
+                machine.write(syms["rec_taken"], struct.pack(">i", -1))
+            okC, addrC = save_take(sC, 12 << 20, 20000)
+            run_until(lambda: False, 300)
+            diag["C"] = {"recorder_slot": sC, "load_slot_before_save": loaded_c, "after": fn("smp_lib_slot_of", big2),
+                         "entry": [hex(x) for x in entry_of(sC)], "lp_done": long("smp_lp_done") - done1}
+            faults["C (item 6): a sample loaded (done) while a take records goes from the project when the take is saved"] = (
+                loaded_c == sC and okC and entry_of(sC)[0] == addrC and fn("smp_lib_slot_of", big2) < 0
+                and long("smp_lp_done") > done1)
+            # D. item 2: a refused save (no frames; no +Drive) keeps the last answer
+            machine.write(syms["smp_saved"], struct.pack(">I", 1))
+            call("smp_save_recording", 60, 16 << 20, 0, 1)
+            d_frames = sval(long("smp_saved"))
+            machine.write(BLK_READY, struct.pack(">I", 0))
+            call("smp_save_recording", 61, 16 << 20, 2000, 1)
+            d_store = sval(long("smp_saved"))
+            machine.write(BLK_READY, struct.pack(">I", 1))
+            run_until(lambda: False, 50)
+            # and one asked while another runs (bn_save does not wait for it): the first's answer becomes the second's
+            pool_off = SM.REC_OFFSET + (20 << 20)
+            for k in range(20000):
+                pool[pool_off // 4 + k] = rng.randrange(1 << 32)
+            call("smp_save_recording", 62, 20 << 20, 40000, 1)
+            call("smp_save_recording", 63, 24 << 20, 2000, 1)       # refused: a save runs
+            run_until(lambda: long("smp_saved") != 0, 6000)
+            d_busy = sval(long("smp_saved"))
+            diag["D"] = {"no_frames": d_frames, "no_store": d_store, "while_saving": d_busy,
+                         "slot63_empty": fn("smp_slot_empty", 63)}
+            faults["D (item 2): a refused save leaves smp_saved 1 (rec.c: TRIM, SAVED n)"] = (
+                d_frames == 1 and d_store == 1 and d_busy == 1 and diag["D"]["slot63_empty"] == 1)
+            # F. item 3: a save that fails (the DSP answers no SEND: three tries, then -1) -> smp_saved -1, which rec.c reads as
+            #    saved (TRIM); the slot's entry is in RAM (written as the save starts), the +Drive's directory never names it,
+            #    and the take's RECORDED copy, if FILE NAME queues it, is the pool image's bytes, never written
+            dsp["nosend"] = True
+            sF = rec_slot()
+            rsF = long("smp_rs_done")
+            okF, addrF = save_take(sF, 2 << 20, 20000, 16000)   # (four 3,000-period waits)
+            savedF = sval(long("smp_saved"))
+            dsp["nosend"] = False
+            wantF = struct.pack("<10000I", *[pool[(SM.REC_OFFSET + (2 << 20)) // 4 + k] & 0xFFFFFFFF for k in range(10000)])
+            dirF = disk.get(STORE_SECTOR + 1 + (8 + 16 * sF) // 512, bytes(512))[(8 + 16 * sF) % 512:][:8]
+            take_named(sF, b"TAKEF", 0x3300)
+            run_until(lambda: long("smp_rs_done") > rsF, 3000)
+            run_until(lambda: False, 200)
+            rowF = [r for r in lib_rows() if r[3] == "TAKEF"]
+            gotF = b""
+            if rowF:
+                sec = disk.get(0x700001 + rowF[0][0] // 8, bytes(512))
+                atF = struct.unpack_from("<I", sec, 64 * (rowF[0][0] % 8))[0]
+                gotF = b"".join(disk.get(atF + k, bytes(512)) for k in range(80))[:40000]
+            diag["F"] = {"slot": sF, "saved": savedF, "entry_ram": [hex(x) for x in entry_of(sF)], "take_addr": hex(addrF),
+                         "dir_on_drive": dirF.hex(), "in_recorded": bool(rowF), "copy_exact": gotF == wantF,
+                         "copy_zero_bytes": gotF.count(0), "rs_last": long("smp_rs_last")}
+            faults["F (item 3): a failed save (-1) is read as saved; its RECORDED copy is not the take"] = (
+                savedF == -1 and entry_of(sF)[0] == addrF and bool(rowF) and gotF != wantF)
+            # G. v1.23 (F91's residue): the slot's entry stays in RAM (it plays), but no directory write names it on the +Drive: a name
+            #    given it (take_named) writes the page; the page and its header must agree, every other take there. The control:
+            #    the same write with smp_unsaved_out 0 names it, as v1.22. And a sample that has the slot since is not left out
+            if "smp_unsaved_out" in syms:
+                def drive_dir():
+                    page_ = b"".join(disk.get(STORE_SECTOR + 1 + k, bytes(512)) for k in range(SM.DATA_OFFSET // 512))
+                    return page_
+
+                def drive_entry(page_, s_):
+                    return struct.unpack_from("<II", page_, 8 + 16 * s_)
+
+                def rename(tag):
+                    n0 = io["writes"]
+                    machine.write(SENTINEL + 0x3400, tag + b"\0")
+                    call("smp_name_set", sF, SENTINEL + 0x3400)
+                    run_until(lambda: False, 200)
+                    return io["writes"] > n0
+                ram0 = entry_of(sF)
+                wrote = rename(b"GONE")
+                pg = drive_dir()
+                others = [s_ for s_ in range(SM.REC_FIRST) if s_ != sF and entry_of(s_)[1]]
+                call("smp_pl_read_image")               # what a power-on reads: the header's sum against the page
+                back_ok = long("smp_dir_ok") == 1 and all(entry_of(s_) == struct.unpack_from("<IIII", pg, 8 + 16 * s_) for s_ in others)
+                emptied = entry_of(sF)[:2] == (0, 0)
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
+                facts["G: a take not saved is not named on the +Drive, plays on; the page reads back whole, every other take in it"] = (
+                    ram0[0] == addrF and wrote and drive_entry(pg, sF) == (0, 0) and len(others) >= 3 and back_ok and emptied)
+                # v1.24: sliced since (bytes 13 and 14 of its entry): still that take, still not named. Control: v1.23-t1
+                machine.write(SM.MIRROR + 8 + 16 * sF + 13, bytes([8, 1]))
+                rename(b"CUT")
+                facts["G: a take not saved and sliced since is not named either"] = drive_entry(drive_dir(), sF) == (0, 0)
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
+                machine.write(syms["smp_unsaved_out"], struct.pack(">I", 0))
+                rename(b"OLD")
+                pc = drive_dir()
+                facts["G: the control (v1.22's write) names its frames, never written"] = drive_entry(pc, sF)[0] == addrF
+                machine.write(syms["smp_unsaved_out"], struct.pack(">I", 1))
+                other = (base + SM.DATA_OFFSET + 0x10000, 1234, 0x3F800000, 1)      # another sample there since
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *other))
+                rename(b"NEW")
+                pn = drive_dir()
+                facts["G: another sample in that slot since is written"] = drive_entry(pn, sF) == other[:2]
+                machine.write(SM.MIRROR + 8 + 16 * sF, struct.pack("<IIII", *ram0))
+                rename(b"GONE")
+                diag["G"] = {"others": others, "wrote": wrote, "back_ok": back_ok, "drive": [hex(x) for x in drive_entry(pg, sF)]}
+            # I. v1.23 (audit F101): a failed take stays off the +Drive after the next save too, and it alone: another project's take
+            #    in its slot at its place is written, in the page and in the project's list; a new DIR forgets every failed take;
+            #    a pool send from the computer waits for a save. Controls: b496bff1, where I2 to I4 fail; I5's first half
+            if "smp_uns_slot" in syms:
+                def i_entry(s_):
+                    return struct.unpack_from("<IIII", drive_dir(), 8 + 16 * s_)
+
+                def i_fail(place_):
+                    dsp["nosend"] = True
+                    s_ = rec_slot()
+                    _, a_ = save_take(s_, place_, 20000, 16000)
+                    bad_ = sval(long("smp_saved")) == -1
+                    dsp["nosend"] = False
+                    run_until(lambda: False, 3000)
+                    return s_, a_, bad_
+
+                def i_put(s_, e_):
+                    machine.write(SM.MIRROR + 8 + 16 * s_, struct.pack("<IIII", *e_))
+                s1, a1, bad1 = i_fail(2 << 20)
+                s2 = rec_slot()
+                _, a2 = save_take(s2, 6 << 20, 20000)
+                good2 = sval(long("smp_saved")) == 1
+                run_until(lambda: False, 3000)
+                i2 = [i_entry(s1)[:2], i_entry(s2)[0]]
+                facts["I2: after the next take is saved, the failed one is still not named, and plays"] = (
+                    bad1 and good2 and s1 != s2 and i2 == [(0, 0), a2] and entry_of(s1)[0] == a1)
+                s3, a3, bad3 = i_fail(10 << 20)
+                i_put(s3, (a3, 12000, 0x3F800000, 1))               # another project's own take: its slot, its place
+                rc3 = fn("smp_pl_dir_commit", long("smp_hi"))
+                e3 = i_entry(s3)
+                scr = SENTINEL + 0x6000
+                machine.write(scr, bytes(machine.read(SM.MIRROR, SM.DATA_OFFSET)))
+                call("smp_pl_drop_unsaved", scr)
+                l3 = struct.unpack_from("<IIII", machine.read(scr, SM.DATA_OFFSET), 8 + 16 * s3)
+                facts["I3: another take in a failed one's slot, at its place, is written: the page and the project's list"] = (
+                    bad3 and rc3 == 0 and e3[:2] == (a3, 12000) and l3[:2] == (a3, 12000))
+                machine.write(syms["smp_saved"], bytes(4))
+                s4 = rec_slot()
+                call("smp_count_cover", s4)
+                call("smp_save_recording", s4, 14 << 20, 20000, 1)
+                run_until(lambda: False, 20)
+                ref = sx(8, struct.pack(">I", 8 << 20))[0], sx(7)[0], sx(9)[0]
+                mid = sval(long("smp_saved")) == 0
+                fn("smp_pl_idle", 1)                                # a switch ends it after six seconds
+                a4 = base + SM.REC_OFFSET + (14 << 20)
+                cut = entry_of(s4)
+                i_put(s4, (a4, 9000, 0x3F800000, 1))
+                rc4 = fn("smp_pl_dir_commit", long("smp_hi"))
+                facts["I4: a save ended by a switch: the next project's take there is written"] = (
+                    mid and sval(long("smp_saved")) == -1 and rc4 == 0 and i_entry(s4)[:2] == (a4, 9000))
+                facts["I4: BEGIN, FORGET and END from the computer refused while it ran"] = ref == (1, 1, 1)
+                i_put(s4, cut)                                      # the same entry to the byte (two takes of one fixed length)
+                fn("smp_pl_dir_commit", long("smp_hi"))
+                e5 = i_entry(s4)[:2]
+                call("smp_unsaved_forget")                          # apply(): a new DIR
+                fn("smp_pl_dir_commit", long("smp_hi"))
+                facts["I5: an entry the same to the byte: left out (control) until DIR is another project's, then written"] = (
+                    cut[1] == 20000 and e5 == (0, 0) and i_entry(s4)[:2] == cut[:2])
+                diag["I"] = {"slots": [s1, s2, s3, s4], "i2": [hex(x) for x in (*i2[0], i2[1])], "e3": [hex(x) for x in e3],
+                             "l3": [hex(x) for x in l3], "refused": ref, "e5": e5, "cut": [hex(x) for x in cut]}
+            # H. v1.23 (audit F99): the DSP is told which banks are off, only when that changes, and told when they are on again
+            if "smp_bkoff_sent" in syms:
+                before = dsp["cmds"].count(SM.CMD_BANKS)
+                machine.write(syms["smp_bank_blocked"], struct.pack(">I", 1))
+                run_until(lambda: False, 5000)
+                n1, m1_ = dsp["cmds"].count(SM.CMD_BANKS), dsp.get("bkoff")
+                run_until(lambda: False, 2000)
+                n2 = dsp["cmds"].count(SM.CMD_BANKS)
+                machine.write(syms["smp_bank_blocked"], struct.pack(">I", 0))
+                run_until(lambda: False, 5000)
+                diag["H"] = {"before": before, "off": [n1, m1_], "still": n2, "on": [dsp["cmds"].count(SM.CMD_BANKS), dsp.get("bkoff")]}
+                facts["H: banks B..D off here: the DSP told once, and told again when they are back"] = (
+                    n1 == before + 1 and m1_ == 7 and n2 == n1 and diag["H"]["on"] == [n2 + 1, 0])
+            # E. item 1: a send from the computer that never ends (a sample not in the pool waits beside the take)
+            big3 = lib_send("THIRD", fold, bytes(rng.randrange(1, 256) for _ in range(2 * 5000)))
+            st_e, _ = sx(18, struct.pack("<IBBI", 1000, 1, fold, 0x3F800000) + b"HALFWAY")
+            sE = rec_slot()
+            okE, addrE = save_take(sE, 28 << 20, 20000)
+            rsE, doneE = long("smp_rs_done"), long("smp_lp_done")
+            take_named(sE, b"TAKEE", 0x3200)
+            call("smp_lib_load", big3)
+            run_until(lambda: False, 9000)      # six seconds: a send only just begun is left alone
+            early = long("smp_rs_done") - rsE, long("smp_lp_done") - doneE
+            run_until(lambda: long("smp_rs_done") > rsE and long("smp_lp_done") > doneE, 27000)   # to 24 s, past the 20
+            diag["E"] = {"begin": st_e, "slot": sE, "rs_done": long("smp_rs_done") - rsE, "lp_done": long("smp_lp_done") - doneE,
+                         "libid": hex(libid(sE)), "early": early, "pending": fn("smp_lib_pending"), "rs_last": long("smp_rs_last")}
+            faults["E (item 1): a send begun and never ended holds the take's copy or LOAD TO PROJECT for good (24 s)"] = (
+                long("smp_rs_done") == rsE or long("smp_lp_done") == doneE)
+            facts["E: the send left alone for its first 6 s; its next WRITE refused after"] = (
+                st_e == 0 and okE and early == (0, 0) and sx(19, struct.pack("<I", 0) + bytes(300))[0] == 1)
+        uc.hook_del(hs)
+        out["losttake"] = {"facts": facts, "faults": faults}
+        out["diag"] = diag
+        out["ok"] = all(facts.values()) and not any(faults.values())
+    elif scenario == "notcopied":
+        # v1.22 (the sibling firmware's handoff of 2026-12-29): a copy into RECORDED that is not made is said (smp_rs_fails),
+        # the user's own drop is not; a slot list the +Drive refuses is tried again, given up after 20 and said. A build
+        # without smp_rs_fails reads 0 for it and fails (the control: v1.21-t1)
+        def cnt(name):
+            return long(name) if name in syms else 0
+
+        def step():
+            period()
+            call("smp_boot")
+
+        def run(n):
+            for _ in range(n):
+                step()
+
+        def until(cond, n):
+            for _ in range(n):
+                step()
+                if cond():
+                    return True
+            return False
+
+        def take(slot, place, name, at):
+            rec_off = SM.REC_OFFSET + place
+            for k in range(10000):
+                pool[rec_off // 4 + k] = rng.randrange(1 << 32)
+            call("smp_count_cover", slot)
+            machine.write(syms["smp_saved"], bytes(4))
+            call("smp_save_recording", slot, place, 20000, 1)
+            ok_ = until(lambda: long("smp_saved") != 0, 6000) and long("smp_saved") == 1
+            machine.write(SENTINEL + at, name + b"\0")
+            call("smp_name_set", slot, SENTINEL + at)
+            return ok_
+
+        def store(slot, at):
+            call("smp_rec_store_named", slot, SENTINEL + at)
+
+        def ram_entry(slot):
+            return machine.read(SM.MIRROR + 8 + 16 * slot, 16)
+
+        def drive_entry(slot):
+            o = 8 + 16 * slot
+            return (disk.get(STORE_SECTOR + 1 + o // 512, bytes(512)) + disk.get(STORE_SECTOR + 2 + o // 512, bytes(512)))[o % 512:][:16]
+
+        status_out()
+        until(lambda: long("smp_booted") == 2, 200)
+        run(200)
+        machine.write(syms["smp_lib_state"], bytes(4))
+        facts, diag = {}, {}
+        # A. the control: copied, nothing said
+        f0, d0_ = cnt("smp_rs_fails"), long("smp_rs_done")
+        okA = take(3, 4 << 20, b"TAKEA", 0x3000)
+        store(3, 0x3000)
+        facts["A: a copy made: one more in RECORDED, nothing said"] = (
+            okA and until(lambda: long("smp_rs_done") == d0_ + 1, 4000) and cnt("smp_rs_fails") == f0)
+        # A2. v1.24 (the sibling firmware's note of 2027-01-01): sliced on the unit before its copy: bytes 13 (slices) and 14 (bit 0) of
+        # its entry are set, and the format is byte 12 alone. Copied, nothing said; and a loaded sample sliced since is
+        # still that sample for the +DRIVE browser (smp_lib_slot_of). Control: v1.23-t1, where both fail
+        def mark(slot, n, on):
+            machine.write(SM.MIRROR + 8 + 16 * slot + 13, bytes([n, on]))
+
+        def lib_slot(slot):
+            """the slot the browser finds for SLOT's library sample: its row by the name, as smp_lib_slot_of reads it"""
+            for k_ in range(64):
+                call("smp_lib_slot_of", k_)
+                if returned_d0() == slot:
+                    return k_
+            return -1
+        okS = take(9, 12 << 20, b"TAKES", 0x3600)
+        run(400)
+        f1, d1 = cnt("smp_rs_fails"), long("smp_rs_done")
+        mark(9, 8, 1)
+        store(9, 0x3600)
+        copiedS = until(lambda: long("smp_rs_done") == d1 + 1 or cnt("smp_rs_fails") > f1, 4000) and long("smp_rs_done") == d1 + 1
+        run(300)
+        plain = lib_slot(3)
+        mark(3, 8, 1)
+        sliced = lib_slot(3)
+        mark(3, 0, 0)
+        diag["A2"] = {"copied": copiedS, "fails": cnt("smp_rs_fails") - f1, "plain": plain, "sliced": sliced, "own": lib_slot(9)}
+        facts["A2: sliced before its copy: copied, nothing said; a loaded sample sliced since is still found"] = (
+            okS and copiedS and cnt("smp_rs_fails") == f1 and plain >= 0 and sliced == plain)
+        mark(9, 0, 0)
+        f0, d0_ = cnt("smp_rs_fails"), long("smp_rs_done") - 1
+        # B. its slot emptied by something else before the copy: said, once
+        okB = take(4, 6 << 20, b"TAKEB", 0x3100)
+        run(400)
+        store(4, 0x3100)
+        machine.write(SM.MIRROR + 8 + 16 * 4, bytes(16))
+        run(600)
+        facts["B: its slot empty before the copy: said once, not copied"] = (
+            okB and cnt("smp_rs_fails") == f0 + 1 and long("smp_rs_done") == d0_ + 1 and long("smp_rs_last") == 3)
+        # C. dropped by the user: nothing said, nothing copied
+        okC = take(5, 8 << 20, b"TAKEC", 0x3200)
+        run(400)
+        store(5, 0x3200)
+        call("smp_discard", 5)
+        run(1500)
+        facts["C: dropped by the user: nothing copied, nothing said"] = (
+            okC and cnt("smp_rs_fails") == f0 + 1 and long("smp_rs_done") == d0_ + 1)
+        # D. a chunk of the copy refused: said
+        okD = take(6, 10 << 20, b"TAKED", 0x3300)
+        run(400)
+        io["wrefuse"] = [0x700000, 1 << 31, 1]
+        store(6, 0x3300)
+        until(lambda: io["wrefuse"][2] == 0, 3000)
+        run(600)
+        facts["D: the +Drive refuses the copy: said, not copied"] = (
+            okD and io["wrefuse"][2] == 0 and cnt("smp_rs_fails") == f0 + 2 and long("smp_rs_done") == d0_ + 1)
+        io.pop("wrefuse")
+        # E. the slot list refused once: written 3 s later
+        run(400)
+        io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1]
+        call("smp_discard", 3)
+        run(300)
+        stale = drive_entry(3) != ram_entry(3)
+        facts["E: a slot list refused once is written 3 s later"] = (
+            io["wrefuse"][2] == 0 and stale and until(lambda: drive_entry(3) == ram_entry(3), 6000))
+        # F. refused for good: tried for a minute, given up and said; the next change is written
+        run(400)
+        io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+        g0, w0 = cnt("smp_ed_given"), cnt("smp_ed_refused")
+        call("smp_discard", 6)
+        until(lambda: cnt("smp_ed_given") > g0, 100000 if "smp_ed_given" in syms else 6000)
+        tries = cnt("smp_ed_refused") - w0
+        free = False
+        if "smp_pl_idle" in syms:
+            call("smp_pl_idle", 0)
+            free = returned_d0() == 1
+        io.pop("wrefuse")
+        machine.write(SENTINEL + 0x3400, b"AGAIN\0")
+        call("smp_name_set", 4, SENTINEL + 0x3400)
+        facts["F: refused for good: 20 tries, said, a switch not held; the next change written"] = (
+            tries == 20 and cnt("smp_ed_given") == g0 + 1 and free and until(lambda: drive_entry(6) == ram_entry(6), 6000))
+        # G. a project switch while the +Drive refuses: held at the first refusal, let go at the second
+        held = go = False
+        if "smp_pl_idle" in syms:
+            run(400)
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+            r0 = cnt("smp_ed_refused")
+            call("smp_discard", 4)
+            until(lambda: cnt("smp_ed_refused") > r0, 600)
+            call("smp_pl_idle", 0)
+            held = returned_d0() == 0
+            until(lambda: cnt("smp_ed_refused") > r0 + 1, 6000)
+            call("smp_pl_idle", 0)              # (gives it up)
+            call("smp_pl_idle", 0)
+            go = returned_d0() == 1
+            io.pop("wrefuse")
+        facts["G: a project switch waits for one refusal, not for two"] = held and go
+        # H. FUNC + YES on FLEX REC says why nothing was saved (Q-D-59: "NOTHING TO SAVE" with bank A full). No take 0; a
+        # take still recording 2; bank A full 1; a slot free: saved, nothing said; asked again while that save runs 3
+        if "bn_nothing_why" in syms:
+            def put(name, v, n=4):
+                machine.write(syms[name], v.to_bytes(n, "big"))
+
+            def asked():
+                put("bn_nothing_at", 0)
+                call("bn_save")
+                return long("bn_nothing_why") if long("bn_nothing_at") else "saved"
+            until(lambda: False, 600)
+            tb = machine.read(0x42431A6C, 1)[0]
+            call("rt_buf_of", tb)
+            ix = 2 * returned_d0() + machine.read(syms["rt_play"] + returned_d0(), 1)[0]
+            keep = machine.read(SM.MIRROR + 8, 16 * 123)
+            was = [(at_, bytes(machine.read(at_, 4))) for at_ in (syms["rt_on"], syms["rt_cur"], syms["rt_rbytes"] + 4 * ix,
+                                                                  syms["rt_rplace"] + 4 * ix)]
+            put("rt_on", 1)
+            put("rt_cur", 0xFFFFFFFF)
+            machine.write(syms["rt_rbytes"] + 4 * ix, bytes(4))
+            why = [asked()]
+            machine.write(syms["rt_rbytes"] + 4 * ix, (40000).to_bytes(4, "big"))
+            machine.write(syms["rt_rplace"] + 4 * ix, (12 << 20).to_bytes(4, "big"))
+            put("rec_state", 2)
+            why.append(asked())
+            put("rec_state", 0)
+            full = struct.pack("<4I", 0x84000000 + SM.REC_OFFSET + (12 << 20), 20000, 1, 0)     # (the DSP's order; link.c smp_slot_empty)
+            machine.write(SM.MIRROR + 8, full * 123)
+            why.append(asked())
+            machine.write(SM.MIRROR + 8 + 16 * 100, bytes(32))
+            why.append(asked())
+            why.append(asked())
+            facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = why == [0, 2, 1, "saved", 3]
+            diag["why"] = why
+            until(lambda: long("smp_saved") != 0, 6000)
+            machine.write(SM.MIRROR + 8, keep)
+            for at_, b_ in was:                  # 2026-12-30: the made-up take gone again (dropload, two scenes on, found its room taken)
+                machine.write(at_, b_)
+        else:
+            facts["H: FLEX REC's FUNC + YES says why: no take, recording, bank A full, saved, refused"] = False
+        # I (audit pass 40, F94): refusals are counted in a row. A slice table refused once and written on its retry, then the next
+        # change's slot list refused once: a project switch waits for its retry. What a switch does give up is counted (and said)
+        after = kept = counted = False
+        if "smp_ed_given" in syms:
+            until(lambda: False, 6000)
+            okI = take(7, 14 << 20, b"TAKEI", 0x3500)
+            run(900)
+            machine.write(SENTINEL + 0x3600, struct.pack(">6I", 0, 5000, 0, 5000, 10000, 0))
+            io["wrefuse"] = [STORE_SECTOR + 1 + SM.SLICE_AREA // 512, STORE_SECTOR + 1 + SM.REC_END // 512, 1]
+            call("smp_slices_set", 7, SENTINEL + 0x3600, 2)
+            until(lambda: io["wrefuse"][2] == 0, 3000)
+            run(6000)
+            r1 = cnt("smp_ed_refused")
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1]
+            call("smp_discard", 7)
+            until(lambda: cnt("smp_ed_refused") > r1, 600)
+            g1 = cnt("smp_ed_given")
+            call("smp_pl_idle", 0)
+            kept = okI and returned_d0() == 0 and cnt("smp_ed_given") == g1
+            after = until(lambda: drive_entry(7) == ram_entry(7), 6000)
+            machine.write(SENTINEL + 0x3400, b"LAST\0")
+            io["wrefuse"] = [STORE_SECTOR + 1, STORE_SECTOR + 1 + SM.DATA_OFFSET // 512, 1 << 30]
+            r1 = cnt("smp_ed_refused")
+            call("smp_name_set", 8, SENTINEL + 0x3400)
+            call("smp_discard", 8)
+            until(lambda: cnt("smp_ed_refused") > r1 + 1, 12000)
+            call("smp_pl_idle", 0)
+            counted = cnt("smp_ed_given") == g1 + 1
+            io.pop("wrefuse")
+        facts["I: refusals count in a row: one long since written costs the next change nothing; a switch's drop is counted"] = (
+            kept and after and counted)
+        diag["I"] = [kept, after, counted]
+        diag.update(rs_fails=cnt("smp_rs_fails") - f0, rs_done=long("smp_rs_done") - d0_, tries=tries, stale=stale, free=free)
+        out["notcopied"] = facts
+        out["diag"] = diag
+        out["ok"] = all(facts.values())
     elif scenario == "norm":
         status_out()
         for _ in range(200):                    # past the boot's RAM check
@@ -1769,41 +2730,61 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         # then a take of exact zeros: zeros. v0.30..v0.40 took them to -6 dBFS (16,384), the
         # quiet one by +24 dB at most
         import math as _m
+        def still(ms):                          # the longest run of one mark
+            best = run = 0
+            for a, b in zip([None] + ms, ms):
+                run = run + 1 if a == b else 1
+                best = max(best, run)
+            return best
         norms = []
         # v0.63 (the owner: saving a FLEX buffer normalised the take its buffer still plays): a
         # fifth take, peak 4,000 as the first, saved as rec.c's bn_save saves one (smp_save_keep
         # set): kept exactly as it lies on the +Drive, never normalised (no state 3 or 4), and
         # smp_save_keep cleared by the save. The first take is its negative control
-        for j, pk in enumerate((4000, 32000, 10, 0, 4000)):
-            keep = j == 4
-            nslot, nplace, nfr = 41 + j, (16 if keep else 20 + 4 * j) << 20, 2000   # (inside REC_BYTES)
+        # 2026-12-26 (the owner: stereo recording): a sixth and seventh, stereo (format 2, a frame a word), L's peak 4,000 and
+        # R's a quarter of it: normalised by one gain for both, so the sides keep their balance; and kept as it lies
+        for j, pk in enumerate((4000, 32000, 10, 0, 4000, 4000, 4000)):
+            keep, two = j in (4, 6), j >= 5 and bool(SM.STEREO)      # (without stereo: two more mono takes)
+            nslot, nplace, nfr = 41 + j, (20, 24, 28, 12, 16, 4, 8)[j] << 20, 2000
+            # (the silent take lay at 32 MB until 2026-12-26: past the area's end, so it was refused and nothing was tested)
+            assert nplace + 4 * nfr <= SM.REC_BYTES
+            machine.write(syms["smp_saved"], bytes(4))    # (a refused save leaves the last one's answer standing)
             noff = SM.REC_OFFSET + nplace
             fr = [int(round(pk * _m.sin(2 * _m.pi * 7 * k / nfr + 0.3))) for k in range(nfr)]
             fr[123] = -pk                        # (its peak, exactly; 0: all zero)
-            for k in range(nfr // 2):
+            if two:
+                fr = [x for k in range(nfr) for x in (fr[k], int(round(pk / 4 * _m.sin(2 * _m.pi * 3 * k / nfr))))]
+            for k in range(len(fr) // 2):
                 pool[noff // 4 + k] = (fr[2 * k] & 0xFFFF) | (fr[2 * k + 1] & 0xFFFF) << 16
             if keep:
                 machine.write(syms["smp_save_keep"], struct.pack(">I", 1))
-            call("smp_save_recording", nslot, nplace, nfr)
+            call("smp_save_recording", nslot, nplace, nfr, 2 if two else 1)
             keep_cleared = struct.unpack(">I", machine.read(syms["smp_save_keep"], 4))[0] == 0
             # v0.41 (the owner: NORMALIZING sat, then the RECORDER came back; rec.c gives a save
             # up after 20 s in which smp_save_mark() does not move): the mark, read each period
             # (its bits 28..31 are the save's state), must move while the normalised take goes
             # back to the DSP (state 4) as it did while the take was saved (states 1, 2) and
             # normalised (3). v0.33..v0.40's mark stood still through state 4
-            marks = []
+            marks, norm_marks, back_marks = [], [], []
             for _ in range(4000):
                 period()
                 call("smp_boot")
                 call("smp_save_mark")
                 marks.append(returned_d0() & 0xFFFFFFFF)
+                call("smp_norm_state")               # (which state a mark is of: its top bits are mixed with the loader's place)
+                if returned_d0():
+                    norm_marks.append(marks[-1])
+                    call("smp_work_pct")             # (50 and up: the normalised take goes back to the DSP, state 4)
+                    if returned_d0() >= 50:
+                        back_marks.append(marks[-1])
                 if long("smp_saved"):
                     break
             by_state = {}
             for mk in marks:
                 by_state.setdefault(mk >> 28, set()).add(mk)
-            raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range((nfr * 2 + 511) // 512))
-            back = list(struct.unpack_from(f"<{nfr}h", raw))
+            raw = b"".join(disk.get(STORE_SECTOR + 1 + noff // 512 + k, bytes(512)) for k in range((len(fr) * 2 + 511) // 512))
+            back = list(struct.unpack_from(f"<{len(fr)}h", raw))
+            dent = disk.get(STORE_SECTOR + 1 + (8 + 16 * nslot) // 512, bytes(512))[(8 + 16 * nslot) % 512:][:16]
             g = (32767 << 16) // pk if 0 < pk < 32767 and not keep else 1 << 16
             gi, gf = g >> 16, g & 0xFFFF
 
@@ -1811,22 +2792,41 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 w = v * gi + ((v * gf) >> 16)
                 return max(-32768, min(32767, w))
             want = [scale(v) for v in fr]
+            # v1.21 (the sibling firmware's finding): the DSP's own frames after the save, against the take as it must now be: until
+            # v1.20 range_held dropped the normalised take's reload, the save said done, and the take played as recorded
+            dsp_words = [pool.get(noff // 4 + k, 0) & 0xFFFFFFFF for k in range(len(fr) // 2)]
+            dsp_back = [((w >> sh & 0xFFFF) ^ 0x8000) - 0x8000 for w in dsp_words for sh in (0, 16)]
+            wave = None                          # TRIM's waveform (a take under full scale: a tenth of its column peaks at least)
+            if "smp_overview" in syms:
+                call("smp_overview", nslot)
+                at_ = returned_d0() & 0xFFFFFFFF
+                wave = max(machine.read(at_, 100)) if at_ else 0
             peak = max(abs(v) for v in back)
             norms.append({"peak_in": pk, "peak_out": peak, "exact": back == want,
+                          "dsp_exact": dsp_back == want, "dsp_as_recorded": dsp_back == fr,
+                          "dropped": long("smp_dropped"), "wave": wave,
                           "clipped": any(not -32768 <= v * gi + ((v * gf) >> 16) <= 32767 for v in fr),
                           "saved": struct.unpack(">i", machine.read(syms["smp_saved"], 4))[0],
                           "mark_states": {str(k): len(v) for k, v in sorted(by_state.items())},
-                          "mark_moves_in_reload": len(by_state.get(4, ())) >= 2,
-                          "normalising_states": sorted(k for k in by_state if k in (3, 4)),
-                          "keep": keep, "keep_cleared": keep_cleared})
+                          # (a period is a frame, 1/1500 s; rec.c gives a save up after 30,000 frames without a move)
+                          "mark_moves_in_reload": (len(set(back_marks)) >= 2 or len(back_marks) < 2) and still(norm_marks) <= 1500,
+                          "mark_judged": len(back_marks) >= 5,
+                          "normalising_states": [3, 4] if norm_marks else [], "norm_marks": [len(norm_marks), len(set(norm_marks)), still(norm_marks), len(back_marks), len(set(back_marks))],
+                          "keep": keep, "keep_cleared": keep_cleared,
+                          "entry": list(struct.unpack("<IIII", dent)[1::2])})        # frames, format
         out["norm"] = norms
-        ok_norm = (all(n["exact"] and n["saved"] == 1 for n in norms)
+        ok_norm = (all(n["exact"] and n["dsp_exact"] and n["saved"] == 1 for n in norms)
                    and all(n["peak_out"] in (32767, 32768) and not n["clipped"] for n in norms[:3])
+                   and all(n["wave"] is None or n["wave"] >= 200 for n in norms[:3])       # full scale: 255 at most
                    and norms[3]["peak_out"] == 0
                    and all(n["mark_moves_in_reload"] for n in norms[:3])      # (the zero take is not normalised)
                    and norms[4]["peak_out"] == 4000 and norms[4]["normalising_states"] == []
                    and norms[4]["keep_cleared"] and norms[0]["peak_out"] != 4000)   # v0.63: a FLEX save kept as it lies
-        out["ok"] = bool(ok_norm)
+        ok_two = (sum(n["mark_judged"] for n in norms) >= 3        # (a send-back of one period shows no move either way)
+                  and norms[5]["peak_out"] in (32767, 32768) and not norms[5]["clipped"] and norms[5]["mark_moves_in_reload"]
+                  and norms[6]["peak_out"] == 4000 and norms[6]["normalising_states"] == [] and norms[6]["keep_cleared"]
+                  and [n["entry"] for n in norms] == [[2000, 1]] * 5 + [[2000, 2 if SM.STEREO else 1]] * 2)
+        out["ok"] = bool(ok_norm and ok_two)
     out["log"] = log[-8:]
     return out
 
@@ -2121,9 +3121,11 @@ def main() -> int:
     # the long arguments of the last entry to each --args-at VA, for `call:` to reuse
     # (`argN@VA`): MACHINE SEL's model object, say, which no fixed address holds
     entry_args: dict[int, tuple] = {}
+    args_log: dict[str, list] = {f"{A(int(va, 0)):#x}": [] for va in a.args_at}
     for va in a.args_at:
         def took(uc_, address, size, user):
             entry_args[address] = tuple(arg(4 * n) & 0xFFFFFFFF for n in range(1, 6))
+            args_log.setdefault(f"{address:#x}", []).append(entry_args[address])     # v1.21: every entry, in order
         uc.hook_add(UC_HOOK_CODE, took, begin=A(int(va, 0)), end=A(int(va, 0)))
 
     track_getter5: dict[str, int] = {}
@@ -2193,7 +3195,13 @@ def main() -> int:
         saved = [uc.reg_read(r) for r in regs]
         saved_pc = uc.reg_read(K.UC_M68K_REG_PC)
         sp = STACK_TOP - 0x100
-        machine.write(sp, struct.pack(">I", SENTINEL) + b"".join(struct.pack(">I", x) for x in args))
+        if fn == ISR and os.environ.get("DNFW_ISR_NOFRAME") != "1":
+            # audit pass 46 (F102, trial AZ): the exception frame the CPU pushes. Without one its rte popped the sentinel as
+            # the format and an old argument as the PC: one illegal instruction a period, in stock's default handler
+            # (DNFW_ISR_NOFRAME=1 is that entry again: emu_exctrap_control.py's control)
+            machine.write(sp, struct.pack(">HHI", 0x4000 | (ISR_VECTOR << 2), 0x2000, SENTINEL))
+        else:
+            machine.write(sp, struct.pack(">I", SENTINEL) + b"".join(struct.pack(">I", x) for x in args))
         machine.write(SENTINEL, bytes.fromhex("4e714e71"))
         uc.reg_write(K.UC_M68K_REG_A7, sp)
         counted["n"] = 0
@@ -2472,6 +3480,20 @@ def main() -> int:
             _, va, data = step.split(":")
             machine.write(A(int(va, 0)), bytes.fromhex(data))
             print(f"  poke {va} = {data}")
+        elif step.startswith("copy:"):           # v1.22: copy:DST:SRC, a long word as it stands now (a frame count)
+            _, dst, src = step.split(":")
+            machine.write(int(dst, 0), machine.read(int(src, 0), 4))
+        elif step.startswith("argcount:"):       # how often an --args-at VA has been entered so far
+            va = f"{A(int(step[9:], 0)):#x}"
+            mems[f"{step}@{len(mems)}"] = f"{len(args_log[va]):08x}"
+        elif step.startswith("sndpoke:") or step.startswith("sndmem:"):
+            # sndpoke:T:OFF:HEX, sndmem:T:OFF:N -- track T's sound, OFF bytes in
+            kind, trk, o, x = step.split(":")
+            at = machine.long(KIT_POINTER) + 52 + SOUND_STRIDE * int(trk) + int(o, 0)
+            if kind == "sndpoke":
+                machine.write(at, bytes.fromhex(x))
+            else:
+                mems[f"{step}@{len(mems)}"] = machine.read(at, int(x, 0)).hex()
         elif step.startswith("onpc:"):
             # v0.45: onpc:PC:VA:HEX: the next time PC runs, write HEX at VA, once (as code there
             # would have: the stock modulation apply's offset on SAMP, written where it adds it)
@@ -2594,7 +3616,7 @@ def main() -> int:
               "track_getter_type5_callers": track_getter5, "regs_at": regs_at, "stacks": stacks,
               "setter_writes": writes,
               "mirror_type_writes": mirror_writes, "type_writes": type_writes,
-              "direct_calls": calls_made,
+              "direct_calls": calls_made, "args_log": args_log,
               "frames": frames, "memory": mems, "untils": untils, "labels": labels, "pixel_callers": pixels, "access": access, "counts": counts,
               "screen_frames": panel.frames() - frames_at_reset[0],
               "panel_writers": panel_writers, "items": items,

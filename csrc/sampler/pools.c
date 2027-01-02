@@ -42,6 +42,14 @@ typedef unsigned char u8;
 #error "the sampler's constants are passed by the build (dnfw.waverider.cpage)"
 #endif
 
+/* the pool's formats (dnfw.sampler.machines): 0 float32, 1 int16 mono, 2 int16 stereo
+ * interleaved L R (STEREO builds; others refuse it: FMT_MAX) */
+#if !defined(STEREO)
+#error "STEREO is passed by the build (dnfw.waverider.cpage)"
+#endif
+#define FRAME_BYTES(f) ((u32)(f) == 1u ? 2u : 4u)
+#define FMT_MAX (STEREO ? 2u : 1u)
+
 #define BLK_READ  ((int (*)(u32, u32, void *))0x4012C59Au)
 #define BLK_WRITE ((int (*)(u32, u32, const void *))0x4012C780u)
 #define BLK_READY (*(volatile u32 *)0x4461B68Cu)
@@ -138,6 +146,8 @@ struct linfo { u8 valid, copy, flags, pad; u32 seq; u32 spare[2]; };   /* 16 B: 
 extern int smp_dir_ok, smp_meta_ok;
 extern u32 smp_hi;
 extern u8 *smp_pl_dirp(void);
+extern void smp_pl_drop_unsaved(u8 *d);
+extern void smp_unsaved_forget(void);
 extern u8 *smp_pl_metap(void);
 extern u8 *smp_pl_areap(void);
 extern int smp_pl_image_read(u32 off, u32 bytes, void *buf);
@@ -397,8 +407,9 @@ static int snapshot(void)
         return 0;
     }
     copy(W_DIR, dir, DIR_BYTES);
+    smp_pl_drop_unsaved(W_DIR);                 /* v1.23 (audit F91): nor does a project's list name a take never saved */
     for (int k = 0; k < 128; k++)
-        W_SUMS[k] = k < POOL_SLOTS ? smp_pl_slot_sum(k) : 0;
+        W_SUMS[k] = k < POOL_SLOTS && le32(W_DIR + 8 + 16 * k + 4) ? smp_pl_slot_sum(k) : 0;   /* (a take left out of the list: no sum either) */
     if (smp_meta_ok && le32(dir + META_PTR) == META_PTR_MAGIC) {
         copy(W_META, smp_pl_metap(), META_ROOM);
         fl |= F_META;
@@ -730,7 +741,7 @@ static void res_build(void)
             u32 addr = le32(e), fr = le32(e + 4), fmt = e[12];
             if (addr < SMP_POOL_DDR + DATA_OFFSET || !fr)
                 continue;
-            u32 lo = addr - SMP_POOL_DDR, n = fr * (fmt ? 2u : 4u);
+            u32 lo = addr - SMP_POOL_DDR, n = fr * FRAME_BYTES(fmt);
             u32 ns = e[13] > 64 ? 64u : e[13];
             if (ns && !(e[14] & 1))
                 n = (((lo + n + 3u) & ~3u) - lo) + 12u * ns;
@@ -754,7 +765,7 @@ static void res_build(void)
                     u32 addr = le32(e), fr = le32(e + 4), fmt = e[12];
                     if (addr < SMP_POOL_DDR + DATA_OFFSET || !fr)
                         continue;
-                    u32 lo = addr - SMP_POOL_DDR, n = fr * (fmt ? 2u : 4u);
+                    u32 lo = addr - SMP_POOL_DDR, n = fr * FRAME_BYTES(fmt);
                     u32 ns = e[13] > 64 ? 64u : e[13];
                     if (ns && !(e[14] & 1))
                         n = (((lo + n + 3u) & ~3u) - lo) + 12u * ns;
@@ -870,7 +881,7 @@ static u32 dir_extent_end(const u8 *d)
         u32 addr = le32(e), fr = le32(e + 4);
         if (addr < SMP_POOL_DDR + DATA_OFFSET || !fr)
             continue;
-        u32 end = addr - SMP_POOL_DDR + fr * (e[12] ? 2u : 4u) + 12u * 64u;
+        u32 end = addr - SMP_POOL_DDR + fr * FRAME_BYTES(e[12]) + 12u * 64u;
         if (end > top && end <= POOL_BYTES)
             top = end;
     }
@@ -920,6 +931,7 @@ static int apply(int kind, int slot)
     if (sb_store() != 0)
         return -1;
     u8 *dir = smp_pl_dirp();
+    smp_unsaved_forget();                       /* audit F101: the old pool's failed takes are not in this one */
     copy(dir, W_DIR, DIR_BYTES);
     smp_dir_ok = 1;
     for (int k = 0; k < POOL_SLOTS; k++) {
@@ -977,15 +989,21 @@ static int apply(int kind, int slot)
 /* the owner's list := the pool as it is (the owner's decision 2: at once) */
 static int write_owner(void)
 {
+    /* the image's directory page as link.c writes it: without a take never saved, as W_DIR is.
+     * By DIR itself the next power-on took the image for newer than this list, and wrote the
+     * list once more */
+    u32 ds = smp_dir_ok && smp_hi ? csum(smp_pl_dirp(), DIR_BYTES) : 0;
     if (smp_pl_owner >= 0) {
         int fl = snapshot();
+        if (ds)
+            ds = csum(W_DIR, DIR_BYTES);
         if (fl < 0 || list_write(smp_pl_owner, fl) != 0)
             return -1;
         bl_snapshot();                          /* v0.65: and its banks B..D */
         if (bl_write(smp_pl_owner) != 0)
             return -1;
     }
-    sb_dirsum = smp_dir_ok && smp_hi ? csum(smp_pl_dirp(), DIR_BYTES) : 0;
+    sb_dirsum = ds;
     sb_store();
     dirty = 0;
     return 0;

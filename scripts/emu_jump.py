@@ -141,8 +141,69 @@ def main() -> int:
     m.flush()
 
     faults = []
-    uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, us: faults.append(f"{u.reg_read(K.UC_M68K_REG_PC):#x}"),
-                begin=FAULT_REPORTER, end=FAULT_REPORTER)
+
+    def _fault(u, ad, sz, us):
+        faults.append(f"{u.reg_read(K.UC_M68K_REG_PC):#x}")
+        if os.environ.get("JUMP_FAULT_DUMP") and len(faults) <= 2:    # dev: who raised it (stack, registers)
+            sp_ = u.reg_read(K.UC_M68K_REG_A7)
+            words = struct.unpack(">32I", bytes(u.mem_read(sp_, 128)))
+            regs = {n: u.reg_read(getattr(K, f"UC_M68K_REG_{n}")) for n in
+                    ("D0", "D1", "D2", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7")}
+            print(f"  fault: sp {sp_:#x} stack {' '.join(f'{w:08x}' for w in words)}", flush=True)
+            print(f"  fault regs: {' '.join(f'{k}={v:#x}' for k, v in regs.items())}", flush=True)
+    uc.hook_add(UC_HOOK_CODE, _fault, begin=FAULT_REPORTER, end=FAULT_REPORTER)
+    if os.environ.get("JUMP_FAULT_DUMP"):              # dev: every CPU exception but the timer/ISR ones
+        from unicorn import UC_HOOK_INTR as _HI
+        _seen = []
+
+        def _intr(u, intno, us):
+            if intno not in (32, 64) and len(_seen) < 12 and intno < 64:
+                pc_ = u.reg_read(K.UC_M68K_REG_PC)
+                sp_ = u.reg_read(K.UC_M68K_REG_A7)
+                _seen.append(intno)
+                print(f"  exception {intno} at pc {pc_:#x} sp {sp_:#x} "
+                      f"stack {bytes(u.mem_read(sp_, 32)).hex()}", flush=True)
+        uc.hook_add(_HI, _intr)
+        from unicorn import UC_HOOK_BLOCK as _HB
+        import collections as _co
+        _ring = _co.deque(maxlen=48)
+        def _blk(u, ad, sz, us):
+            sr_ = u.reg_read(K.UC_M68K_REG_SR)
+            _ring.append((ad, sz, sr_))
+            if not (sr_ & 0x2000) and len(_seen) < 30:        # user mode: never on this OS
+                _seen.append(-2)
+                sp_ = u.reg_read(K.UC_M68K_REG_A7)
+                print(f"  user mode at {ad:#x}: sp {sp_:#x} below {bytes(u.mem_read(sp_ - 16, 48)).hex()}", flush=True)
+        uc.hook_add(_HB, _blk)
+        _w = os.environ.get("JUMP_WATCH")                       # dev: who writes these bytes (lo:hi)
+        if _w:
+            from unicorn import UC_HOOK_MEM_WRITE as _HW
+            lo_, hi_ = (int(x, 0) for x in _w.split(":"))
+            _wn = []
+
+            def _wr(u, acc, ad, sz, val, us):
+                if os.environ.get("JUMP_WATCH_OURS") and u.reg_read(K.UC_M68K_REG_PC) < 0x46000000:
+                    return
+                if len(_wn) < 400:
+                    _wn.append(1)
+                    print(f"  write {ad:#x}/{sz} = {val & 0xFFFFFFFF:#x} pc {u.reg_read(K.UC_M68K_REG_PC):#x} "
+                          f"last {' '.join(f'{a:#x}' for a, _z, _s in list(_ring)[-6:])}", flush=True)
+            uc.hook_add(_HW, _wr, begin=lo_, end=hi_ - 1)
+
+        def _intr2(u, intno, us):
+            if intno == 8:
+                print("  last blocks: " + " ".join(f"{a:#x}/{z}/sr{s_:#x}" for a, z, s_ in _ring), flush=True)
+        uc.hook_add(_HI, _intr2)
+
+        def _canary(u, ad, sz, us):                     # the RTOS's check before the reporter: a2@(4) vs 0x4664acdc
+            a2 = u.reg_read(K.UC_M68K_REG_A2)
+            want = struct.unpack(">I", bytes(u.mem_read(0x4664ACDC, 4)))[0]
+            got = struct.unpack(">I", bytes(u.mem_read(a2 + 4, 4)))[0]
+            if want != got and len(_seen) < 40:
+                _seen.append(-1)
+                print(f"  check at 0x4000126c: a2 {a2:#x} a2@4 {got:#x} want {want:#x} "
+                      f"a2@0..32 {bytes(u.mem_read(a2, 32)).hex()} sp {u.reg_read(K.UC_M68K_REG_A7):#x}", flush=True)
+        uc.hook_add(UC_HOOK_CODE, _canary, begin=0x4000126C, end=0x4000126C)
     if os.environ.get("JUMP_TRACE_AT"):             # dev: each event a handler at this address gets
         _ta = int(os.environ["JUMP_TRACE_AT"], 0)
 

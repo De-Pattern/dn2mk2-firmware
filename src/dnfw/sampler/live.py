@@ -8,7 +8,7 @@ import struct
 
 from ..perc import machines as PM
 from ..perc import program as PP
-from ..perc.dsl import Mem, bits, flt
+from ..perc.dsl import Mem, Prog, bits, flt
 from . import machines as SM
 from . import program as P
 
@@ -27,8 +27,9 @@ def pool_bytes(samples, base: int, rates=None, fmts=None, names=None, slices=Non
     """the directory and the frames of SAMPLES (lists of floats), as the DSP's DDR holds
     them from BASE: magic, count, POOL_SLOTS entries (address, frames, rate, format),
     the names (dnfw.sampler.machines.NAME_BYTES each, for the ColdFire's pages; the DSP
-    ignores them), then each sample's frames -- float32 (format 0) or int16 (format 1)
-    -- on a 64-byte (cache line) boundary"""
+    ignores them), then each sample's frames -- float32 (format 0), int16 (format 1) or
+    int16 L R pairs (format 2, stereo: that sample a list of (l, r)) -- on a 64-byte (cache
+    line) boundary"""
     rates = rates or [1.0] * len(samples)
     fmts = fmts or [0] * len(samples)
     names = names or [""] * len(samples)
@@ -40,7 +41,9 @@ def pool_bytes(samples, base: int, rates=None, fmts=None, names=None, slices=Non
         # table -- start, end, loop in frames -- follows its frames on a word
         assert len(sl) <= SM.MAX_SLICES
         one = bytearray()
-        if f == 1:
+        if f == SM.FMT_I16S:                # stereo: S holds (l, r) pairs, int16 L R a frame
+            one += struct.pack(f"<{2 * len(s)}h", *(max(-32768, min(32767, round(x * 32768))) for lr in s for x in lr))
+        elif f == 1:
             one += struct.pack(f"<{len(s)}h", *(max(-32768, min(32767, round(x * 32768))) for x in s))
         else:
             one += struct.pack(f"<{len(s)}f", *s)
@@ -142,7 +145,7 @@ def slot_plays(word, base: int, slot: int, bank: int = 0) -> bool:
     off = addr - base
     if off < SM.DATA_OFFSET or off >= SM.POOL_BYTES:
         return False
-    if frames == 0 or frames >= 1 << 31 or frames > SM.POOL_BYTES // 4 or fmt > 1:
+    if frames == 0 or frames >= 1 << 31 or frames > SM.POOL_BYTES // 4 or fmt > (SM.FMT_I16S if SM.STEREO else SM.FMT_I16):
         return False
     return off + frames * (2 if fmt == SM.FMT_I16 else 4) <= SM.POOL_BYTES
 
@@ -252,6 +255,15 @@ class Harness:
         self.mem.put(PP.NOTE_CELLS + 4 * t, bits(note))
         self.mem.put(PP.TRIG_WORD, (1 << (16 + t)) if trig else 0)
         self.mem.put(PP.MNM_SCRATCH + PP.TRIG_EFF_OFF, (1 << (16 + t)) if trig else 0)   # as PERC's entry leaves it
+        if SM.STEREO:                             # and perc_limit (audit trials X, R): a stereo note without a slot is promised one
+            from . import stereo as ST
+            q = Prog("run", mem=self.mem, fast=True)
+            q.iconst(9, t)
+            q.st(self.L.C["t"], 9)
+            P._slot_of_t(q, self.L)
+            P.note_is_stereo(q, self.L)
+            new = trig and q.r[0] and self.mem.get(ST.STSL) == 0xFFFFFFFF and self.mem.get(ST.ANY) < ST.SLOTS
+            self.mem.put(ST.EXPECT + 4 * t, ST.EX_FIRST | 1 if new else 0)
         self.mem.put(PP.BUFFERS + 4 * t, BUF)
         for k in range(32):
             self.mem.put(BUF + 4 * k, bits(0.0))
@@ -264,7 +276,10 @@ class Harness:
                     self.mem.put(SM.TRK_BUF + SM.TRK_STRIDE * tk + 4 * k, bits(l[k]))
                     self.mem.put(SM.TRK_BUF + SM.TRK_STRIDE * tk + 0x80 + 4 * k, bits(r[k]))
             P.run_recorder(self.L, self.mem)
-        p, _ = P.run_voice(self.L, None, t, mtype, mem=self.mem)
+        if getattr(self, "stereo", False):           # stereo stage 2b: the voice through stereo_voice
+            p, _ = P.run_stereo_voice(self.L, t, mtype, self.mem)
+        else:
+            p, _ = P.run_voice(self.L, None, t, mtype, mem=self.mem)
         self.steps += p.steps
         return [flt(self.mem.get(BUF + 4 * k)) for k in range(32)]
 

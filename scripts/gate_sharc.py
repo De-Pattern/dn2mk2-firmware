@@ -24,7 +24,12 @@ def default_steps() -> list[str]:
     import re
     src = (HERE / "sharc_waverider_m5.py").read_text(encoding="utf-8")
     m = re.search(r'add_argument\("--steps", default="([^"]+)"', src)
-    return m.group(1).split(",")
+    steps = m.group(1).split(",")
+    sys.path.insert(0, str(HERE.parent / "src"))
+    from dnfw.sampler import machines as SM    # noqa: PLC0415
+    if not SM.STEREO:                           # 2027-01-01: the runner runs nothing for these then (its own `and SM.STEREO`),
+        steps = [s for s in steps if s not in ("stereo", "sthand", "strec")]      # so each would pass without a check
+    return steps
 
 
 # v0.28: the runner in parts, each a step of its own with its own reuse record, so a gate cut
@@ -34,8 +39,8 @@ def default_steps() -> list[str]:
 # chords 16, smp 17, mnm/frame 20, decode..guard 35, link..tdm 46), so a failing part shows
 # early (v0.45: ping dropped with PING; the part is stock alone); ship_gate stops at the first part that fails. Each part runs in its own process, so
 # the order changes nothing a part checks.
-GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",),
-          ("mnm", "frame"), ("decode", "map", "voice", "guard"), ("link", "rec", "mainrec", "pvmix", "tdm"),
+GROUPS = (("wipe",), ("stock",), ("garbage",), ("stress",), ("chords",), ("smp",), ("stereo",), ("sthand",), ("strec",), ("smear",),   # 2026-12-26: takes with CHAN on STEREO; SMEAR, type 32
+          ("mnm",), ("decode", "map", "voice", "guard"), ("link", "rec", "click", "fxrest", "mainrec", "pvmix", "tdm"),
           ("flexlevel",),         # v0.50: a FLEX take's level, unity and GAIN
           ("mainmark",),          # v0.66: FLEX takes of MAIN and IN marked, made up on playback
           ("smpcost",),           # v0.86: the sample voices' cost held (LEAN)

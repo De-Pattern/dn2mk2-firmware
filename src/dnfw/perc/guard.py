@@ -35,7 +35,7 @@ SKIPMASK = GUARD + 0x18          # v0.30: the slots skipped since the ColdFire l
 # v0.32: the limit from what the stock does after our voices, measured (the owner's dropouts
 # with many voices: the fixed 0.6 of a frame assumed the stock's tail -- the voice chain,
 # FX, mix -- took 0.29 of it, as measured with few voices; with sixteen it takes more)
-TAIL = GUARD + 0x1C              # the stock's tail after our voices, cycles, held at its peak
+TAIL = GUARD + 0x1C              # the stock's tail after our voices, less its send effects (v1.17), cycles, held at its peak
 PREV_AFTER = GUARD + 0x20        # idle_load's AFTER total at the last entry
 PREV_MARK = GUARD + 0x24         # MARK (our entry, block_count.asm) at the last entry
 OURS_END = GUARD + 0x28          # EMUCLK as our voices finished (smp.asm's tail)
@@ -85,7 +85,15 @@ SMP_FLOOR = 30_000
 # steady from block to block). Such a voice reserves its last cost x 1.25, at least SMP_IDLE_FLOOR;
 # only a voice struck this block (whose last cost says nothing of the new note) reserves
 # max(x 1.5, SMP_FLOOR). Ten ringing ONESHOT voices then hold about what they cost, not the cap
-SMP_IDLE_FLOOR = 12_000
+SMP_IDLE_FLOOR = 8_000            # audit trial AP (F79): 12,000 until now (a ringing ONESHOT costs 6,800 since the batch reader)
+# audit trial AN (F77): what the sample part spends that no voice's cost word holds, held in RESERVE: its entry, once
+# (measured in v1.20's runner, 1 to 4 ringing voices, no PERC: 3,670 mono, 3,840 stereo-format) and each voice's
+# guard and wrappers (120 mono, 150 stereo-format), with a margin
+SMP_ENTRY_RES, SMP_WRAP_RES = 4_000, 250
+# audit trial AQ (F81): what SMEAR's stage spends beyond a sounding voice's cost word, most of it before that voice's
+# admission: its glue, its one-voice rule and track loop over the sixteen tracks (2,318 with no SMEAR voice at all), the
+# voice's own glue and copies (2,150 more), measured 4,468 with one voice (audit pass 35); held for each sounding voice
+SMR_WRAP_RES = 4_800
 # audit proposal (F3): a PERC or Monomachine voice not struck this block. Its last cost x 1.5 rules when
 # higher; 12,000 covers a voice coming back from a rest block or a knob moved under a cheap machine
 PERC_IDLE_FLOOR = 12_000
@@ -103,14 +111,28 @@ AT_OFF, RUN_OFF = 0x40, 0x80      # AT and RUN after LASTS
 # block's own length, and LIMIT went UP just when it should go down (one 1.5-frame block took LIMIT from
 # 198,315 to 490,074 and made two more blocks run over). The frame does not vary (1 GHz / 1,500 = 666,667):
 # a reading outside 0.9..1.1 of it is a late frame, not a new frame length, and the last LIMIT stands (gkeep)
-PERIOD_MIN, PERIOD_MAX = 600_000, 733_000
+# v1.19 (audit pass 32, F75, trial AM): 0.5..1.5 of it. TICK_LEFT turns a longer reading into less time, never more, so a
+# block up to half a frame late is given what is left of its frame, and the on-time one after it a whole frame. Past 1.5
+# (a pass stock skipped reads 2) the last LIMIT stands, at most LATE_LIMIT, as before
+PERIOD_MIN, PERIOD_MAX = 333_334, 1_000_000
+# audit trial L (F44): a frame over PERIOD_MAX is not measured, so while every block runs that late the last LIMIT
+# stands; if that is LIMIT_DEFAULT (nothing measured yet) it stands for good and every block is late. A late frame
+# holds LIMIT to about what a measured one gives at most
+LATE_LIMIT = 200_000
+# v1.19 (the sibling firmware's auditor, F138): a block up to a tenth of a frame late still passed that band. Its reading
+# is long, so LIMIT went up in the block with the least time left; and the next block, on time, read a short frame and
+# left voices out. The sample clock's frame is always FRAME cycles, so a reading only says how late this block began:
+# it has until the next tick, FRAME - (reading - FRAME), and a block on time has a whole frame (TICK_SLACK for jitter)
+FRAME, TICK_SLACK = 666_667, 2_000
+TICK_LEFT = 2 * FRAME + TICK_SLACK
 
 
-def entry(p) -> None:
+def entry(p, chain=None) -> None:
     """Once a frame, at PERC's entry: the frame's length, and the limit from it."""
     p.comment("v0.27: the frame's length (MARK0 - the last MARK0) and the limit, 0.6 of it")
     keep = p.label("gkeep")
     ok = p.label("gok")
+    fx_spent(p)
     p.ld(8, MARK0)
     p.ld(9, PREV)
     p.st(PREV, 8)
@@ -120,7 +142,18 @@ def entry(p) -> None:
     p.jump("LT", keep)
     p.iconst(10, PERIOD_MAX)
     p.e("COMP(R9, R10);")
-    p.jump("GT", keep)
+    fine = p.label("gfine")
+    p.jump("LE", fine)
+    p.ld(8, LIMIT)
+    p.iconst(10, LATE_LIMIT)
+    p.iop(8, 8, "MIN", 10)                     # (0, nothing at all yet: the default below)
+    p.st(LIMIT, 8)
+    p.jump("", keep)
+    p.place(fine)
+    p.iconst(10, TICK_LEFT)
+    p.e("R9 = R10 - R9;", "v1.19: the time to the next tick,")
+    p.iconst(10, FRAME)
+    p.iop(9, 9, "MIN", 10)                     # a frame at most
     p.st(PERIOD, 9)
     p.lsh(8, 9, -1)                            # 1/2 + 1/16 + 1/32 + 1/128 = 0.6016
     p.lsh(10, 9, -4)
@@ -130,7 +163,7 @@ def entry(p) -> None:
     p.lsh(10, 9, -7)
     p.iop(8, 8, "+", 10)
     p.st(LIMIT, 8)
-    tail_limit(p)
+    tail_limit(p, chain)
     p.place(keep)
     p.ld(8, LIMIT)
     p.e("R8 = PASS R8;")
@@ -140,13 +173,68 @@ def entry(p) -> None:
     p.place(ok)
 
 
-def tail_limit(p) -> None:
+def fx_spent(p) -> None:
+    """v1.17: what the send effects took in the last frame (fxrest.asm's count), read once a frame whatever its length."""
+    from ..waverider import fxrest as FX
+    p.comment("v1.17: the send effects' time in the last frame")
+    p.ld(8, FX.SPENT)
+    p.st(FX.SPENT_LAST, 8)
+    p.iconst(8, 0)
+    p.st(FX.SPENT, 8)
+
+
+def fx_expect(p) -> None:
+    """v1.17: R8 (TAIL, the stock's tail without its send effects) += the highest cost of every send effect that may run this
+    frame (docs/fx-rest.md): one that is not resting, or that a send could wake: a track's or an external input's send that is
+    not 0, or one from an effect that may run. The sends are the ones this very frame uses (stock works them out before our
+    voices run), so an effect left out here cannot wake in it. Emit only. Clobbers R2, R3, R9-R12, I4."""
+    from ..waverider import fxrest as FX
+    p.comment("v1.17: and the send effects that may run this frame")
+    at, n = FX.INPUT_SENDS
+    p.iconst(12, at)
+    p.seti(4, 12)
+    p.ldpost(9, 4)
+    for _ in range(n - 1):
+        p.ldpost(12, 4)
+        p.iop(9, 9, "OR", 12)                  # R9: any external input's send
+    p.iconst(2, 0)                             # R2: a send to the delay from the chorus; R3: to the reverb from either
+    p.iconst(3, 0)
+    for k, e in enumerate(FX.EFFECTS):
+        r = FX.rec(k)
+        p.ipass(10, 9)
+        p.iconst(12, e.sends)
+        p.seti(4, 12)
+
+        def any_send():
+            p.ldpost(12, 4)
+            p.iop(10, 10, "OR", 12)
+        p.loop_r(11, 16, any_send)
+        if k:
+            p.iop(10, 10, "OR", 2 if k == 1 else 3)
+        p.ld(11, r + 4 * FX.R_AGE)
+        p.ld(12, r + 4 * FX.R_NEED)
+        p.if_(11, "LT", 12, lambda: p.iconst(10, 1), kind="i")
+
+        def may_run(k=k, r=r):
+            p.ld(12, r + 4 * FX.R_COST)
+            p.iop(8, 8, "+", 12)
+            if k == 0:
+                p.ld(2, FX.CHORUS_TO_DELAY)
+                p.ld(3, FX.CHORUS_TO_REVERB)
+            elif k == 1:
+                p.ld(12, FX.DELAY_TO_REVERB)
+                p.iop(3, 3, "OR", 12)
+        p.ifz(10, "NE", may_run)
+
+
+def tail_limit(p, chain=None) -> None:
     """v0.32: LIMIT = min(0.6 P, max(P - TAIL - P/8, P/4)), P the frame's length (R9 on entry).
     TAIL: the last frame's busy stretch after our entry (idle_load's AFTER moved on: the idle
     task ran since) less our own time then (OURS_END - PREV_MARK), held at its peak and eased
     by 1/4096 a frame; a reading that is not between 0 and 0.7 P is not taken. With no reading
     (the runner, or no idle time at all) TAIL stays 0 and the limit 0.6 P, as before.
     Emit only (as the rest of the guard). Clobbers R8, R10-R13."""
+    from ..waverider import fxrest as FX
     p.comment("v0.32: the stock's tail after our voices, measured, sets the limit")
     no = p.label("tno")
     done = p.label("tdone")
@@ -160,6 +248,17 @@ def tail_limit(p) -> None:
     p.ld(11, PREV_MARK)
     p.e("R10 = R10 - R11;", "our own time then")
     p.e("R8 = R8 - R10;", "the stock's tail")
+    p.jump("LE", no)
+    if chain is not None:
+        # audit trial R (F42): less the second pass of the stereo slots it ran: TAIL is the tail without them. Before,
+        # four slots made a tail over 0.6875 P, so the reading was not taken and LIMIT knew nothing of them
+        chain.cost(p, 12, 11)                  # R12 = what the slots in use cost (the last block's: they end in our own code)
+        p.iop(8, 8, "-", 12)
+        p.e("R8 = PASS R8;")
+        p.jump("LE", no)
+    p.ld(12, FX.SPENT_LAST)
+    p.iop(8, 8, "-", 12)                       # v1.17: and less the send effects: TAIL is the tail without them
+    p.e("R8 = PASS R8;")
     p.jump("LE", no)
     p.lsh(10, 13, -1)                          # 0.7 P = P/2 + P/8 + P/16 (0.6875)
     p.lsh(11, 13, -3)
@@ -176,6 +275,8 @@ def tail_limit(p) -> None:
     p.lsh(10, 8, -12)
     p.e("R8 = R8 - R10;", "eased by 1/4096 (about 3 s)")
     p.st(TAIL, 8)
+    fx_expect(p)                               # R8 += the send effects that may run
+    p.st(FX.TAILX, 8)
     p.ld(10, MARK)
     p.st(PREV_MARK, 10)
     p.e("R10 = R13 - R8;", "P - TAIL")
@@ -192,6 +293,8 @@ def tail_limit(p) -> None:
     p.jump("GE", keep)
     p.st(LIMIT, 10)
     p.place(keep)
+    if chain is not None:
+        chain.limit(p, LIMIT, FX.TAILX)        # R13: P
 
 
 def meter(p, dst: int) -> None:
@@ -245,15 +348,20 @@ def end_mark(p) -> None:
 
 
 def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig_word: int,
-               frame_type) -> None:
+               frame_type, special=None, special_at: int | None = None, smear=None) -> None:
     """v0.49, once a frame after entry(): RESERVE = the expected cost of every sample voice that
     is sounding (its state's ON word) or triggered this block (v0.91: struck this block, its last
     cost x 1.5, at least SMP_FLOOR; ringing on, x 1.25, at least SMP_IDLE_FLOOR), at most 3/4 of
     LIMIT; LIMIT_PERC = LIMIT - RESERVE.
     PERC's and the Monomachine's voices then give way first, and a sample voice (cheap) is not
     starved by them. A sample slot's new note clears its STRUCK bit. FRAME_TYPE(p, d, k2):
-    Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4."""
+    Rd = slot t's machine type from the frame, Rk2 = 2 t. Clobbers R0-R14, I1, I4.
+    SMEAR (2026-12-26) = (its type, slot 0's latched-frames word, slot 0's cost word, its floor on a struck block, its
+    floor ringing on): its voices are held for as the samples' are, at their last cost x 1.25 (measured: steady to 6,400
+    cycles from block to block, and a note over dense grains costs what the grains did)."""
     p.comment("v0.49: the sample voices' time held back from PERC's")
+    if special is not None and hasattr(special, "begin"):
+        special.begin(p)
     p.ld(3, trig_word)
     p.lsh(3, 3, -16)                           # R3: this block's note triggers, bit t
     p.ld(8, STRUCK)                            # a new note: no strikes
@@ -283,6 +391,44 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
             p.iconst(12, ty)
             p.if_(2, "EQ", 12, lambda: p.iconst(14, 1), kind="i")
 
+        def smear_one():
+            _ty, latched, costs, floor, idle = smear
+            p.ld(9, RES_I)
+            p.iconst(12, 1)
+            p.iop(9, 9, "-", 12)
+            p.lsh(12, 9, 7)                    # 128 bytes a mailbox
+            p.iconst(11, latched)
+            p.iop(12, 11, "+", 12)
+            p.seti(4, 12)
+            p.ldi(5, 0, 4, "sounding: the frames its note latched")
+            p.iconst(10, 1)
+            p.e("R10 = LSHIFT R10 BY R9;")
+            if p.run:
+                p.setR(10, 1 << (p.r[9] & 31))
+            p.iop(10, 10, "AND", 3)            # struck this block
+            p.iop(5, 5, "OR", 10)
+
+            def hold():
+                p.lsh(12, 9, 2)
+                p.iconst(11, costs)
+                p.iop(12, 11, "+", 12)
+                p.seti(4, 12)
+                p.ldi(13, 0, 4, "its last cost")
+                p.lsh(12, 13, -2)
+                p.iop(13, 13, "+", 12)
+                p.iconst(12, idle)
+                p.ifz(10, "NE", lambda: p.iconst(12, floor))
+                p.iop(13, 13, "MAX", 12)
+                p.iconst(12, SMR_WRAP_RES)      # audit trial AQ (F81): the stage's own time, not the samples' 250
+                p.iop(13, 13, "+", 12)
+                p.ld(8, RESERVE)
+                p.iop(8, 8, "+", 13)
+                p.st(RESERVE, 8)
+            p.ifz(5, "NE", hold)
+        if smear is not None:
+            p.iconst(12, smear[0])
+            p.if_(2, "EQ", 12, smear_one, kind="i")    # (R14 is 0 for it, and stays 0)
+
         def sample():
             p.ld(9, RES_I)
             p.iconst(12, 1)
@@ -300,6 +446,13 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
             p.seti(4, 12)
             p.ldi(5, on_word, 4, "sounding")
             p.iop(5, 5, "OR", 10)
+            if special is not None:            # audit trial X (F41): this slot's own figure, if it has one (a stereo voice)
+                p.lsh(12, 9, 2)
+                p.iconst(11, special_at)
+                p.iop(12, 11, "+", 12)
+                p.seti(4, 12)
+                p.iconst(12, 0)
+                p.sti(0, 4, 12)
 
             def expect():
                 p.lsh(12, 9, 2)
@@ -330,6 +483,11 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
                     p.iconst(12, SMP_IDLE_FLOOR)
                 p.ifz(10, "NE", struck_now, ringing)
                 p.iop(13, 13, "MAX", 12)
+                if special is not None:
+                    special(p, RES_I)          # R10 (not 0: struck), R13 (the figure so far, may be replaced); keeps R3
+                # audit trial AN (F77): and its guard and wrappers, which its cost word does not hold
+                p.iconst(12, SMP_WRAP_RES)
+                p.iop(13, 13, "+", 12)
                 p.ld(8, RESERVE)
                 p.iop(8, 8, "+", 13)
                 p.st(RESERVE, 8)
@@ -341,6 +499,13 @@ def perc_limit(p, smp_types, smp_state: int, smp_stride: int, on_word: int, trig
     p.lsh(10, 8, -2)
     p.iop(9, 9, "+", 10)                       # 3/4 LIMIT
     p.ld(10, RESERVE)
+    # audit trial AN (F77): the sample part's own entry, once, when a sample voice sounds or is struck
+    p.iconst(11, SMP_ENTRY_RES)
+
+    def entry_res():
+        p.iop(10, 10, "+", 11)
+        p.st(RESERVE, 10)
+    p.ifz(10, "NE", entry_res)
     p.iop(10, 10, "MIN", 9)
     p.e("R8 = R8 - R10;")
     if p.run:
@@ -402,8 +567,10 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
            lasts: int | None = None, trig: int | None = None, idle_floor: int | None = None,
            keys: int | None = None, peaks: int | None = None, key_word: int | None = None,
            owed: int | None = None, owed_ages: int | None = None, frame_trig: int | None = None,
-           owed_keys: int | None = None, owed_key=None) -> None:
+           special_at: int | None = None, owed_keys: int | None = None, owed_key=None, grow: int = 1) -> None:
     """
+    GROW (2026-12-26, SMEAR): the margin over the slot's last cost, 1 / 2^GROW of it: a half, as ever, unless given.
+
     audit trial AA (F51): OWED_KEYS given (with OWED_KEY(), which leaves the slot's machine key in R8 from the slot in
     R9), a note owed also keeps the machine it was owed on, at OWED_KEYS[t]; PERC's entry drops it if the track's
     machine is another by the next block. Before, one owed bit carried no machine, so a sample note left out and the
@@ -442,8 +609,8 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
     p.iop(9, 10, "+", 9)
     p.seti(5, 9)
     p.ldi(9, 0, 5, "this slot's last cost")
-    p.lsh(10, 9, -1)
-    p.iop(9, 9, "+", 10)                       # x 1.5
+    p.lsh(10, 9, -grow)
+    p.iop(9, 9, "+", 10)                       # x 1.5 (GROW 1)
     p.iconst(10, floor)                        # v0.91: FLOOR, or a sample voice's SMP_FLOOR
     if idle_floor is not None and trig is not None:
         # audit proposal (docs/qa/STABILITY-AUDIT.md, F3): a voice whose note is not struck this block
@@ -510,6 +677,16 @@ def around(p, t_word: int, cost: int, buffers: int, voice, rests: int | None = N
         else:
             p.ifz(11, "EQ", lambda: p.iconst(10, idle_floor))
     p.iop(9, 9, "MAX", 10)
+    if special_at is not None:
+        assert struck is not None              # the skip path sets I5 on the cost word again
+        p.comment("audit trial X (F41): a stereo voice: what perc_limit expects of it (dnfw.sampler.stereo.EXPECT)")
+        p.ld(10, t_word)
+        p.lsh(10, 10, 2)
+        p.iconst(11, special_at)
+        p.iop(10, 11, "+", 10)
+        p.seti(5, 10)
+        p.ldi(10, 0, 5)
+        p.ifz(10, "NE", lambda: p.ipass(9, 10))
     p.iop(8, 8, "+", 9)
     p.ld(10, limit)
     p.e("COMP(R8, R10);")

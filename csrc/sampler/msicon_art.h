@@ -29,7 +29,7 @@ static int msi_of(int type)
     case 19: return 6;
     case 20: return 7;
     case 6: return 8;
-    case 8: case 9: case 10: case 11: case 12: case 13: return 9;
+    case 8: case 9: case 10: case 11: case 12: case 13: case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31: case 32: return 9;
     case 17: return 10;
     default: return -1;
     }

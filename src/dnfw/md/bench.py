@@ -64,6 +64,7 @@ def table_mem(L: K.Layout) -> dict[int, int]:
         if L.ready is not None:                # v0.26: as the ColdFire leaves it once sent
             from ..sampler.machines import TABLE_MAGIC
             m[L.ready] = TABLE_MAGIC
+            m[L.C["rdy"]] = 1                  # (past the first block, which clears a word left from before)
         mem = Mem(lambda a: m.get(a, 0))
         p = Prog("run", mem=mem)
         for _ in range(K.Z_N // K.Z_PER_BLOCK):

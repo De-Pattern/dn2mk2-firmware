@@ -46,9 +46,16 @@ RECORDS = {238: (25, 4, 120), 254: (41, 0, 127), 256: (43, 0, 144), 239: (26, 0,
            # WAV2, SRC on DRIF, R.LEN on ATK, CHAN on TYPE (0..2), R.STRT on TBL2 -- all default 0
            247: (27, 0, 1), 248: (37, 0, 3), 243: (32, 0, 120), 252: (38, 0, 127), 253: (40, 0, 127),
            259: (46, 0, 2), 251: (33, 0, 1),
-           244: (35, 0, 7)}                  # v0.44 BOUNCE's BUF: buffer 1..8 (PERC's slot 35, free here)
+           244: (35, 0, 7),                  # v0.44 BOUNCE's BUF: buffer 1..8 (PERC's slot 35, free here)
+           # 2026-12-26 SMEAR's own (dnfw.smear.params.RECORDS): SPRY, PRND, WIN, FRZ
+           245: (36, 0, 127), 261: (48, 0, 127), 262: (49, 0, 127), 246: (28, 0, 100)}
 
 # the eight controls each machine shows, in page order A..H: (record, short, long)
+# 2026-12-26: SMEAR (dnfw.smear): page 1, then a page 2 of its own (another sample machine's is page 1 over the waveform)
+SMEAR_PAGE = ((238, "TUNE", "Tune"), (254, "SPD", "Speed"), (255, "BLND", "Blend"), (256, "SAMP", "Sample Slot"),
+              (239, "STRT", "Start"), (258, "SIZE", "Loop Size"), (257, "DENS", "Grain Density"), (241, "LEV", "Sample Level"))
+SMEAR_PAGE2 = ((260, "OVLP", "Grain Overlap"), (245, "SPRY", "Grain Spray"), (261, "PRND", "Pitch Random"), (262, "WIN", "Grain Window"),
+               (239, "STRT", "Start"), (258, "SIZE", "Loop Size"), (257, "DENS", "Grain Density"), (246, "FRZ", "Freeze"))
 PAGES = {        # v0.15: the DT2's own SRC layout -- A TUNE, B PLAY, C (empty), D SAMP on top
     "ONESHOT": ((238, "TUNE", "Tune"), (254, "PLAY", "Play Mode"), (0, "-", "Unused"),
                 (256, "SAMP", "Sample Slot"), (239, "STRT", "Start"), (258, "LEN", "Length"),
@@ -73,6 +80,7 @@ PAGES = {        # v0.15: the DT2's own SRC layout -- A TUNE, B PLAY, C (empty),
     "SLICE": ((238, "TUNE", "Tune"), (254, "PLAY", "Play Mode"), (0, "-", "Unused"),
               (256, "SAMP", "Sample Slot"), (257, "SLCE", "Slice Select"), (260, "LEN", "Slice Length"),
               (0, "-", "Unused"), (241, "LEV", "Sample Level")),
+    "SMEAR": SMEAR_PAGE,
 }
 # how page.c draws each control (v0.15, after the DT2's widgets)
 WIDGETS = {238: "bipolar", 254: "play", 260: "knob", 256: "samp", 239: "knob", 258: "knob",
@@ -104,6 +112,9 @@ POOL_MAGIC = 0x31504D53                    # 'SMP1'
 POOL_SLOTS = 128
 ENTRY_WORDS = 4                            # data address, frames, rate (float), format
 FMT_F32, FMT_I16 = 0, 1
+FMT_I16S = 2                               # stereo: int16 L R interleaved (docs/stereo-assessment.md)
+STEREO = 0                                 # 0: a build without stereo (it refuses format 2)
+USB_MULTI = 0                              # 0: USB CONFIG keeps stock's three choices (coldfire.py leaves UM_SITES stock)
 MAX_SLICES = 64                            # v0.19, SLICE: the format word's bits 8..15, the DT2's 64
 NAMES_OFFSET = 8 + POOL_SLOTS * ENTRY_WORDS * 4      # 2056: the names, which only the ColdFire reads
 NAME_BYTES = 8                             # seven characters and a NUL
@@ -184,11 +195,20 @@ MIX_BUF = 0x268438                         # the main mix: filled after our code
 # preview goes in, so a preview is never recorded) and the recorder's MAIN reads this: the
 # block before, L 32 floats then R 32 (dnfw.waverider.dsp.MAIN_TAP_L2)
 MAIN_TAP = 0x200A9000
+# v1.17 (a tester of the sibling firmware, 2026-12-22: the metronome in takes, and starting THRES): stock's click player
+# (sw 0x1ca84e, called at 0x1c3093 with the main mix in R4, the frame's words +0xa54 (which sound) and +0xa56 (volume))
+# adds the click to the main mix before the tap. It now adds it to these 64 floats (L 32, R 32; zeros at load), and pvmix
+# adds them to the mix after the tap: in no take, no meter and no THRES, heard as before
+CLICK_BUF = MAIN_TAP + 0x100
+CLICK_MUTE = 0x25CF08                      # the frame's +0xa7c/+0xa7e: its high half not 0: stock's master stage mutes the mix
+CLICK_MAX = 1 - 2.0 ** -24                 # the sum's ceiling: stock's own mix ends under 0.68, a click at full volume is 0.5
 TRK_BUF = 0x259F68                         # track t's audio, panned, the last block's: L at
 TRK_STRIDE = 0x100                         # + 0x100 k, R at + 0x80 (Overbridge's per-track source B),
 TRK_ROUTE = 0x257898                       # k = the s16 at TRK_ROUTE + 2t (the ColdFire's slot map)
 TRK_GAIN = 11.627                          # 0x1c244d's gain into that buffer, between triggers
-REC_STAGE = 0x2DF800                       # 32 floats of the block being recorded (dnfw.waverider.dsp)
+REC_STAGE = 0x2E6900                       # 64 floats of the block being recorded, L R a frame, or 32 mono (dnfw.waverider.dsp)
+CHAN_STEREO = 3                            # the recorder's channel word: 0 L+R, 1 L, 2 R, 3 both kept (a format 2 take; stereo builds)
+CHAN_MAX = 3 if STEREO else 2
 REC_GAIN = 0x2E0080                        # v0.50: a FLEX take's GAIN index (0 none) and factor (dnfw.waverider.dsp)
 # v0.59 MON (the RECORDER's C): the command's channel word's bit MON_BIT, kept here by every
 # recorder command (REC_GAIN's gap); with it, SRC IN and the recorder armed or recording, pvmix
@@ -237,6 +257,7 @@ TRK_LEVEL_UNITY = 100
 # source's -24 dBFS: 12 - 8 = 4. (Applied when a marked take plays: v0.68..v0.70's takes follow)
 MAIN_PLAY_DB = 4
 MAIN_MARK = 0x8000
+BUF_STEREO = 1 << 16                       # the same word's bit 16: the take is stereo, a frame a word (L low, R high)
 GAIN_ZERO = 25                             # the index of 0 dB: 1..63 is -24..+38 dB
 CMD_OFFSET = 0xF00                         # the command block in the pool's directory page:
 CMD_WORDS = 6                              #   seq, cmd, src, chan, thres (0..32767), dest << 24 | frames
@@ -255,6 +276,9 @@ CMD_PREVIEW = 9
 # voice's memory (its P-I delay lines, its L2 slot) holds a NaN before any note plays, and
 # whether one appears while nothing plays (something else writing there).
 CMD_SCAN = 10
+# BANKS (v1.23, audit F99): src = the banks that are off on the ColdFire (bit 0 bank B .. bit 2 bank D). Sent only when that
+# changes; never sent, every bank is on, as before
+CMD_BANKS = 11
 SCAN_NONE = 0xFFFFFFFF
 # PROBE (v0.22): is all of the 512 MB part there? PROBE_BYTES at PROBE_LO and at PROBE_LO +
 # 256 MB (PROBE_HI) are filled with two patterns, then both read back (more than the DSP's
@@ -287,7 +311,7 @@ REC_PAGE = ((252, "SRC", "Rec Source"), (259, "CHAN", "Rec Channel"), (0, "-", "
 # DSP's source numbers: 0, 1, 2 + t); CHAN MONO L+R, MONO L, MONO R for any of them (the DSP
 # records one channel; the DT2's STEREO L R is not here). Choice k of SRC is source k.
 SRC_NAMES = ("IN", "MAIN") + tuple(f"TRK{t}" for t in range(1, 17))
-CHAN_NAMES = ("L+R", "L", "R")
+CHAN_NAMES = ("L+R", "L", "R") + (("STEREO",) if STEREO else ())    # STEREO (3): both sides kept, a format 2 take
 RLEN_MAX = 0                               # R.LEN 0 is MAX, 1..127 steps of the sequencer
 
 # -- one detent a choice (v0.15) -------------------------------------------------------------
@@ -311,6 +335,9 @@ QUANT = (
     (("WERP", "STRETCH", "REPITCH"), BARS_REC, BARS_STEPS[:3], (0, 25, 50, 75)),
     (("WERP",), SEG_REC, tuple(4 + x for x in SEG_STEPS[:2]), (24, 64, 104)),
     (("GRID",), GRID_REC, (24, 48, 72, 96), (0, 24, 48, 72, 96)),
+    # 2026-12-26 SMEAR (dnfw.smear.live.WIN_NAMES by k * 7 >> 7; FRZ on from dnfw.smear.params.FRZ_ON_RAW)
+    (("SMEAR",), 262, tuple(-(-128 * k // 7) for k in range(1, 7)), tuple(-(-128 * k // 7) + 9 for k in range(7))),
+    (("SMEAR",), 246, (51,), (0, 100)),
     # (v0.15..v0.21 had the recorder's SRC here: v0.22's recorder is a screen of its own)
 )
 QUANT_STEP = (                                  # (machines, record, raw coarse a choice)

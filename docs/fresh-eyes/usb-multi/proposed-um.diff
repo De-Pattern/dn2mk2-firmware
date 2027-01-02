@@ -1,0 +1,144 @@
+--- orig/csrc/usbmulti/um.c	2026-12-18 11:51:36.367404090 -0500
++++ work/csrc/usbmulti/um.c	2026-12-18 11:51:59.820119017 -0500
+@@ -99,9 +99,9 @@
+ #define FLAG_B  W(0x4058ded4)
+ #define START_P W(0x4058debc)
+ #define TXPOS   W(0xfc045640)      /* the SSI DMA's place, as the block handler reads it */
+-#define TXHALF  0x4e6e8900u
++#define TXHALF  0x4e6e0900u         /* OS 1.11: 0x40025e44 (1.12: 0x4e6e8900) */
+ 
+-#define SSI0  0x4e6e7100u
++#define SSI0  0x4e6df100u           /* OS 1.11: 0x400253e2 (1.12: 0x4e6e7100) */
+ #define SPI0  0x800053c0u
+ #define RING  0x80009700u
+ 
+@@ -128,6 +128,12 @@
+     __asm__ volatile ("cpushl %%dc,(%0)" : : "a"(a) : "memory");
+ }
+ #define POKE um_poke
++/* the half the block handler latched at its entry (0x40025e3e-0x40025e50: its -56(%fp)); um_send and um_mute are
++   called by it, so its frame is the one above ours */
++#pragma GCC diagnostic ignored "-Wframe-address"
++#define HALF (((const u32 *)__builtin_frame_address(1))[-14])
++/* the token of the k-th newest dTD of the stock's IN pool (32 of 64 bytes at 0x80008000, next index 0x4058dea4) */
++#define DTD_TOK(k) W(0x80008004u + ((W(0x4058dea4) - 1 - (u32)(k)) & 31) * 64)
+ #endif
+ #define NPKT  15u
+ #define FRAME 126u
+@@ -208,9 +214,18 @@
+     return p >= RING && p < RING + NPKT * PKT && (p - RING) % PKT == 0;
+ }
+ 
+-static void um_run(int n, int silent)
++/* Packets primed and not yet sent: the newest dTDs still active (the controller clears the bit as each goes out) */
++static u32 um_depth(void)
+ {
+-    u32 done = 0, k, j;
++    u32 q = 0;
++    while (q < 32 && (DTD_TOK(q) & 0x80))
++        q++;
++    return q;
++}
++
++static void um_run(int n, int silent, u32 half)
++{
++    u32 done = 0, k, j, q, bias, drop = 0;
+     const u8 *ssi, *spi;
+     u8 *d;
+     if (!ON)
+@@ -224,6 +239,8 @@
+         CNT = 0;
+     }
+     TARGET = um_target(TARGET);
++    q = um_depth();                         /* 4 to 5 at a block's start when the host took one every microframe */
++    bias = q > 7 ? 7 : q < 3 ? 5 : 0;       /* too many waiting: fewer, longer packets; too few: more, shorter */
+     if (FILL >= TARGET || !um_slot(CUR))    /* a packet the stock began, or one past its size: a new one */
+         FILL = 0;
+     if ((int)SKIP > 0) {
+@@ -232,16 +249,20 @@
+         n -= k;
+         done = k;
+     }
+-    ssi = (const u8 *)(SSI0 + (TXPOS < TXHALF ? 0x800u : 0u));
++    ssi = (const u8 *)(SSI0 + (half ? 0x800u : 0u));
+     spi = (const u8 *)SPI0;
+     while (n > 0) {
+         k = TARGET - FILL;
+         if ((int)k > n)
+             k = n;
+-        if (FILL == 0)
+-            CUR = um_next();
++        if (FILL == 0) {
++            drop = q >= NPKT - 1;           /* every other slot still waits to go out: this packet is not sent */
++            CUR = drop ? 0 : um_next();
++        }
+         d = (u8 *)(CUR + FILL * FRAME);
+-        if (silent || !UNMUTE)
++        if (drop)
++            ;
++        else if (silent || !UNMUTE)
+             ZERO(d, k * FRAME);
+         else
+             for (j = 0; j < k; j++, d += FRAME)
+@@ -250,14 +271,17 @@
+         n -= k;
+         FILL = FILL + k;
+         if (FILL == TARGET) {
+-            volatile u32 *t = (volatile u32 *)DTD_GET();
+-            u32 bytes = FILL * FRAME;
+-            t[2] = CUR;
+-            t[3] = (CUR + 0x1000) & ~(u32)0xfff;
+-            t[1] = bytes << 16 | 0x80;
+-            t[8] = bytes;
+-            t[9] = 0;
+-            EP_PRIME(7, (u32)t);
++            if (!drop) {
++                volatile u32 *t = (volatile u32 *)DTD_GET();
++                u32 bytes = FILL * FRAME;
++                t[2] = CUR;
++                t[3] = (CUR + 0x1000) & ~(u32)0xfff;
++                t[1] = bytes << 16 | 0x80;
++                t[8] = bytes;
++                t[9] = 0;
++                EP_PRIME(7, (u32)t);
++                q++;
++            }
+             FILL = 0;
+             CNT = CNT - 1;
+             if ((int)CNT < 1) {
+@@ -265,7 +289,7 @@
+                 CNT = 0x400;
+             }
+             FRAC = FRAC + um_rate();
+-            TARGET = um_target(FRAC >> 16);
++            TARGET = bias ? bias : um_target(FRAC >> 16);
+             FRAC = FRAC & 0xffff;
+         }
+     }
+@@ -282,7 +306,7 @@
+         STOCK_SEND(stereo, n);
+         return;
+     }
+-    um_run(n, 0);
++    um_run(n, 0, HALF);
+ }
+ 
+ void um_mute(const void *stereo, int n)
+@@ -291,7 +315,7 @@
+         STOCK_SEND(stereo, n);
+         return;
+     }
+-    um_run(n, 1);
++    um_run(n, 1, HALF);
+ }
+ 
+ /* in place of 0x40003b32: the stream's start, 11 silent packets of 6 frames, as the stock does with its own sizes */
+@@ -305,6 +329,8 @@
+     FLAG_A = 1;
+     FLAG_B = 1;
+     RESTART = 1;
++    for (i = 0; i < 32; i++)       /* a new queue: what a stopped stream left unsent no longer counts (um_depth) */
++        DTD_TOK(i) = 0;
+     for (i = 0; i < 11; i++) {
+         volatile u32 *t = (volatile u32 *)DTD_GET();
+         u32 b = um_next();

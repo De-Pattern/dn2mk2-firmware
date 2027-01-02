@@ -23,7 +23,7 @@ ICON_W, ICON_H = 34, 22
 TYPE_ICON = {5: "PERC", 6: "SID", 7: "WAVE", 14: "DDRW", 15: "DENS", 16: "VO-6",
              18: "STAT", 19: "PAR", 20: "DYN",
              8: "DT2", 9: "DT2", 10: "DT2", 11: "DT2", 12: "DT2", 13: "DT2",
-             17: "FLEX"}
+             17: "FLEX", 32: "DT2", **{t: "DT2" for t in range(21, 32)}}      # (32 SMEAR; 21..31 are no machine: never drawn)
 ORDER = ("PERC", "WAVE", "DDRW", "DENS", "VO-6", "STAT", "PAR", "DYN", "SID", "DT2", "FLEX")
 
 HEADER = pathlib.Path(__file__).resolve().parents[2] / "csrc" / "sampler" / "msicon_art.h"

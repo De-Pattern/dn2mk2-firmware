@@ -155,7 +155,9 @@ class Coupled:
         m.apply(differences(stock, self.sec3))
         for va, blob in platform.runtime(self.sec3):
             m.write(va, blob)
-        for page in range(SM.MIRROR, SM.MIRROR + SM.MIRROR_BYTES, 0x100000):
+        # (2026-12-26: and the RAM our banks B..D and project lists use, SM.BANK_RAM: before, its first touch counted as a fault)
+        for page in (*range(SM.MIRROR, SM.MIRROR + SM.MIRROR_BYTES, 0x100000),
+                     *range(SM.BANK_RAM, SM.BANK_RAM + SM.BANK_RAM_BYTES, 0x100000)):
             try:
                 self.uc.mem_map(page, 0x100000, UC_PROT_ALL)
             except UcError:

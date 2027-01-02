@@ -82,7 +82,7 @@ typedef unsigned char u8;
 #define BL_B_END (BL_B + 2u * 64u * 464u)
 #define LIB_SECTOR 0x700000u                                        /* lib.c */
 #define LIB_HI_AT 0x6FF800u                                         /* v0.43, lib.c: folders 64..127 */
-#define LIB_HI_END (LIB_HI_AT + 1u + 4u)
+#define LIB_HI_END (LIB_HI_AT + 1u + 4u + 1u + 8u)                  /* v1.20: and 128..249 right after them */
 #define LIB_X_AT 0x6F0000u                                          /* v0.45, lib.c: entries 2,048..16,383 */
 #define LIB_X_END (LIB_X_AT + 1u + 1792u)
 #define LIB_DATA (LIB_SECTOR + 1u + 256u + 4u)                      /* lib.c: superblock, index, folders */

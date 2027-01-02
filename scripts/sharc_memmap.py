@@ -40,6 +40,40 @@ L2 = (0x20000000, 0x20100000)
 DDR = (0x80000000, 0xA0000000)
 # the harness's own: the runner's stack (down from 0x300000) and m4's UNPACK_LOCAL
 EXEMPT = [(0x2F0000, 0x300000), (0x284800, 0x284840)]
+# stability audit F53 (a), trial AC (2026-12-19): stock never writes the stack above the frame the per-block routine
+# (sw 0x1c2712) was called with (its arguments at I6 + 4.., the caller's frame), and its third tail call returns with
+# that frame (I6 not 0 at sw 0x1c3064). Before G12's F53 site, every block of every step broke both (32 words at sw
+# 0xb85362). Counted per part; a part that breaks either fails (rc 6), and the merge sums them
+UNPACK_SW, TAIL3_RET_SW, UNPACK_RETURN_SW, STACK_TOP = 0x1C2712, 0x1C3064, 0x1C3156, 0x300000
+STACK = {"calls": 0, "i6_zero_after_third_tail_call": 0, "stock_writes_above_the_frame": 0, "first": None}
+# (a)'s third part, the merge's (pass 20): stock writes nothing inside memory that is ours by address, whoever else
+# touches the word in the run, unless docs/memmap.json lists the word as shared with stock: REGION (L1), L2 above stock's
+# image (scripts/sharc_l2_ceiling.py: stock never goes there), the sample pool in DDR. Before trial AC, F53's tail wrote
+# 2,688 bytes at a time into them (the scenes part: 23 times into the pool), and the review could not flag it: no object
+# of ours touched those words, and our reads of a stock write are inputs. A part records; the merge judges (shared list)
+OURS_BY_ADDRESS: list = []
+
+
+def ours_by_address() -> list:
+    if not OURS_BY_ADDRESS:
+        from dnfw.waverider import dsp as _dsp
+        from dnfw.sampler import machines as _sm
+        OURS_BY_ADDRESS.extend([tuple(_dsp.REGION), (0x20088400, 0x20100000),
+                                (_dsp.SMP_POOL_DDR, _dsp.SMP_POOL_DDR + _sm.POOL_BYTES),
+                                # audit pass 41 (F95): our DDR tables and lines too. Stock's static DDR bases end at 0x8052fbe0
+                                # (the stock DSP's literals); in a warm run the bench pokes these tables, so no object of ours
+                                # writes them and a stock write there was neither a clash nor stock in our memory. PING's,
+                                # SHFT's, PERC's tables and the guard's table; the Machinedrum's and Monomachine's tables, the
+                                # Digibank (ints, floats: dpro.DIGIF), the P-I delay lines, the plate's state and lines, SMEAR's
+                                (_dsp.PING_TABLES_DDR, _dsp.WORST_DDR + 0x1000),
+                                (_dsp.MD_TABLES_DDR, 0x82800000)])
+    return OURS_BY_ADDRESS
+# audit pass 35, F83 (2026-12-27): nothing writes over our code or the 64 bytes of NOPs after it. The runner runs its own
+# decoded copy of the code, so a block of data staged on ping.asm (every block, 634dbe2d) passed every part; a unit would
+# have run the audio as instructions. Any write there, ours or stock's, fails the part (rc 7)
+CODE_BYTES: list[tuple[int, int, str]] = []       # [lo, hi) byte addresses, the object
+CODE_WRITES = {"writes": 0, "first": None}
+FRAME: list = [None]                              # I6 at the routine's entry, this call
 
 OURS: list[tuple[int, int, str]] = []            # (lo_sw, hi_sw, object)
 # word (byte address & ~3) -> packed bits: owner k's read at bit 2k, its write at 2k+1 (OWNERS[k]; 0 is stock).
@@ -70,6 +104,9 @@ def ix(o: str) -> int:
 where: dict[int, list] = collections.defaultdict(list)
 counts = collections.Counter()
 EXEC: list = [None]                               # the pc of the instruction executing, None between steps
+# audit pass 36, F84: every instruction the part executed, stock's and ours (short-word pcs). At the report a word written by
+# an instruction that holds an executed instruction's first parcel is a write over code too (rc 7), whoever's code it is
+EXECUTED: dict = {}                               # audit F86: sw -> the instruction's length in bytes (every parcel is code)
 
 
 def our_objects() -> list[tuple[int, int, str]]:
@@ -87,6 +124,26 @@ def our_objects() -> list[tuple[int, int, str]]:
 
 
 _owner_cache: dict = {}
+
+
+def code_bytes(pad: int = 64) -> list[tuple[int, int, str]]:
+    """our objects as byte addresses, NOP padding included (an object whose next neighbour is nearer ends there)"""
+    def at(sw):
+        return 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
+    sys.path[:0] = [str(ROOT / "src")]
+    from dnfw.waverider import dsp                # noqa: PLC0415
+    objs = [(at(lo), at(hi), n) for lo, hi, n in our_objects()]
+    out = []
+    for lo, hi, n in objs:
+        # (audit F84: by size, entry_mark (28 bytes) and click (12) had none.) click.asm has a room of 64 bytes, code and zeros
+        # together (dsp.CLICK_ROOM); stereo's own words begin where it ends (sampler.stereo.DATA_L2)
+        end = lo + dsp.CLICK_ROOM if n == "click" else hi + pad
+        out.append((lo, min([end] + [l2 for l2, _h, _n in objs if l2 >= hi]), n))
+    return out
+
+
+def on_code(b: int, width: int) -> str | None:
+    return next((n for lo, hi, n in CODE_BYTES if b < hi and lo < b + max(1, width)), None)
 
 
 def owner(pc) -> str:
@@ -140,11 +197,24 @@ def install(runner_cls) -> None:
     step = getattr(runner_cls.step, "__wrapped_memmap__", runner_cls.step)
 
     def traced_step(self):
-        EXEC[0] = self.state.pc_sw
+        pc = EXEC[0] = self.state.pc_sw
+        if pc not in EXECUTED:                        # audit F84, F86: the instruction's own length (16, 32 or 48 bits)
+            EXECUTED[pc] = getattr(self._decode(pc), "length_bytes", None) or 6
+        if pc == UNPACK_SW or pc == TAIL3_RET_SW:      # audit F53 (a)
+            i6 = getattr(self.state.uregs[16 + 6], "value", None)
+            if pc == UNPACK_SW:
+                STACK["calls"] += 1
+                FRAME[0] = i6
+                STACK.setdefault("frames", collections.Counter())[hex(i6) if i6 is not None else "?"] += 1
+            elif i6 == 0:
+                STACK["i6_zero_after_third_tail_call"] += 1
+                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "what": "I6 = 0 at sw 0x1c3064"}
         try:
             return step(self)
         finally:
             EXEC[0] = None
+            if pc == UNPACK_RETURN_SW:
+                FRAME[0] = None                       # (the routine has returned: its frame is no longer one)
     traced_step.__wrapped_memmap__ = step
     runner_cls.step = traced_step
     import sharc_core.memory as mem
@@ -157,6 +227,21 @@ def install(runner_cls) -> None:
         return orig_r(state, address, width, *args, **kw)
 
     def w(state, address, width, value):
+        pc, fr = EXEC[0], FRAME[0]
+        if pc is not None and fr:                     # audit F53 (a): stock above the routine's frame
+            a = getattr(address, "value", address)
+            b = norm(a) if isinstance(a, int) else None
+            if b is not None and fr < b < STACK_TOP and owner(pc) == "stock":
+                STACK["stock_writes_above_the_frame"] += 1
+                STACK["first"] = STACK["first"] or {"call": STACK["calls"], "pc": hex(pc), "address": hex(b),
+                                                    "frame": hex(fr)}
+        if pc is not None:                            # audit F83
+            a = getattr(address, "value", address)
+            b = norm(a) if isinstance(a, int) else None
+            hit = on_code(b, width) if b is not None else None
+            if hit:
+                CODE_WRITES["writes"] += 1
+                CODE_WRITES["first"] = CODE_WRITES["first"] or {"pc": hex(pc), "by": owner(pc), "address": hex(b), "on": hit}
         note(state, address, width, True)
         return orig_w(state, address, width, value)
     r.__wrapped_memmap__ = orig_r
@@ -207,6 +292,9 @@ def analyse() -> dict:
         owners = set(unpack(touched[w]))
         return next((n for lo, hi, n, ok in shared if lo <= w < hi and owners <= ok), None)
     clash_w = [w for w, v in touched.items() if v > 3 and clash(unpack(v))]
+    ours_mem = ours_by_address()
+    stray_w = [w for w, v in touched.items() if v & 2 and any(lo <= w < hi for lo, hi in ours_mem)
+               and not any(lo <= w < hi and "stock" in ok for lo, hi, _n, ok in shared)]   # audit F53 (a), third part
     per_obj = collections.defaultdict(list)
     for w, v in touched.items():
         if v <= 3:
@@ -218,7 +306,8 @@ def analyse() -> dict:
                       for k, n in counts.items()},
            "our_objects": [(f"{lo:#x}", f"{hi:#x}", n) for lo, hi, n in OURS],
            "footprint": {o: [(f"{lo:#x}", f"{hi:#x}") for lo, hi in ranges(ws)] for o, ws in sorted(per_obj.items())},
-           "overlaps": []}
+           "overlaps": [],
+           "stock_in_our_memory": [(f"{lo:#x}", f"{hi:#x}") for lo, hi in ranges(stray_w)]}
     groups = collections.OrderedDict()
     for w in sorted(clash_w):
         key = tuple(sorted(unpack(touched[w]).items()))
@@ -286,6 +375,7 @@ def main(argv=None) -> int:
                    help="no run: merge the raw traces of earlier runs (their --out files) and report")
     a, rest = p.parse_known_args(argv)
     OURS[:] = our_objects()
+    CODE_BYTES[:] = code_bytes()
     if a.runner_rc:
         NO_REVIEW.append(True)
     if a.merge:
@@ -298,6 +388,17 @@ def main(argv=None) -> int:
                     touched[w] = touched.get(w, 0) | bits
             for w, ex in json.loads(f.read_text()).get("raw_where", {}).items():
                 where[int(w, 16)] = (where[int(w, 16)] + [tuple(e) for e in ex])[:6]
+            st = json.loads(f.read_text()).get("stack")      # audit F53 (a)
+            if st:
+                for k in ("calls", "i6_zero_after_third_tail_call", "stock_writes_above_the_frame"):
+                    STACK[k] += st.get(k, 0)
+                for k, n in (st.get("frames") or {}).items():
+                    STACK.setdefault("frames", collections.Counter())[k] += n
+                STACK["first"] = STACK["first"] or (st.get("first") and dict(st["first"], part=f.name))
+            cw = json.loads(f.read_text()).get("code_writes")      # audit F83
+            if cw:
+                CODE_WRITES["writes"] += cw["writes"]
+                CODE_WRITES["first"] = CODE_WRITES["first"] or (cw["first"] and dict(cw["first"], part=f.name))
         rc = report(a.out, 0)
         if a.write_baseline:
             res = json.loads(a.out.read_text())
@@ -320,13 +421,32 @@ def main(argv=None) -> int:
         rc = r if isinstance(r, int) else 0
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+        if isinstance(e.code, str):
+            print(f"the runner stopped: {e.code}", flush=True)     # else its reason was lost (2026-12-23)
     verdict = report(a.out, rc)
-    return rc if a.runner_rc else (rc or verdict)
+    bad_stack = 7 if CODE_WRITES["writes"] else 6 if stack_broken() else 0          # audit F83, F53 (a): the runner's truth, not a review list
+    return (rc or bad_stack) if a.runner_rc else (rc or bad_stack or verdict)
+
+
+def stack_broken() -> bool:
+    return bool(STACK["i6_zero_after_third_tail_call"] or STACK["stock_writes_above_the_frame"])
 
 
 def report(out: pathlib.Path, rc: int) -> int:
     res = analyse()
     res["runner_rc"] = rc
+    res["stack"] = dict(STACK)                    # audit F53 (a)
+    if EXECUTED:                                  # audit F84: a write over any instruction the part ran, stock's too
+        wbits = int("10" * 32, 2)
+        for sw, n in sorted(EXECUTED.items()):
+            b = 0x20000000 + (sw - 0xB80000) * 2 if sw >= 0xB80000 else sw * 2
+            for w in range(b & ~3, b + n, 4):     # audit F86: every word the instruction spans, not only its first parcel's
+                if touched.get(w, 0) & wbits:
+                    CODE_WRITES["writes"] += 1
+                    CODE_WRITES["first"] = CODE_WRITES["first"] or {"executed_pc": hex(sw), "address": hex(w),
+                                                                    "by": [e for e in where.get(w, []) if e[1] == "w"][:3]}
+        EXECUTED.clear()
+    res["code_writes"] = dict(CODE_WRITES)        # audit F83
     runs = []                                     # [lo, hi, {owner: bits}]: every word, run-length coded
     for w in sorted(touched):
         v = touched[w]
@@ -345,8 +465,15 @@ def report(out: pathlib.Path, rc: int) -> int:
         print(f"   {o['lo']}..{o['hi']} ({o['bytes']} B) {o['who']}  e.g. {o['examples'][:3]}")
     for o, rs in res["new_footprint"].items():
         print(f"  NEW memory for {o}: {rs[:8]}{' ...' if len(rs) > 8 else ''}")
+    if res["stock_in_our_memory"]:
+        print(f"  stock wrote inside our memory (audit F53 (a), not listed as shared with stock"
+              f"{'; a part does not read the list, the merge judges' if NO_REVIEW else ''}): {res['stock_in_our_memory'][:12]}")
+    print(f"  stock's stack (audit F53): {STACK['calls']} calls of sw 0x1c2712, I6 = 0 after the third tail call "
+          f"{STACK['i6_zero_after_third_tail_call']}, stock writes above the frame {STACK['stock_writes_above_the_frame']}"
+          + (f", first {STACK['first']}" if STACK["first"] else ""))
+    print(f"  writes over our code (audit F83): {CODE_WRITES['writes']}" + (f", first {CODE_WRITES['first']}" if CODE_WRITES["first"] else ""))
     print(f"  written to {a_out}")
-    return 1 if res["clashes"] or res["new_footprint"] else 0
+    return 1 if res["clashes"] or res["new_footprint"] or stack_broken() or CODE_WRITES["writes"] or (res["stock_in_our_memory"] and not NO_REVIEW) else 0
 
 
 if __name__ == "__main__":

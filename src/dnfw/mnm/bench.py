@@ -25,6 +25,7 @@ STATE = 0x00100000                       # the bench's slot words
 SCRATCH = 0x00200000
 TABLES = 0x00400000
 MD_SCRATCH = 0x00080000
+INTERP = 0x00A00000                      # the interpolator's words, split as the build has them in L1 (v1.14): the shipped path
 
 
 def golden(name: str) -> dict:
@@ -44,7 +45,8 @@ MD_DELAY = 0x00900000                    # (STATE + 1 MB, the default, is SCRATC
 def layout() -> C.Layout:
     from ..perc import machines as PM
     perc = PM.Layout(state=0x000A0000, scratch=PERC_SCRATCH, tables=PERC_TABLES, sin=0,
-                     md_state=STATE, md_tables=0x00600000, mnm_scratch=SCRATCH, mnm_tables=TABLES)
+                     md_state=STATE, md_tables=0x00600000, mnm_scratch=SCRATCH, mnm_tables=TABLES,
+                     mnm_interp=INTERP if os.environ.get("DNFW_BENCH_INTERP", "1") == "1" else None)
     perc.md.delay = MD_DELAY                     # the slots' delay areas (VO-6's pulse ring), apart
     return perc.md.mnm
 

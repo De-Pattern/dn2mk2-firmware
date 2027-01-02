@@ -1,7 +1,7 @@
 # PERFORM (v0.69): Analog Four MKII-style performance macros
 
 Owner, 2026-11-21. The design and decisions: the Project doc `claude/perf-mode-design.md`
-(offset, per project, [MOD] + [FX], no recording yet), modelled on the A4 MKII manual §9.3
+(offset, per project, [MOD] + [FX]; its moves are recorded into the pattern since v1.21), modelled on the A4 MKII manual §9.3
 (OS 1.56: PERFORMANCE mode, SETUP, CONFIGURE, RENAME, TRACK MUTE, BIPOLAR, PERF MUTE).
 
 ## Research notes (stock DN2 OS 1.11)
@@ -42,3 +42,22 @@ code that applies velocity mod), and the A4's per-target track (T1..T6 header) i
 view: either one track per macro (stock's picker as is) or our own column header and picker.
 The value formatter (invoker 0x400b7488) prints value/2 + 60 clamped at 127 via 0x4014fde4
 (a note name?) -- one of the six is KEY TRACKING.
+
+## Recording a macro's move (v1.21)
+
+With LIVE RECORDING on (RECORD held + PLAY), a macro turned on PERFORM is written into the pattern as
+ordinary parameter locks on its targets, one a step and target, by stock's own routine for a knob
+turned while recording (`0x4003f1ae(owner, track, record id, value << 8)`; it returns at once unless
+LIVE RECORDING is on). The tracks need not be open. Nothing new is saved: stock plays the locks.
+
+- **The value** is the sound's own plus what the move has added since the macro was taken hold of, in
+  whole steps, inside the parameter's own range. Where the macro stood before, and any other macro on
+  the same parameter, still sound on playback, so they are not counted.
+- **The macro goes back** to where it stood a quarter second after the last turn. The pattern holds
+  the move now; left turned, the next pass would play it twice.
+- **Not recorded:** targets on MIDI tracks, anything with PERF MUTE on, turns in MODULATION SETUP.
+- **A full pattern** (80 lock rows): stock's writer refuses, nothing is overwritten.
+- At most one lock a pass of the UI loop (stock's routine takes about 200,000 instructions).
+
+Code: `csrc/sampler/perf.c`, `pf_record`. Gate step `perfrec` (`scripts/emu_perfrec.py`), control
+`--break nolive`. No unit has run it.

@@ -846,3 +846,37 @@ highest there, zoom 0 reads nothing; a note on the track's voice picks `(note - 
 track's note or a fixed SLCE picks nothing; NO closes with the table kept, on the +Drive too;
 in CREATE SLICE GRID, FUNC + E goes 13 → 16 → 32 → 16 → 8 → 4 → 2 → 2 and five detents to 64,
 while E alone moves one (the negative control).
+
+## The metronome and the recorder (v1.17)
+
+Stock's click player (sw `0x1ca84e`, called at `0x1c3093`) adds the click to the main mix, before the recorder's MAIN tap: it
+was in every MAIN take, and could start THRES. Since v1.17 the call goes to `click.asm`, which gives the player
+`machines.CLICK_BUF` (64 zeroed floats after the tap) for the mix; `program.click` in pvmix adds it to the mix after the tap,
+within +-1, and clears it. Muted where stock mutes its mix (the frame's `+0xa7e`). Heard as before (within 1e-6 of stock on a mix
+under the master limiter); in no take, no meter, no THRES. Gate: the runner's `click` step, with stock as the control.
+
+## SAMP's knob as the Digitakt II's (v1.20)
+
+A tester found the sample knob too sensitive; the owner asked for exactly the Digitakt II's. Read in its OS
+1.17 (MAIN), base 0x40000400:
+
+- The routine that turns encoder counts into steps is the same code in both machines (DT2 `0x40111cda`, DN2
+  1.11 `0x4011336e`; 8 of 360 bytes differ, the addresses it calls). What differs is the parameter's value type.
+- The DT2's SAMP has one of its own (its sample machines' SAMP controls alone use it): the 4 words of its runtime entry are
+  `{1, 4, 0, type}` (`0x4020a378`), the type's 28 bytes `{0, 0, 0, -} {1, 4, 1} {1, 4, 4}` (written by
+  `0x400c177c`). So: 4 counts a sample; with the knob pushed the counts x4 and 4 samples a step; and, the
+  first byte being 0, the knob's rest after every step: +48, each count takes 3 off, it moves again at 24.
+- Ours had a stock knob's type (2 counts a step, no added rest) and `smp_quant` then moved a row for
+  every count, whatever the type said.
+
+Now `fmt.c samp_knob` puts the DT2's type in SAMP's entry while a sample machine is the active track, as
+`smp_fine` does for STRT, LEN and LOOP, and `smp_quant` moves by the steps stock makes of it. One byte is not
+the DT2's: the second is 1, as our sample number is in the word's high byte (the low byte is the bank).
+
+Measured in the ColdFire emulator (`scripts/emu_samp_knob.py`, gate step `sampknob`): 40 slow counts move 3 samples (v1.19: 28).
+Not run on a unit; how many counts one felt click sends is not known.
+
+Its knob also stops at the end of the bank it is in (`0x400184ea`: 127, or the first slot, but for two states not fully
+read). Ours stays in its bank too, and the eight FLEX buffers follow that bank's 127, whichever bank it is, for the knob and
+the list's UP / DOWN alike (the owner, 2026-12-26). FUNC + UP / DOWN jumps a bank; RIGHT in the list goes straight to the
+FLEX buffers, LEFT back to the sample it left (`smp_page.c smp_row_turn`, `smp_row_bank`). The buffers are ours, not the DT2's.

@@ -131,3 +131,19 @@ def test_slices_made_on_the_instrument_come_from_the_banks_own_slice_area():
         nz = play(2 * (k + 1), True)
         assert abs(min(nz) - a / n) < 0.05 and abs(max(nz) - b / n) < 0.05, k
         assert nz == play(2 * (k + 1), False)
+
+
+def test_a_bank_that_is_off_on_the_coldfire_is_silent_though_its_page_stands():
+    """v1.23 (audit F99): banks B..D off on the ColdFire (CMD_BANKS, ST.BKOFF) play nothing though DDR kept a whole page; the
+    other banks, and bank A, are as they were. The control: the word 0, the page plays."""
+    from dnfw.sampler import stereo as ST
+    for bank in (1, 2, 3):
+        for off in range(8):
+            h = _fresh()
+            _install(h, bank, 0, 1)
+            h.mem.put(ST.BKOFF, off)
+            sounds = any(abs(x) > 1e-6 for x in _render(h, 1 << 8 | SM.BANK_TAGS[bank]))
+            assert sounds == (not off >> (bank - 1) & 1), (bank, off)
+    h = _fresh()
+    h.mem.put(ST.BKOFF, 7)
+    assert any(abs(x) > 1e-6 for x in _render(h, 1 << 8))

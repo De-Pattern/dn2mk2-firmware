@@ -28,7 +28,7 @@ of each parameter (docs/ROADMAP.md item 11). Run raw, link 7 fails (measured 202
 Negative controls (--break), each measured 2026-11-11: notrig (no [TRIG 1]: fails at 1b),
 nosamp (track 1's voices' SAMP zeroed in the frame: fails at 6, silence), wrongbuf (the SAMP word
 one buffer on: fails at 6, silence: the next buffer is empty), v0.51 noclear (NO for CLEAR's
-YES: fails at 9b).
+YES: fails at 9b); v1.20 stalekit, measured 2026-12-27 on 1.20-t1: fails at link 5, SAMP 0x0 (the voice's sound pointer put back after the machine change: link 5).
 
 v0.51, link 4d: FLEX REC's settings (the track's own, in its sound) changed while a take runs leave
 that take as it started. Links 9a..9c: CLEAR BUF n? (FUNC + NO on REC SETUP): NO keeps the take, YES empties the
@@ -54,7 +54,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from emu_coupled import CF_FRAME, Coupled                       # noqa: E402
-from emu_coupled_recplay import best_match, chirp              # noqa: E402
+from emu_coupled_recplay import best_match, chirp, chirp_right              # noqa: E402
 _OSV = __import__("os").environ.get("DN2_OS", "1.11")   # v0.73: the stock OS this run is for
 
 KIT, STRIDE = 0x800052A0, 1163
@@ -64,6 +64,7 @@ FLEX = 17
 T = 1                                    # the FLEX track (not 0: the voice table reads 0 for an idle voice)
 SLOT_RLEN, SLOT_SAMP, SLOT_SRC = 40, 43, 38
 SLOT_TRACK = 0x80005308
+VOICE_SOUND = 0x800052A8                  # the sound a voice last copied its kit words from (0: copy at its next note)
 KB_ON = A(0x42431A9C)                       # KEYBOARD's state (1 on; measured on stock, 2026-11-10)
 
 
@@ -113,12 +114,16 @@ def main() -> int:
     p.add_argument("--layout", default=str(HERE.parent / "src/dnfw/mods/waverider_code.json"))
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
-    p.add_argument("--break", dest="brk", default=None, choices=("notrig", "nosamp", "wrongbuf", "noclear", "poolsamp", "nohold"))
+    p.add_argument("--break", dest="brk", default=None, choices=("notrig", "nosamp", "wrongbuf", "noclear", "poolsamp", "nohold", "stalekit", "crossed"))
     p.add_argument("--pool", action="store_true",
                    help="v0.55: after the take (links 0..4), a ONESHOT track on SAMP B1 plays it (links P1..P3)")
     p.add_argument("--restart", action="store_true",
                    help="v0.87 (QA E): ordinary trigs on steps 1 and 2, R.LEN 2: the second starts the running "
                         "take again; the DSP's take is the input from the restart, whole (links R1..R4)")
+    p.add_argument("--stereo", action="store_true",
+                   help="v1.21: IN's two sides differ and knob B puts CHAN on STEREO: the take keeps both sides (4s) and the "
+                        "FLEX note plays them left and right (7s); ends there (clearing and BUF locks are the mono run's). "
+                        "Its control: --break crossed (the left's sound expected on the right) fails at 4s")
     p.add_argument("--json", default=None)
     p.add_argument("--raw-smoother", action="store_true",
                    help="leave the stock smoother to the emulated EMAC (its fractional products halved): "
@@ -126,6 +131,7 @@ def main() -> int:
     a = p.parse_args()
     lay = json.loads(pathlib.Path(a.layout).read_text())["layout"]
     from dnfw.sampler import machines as SM                     # noqa: PLC0415
+    from dnfw.sampler import stereo as ST                       # noqa: PLC0415
     from dnfw.waverider import dsp as D                         # noqa: PLC0415
     c = Coupled(a.build, a.snapshot, a.stock, verbose=True)
     c.watchdog()
@@ -164,13 +170,9 @@ def main() -> int:
     kit = c.long(KIT)
     snd = kit + 52 + STRIDE * T
     owner = c.call(A(0x4018A97A))[0]
-    c.call(lay["smp_machine_commit"], owner + 0xF4, T, FLEX, 1, 1)
-    rep["setup"].append(("track 1 FLEX", "direct: smp_machine_commit (the UI's commit path)"))
-    if a.pool:                                                   # v0.55: track 2 ONESHOT, from the start
-        c.call(lay["smp_machine_commit"], owner + 0xF4, 2, 8, 1, 1)
-        rep["setup"].append(("track 2 ONESHOT", "direct: smp_machine_commit"))
     # v0.49: no pool image on the emulator's +Drive, as on a unit nothing was sent to: the
-    # ColdFire's own start-up decides (FLEX's buffers are on once it is over); waited for here
+    # ColdFire's own start-up decides (FLEX's buffers are on once it is over); waited for here,
+    # before any note (v1.20: with a voice sounding a period takes seconds)
     c.periods(1)
     for n in range(800):
         if c.long(lay["rt_on"]):
@@ -179,12 +181,50 @@ def main() -> int:
     rep["setup"].append(("start-up over with no pool image (the firmware's own state)", "waited"))
     rep["numbers"]["startup"] = {"rt_on": c.long(lay["rt_on"]), "smp_dir_ok": c.long(lay["smp_dir_ok"]),
                                  "periods_waited": 2 * n}
+    # v1.20 (the sibling firmware's kit-write fault, 2026-12-26): track 1 plays a note on its stock
+    # machine first, so its voice holds that sound's kit words; stock's machine change must make the
+    # next note copy the kit again (it clears the voice's sound pointer), or the first FLEX note, BUF
+    # never touched, plays another buffer (link 5). The control, --break stalekit, puts the pointer back
+    if not a.pool and not a.restart:
+        held(16, True); tap(24 + T + 1); held(16, False)
+        kb = c.read(KB_ON, 1)[0]
+        if not kb:
+            tap(18)
+        # as many notes as there are voices, then on until the track has held every voice it is given: the FLEX note
+        # may get any of them (2026-12-26: one note held voice 0 only, FLEX got voice 4, and stalekit undid nothing)
+        ptr0 = {}
+        for k in range(24):
+            held(33, True, 6)
+            own = struct.unpack(">16I", c.read(SLOT_TRACK, 64))
+            new = {v for v in range(16) if own[v] == T} - set(ptr0)
+            for v in range(16):
+                if own[v] == T:
+                    ptr0[v] = c.long(VOICE_SOUND + 4 * v)
+            held(33, False, 6)
+            if k >= 15 and not new:
+                break
+        rep["numbers"]["stock_notes"] = k + 1
+        if not kb:
+            tap(18)
+        link("0a. v1.20: track 1 played a note on its stock machine (a voice holds its kit)",
+             any(ptr0.values()), f"voices {sorted(ptr0)}")
+    c.call(lay["smp_machine_commit"], owner + 0xF4, T, FLEX, 1, 1)
+    if not a.pool and not a.restart:
+        ptr1 = {v: c.long(VOICE_SOUND + 4 * v) for v in ptr0}
+        rep["numbers"]["voice_sound"] = {"before": ptr0, "after": ptr1}
+        if a.brk == "stalekit":
+            for v, x in ptr0.items():
+                c.poke(VOICE_SOUND + 4 * v, struct.pack(">I", x))
+    rep["setup"].append(("track 1 FLEX", "direct: smp_machine_commit (the UI's commit path)"))
+    if a.pool:                                                   # v0.55: track 2 ONESHOT, from the start
+        c.call(lay["smp_machine_commit"], owner + 0xF4, 2, 8, 1, 1)
+        rep["setup"].append(("track 2 ONESHOT", "direct: smp_machine_commit"))
     pat = c.long(SEQ_PATTERN)
     c.poke(pat + PAT_LENGTH, struct.pack(">H", 4))
     c.call(lay["fx_set"], T, 0, 0)                               # v0.51: the track's own (FX_SRC, FX_RLEN)
     c.call(lay["fx_set"], T, 2, 1)
     rep["setup"].append(("pattern 4 steps; the track's SRC IN and R.LEN 1 step (fx_set)", "direct: written"))
-    c.input = chirp
+    c.input = (lambda b: (chirp(b)[0], chirp_right(b))) if a.stereo else chirp
     c.periods(4, label="settle")
     if not link("0. track 1 is FLEX", c.read(snd + 0xDE, 1)[0] == FLEX, f"type {c.read(snd + 0xDE, 1)[0]}"):
         return finish()
@@ -213,9 +253,8 @@ def main() -> int:
     if a.restart:
         return restart(c, lay, rep, link, finish, tap, table, SM, D)
 
-    # v0.50 (impbox: "BUF can't be set"): knob C turns BUF, four detents a buffer, through the knob's
-    # own path (the sound's slot 35 at sound + 20 + 2 x 35, where rt_buf_of reads it); back to 01
-    # for the take. Knob G is GAIN, a dB a detent; back to 0
+    # v0.50: knob G is GAIN, a dB a detent; back to 0. (v1.20: knob C, BUF, is turned after the first
+    # note, link 1e below: turned before it, its push would hide a voice still on the old kit word)
     def turn(enc, delta, n):
         for _ in range(n):
             c.machine.pc = P.encoder(c.machine.m, c.panel.profile, enc, delta)
@@ -223,12 +262,6 @@ def main() -> int:
 
     def bufword():
         return struct.unpack(">H", c.read(snd + 20 + 2 * 35, 2))[0] >> 8
-    turn(2, 1, 4)
-    b_up, w_up = c.call(lay["rt_buf_of"], T)[0], bufword()
-    turn(2, -1, 4)
-    b_back = c.call(lay["rt_buf_of"], T)[0]
-    link("1e. v0.50: knob C turns BUF (01 -> 02 in four detents, the sound's slot 35 with it; back to 01)",
-         b_up == 1 and w_up != 0 and b_back == 0, f"rt_buf_of {b_up} (slot 35 {w_up}), back {b_back}")
     turn(6, 1, 3)
     g_up = c.long(lay["rec_gain"])
     turn(6, -1, 3)
@@ -236,25 +269,50 @@ def main() -> int:
     fx_g = c.call(lay["fx_get"], T, 3)[0]
     link("1f. v0.50: knob G is GAIN (+3 after three detents, back to 0; v0.51: kept in the track's sound)",
          g_up == 3 and g_back == 0 and fx_g == 0, f"rec_gain {g_up}, back {g_back}; the sound's {fx_g}")
-    # v0.53 (owner): FUNC + D moves R.LEN a bar (16 steps) a detent, onto the bars (20 -> 32 -> 16 -> 0
-    # MAX); without FUNC, a step a detent as before (0 -> 1). Put back as it was for the take
+    # v1.23 (owner): FUNC + D goes 16, 32 .. 128, MAX (0): one bar a turn message, whatever its count (+3 and -3
+    # here, a quick turn), none skipped; up from MAX and down from 16 stay. Without FUNC, a step a detent as before
     rl0 = c.call(lay["fx_get"], T, 2)[0]
-    c.call(lay["fx_set"], T, 2, 20)
+
+    def rlen_walk(start, delta, n):
+        c.call(lay["fx_set"], T, 2, start)
+        seen = []
+        for _ in range(n):
+            turn(3, delta, 1)
+            seen.append(c.call(lay["fx_get"], T, 2)[0])
+        return seen
     held(17, True)
-    turn(3, 1, 1)
-    rl_up = c.call(lay["fx_get"], T, 2)[0]
-    turn(3, -1, 1)
-    rl_dn = c.call(lay["fx_get"], T, 2)[0]
-    turn(3, -1, 1)
-    rl_0 = c.call(lay["fx_get"], T, 2)[0]
+    rl_up = rlen_walk(20, 3, 9)
+    rl_dn = rlen_walk(0, -3, 9)
+    rl_16 = rlen_walk(20, -1, 1)
     held(17, False)
-    turn(3, 1, 1)
-    rl_1 = c.call(lay["fx_get"], T, 2)[0]
+    rl_1 = rlen_walk(0, 1, 1)
     c.call(lay["fx_set"], T, 2, rl0)
-    link("1g. v0.53: FUNC + D moves R.LEN a bar a detent, onto the bars (20 -> 32 -> 16 -> MAX); D alone a step",
-         (rl_up, rl_dn, rl_0, rl_1) == (32, 16, 0, 1), f"20 -> {rl_up} -> {rl_dn} -> {rl_0}; alone {rl_1}")
+    link("1g. v1.23: FUNC + D: R.LEN a bar a turn message, 20 -> 32 .. 128 -> MAX and stays, MAX -> 128 .. 16 and stays, "
+         "20 -> 16; D alone a step",
+         rl_up == [32, 48, 64, 80, 96, 112, 128, 0, 0] and rl_dn == [128, 112, 96, 80, 64, 48, 32, 16, 16]
+         and rl_16 == [16] and rl_1 == [1], f"up {rl_up}; down {rl_dn}; 20 -> {rl_16}; alone {rl_1}")
+    if a.stereo:
+        turn(1, 1, 16)                                           # knob B: L+R, L, R, STEREO, and it stops there
+        ch = c.call(lay["fx_get"], T, 1)[0]
+        if not link("1s. v1.21: knob B puts the track's CHAN on STEREO", ch == SM.CHAN_STEREO, f"CHAN {ch}"):
+            return finish()
     tap(12)                                                      # NO: the panel closed
     link("1d. NO closes FLEX REC", c.long(lay["rec_overlay"]) == 0, f"rec_overlay {c.long(lay['rec_overlay'])}")
+    # the firmware plans a buffer's room every 150 frames (100 ms; rt_poll): this script's own turns had always
+    # taken longer than that before PLAY, until v1.20 moved BUF's past the first note. The plan before and after
+    # (v1.21, --stereo: and the plan is the stereo one, twice the bytes: CHAN turned after a mono plan of one step leaves
+    # room for 4,480 frames, under the 4,800 a take needs, so a trig before the next plan is refused NO ROOM, 2026-12-27)
+    bpm_ = struct.unpack(">H", c.read(0x80005E60 + 2 * 108, 2))[0] or 14400
+    least = 4 * (86400000 // bpm_) if a.stereo else 1
+    plan = [(c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"]))]
+    for _ in range(100):
+        if plan[-1][0] >= least and plan[-1][1]:
+            break
+        c.periods(4)
+        plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    rep["numbers"]["plan"] = {"at_first": plan[0], "periods_waited": 4 * (len(plan) - 1), "then": plan[-1]}
+    link("1h. buffer 1's room is planned within 160 frames of here (rt_poll's own 150)", plan[-1][0] >= least and plan[-1][1] > 0 and len(plan) <= 41,
+         f"need, room {plan[0]} at first, {plan[-1]} after {4 * (len(plan) - 1)} periods")
     fired0 = c.long(lay["rt_fired"])
     tap(20)                                                      # PLAY
     rep["setup"].append(("PLAY", "UI"))
@@ -301,8 +359,13 @@ def main() -> int:
         return finish()
     addr, frames = e0[0], e0[1]
 
-    def frames_at(off, n):
+    def frames_at(off, n, side=0):
         out = []
+        if a.stereo:                                             # a frame a word: L low, R high
+            for i in range(off, off + n):
+                h = (c.dsp_word(addr + 4 * i) >> 16 * side) & 0xFFFF
+                out.append(((h ^ 0x8000) - 0x8000) / 32768.0)
+            return out
         for i in range(off, off + n, 2):
             w = c.dsp_word(addr + 2 * i)
             for h in (w & 0xFFFF, w >> 16):
@@ -315,6 +378,16 @@ def main() -> int:
     lag, corr = best_match(take[1024:3072], src, range(0, 600 * 32 - 2048))
     rep["numbers"]["take_vs_input"] = {"frames": frames, "lag": lag, "corr": corr}
     link("4b. the take is the input", corr > 0.99, f"{frames} frames, corr {corr:.4f} at input sample {lag}")
+    take_r = []
+    if a.stereo:
+        take_r = frames_at(0, frames, 1)
+        src_r = [x for b in range(600) for x in (chirp(b)[0] if a.brk == "crossed" else chirp_right(b))]
+        lag_r, corr_r = best_match(take_r[1024:3072], src_r, range(0, 600 * 32 - 2048))
+        rep["numbers"]["take_vs_input_right"] = {"lag": lag_r, "corr": corr_r, "entry": e0}
+        if not link("4s. v1.21: the take is marked stereo and its right side is IN's right, at the left's place",
+                    bool(e0[2] & SM.BUF_STEREO) and corr_r > 0.99 and lag_r == lag,
+                    f"entry word {e0[2]:#x}, corr {corr_r:.4f} at {lag_r}, the left's {lag}"):
+            return finish()
     tv = c.call(lay["rt_trig_get"], table, T, 0)[0] & 0xFFFF
     link("4c. the one-shot is spent (3)", tv == 3, f"rt_trig_get {tv}")
     bpm120 = struct.unpack(">H", c.read(0x80005E60 + 2 * 108, 2))[0] or 14400
@@ -331,6 +404,8 @@ def main() -> int:
     def at_mid(r, cc):
         mid["bufs"] = [cc.M.m2.floats(r.state, cc.M.m2.word(r.state, cc.M.V.TRACK_BUFFERS + 4 * v), 32) for v in range(16)]
         mid["notes"] = cc.M.m2.floats(r.state, NOTE_CELLS, 16)   # each voice's note as the DSP reads it
+        if a.stereo:
+            mid["right"] = [cc.M.m2.floats(r.state, ST.RBLK + 128 * q, 32) for q in range(ST.SLOTS)]   # a stereo place's right side
     c.taps[c.M.dsp.PING_SW] = at_mid
     if a.brk in ("nosamp", "wrongbuf"):
         def fil(fr):
@@ -352,7 +427,8 @@ def main() -> int:
     # track 1 can hold more than one voice (the sequencer's earlier note on step 1 keeps one,
     # releasing): every one of track 1's voices is read, block by block, and the note's is the
     # one that sounds (v0.49: reading only the first gave silence, the released voice's)
-    fw, per, notes, tunes = [], {}, {}, {}
+    fw, per, notes, tunes, sel = [], {}, {}, {}, set()
+    rights = {}
     c.phase = "the note"
     for n in range(60):
         if not c.period():
@@ -361,12 +437,18 @@ def main() -> int:
         vs = [v for v in range(16) if vt[v] == T]
         for v in vs:
             fw.append(struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0])
+            if fw[-1] == SM.BUF_SAMP0 << 8:
+                sel.add(v)
             if "bufs" in mid:
                 per.setdefault(v, []).append(mid["bufs"][v])
+                if a.stereo:
+                    rights.setdefault(v, []).append(mid["right"])
             if "notes" in mid:
                 notes[v] = mid["notes"][v]
             tunes[v] = struct.unpack(">H", c.read(OUT + 2 * (17 + 101 * v + SLOT_TUNE), 2))[0]
-    note_v = max(per, key=lambda v: max(abs(x) for blk in per[v] for x in blk), default=None)
+    # (v1.20: the voice whose frame selects the buffer; the loudest was the stock machine's earlier note, 0a, whose buffer is
+    # read here before its AMP envelope. With none selecting it, the loudest as before: link 5 says so)
+    note_v = max({v: b for v, b in per.items() if v in sel} or per, key=lambda v: max(abs(x) for blk in per[v] for x in blk), default=None)
     outs = per.get(note_v, [])
     rep["numbers"]["voices"] = {v: max(abs(x) for blk in b for x in blk) for v, b in per.items()}
     c.machine.pc = P.release(c.machine.m, c.panel.profile, *key(33))
@@ -377,6 +459,9 @@ def main() -> int:
     rep["numbers"]["note"] = {"frame_samp": sorted(set(fw)), "peak": peak, "want_samp": want}
     link("5. the frame selects buffer 1 on track 1's voice (SAMP 129)", want in fw,
          f"SAMP words {sorted(hex(x) for x in set(fw))}, want {want:#x}")
+    if not a.pool and not a.restart:
+        link("5b. the FLEX note's voice is one that held the stock machine's kit", note_v in ptr0,
+             f"voice {note_v}, held {sorted(ptr0)} after {rep['numbers'].get('stock_notes')} notes")
     link("6. the DSP renders the FLEX voice", peak > 0.001, f"peak {peak:.4f} over {len(outs)} blocks (voice {note_v}; track 1's voices' peaks "
          f"{ {v: round(p, 4) for v, p in rep['numbers']['voices'].items()} })")
     if peak > 0.001:
@@ -416,10 +501,43 @@ def main() -> int:
         link("7. the render is the take at the note's pitch, from its start", rate is not None and corr > 0.95
              and lag is not None and lag <= 8, f"note {note}, TUNE {tune:+d}: rate {rate}; corr {corr:.4f} with the "
              f"head {lag} frames in")
+        if a.stereo and rate and lag is not None:
+            # the right side: in the stereo place this voice holds (four places, not one a voice: the one that sounds), the
+            # take's right frames at the very position the left was found at; and not the left's
+            blks = rights.get(note_v, [])
+            sums = [sum(abs(x) for q in blks for x in q[pl]) for pl in range(ST.SLOTS)]
+            pl = max(range(ST.SLOTS), key=lambda q: sums[q])
+            seg_r = [x for q in blks for x in q[pl]][start + 32:start + 32 + 1536]
+
+            def at_left(side):
+                ref = []
+                for i in range(len(seg_r)):
+                    x = lag + 32 * rate + i * rate
+                    k = int(x)
+                    if k + 1 >= len(side):
+                        break
+                    ref.append(side[k] + (side[k + 1] - side[k]) * (x - k))
+                n_ = len(ref)
+                den_ = math.sqrt(sum(q * q for q in seg_r[:n_]) * sum(q * q for q in ref)) or 1.0
+                return sum(p_ * q for p_, q in zip(seg_r[:n_], ref)) / den_
+            cr, cl = at_left(take_r), at_left(take)
+            rep["numbers"]["audio_right"] = {"place": pl, "sums": sums, "corr_right": cr, "corr_left": cl}
+            link("7s. v1.21: the note's right side is the take's right, in step with its left, and is not the left",
+                 cr > 0.95 and cl < 0.5, f"stereo place {pl} {[round(x, 2) for x in sums]}, corr {cr:.4f} with the right, {cl:.4f} with the left")
+    if a.stereo:
+        return finish()
     # v0.51 (owner; Error Kit: "how do I delete a buffer?"): FUNC + NO on REC SETUP asks CLEAR BUF
     # 01?; NO leaves the take; FUNC + NO, YES empties buffer 1: the voice's SAMP goes OFF and a
     # note on the track plays nothing from it
     held(17, True); held(49, True); held(49, False); held(17, False)   # FUNC + VOICE: FLEX REC
+    # v0.50 (impbox: "BUF can't be set"): knob C turns BUF, four detents a buffer, through the knob's
+    # own path (the sound's slot 35 at sound + 20 + 2 x 35, where rt_buf_of reads it); back to 01
+    turn(2, 1, 4)
+    b_up, w_up = c.call(lay["rt_buf_of"], T)[0], bufword()
+    turn(2, -1, 4)
+    b_back = c.call(lay["rt_buf_of"], T)[0]
+    link("1e. v0.50: knob C turns BUF (01 -> 02 in four detents, the sound's slot 35 with it; back to 01)",
+         b_up == 1 and w_up != 0 and b_back == 0, f"rt_buf_of {b_up} (slot 35 {w_up}), back {b_back}")
     tap(15)                                                      # RIGHT: REC SETUP
     rb0 = c.long(lay["rt_rbytes"])
     held(17, True); tap(12); held(17, False)                     # FUNC + NO
@@ -529,7 +647,7 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     """v0.87 (QA E, 2026-12-05): flex-ot's restart on the side that writes. Ordinary recorder trigs on
     steps 1 and 2 (the one-shot on step 1 made ordinary), R.LEN 2 steps, the pattern 4: step 1 starts a
     take, step 2's trig starts it again in the same place (rt_trig's restart, CMD_NOW with a new
-    sequence number while the DSP records). R1 both fired, none refused; R2 the DSP recorded on through
+    sequence number while the DSP records). R0 the buffer's room is planned before PLAY; R1 both fired, none refused; R2 the DSP recorded on through
     the restart and finished once, after it; R3 the entry holds two steps (the restarted take's
     length); R4 the take is the input from the restart (not from step 1), whole: its start and its end
     match the input at one lag. Negative controls, measured 2026-12-05: flex-ot at e6fe5579 (the DSP's
@@ -542,7 +660,19 @@ def restart(c, lay, rep, link, finish, tap, table, SM, D):
     c.call(lay["fx_set"], T, 2, 2)
     rep["setup"].append(("recorder trigs on steps 1 and 2, R.LEN 2", "direct: sl_lock_set, fx_set"))
     tap(12)                                                      # NO: the panel closed
-    c.periods(40)                                                # rt_poll plans R.LEN 2
+    # rt_poll plans a buffer's room every 150 frames (link 1h's note): a trig before the first plan is refused NO ROOM
+    # (why 3; 2026-12-27, 1.20-t1: PLAY came 40 periods on, and step 1's trig found no plan yet)
+    plan = [(c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"]))]
+    c.periods(40)
+    plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    while not (plan[-1][0] and plan[-1][1]) and len(plan) < 40:
+        c.periods(4)
+        plan.append((c.long(lay["rt_nx_need"]), c.long(lay["rt_nx_room"])))
+    waited = 40 + 4 * (len(plan) - 2)
+    rep["numbers"]["plan"] = {"at_first": plan[0], "at_40": plan[1], "periods_waited": waited, "then": plan[-1]}
+    if not link("R0. buffer 1's room is planned within 160 frames of here (rt_poll's own 150)", plan[-1][1] > 0 and waited <= 160,
+                f"need, room {plan[0]} at first, {plan[1]} after 40 periods, {plan[-1]} after {waited}"):
+        return finish()
     fired0, ref0 = c.long(lay["rt_fired"]), c.long(lay["rt_refused"])
     tap(20)                                                      # PLAY
     fires, rec, trace = [], [], []
@@ -635,7 +765,7 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
     if not c.read(KB_ON, 1)[0]:
         tap(18)
     c.machine.pc = P.press(c.machine.m, c.panel.profile, *key(33))
-    fw, per, notes, tunes = [], {}, {}, {}
+    fw, per, notes, tunes, twords, nwords = [], {}, {}, {}, {}, {}
     c.phase = "the note on the ONESHOT track"
     for n in range(60):
         if not c.period():
@@ -645,8 +775,10 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
             fw.append(struct.unpack(">H", c.read(CF_FRAME + 168 + 2 * SLOT_SAMP + 146 * v, 2))[0])
             if "bufs" in mid:
                 per.setdefault(v, []).append(mid["bufs"][v])
+                twords.setdefault(v, []).append(struct.unpack(">H", c.last_frame[168 + 2 * SLOT_TUNE + 146 * v:][:2])[0])
             if "notes" in mid:
                 notes[v] = mid["notes"][v]
+                nwords.setdefault(v, []).append(mid["notes"][v])
             tunes[v] = struct.unpack(">H", c.read(OUT + 2 * (17 + 101 * v + SLOT_TUNE), 2))[0]
     c.machine.pc = P.release(c.machine.m, c.panel.profile, *key(33))
     c.periods(2)
@@ -661,21 +793,31 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
     if peak > 0.001:
         start = next(i for i, x in enumerate(out) if abs(x) > 1e-4)
         note = notes.get(note_v)
-        tw = tunes.get(note_v, 0x4000)
-        tune = max(0, min(120, (tw >> 8) - 4)) - 60
-        rate = 2.0 ** ((note - 60 + tune) / 12.0) if note is not None else None
-        seg = out[start + 32:start + 32 + 1536]
-        best = (None, -2.0)
-        if rate:
+        # v1.17 (2026-12-24): the pitch is followed block by block, from the note the DSP read and the
+        # TUNE word the frame gave the voice. The sound's own LFO moves TUNE (emulib/emacfix.py corrected
+        # the emulator's halved products, which had hidden that), and the DSP follows its fraction every
+        # block (v0.51). The key's note reaches the DSP a block after its trigger, so the first block
+        # plays at the voice's last note (0 here). Before, one fixed rate was compared, from the last
+        # block's note and TUNE's whole semitones: it passed on a false alignment of the take's sweep
+        # (corr 0.975, 68 frames in; the voice's own position read from the DSP: from frame 0).
+        words, ns = twords.get(note_v, []), nwords.get(note_v, [])
+        lfo = [struct.unpack(">8H", c.read(snd2 + 20 + 2 * (1 + 8 * n), 16)) for n in range(3)]
+
+        def fit(blockrate):
+            """the render's 1,536 samples from 32 after its start, against the take read at these rates"""
+            pos, x = [], 0.0
+            for i in range(start, min(start + 32 + 1536, len(out))):
+                pos.append(x)
+                x += blockrate(i // 32)
+            seg, pos = out[start + 32:start + 32 + 1536], pos[32:]
+            best = (None, -2.0)
             for lag8 in range(0, 8 * 256 + 1, 4):              # the head 0 .. 256 frames in, in 1/2
-                f0 = lag8 / 8.0 + 32 * rate
                 ref = []
-                for i in range(len(seg)):
-                    x = f0 + i * rate
-                    k = int(x)
+                for q in pos:
+                    k = int(q + lag8 / 8.0)
                     if k + 1 >= len(take):
                         break
-                    ref.append(take[k] + (take[k + 1] - take[k]) * (x - k))
+                    ref.append(take[k] + (take[k + 1] - take[k]) * (q + lag8 / 8.0 - k))
                 n = len(ref)
                 if n < 256:
                     continue
@@ -683,17 +825,31 @@ def pool(c, a, lay, rep, link, finish, held, tap, key, P, owner, kit, take, SM):
                 den = math.sqrt(sum(p * p for p in seg[:n]) * sum(q * q for q in ref)) or 1.0
                 if num / den > best[1]:
                     best = (lag8 / 8.0, num / den)
-        lag, corr = best
-        rep["numbers"]["pool"].update({"note": note, "tune": tune, "rate": rate, "lag": lag, "corr": corr,
+            return best
+
+        def semis(w):
+            return max(0.0, min(120.0, w / 256.0 - 4)) - 60
+        lag, corr, late, fixed, off = None, -2.0, None, (None, -2.0), (None, 2.0)
+        if ns and words:
+            def at(xs, b):
+                return xs[max(0, min(b, len(xs) - 1))]
+            for d in (0, 1, 2):                                # the frame the DSP played it from: 0..2 blocks on
+                got = fit(lambda b, d=d: 2.0 ** ((at(ns, b) - 60 + semis(at(words, b - d))) / 12.0))
+                if got[1] > corr:
+                    lag, corr, late = got[0], got[1], d
+            fixed = fit(lambda b: 2.0 ** ((note - 60) / 12.0))   # (reported: the last note, TUNE at 0)
+            # the check's own control, every run: a semitone up must not fit (measured 0.19 to 0.25)
+            off = fit(lambda b, d=late: 2.0 ** ((at(ns, b) - 59 + semis(at(words, b - d))) / 12.0))
+        span = (min(map(semis, words)), max(map(semis, words))) if words else (0.0, 0.0)
+        rep["numbers"]["pool"].update({"note": note, "tune_words": words, "note_blocks": ns, "tune_span": span, "lag": lag, "corr": corr,
+                                       "blocks_late": late, "fixed_pitch": fixed, "semitone_up": off, "lfo_slots": lfo,
                                        "notes": notes, "tunes": tunes, "start": start,
                                        "render": [round(x, 5) for x in out[:6000]],
                                        "take": [round(x, 5) for x in take[:6000]]})
-        # (the note's voice is often sounding when the reading starts, a sequencer trig on track 2 or
-        # the key's press a block or two before: the head is allowed four blocks in, 128 frames;
-        # measured 2026-11-15: about 70 frames in, corr 0.98)
-        link("P3. the render is the take at the note's pitch, from its start (within four blocks)",
-             rate is not None and corr > 0.95 and lag is not None and lag <= 128,
-             f"note {note}, TUNE {tune:+d}: rate {rate}; corr {corr:.4f}, head {lag}")
+        link("P3. the render is the take at the note's pitch, from its start (within 8 frames)",
+             corr > 0.98 and lag is not None and lag <= 8 and off[1] < 0.8,
+             f"note {ns[0] if ns else None} then {note}, TUNE {span[0]:+.2f} to {span[1]:+.2f} semitones over the note, followed block by block "
+             f"({late} blocks late); corr {corr:.4f}, head {lag}; at a fixed pitch {fixed[1]:.4f}, a semitone up {off[1]:.4f}")
     mute_links(c, a, lay, rep, link, held, tap, key, P, T2)
     return finish()
 

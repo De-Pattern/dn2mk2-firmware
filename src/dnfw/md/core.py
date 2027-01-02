@@ -57,7 +57,7 @@ def _s24(v: int) -> int:
 
 PI_DELAY_STRIDE = 8192                   # v0.24: a slot's P-I delay lines, 2048 words (floats)
 PI_DELAY_WORDS = PI_DELAY_STRIDE // 4
-PI_SCRATCH_WORDS = 512                  # v0.75: the block scratch (Layout.pi)
+PI_SCRATCH_WORDS = 320                  # v0.75: the block scratch (Layout.pi); 512 until 2026-12-27: PI-RC uses the most, 290 (pi_rc NZ + 34 - XB)
 
 
 class Layout:
@@ -86,10 +86,11 @@ class Layout:
 
 
 SC_WORDS = ("n1", "n2", "n3", "a", "b", "c", "d", "e", "f", "g", "h", "k", "fill", "tmp", "mdb",
-            "cw", "cs", "cv", "ash", "ufill", "hpass", "hq")
+            "cw", "cs", "cv", "ash", "ufill", "hpass", "hq", "rdy")
 # fill, cw, cs, cv, ufill: table_fill's (the words decoded, the bit, the last three words)
 # ash: the word dsl.ash saves its count register in
 # mdb: the slot's words' address (what I3 holds), for code that needs it in an R register
+# rdy: 0 at power-on; 1 once table_fill has cleared the ready word DDR may have kept from before a restart
 # hpass, hq: v0.42, advance's two host passes (the count, whether this pass runs the host)
 
 
@@ -156,6 +157,67 @@ def sat_bounds(p: Prog, top: int, bot: int) -> None:
     if SAT_R:
         p.fconst(top, TOP)
         p.fconst(bot, -1.0)
+
+
+RES4 = True                                    # v1.21: resonate() four samples a turn; False: the loop before
+
+
+def resonate(p: Prog, xi: int, yi: int, count: int, n: int = 32, yw: int | None = None) -> None:
+    """v1.18 (the budget): one mode over N samples, added into the output, for PI-BD's, PI-SD's and PI-RS's resonators. Each
+    sample: s = sat(a); a = a + u c1 + s c2 + x c3, in that order; u = s; y = sat(y + a). a F8, u F0, c1..c3 F4..F6, the bounds
+    F13 and F14 (sat_bounds); x read from I(XI), y read and written back through I(YI), both stepping; R(COUNT) the count.
+    Clobbers F2, F9, F12 (RES4: and R1, F10, R11, F15, not R(COUNT); I(YW), one word before the output). The registers are the ones the multiplier and the adder may use in one cycle: 11 cycles a sample
+    where the loops took 18 and 15; the same operations on the same values in the same order."""
+    if RES4:
+        # v1.21 (the budget): eight cycles a sample instead of twelve, four samples a turn. The output of one sample is limited
+        # and stored inside the next one, and each product stands beside a sum and is used two cycles or more after it is made
+        # (the PRM: a product read by the adder in the next cycle stalls). The same operations on the same values, the sums in
+        # the same order. The first store has no sample yet: the word before the output is kept in R11 and put back.
+        assert n % 4 == 0 and yw is not None and yw not in (xi, yi)
+        if p.run:
+            assert p.i[yw] == p.i[yi] - 4, "resonate: I(YW) starts one word before the output"
+        p.ldi(11, 0, yw)
+        p.fconst(9, 0.0)
+
+        p.fop(12, 0, "*", 4)                                                   # u c1
+
+        def four():
+            for _ in range(4):
+                p.par(("fop", 0, 8, "MIN", 13), ("ldpost", 2, xi))             # s; x
+                p.par(("fop", 0, 0, "MAX", 14), ("ldpost", 10, yi))            # (the next sample's u); y
+                p.par(("fop", 15, 0, "*", 5), ("fop", 8, 8, "+", 12))          # s c2; a + u c1
+                p.fop(9, 9, "MIN", 13)                                         # the output before
+                p.par(("fop", 12, 2, "*", 6), ("fop", 8, 8, "+", 15))          # x c3; + s c2
+                p.fop(9, 9, "MAX", 14)
+                p.par(("fop", 12, 0, "*", 4), ("fop", 8, 8, "+", 12))          # the next u c1; + x c3
+                p.par(("fop", 9, 10, "+", 8), ("stpost", yw, 9))               # y + a; the output before
+        p.loop_r(1, n // 4, four, one=15)        # (R12 is live round the turn)
+        sat_r(p, 9, 13, 14)
+        p.sti(0, yw, 9)
+        p.sti(-n, yw, 11)
+        return
+
+    def one():
+        p.par(("fop", 12, 0, "*", 4), ("ldpost", 2, xi))                       # u c1; x
+        p.fop(0, 8, "MIN", 13)
+        p.fop(0, 0, "MAX", 14)                                                 # s, and the next sample's u
+        p.par(("fop", 12, 0, "*", 5), ("fop", 8, 8, "+", 12), ("ldpost", 9, yi))
+        p.par(("fop", 12, 2, "*", 6), ("fop", 8, 8, "+", 12))
+        p.fop(8, 8, "+", 12)
+        p.fop(9, 9, "+", 8)
+        sat_r(p, 9, 13, 14)
+        p.sti(-1, yi, 9)
+    p.loop_r(count, n, one)
+
+
+def run_to_wrap(p: Prog, left: int, *ri: int) -> None:
+    """R0 = min(R(LEFT), 512 - each index): the samples before the first line wraps; R(LEFT) less them. Clobbers R12, R13."""
+    p.ipass(0, left)
+    for k in ri:
+        p.iconst(12, 512)
+        p.iop(13, 12, "-", k)
+        p.iop(0, 13, "MIN", 0)
+    p.iop(left, left, "-", 0)
 
 
 def sat_r(p: Prog, x: int, top: int, bot: int, t: int = 12) -> None:
@@ -286,13 +348,32 @@ def md_sine_words() -> list[int]:
     return [s24(v) for v in out]
 
 
+MPY_INT = True
+
+
 def mpy_floor(p: Prog, d: int, a: int, b: int) -> None:
     """Fd = the 56300's product of two Q23 words through the limiter, exactly:
     floor(A B / 2^23) / 2^23 for the words A = Fa 2^23, B = Fb 2^23 (Fa, Fb >= 0, exact Q23
     values). Where a product feeds back on itself block after block (an envelope), the
     56300's truncation is what sets how fast it falls, and a float product does not
     truncate; this does, with 12-bit halves whose partial products a float holds exactly.
-    Clobbers R0-R3, R12-R15 (d, a, b not among them)."""
+    Clobbers R0-R3, R12-R15 (d, a, b not among them).
+
+    v1.18 (the budget), MPY_INT: (A 2^6)(B 2^2) on the fixed-point multiplier, which keeps floor(x y / 2^31): the same word in
+    seven instructions, in line, where the partial products took 28 and a call."""
+    if MPY_INT:
+        if p.run:
+            wa, wb = p.F(a) * 2.0 ** 23, p.F(b) * 2.0 ** 23
+            assert 0 <= wa < 1 << 25 and wa == int(wa) and 0 <= wb < 1 << 29 and wb == int(wb), "mpy_floor: not whole words"
+        p.iconst(12, 29)
+        p.fix_by(13, a, 12)
+        p.iconst(12, 25)
+        p.fix_by(14, b, 12)
+        p.mul_ssf(13, 13, 14)
+        p.iconst(12, -23)
+        p.float_(d, 13, 12)
+        return
+
     def split(x, hi, lo):
         p.fconst(12, 2.0 ** 23)
         p.fop(hi, x, "*", 12)
@@ -327,7 +408,7 @@ def mpyf_any(p: Prog, d: int, a: int, b: int) -> None:
     """Fd = mpy_floor(Fa, Fb) through trx1.mpyf's one shared copy (F9 = floor(F10 F11)),
     or inline inside another subroutine (v0.24: the DSP's 1 MiB upload buffer). Clobbers
     R0-R3, R9-R15, I12."""
-    if p.in_sub:
+    if MPY_INT or p.in_sub:
         mpy_floor(p, d, a, b)
         return
     assert b != 10
@@ -590,6 +671,19 @@ def table_fill(p: Prog, L: Layout) -> None:
     C = L.C
     if L.ready is not None:                    # v0.26: not until the ColdFire has sent them
         from ..sampler.machines import TABLE_MAGIC
+        # 2026-12-30 (GitHub issue 11: PERC and the Monomachine's machines noisy in the session after a flash, whole after a
+        # night off): DDR can outlive a restart, and nothing cleared READY, so an older or decayed zpack could be decoded
+        # before the ColdFire sent this one, and stay until the next restart (the packed values are differences: every one
+        # after a wrong one is wrong). The first block clears it; the ColdFire writes it after every chunk of the tables
+        # has been checked by this DSP, a block each, so never before
+        p.ld(0, C["rdy"])
+
+        def stale():
+            p.iconst(0, 0)
+            p.st(L.ready, 0)
+            p.iconst(0, 1)
+            p.st(C["rdy"], 0)
+        p.ifz(0, "EQ", stale)
         p.ld(0, L.ready)
         p.iconst(12, TABLE_MAGIC)
         skip = p.label("zwait")

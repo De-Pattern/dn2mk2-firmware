@@ -67,9 +67,10 @@ enum { K_TRIG = 1, K_MOD = 6, K_PRESET = 7, K_SETTINGS = 8, K_YES = 10, K_UP = 1
 
 extern u32 smp_command(u32 cmd, u32 src, u32 chan, u32 thres, u32 dest_frames);
 extern int smp_status(u16 *out);
-extern void smp_save_recording(int slot, u32 off, u32 frames);
+extern int smp_save_recording(int slot, u32 off, u32 frames, u32 fmt);
 extern u32 smp_rec_place(int dest, u32 *room);
 extern int smp_slot_empty(int k);
+extern int smp_slot_open(int k);                /* v1.21 (F90): empty, and no LOAD TO PROJECT copying into it */
 extern int smp_list_up(void *view);
 extern int smp_lst_open;
 extern void smp_list_hold(void);
@@ -174,7 +175,12 @@ static u32 sent_at __attribute__((section(".data"))) = 0;
 static int mon_known __attribute__((section(".data"))) = 0;
 static int mon_src __attribute__((section(".data"))) = -1;
 static u16 st[16] __attribute__((section(".data")));
-static int rec_taken __attribute__((section(".data"))) = -1;   /* the slot the recording goes into */
+int rec_taken __attribute__((section(".data"))) = -1;   /* the slot the recording goes into */
+/* v1.21 (F90): LOAD TO PROJECT keeps off it (a cancelled ARM keeps it until the next take: a load skips one slot) */
+int smp_rec_holds(int k) { return k >= 0 && k == rec_taken; }
+/* v1.21 (audit pass 39): a take saved and not named on the screen (the RECORDER closed while it ran, or before FILE NAME) was
+ * never copied into RECORDED: it is now, under the name it has. -1 none waits */
+int rec_store_due __attribute__((section(".data"))) = -1;
 static u32 rec_off __attribute__((section(".data"))) = 0;      /* .. its place in the area */
 static int was_recording __attribute__((section(".data"))) = 0;
 static u32 eaten __attribute__((section(".data"))) = 0;        /* keys whose press we took: their release too */
@@ -188,10 +194,21 @@ int rec_visible(void)
 /* the DSP's source and channel: v0.33, SRC (IN, MAIN, TRK1..16: the DSP's 0, 1, 2 + t) and
  * CHAN (L+R, L, R) apart, as the DT2's newer OS */
 int rec_chan __attribute__((section(".data"))) = 0;
+/* CHAN STEREO (the owner, 2026-12-26: "we should have stereo implemented in sample recording, and resampling/flex recording as
+ * well"): both sides kept, 4 bytes a frame. A take keeps the kind it began as (rec_take_st); the DSP holds to the same rule */
+#define CH_STEREO 3
+static int rec_take_st __attribute__((section(".data"))) = 0;    /* the RECORDER's take under way, or the last, is stereo */
+/* the CHAN a turn of STEPS gives: never to or from STEREO while a take is armed or runs */
+static int chan_turn(int steps)
+{
+    int n = rec_chan + steps;
+    n = n < 0 ? 0 : n > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : n;
+    return (rec_state == 1 || rec_state == 2) && (n == CH_STEREO) != (rec_chan == CH_STEREO) ? rec_chan : n;
+}
 static void src_of(int s, u32 *src, u32 *chan)
 {
     *src = (u32)(s < 0 ? 0 : s);
-    *chan = (u32)(rec_chan < 0 ? 0 : rec_chan > 2 ? 2 : rec_chan);
+    *chan = (u32)(rec_chan < 0 ? 0 : rec_chan > SMP_REC_CHANS - 1 ? SMP_REC_CHANS - 1 : rec_chan);
 }
 
 /* the frames R.LEN asks for: MAX the most the DSP records (66 s), else that many sixteenth
@@ -228,7 +245,7 @@ static int next_empty(int from)
 {
     for (int j = 0; j < REC_FIRST; j++) {
         int k = (from + j) % REC_FIRST;
-        if (smp_slot_empty(k))
+        if (smp_slot_open(k))
             return k;
     }
     return from % REC_FIRST;
@@ -268,7 +285,7 @@ static void send(int cmd)
         if (smp_save_mark() || smp_pl_busy())   /* v0.33: the last take still saving: */
             return;                             /* not a new one into a slot it may take (v0.38: nor during a project switch) */
         rec_dest = next_empty(0);
-        if (!smp_slot_empty(rec_dest)) {
+        if (!smp_slot_open(rec_dest)) {
             rec_room = 0;
             return;
         }
@@ -292,8 +309,10 @@ static void send(int cmd)
         /* v0.41: never past the room found (v0.22..v0.40 sent R.LEN alone, and the DSP stops
          * only at the area's end: a long take in a fragmented area ran into the recording
          * after it, in the DSP's RAM, until the next power-on) */
-        if (len > rec_room / 2u)
-            len = (rec_room / 2u) & ~31u;
+        rec_take_st = chan == CH_STEREO;
+        u32 fb = rec_take_st ? 4u : 2u;
+        if (len > rec_room / fb)
+            len = (rec_room / fb) & ~31u;
     }
     extern int rt_quantised(void);
     extern void rt_cut(void);
@@ -488,8 +507,10 @@ void bn_open(void)                              /* the screen opened: the page s
     bn_clear_ask = 0;
 }
 
+static void fx_back(void);
 void rec_yes(void)
 {
+    fx_back();                                  /* the RECORDER's own settings, if FLEX REC was up this pass */
     extern int rt_q_waiting(void);
     extern void rt_q_cancel(void);
     if (rt_q_waiting()) {                       /* v0.41: a QREC take waiting: YES again cancels it */
@@ -520,6 +541,16 @@ static void rec_arm_turn(int delta)
     arm_at = now ? now : 1u;
 }
 
+extern void smp_rec_store_named(int k, const char *name);
+u32 rec_not_saved __attribute__((section(".data"))) = 0;     /* NOT SAVED said (the gate reads it) */
+static void not_saved(void)
+{
+    u32 p = *(volatile u32 *)0x446478C8u;                    /* stock's pop-up, as POOL FULL's (link.c) */
+    if (p)
+        ((void (*)(u32, const char *, ...))0x400562E6u)(p, "%s", "RECORDING NOT SAVED");
+    rec_not_saved++;
+}
+
 /* v0.44 BOUNCE, FUNC + YES on its RECORDER: the buffer's playing take into the next empty
  * pool slot. The slot takes the take's frames where they lie (no copy: the buffer goes on
  * playing them, its next take goes elsewhere), and the take is saved to the +Drive and
@@ -527,25 +558,36 @@ static void rec_arm_turn(int delta)
  * normalised -- the playing buffer shares those frames, and normalising them made it jump to
  * full scale; a FLEX take is recorded at its source's level, so it is kept as it is. Nothing to save, or a take still recording or waiting: the line says so */
 u32 bn_nothing_at __attribute__((section(".data"))) = 0;
+int bn_nothing_why __attribute__((section(".data"))) = 0;    /* Q-D-59: 0 no take, 1 bank A has no free slot, 2 still recording or armed, 3 the save refused */
 void bn_save(void)
 {
     extern u32 rt_take_handover(u32 t, u32 *bytes, u32 *steps);
     extern void smp_push_slot(int k);
     u32 bytes, steps;
     u32 place = rt_take_handover(UI_TRACK_B, &bytes, &steps);
+    bn_nothing_why = 0;
     if (!bytes || rec_state == 2 || rec_state == 1) {
+        bn_nothing_why = rec_state == 2 || rec_state == 1 ? 2 : 0;
         bn_nothing_at = FRAMES | 1u;
         return;
     }
     int slot = next_empty(0);
-    if (slot < 0 || !smp_slot_empty(slot)) {
+    if (slot < 0 || !smp_slot_open(slot)) {
+        bn_nothing_why = 1;
         bn_nothing_at = FRAMES | 1u;
         return;
     }
-    u32 frames = bytes / 2u;
+    extern int rt_take_stereo(u32 t);
+    int st = rt_take_stereo(UI_TRACK_B);
+    u32 frames = bytes / (st ? 4u : 2u);
     extern u32 smp_save_keep;
     smp_save_keep = 1;                               /* v0.63: kept as it lies, never normalised */
-    smp_save_recording(slot, place, frames);
+    if (smp_save_recording(slot, place, frames, st ? 2u : 1u) != 0) {   /* v1.21 (F91): refused: said, no TRIM */
+        bn_nothing_why = 3;
+        bn_nothing_at = FRAMES | 1u;
+        return;
+    }
+    rec_store_due = slot;
     smp_push_slot(slot);
     rec_saved_slot = slot;
     rec_phase = PH_WORK;
@@ -620,9 +662,41 @@ extern void fx_set(u32 t, int k, int v);
 extern int fx_valid(u32 t);
 extern int rt_qrec, rt_arm;
 int bn_mute __attribute__((section(".data"))) = 0;     /* v0.52: H MUTE SRC (FX_MUTE) as the panel shows it */
+/* v1.21 (the owner's report: RECORDER said WAITING / Q.REC PLEN on a normal track and never recorded):
+ * the panel shows the FLEX track's settings in the RECORDER's own variables, and nothing put the
+ * RECORDER's back when it closed. They are kept here while a FLEX track's are shown, and come back the
+ * first moment the panel is not a FLEX track's (closed, another track, another machine, another project).
+ * Q.REC is OFF in the RECORDER's own: its YES never waits */
+static int own[FX_N] __attribute__((section(".data"))) = {0, 0, 0, 0, 0, 1, 0};
+static int own_kept __attribute__((section(".data"))) = 0;
+static void fx_back(void)
+{
+    if (!own_kept || bn_active())
+        return;
+    own_kept = 0;
+    rec_src = own[FX_SRC];
+    rec_chan = own[FX_CHAN];
+    rec_rlen = own[FX_RLEN];
+    rec_gain = own[FX_GAIN];
+    rt_qrec = own[FX_QREC];
+    rt_arm = own[FX_ARM];
+    bn_mute = own[FX_MUTE];
+    mon_known = 0;                              /* the meter's MONITOR for the RECORDER's own source */
+    smp_overlay_dirty = 1;
+}
 static void fx_load(void)
 {
     u32 t = UI_TRACK_B;
+    if (!own_kept) {
+        own_kept = 1;
+        own[FX_SRC] = rec_src;
+        own[FX_CHAN] = rec_chan;
+        own[FX_RLEN] = rec_rlen;
+        own[FX_GAIN] = rec_gain;
+        own[FX_QREC] = rt_qrec;
+        own[FX_ARM] = rt_arm;
+        own[FX_MUTE] = bn_mute;
+    }
     rec_src = fx_get(t, FX_SRC);
     rec_chan = fx_get(t, FX_CHAN);
     rec_rlen = fx_get(t, FX_RLEN);
@@ -644,6 +718,8 @@ void rec_poll(void)
 {
     extern void boot_rec_take(void);            /* v0.81: the power-on restore's record (jump.c) */
     boot_rec_take();
+    extern void dg_poll(void);                  /* stereo-diag: the voices 9-16 diagnostic (diag.c) */
+    dg_poll();
     extern void tn_poll(void);                  /* v0.61: the project's tuning (tune.c) */
     tn_poll();
     extern void pf_poll(void);                  /* v0.69: the project's PERFORM macros (perf.c) */
@@ -670,6 +746,7 @@ void rec_poll(void)
     smp_fb_load_poll();                         /* v0.84: LOAD TO PROJECT past the queue's 16 */
     extern void rt_poll(void);
     extern int rt_manual, rt_q_waiting(void);
+    fx_back();
     if (bn_active()) {                          /* v0.51: FLEX REC shows the track's own settings */
         int was[FX_N] = {rec_src, rec_chan, rec_rlen, rec_gain, rt_qrec, rt_arm, bn_mute};
         fx_load();
@@ -715,10 +792,13 @@ void rec_poll(void)
         else if (was_recording) {
             was_recording = 0;
             if (rec_taken >= 0) {
-                smp_save_recording(rec_taken, rec_off, rec_frames);
-                rec_saved_slot = rec_taken;
+                int no = smp_save_recording(rec_taken, rec_off, rec_frames, rec_take_st ? 2u : 1u);
+                if (no && rec_frames)
+                    not_saved();                    /* v1.21 (F91): refused (one stopped before a frame: nothing to say) */
+                rec_saved_slot = no ? -1 : rec_taken;
+                rec_store_due = rec_saved_slot;
                 rec_taken = -1;                     /* v0.87: saved once; never again by another take's end */
-                if (rec_overlay) {                  /* NORMALIZING, then TRIM, as the DT2 */
+                if (rec_overlay && !no) {           /* NORMALIZING, then TRIM, as the DT2 */
                     rec_phase = PH_WORK;
                     work_at = FRAMES | 1u;
                     trim_slot = rec_saved_slot;
@@ -744,7 +824,20 @@ void rec_poll(void)
             smp_overlay_dirty = 1;
         }
     }
-    if (rec_phase == PH_WORK && smp_saved != 0) {   /* v0.25: saved (and normalised): TRIM */
+    if (smp_saved < 0 && rec_store_due >= 0) {      /* v1.21 (F91): it failed: said, whatever page is up; no TRIM, no copy */
+        rec_store_due = -1;
+        not_saved();
+        if (rec_phase == PH_WORK)
+            rec_phase = PH_REC;
+        smp_overlay_dirty = 1;
+    }
+    if (smp_saved == 1 && rec_store_due >= 0 && rec_phase == PH_REC) {   /* v1.21: saved, and no FILE NAME to queue it */
+        extern const char *smp_long_name(int k);
+        int k = rec_store_due;
+        rec_store_due = -1;
+        smp_rec_store_named(k, smp_long_name(k));
+    }
+    if (rec_phase == PH_WORK && smp_saved == 1) {   /* v0.25: saved (and normalised): TRIM */
         u32 n = smp_frames(trim_slot);
         if (n) {
             trim_n = n;
@@ -815,25 +908,30 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
     extern void rt_knob(int index, int delta);
     if (index == 8 && sl_rec_knob(delta))
         return;
+    fx_back();
     if (bn_active()) {                          /* v0.49 FLEX REC (both pages): A SRC, B CHAN, D R.LEN, E ARM, F Q.REC; v0.52 H MUTE SRC */
         fx_load();                              /* v0.51: the track's own, then kept in its sound */
         if (index == 1)
             rec_src = clamp(rec_src + rec_choice_step(1, delta), 0, SMP_REC_SOURCES - 1);
         else if (index == 2) {
-            rec_chan = clamp(rec_chan + rec_choice_step(2, delta), 0, 2);
+            rec_chan = chan_turn(rec_choice_step(2, delta));
             mon_known = 0;
         } else if (index == 6)
             rt_knob(5, delta);                  /* Q.REC: four detents a choice */
         else if (index == 5)
             rt_knob(7, delta);                  /* ARM: four detents a choice */
         else if (index == 4) {
-            /* v0.54 (owner): FUNC + turn moves R.LEN a bar (16 steps) a detent, onto the bars:
-             * 0 (MAX), 16, 32 .. 128; from 20, up is 32 and down 16 */
+            /* v1.23 (owner, 2026-12-31): FUNC + D goes 16, 32 .. 128, MAX (0), one bar a turn message
+             * whatever its count, so a quick turn skips none; MAX is above 128. From 20, up is 32, down 16 */
             extern int smp_func_held;
-            if (smp_func_held && delta)
-                rec_rlen = clamp(delta > 0 ? (rec_rlen / 16 + delta) * 16
-                                           : ((rec_rlen + 15) / 16 + delta) * 16, 0, 128);
-            else
+            if (smp_func_held && delta) {
+                if (delta > 0)
+                    rec_rlen = rec_rlen <= 0 || rec_rlen >= 128 ? 0 : (rec_rlen / 16 + 1) * 16;
+                else if (rec_rlen <= 0)
+                    rec_rlen = 128;
+                else if (rec_rlen > 16)
+                    rec_rlen = (rec_rlen - 1) / 16 * 16;
+            } else
                 rec_rlen = clamp(rec_rlen + delta, 0, 128);
         } else if (index == 3)
             buf_turn(delta);                    /* v0.50: C BUF, the SYN page's (record 244) */
@@ -851,7 +949,7 @@ __attribute__((optimize("no-jump-tables"))) static void knob(int index, int delt
     if (index == 1)
         rec_src = clamp(rec_src + rec_choice_step(1, delta), 0, SMP_REC_SOURCES - 1);
     else if (index == 2) {
-        rec_chan = clamp(rec_chan + rec_choice_step(2, delta), 0, 2);   /* v0.33: CHAN */
+        rec_chan = chan_turn(rec_choice_step(2, delta));   /* v0.33: CHAN */
         mon_known = 0;
     } else if (index == 4)
         rec_thres = clamp(rec_thres + delta, 0, 120);
@@ -925,7 +1023,7 @@ static void buf_turn(int delta)
                                                  * machines are 8..13 (v0.44: SMP_N is 7 with BOUNCE, type 17,
                                                  * which plays its buffer, not a SAMP: not one of these; 14 is
                                                  * a Monomachine machine) */
-#define SAMP_MACHINE(ty) ((ty) >= ONESHOT && (ty) <= 13)
+#define SAMP_MACHINE(ty) smp_type_samples(ty)                /* banks.h: 8..13 and SMEAR */
 
 int smp_assign(int track, int slot)
 {
@@ -1035,14 +1133,17 @@ extern volatile u32 smp_pj_begins, smp_pj_news;
  * "voices1" can ask the compiled rule for every type */
 int vc_one_voice(int ty)
 {
-    return ty == 5 || ty == 13 || (ty >= 4 && mnm_index(ty - 4) >= 0);
+    return ty == 5 || ty == 13 || ty == SMP_SMEAR_KIND + 4      /* (SMEAR sounds one voice a track: its note loops until the next) */
+        || (ty >= 4 && mnm_index(ty - 4) >= 0);
 }
 
+extern int smp_knob_d;
 u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
 {
     extern int gr_allowed(u32 track, u32 type);
     if (!gr_allowed(track, type))               /* v0.69: the guardrail (guard.c): refused, said so */
         return 0;
+    smp_knob_d = 0;                             /* v1.22: the values set below are not the last knob's turn (fmt.c func_kind held them, FUNC down) */
     u32 keep = 0;                               /* v0.65: the whole word (its bank) */
     if (track < 16 && KIT) {
         int old = SOUND_TYPE(track);
@@ -1085,6 +1186,15 @@ u32 smp_machine_commit(u32 model, u32 track, u32 type, u32 a, u32 b)
         u32 pat = *(volatile u32 *)0x42C5A9A0u;
         if (pat)
             *(volatile unsigned char *)(pat + FLEX_TRIG_LEN_AT + 1701u * track) = FLEX_TRIG_LEN;
+    }
+    /* 2026-12-26: SMEAR starts at its own (dnfw.smear.params.DEFAULTS: SPD +1, the loop the whole sample, FRZ off) */
+    if (track < 16 && KIT && SOUND_TYPE(track) == (int)type && was != (int)type && (int)type == SMP_SMEAR_KIND + 4) {
+        u32 owner = UI_OWNER();
+        for (int j = 0; owner && j < SMR_N; j++) {
+            u32 ps = PARAM_SET(owner, smr_rid[j], track);
+            if (ps)
+                SET_VALUE(ps, smr_rid[j], (u32)smr_default[j], track, 0, 0, 1);
+        }
     }
     /* v0.33: a Monomachine machine starts as its own (dnfw.mnm DEFAULTS: SID on a square
      * wave), not at the shared records' defaults (the owner: SID silent at first, on MIX) */
@@ -1380,6 +1490,7 @@ static void name_done(void)
     rec_phase = PH_ASSIGN;
     if (!nm_only) {                             /* v0.46: a recording named: into +DRIVE > RECORDED */
         extern const char *smp_long_name(int k);
+        rec_store_due = -1;
         smp_rec_store_named(trim_slot, last >= 0 ? t : smp_long_name(trim_slot));
     }
     if (nm_only) {                              /* the browser's RENAME: done, back to the page */
@@ -1401,6 +1512,7 @@ static void name_cancel(void)
         as_done = -1;
         rec_phase = PH_ASSIGN;
         extern const char *smp_long_name(int k);   /* v0.46: into +DRIVE > RECORDED, under it */
+        rec_store_due = -1;
         smp_rec_store_named(trim_slot, smp_long_name(trim_slot));
     }
 }
@@ -1884,6 +1996,7 @@ static u32 after_pop(u8 *it, u32 code, u32 flags)
             preview(0);
             smp_discard(trim_slot);
             rec_saved_slot = -1;
+            rec_store_due = -1;
             rec_dest = trim_slot;
             rec_phase = PH_REC;
         } else if (code == K_LEFT || code == K_RIGHT) {
@@ -2026,6 +2139,7 @@ u32 smp_knob_n __attribute__((section(".data"))) = 0;        /* v0.80: knob even
 #define SUSTAIN ((void (*)(u32, u32))0x40126D4Au)            /* (track, on): stock's CC 64 */
 u32 kh_on __attribute__((section(".data"))) = 0;
 static u32 kh_pend __attribute__((section(".data"))) = 0;
+static u32 kh_key __attribute__((section(".data"))) = 0;     /* v1.21: the KEYBOARD press that made the combo, still down */
 static u8 kh_press[KH_ITEM] __attribute__((section(".data")));
 
 void kh_set(u32 on)                             /* PTN + KEYBOARD */
@@ -2050,21 +2164,6 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
         smp_knob_at = *(volatile u32 *)0x4058E8D4u;
         smp_knob_code = (int)code;
         smp_knob_n++;
-        /* v0.55: SAMP at 127 turned up on a sample machine's SRC page: on to the FLEX buffers
-         * (the stock knob stops at the record's 127, so this turn never reaches the setter) */
-        extern int smp_samp_page(void);
-        extern u32 rt_buf_code(u32 b);
-        int t = (int)UI_TRACK_NOW;
-        if (code == 4 && smp_knob_d > 0 && !rec_overlay && !smp_fb_open && smp_samp_page()
-            && SAMP_MACHINE(SOUND_TYPE(t)) && smp_samp_of(t) == 127) {
-            /* v0.65: from any bank's 127, on to the next bank's 001 (or the FLEX buffers) */
-            extern int smp_word_row(u32 w), smp_row_step(int r, int d);
-            extern u32 smp_row_word(int r);
-            (void)rt_buf_code;
-            smp_set_samp_word(t, smp_row_word(smp_row_step(smp_word_row(smp_samp_word(t)), smp_knob_d)));
-            it[0] = IT_DROP;
-            return (u32)it;
-        }
     }
     u32 flags = (u32)it[8] << 24 | (u32)it[9] << 16 | (u32)it[10] << 8 | it[11];
     /* v0.25: a key's item: bit 0 while it is down (a press), bit 4 on most keys' release,
@@ -2093,6 +2192,17 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
             kh_set(!kh_on);
             jmp_hold_say(kh_on);
             kh_close = 1;
+            kh_key = 1;
+            it[0] = IT_DROP;
+            return (u32)it;
+        }
+        /* v1.21: and that KEYBOARD's repeats and its release, which stock saw without the press: the release closed the PTN
+         * view under a PTN still held, so the NO below went to the screen behind it and kh_close stayed 2 (the next key in
+         * the PTN view, PTN + YES or NO, then did nothing of ours). Hidden until 2026-12-27: the harness let PTN go as
+         * KEYBOARD was pressed (one row) */
+        if (code == 18 && kh_key) {
+            if (!down)
+                kh_key = 0;
             it[0] = IT_DROP;
             return (u32)it;
         }
@@ -2556,6 +2666,26 @@ u32 smp_ui_pop(void *queue)                   /* -> the item, in d0 as the stock
             }
             return (u32)it;
         }
+        /* v1.20 (the owner: "it should be easy to get to the flex slots"): RIGHT goes to the FLEX buffers, LEFT
+         * back to the row it left (bank A's first, if none) */
+        if (code == K_RIGHT || code == K_LEFT) {
+            static int back_row __attribute__((section(".data"))) = 0;
+            extern int smp_word_row(u32 w);
+            extern u32 smp_row_word(int r);
+            if (press && code < 32)
+                eaten |= 1u << code;
+            it[0] = IT_DROP;
+            if (!press)
+                return (u32)it;
+            smp_list_hold();
+            int r = smp_word_row(smp_samp_word(t));
+            if (code == K_RIGHT && r < ROW_FLEX) {
+                back_row = r;
+                smp_set_samp_word(t, smp_row_word(ROW_FLEX));
+            } else if (code == K_LEFT && r >= ROW_FLEX)
+                smp_set_samp_word(t, smp_row_word(back_row > 0 ? back_row : 1));
+            return (u32)it;
+        }
         if (press && code == K_ENC_A + 3)
             smp_list_close();
         else if (press && closes(code))
@@ -2597,11 +2727,11 @@ static void lst_step(u32 code)
         int t = (int)UI_TRACK_NOW;
         smp_list_hold();
         /* v0.55: by rows: SAMP 0..127, then the FLEX buffers B1..B8. v0.65: the rows run through
-         * the banks (smp_page.c smp_row_step); FUNC + UP / DOWN jumps a bank, as the DT2's */
-        extern int smp_word_row(u32 w), smp_row_step(int r, int d);
+         * the banks (v1.20: a bank, then the buffers: smp_page.c smp_row_turn); FUNC + UP / DOWN jumps a bank, as the DT2's */
+        extern int smp_word_row(u32 w), smp_row_turn(int r, int n), smp_row_bank(int r, int d);
         extern u32 smp_row_word(int r);
         int r0 = smp_word_row(smp_samp_word(t)), d = code == K_DOWN ? 1 : -1;
-        int r = smp_row_step(r0, smp_func_held ? 127 * d : d);
+        int r = smp_func_held ? smp_row_bank(r0, d) : smp_row_turn(r0, d);
         if (r != r0)
             smp_set_samp_word(t, smp_row_word(r));
         return;

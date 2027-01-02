@@ -5,6 +5,16 @@ from dnfw.md import core as K
 from dnfw.perc.dsl import Mem, Prog, bits
 
 
+def _floats(L):
+    """2026-12-29: the bank's second form, floats and partners (dpro.DIGIF): its place, and what it must hold"""
+    return (L.DIGIF, L.DIGIF + 2 * C.DIGIF_PARTNER), dpro.float_words(L)
+
+
+def _right_floats(L, mem):
+    (_lo, _hi), want = _floats(L)
+    return all((mem.get(a) & 0xFFFFFFFF) == (v & 0xFFFFFFFF) for a, v in want.items())
+
+
 def test_garbage_cursor_rebuilds_inside_the_bank():
     L = bench.layout()
     ref = dpro.digibank_reference(L)
@@ -23,9 +33,11 @@ def test_garbage_cursor_rebuilds_inside_the_bank():
     ok = set(L.DG.values()) | set(L.W.values())
     if L.DT_AT is not None:
         ok |= {L.DT_AT + 4 * j for j in range(L.DT_WORDS)}
-    stray = [a for a in mem.w if not lo <= a < hi and a not in ok]
+    f0, f1 = _floats(L)[0]
+    stray = [a for a in mem.w if not lo <= a < hi and not f0 <= a < f1 and a not in ok]
     assert not stray, [hex(a) for a in stray[:8]]
     assert all((mem.get(L.DIGI + 4 * k) & 0xFFFFFF) == ref[k] for k in range(C.DIGI_WORDS))
+    assert _right_floats(L, mem)
 
 
 def test_in_range_cursors_audit_f17():
@@ -49,9 +61,11 @@ def test_in_range_cursors_audit_f17():
             dpro.build(p, L)
             n += 1
         assert mem.get(L.DG["w"]) == 32, cur
-        stray = [a for a in mem.w if not lo <= a < hi and a not in ok]
+        f0, f1 = _floats(L)[0]
+        stray = [a for a in mem.w if not lo <= a < hi and not f0 <= a < f1 and a not in ok]
         assert not stray, (cur, [hex(a) for a in stray[:8]])
         assert all((mem.get(L.DIGI + 4 * k) & 0xFFFFFF) == ref[k] for k in range(C.DIGI_WORDS)), cur
+        assert _right_floats(L, mem), cur
 
 
 def _l1_layout():

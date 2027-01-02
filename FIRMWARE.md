@@ -34,6 +34,13 @@ Every flash, every version:
 
 | version | date | adds | download | gated |
 |---|---|---|---|---|
+| v1.24 | 2027-01-02 | **The 2.0 candidate: every test build since v1.16 in one release, without stereo and USB MULTI.** SMEAR; PERFORM moves recorded into the pattern; lighter machines; recordings no longer lost beside a load; the sample knob as the Digitakt II's; 250 folders | `builds/v1.24-LONGPLAY/` | yes |
+| v1.23-t1 (TEST) | 2027-01-01 | TEST build on v1.22-t1: **stereo chords stay stereo**; samples sliced on the unit play at the right speed in REPITCH and STRETCH; right names in PERFORM setup; chorus, delay and reverb guarded on every machine. v1.16 stays the latest release | `builds/test/v1.23-t1-WIDE/` | yes |
+| v1.22-t1 (TEST) | 2026-12-31 | TEST build on v1.21-t1: **machines no longer start on old tables** after an update's restart; SMEAR's output guarded; a silent delay follows tempo changes; clearer messages when a recording can't be saved; lighter DPRO ENS. v1.16 stays the latest release | `builds/test/v1.22-t1-STEADY/` | yes |
+| v1.21-t1 (TEST) | 2026-12-29 | TEST build on v1.20-t1: **PERFORM moves record into the pattern**; DPRO WAVE, SID, FM+ and P-I lighter with the same sound; RECORDER no longer stuck on WAITING; recordings no longer lost beside a load. v1.16 stays the latest release | `builds/test/v1.21-t1-MOTION/` | yes |
+| v1.20-t1 (TEST) | 2026-12-27 | TEST build on v1.19-t1: **SMEAR**, a tape and grain sample machine; **stereo recording**; the sample knob as the Digitakt II's, with FLEX at the end of every bank; 250 library folders. v1.16 stays the latest release | `builds/test/v1.20-t1-SMEAR/` | yes |
+| v1.19-t1 (TEST) | 2026-12-26 | TEST build on v1.17-t1: **lighter PERC machines**, PI-RC as the Machinedrum's, CONTROL ALL from the mod's pages, and a late block no longer passes its lateness on. v1.16 stays the latest release | `builds/test/v1.19-t1-LIGHTDRUMS/` | yes |
+| v1.17-t1 (TEST) | 2026-12-25 | TEST build: **stereo samples and USB MULTI on v1.16**, and lighter PERC, Monomachine and sample voices. v1.16 stays the latest release | `builds/test/v1.17-t1-STEREOUSB/` | yes |
 | v1.16 | 2026-12-23 | **MnM VO-6's late consonants sound** (audit F62), a track gets its VOICES back when it leaves a one-voice machine (audit F63) | `builds/v1.16-VOWELS/` | yes |
 | v1.15 | 2026-12-22 | **MODULATION SETUP's crash fixed** (a MIDI track's VAL1..VAL16 as a target overwrote a stock function: audit F59), PERFORM's interrupt work cut to about a tenth at rest | `builds/v1.15-MACROS/` | yes |
 | v1.14 | 2026-12-21 | **PERFORM back** ([MOD] + [FX] macros on again; MODULATION SETUP hardened: names and machine-parameter lookups it cannot trust are refused, never followed) | `builds/v1.14-PERFORM/` | yes |
@@ -154,6 +161,304 @@ Every flash, every version:
 | v0.1 | 2026-10-06 | Waverider: a wavetable machine in MACHINE SEL | none (superseded) | before the gate |
 
 ---
+
+## v1.24 — LONGPLAY (the 2.0 candidate)
+
+`DN2mod_v1.24_LONGPLAY_OS1.11.syx` (on `builds` under `v1.24-LONGPLAY/`)
+sha256 `de0f71c024fe6dd7fe1406be0443b5d4413802d46f38d0268f073e64d1f99fc2`
+Gate: CLEARED TO FLASH, 2027-01-02 07:31 ET, run in the build session (97 gates; the slow steps passed one at a time with
+`--only`, then reused by the full run under exact reuse). Source: commit `03324b4d` (branch `rel/mono`).
+Emulators only; no unit has run it.
+
+**After flashing, switch the Digitone off for a minute, then on.** Speakers low for the first notes.
+
+**Adds, since v1.16**
+
+- **SMEAR**, a new machine: loops a sample like tape, breaks it into grains, or both
+- **PERFORM moves record into the pattern** as parameter locks, on every track they reach
+- **lighter machines, so more play together.** the DSP plans over a third less time for one of each than in v1.16
+- **PI-RC now matches the Machinedrum**, so it sounds a little different
+- **the sample knob turns like the Digitakt II's**, with FLEX at the end of every bank
+- **250 sample folders**, up from 128
+- **CONTROL ALL** works from our machine pages
+- FUNC + D on FLEX R.LEN steps 16, 32, 48 up to 128, then MAX
+
+**Fixed**
+
+- PERC and Monomachine machines silent, clicking or very loud after an update
+- recordings lost or cut when made while samples load
+- RECORDER stuck on WAITING after FLEX REC
+- samples sliced on the Digitone at the wrong speed in REPITCH and STRETCH
+- the metronome in your recordings
+- a damaged sample silencing chorus, delay and reverb
+- new here: a sample that fails to load is tried again, and a new recording can be sliced straight away
+
+**Not in it:** stereo samples, stereo recording and USB MULTI. They stay in test builds (v1.23-t1).
+
+**Tests**
+
+16 tracks, VOICES at 1 unless it says otherwise, 30 minutes each. one is plenty
+1. **drums:** PERC on all 16, a different TYPE on each, with TRX-CY, PI-SD, PI-CC and EFM-CY
+2. **a bit of everything:** 4 stock machines, 4 PERC, 4 Monomachine, 4 sample tracks
+3. **a normal song:** 3 ONESHOTs, a sliced break, FM TONE, DPRO WAVE, FM+, PERC on four beats, and a ONESHOT playing four-note chords
+4. **the heavy ones:** DPRO DENS, DPRO DDRW, VO-6 and SMEAR, with 12 ordinary tracks
+5. **two hours of normal use:** change patterns, save, load, record
+6. **or just use it** for five days
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- **stereo samples from a test build are silent here.** they're kept, not deleted. import them again with "keep stereo" off, or stay on v1.23-t1
+- coming from v1.23-t1 with USB MULTI on: choose your USB CONFIG again
+- in the slice editor, LEN and ZOOM share a knob: check LEN if a slice plays short
+- a PERFORM knob turned very slowly may not record
+- a pattern holds locks for 80 parameters in all, and PERFORM moves on MIDI tracks aren't recorded
+- SMEAR with DENS and OVLP near the top is heavy
+- going back to v1.16: SMEAR tracks open as FM TONE there
+- on v1.16 and older, samples in folders past 128 show under INCOMING; they come back to their folders here
+- in GRID, turning the slice knob while a note plays changes the next note, by design
+
+**Not proven by the gate**
+
+- Everything on hardware.
+- The harness can read a call that never returns as returned, and does not see a store below 0x40000000 (audit F103, F104: no
+  fault known). The same file goes through a stricter harness before 2.0.
+
+## v1.23-t1 — WIDE (TEST build)
+
+File `DN2mod_v1.23-t1_WIDE_OS1.11.syx`, sha256 `f46d9fba657c74fe77bf54bbc160f7758249e60985dfa846db1d4d643fe01019`.
+Gate: CLEARED TO FLASH 2027-01-01 11:53 ET. Source: branch `rel/v123`, `da44256d`.
+Built on v1.22-t1: go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**After flashing, switch the Digitone off for a minute, then on.** Speakers low for the first notes.
+
+**Adds**
+
+- **stereo chords stay stereo.** when a new stereo chord started just as the old one ended, some of it could play in mono until the next note. now it's stereo within a few milliseconds
+- **samples sliced on the Digitone play at the right speed in REPITCH and STRETCH**
+- **PERFORM setup shows the right parameter names** for any track, not only the selected one. and a recorded move no longer writes locks for a turn too small to change anything
+- **FUNC + D on FLEX R.LEN** steps 16, 32, 48 up to 128, then MAX
+- **chorus, delay and reverb are protected** from a damaged sound on any machine, not only SMEAR
+- **a recording that couldn't be saved is no longer listed** as if it had been, after a power-off
+- small: a very fine knob move on a resting FM TONE track is always heard, and a sample bank that is switched off can't play old audio
+
+**Tests**
+
+1. a stereo sample, a four-note chord, trig length 16 on a 16-step pattern, VOICES on DYN: does it sound the same every time round?
+2. the same with drums and another chord on top: does anything drop out?
+3. slice a sample on the Digitone, play it in REPITCH and in STRETCH: right speed?
+4. PERFORM setup, looking at a track you haven't selected: right parameter names?
+5. FUNC + D on R.LEN in FLEX REC, up and down: 16, 32, 48 up to 128, then MAX?
+6. an old project of yours, played for half an hour: anything drop out, freeze or sound different?
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- only four stereo notes sound at once: a fifth plays in mono until one is free
+- if you slice a new recording straight after making it, the screen can say NOT COPIED TO RECORDED. the recording is still in your project. wait a few seconds before slicing
+- a pattern holds locks for 80 parameters in all, and PERFORM moves on MIDI tracks aren't recorded
+- SMEAR plays stereo samples in mono, and USB MULTI is still unconfirmed on a unit (speakers down first)
+- everything else listed for v1.22-t1 that isn't fixed above
+
+## v1.22-t1 — STEADY (TEST build)
+
+File `DN2mod_v1.22-t1_STEADY_OS1.11.syx`, sha256 `1992643f58fab954987ecfa48976843c179d6f0b9b5955b2bc976ab938dcc490`.
+Gate: CLEARED TO FLASH 2026-12-31 13:47 ET. Source: branch `rel/v122`, `c85d4f58`.
+Built on v1.21-t1: go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**After flashing, switch the Digitone off for a minute, then on.** Right after an update it restarts without losing power; on every build before this one that could leave PERC and Monomachine machines silent, clicking or with a loud burst on each hit. This build has a fix, not confirmed on a unit.
+
+**Adds**
+
+- **machines no longer start on old tables** left in memory by a restart (the fault above)
+- **a damaged sample in SMEAR can't silence the effects any more.** SMEAR's output is now guarded, and it starts clean at every power-on
+- **a delay that has gone quiet follows tempo changes.** its next echo used to start at the old time and slide to the new one
+- **clearer messages when a recording can't be saved.** FLEX REC says when bank A is full instead of NOTHING TO SAVE, and a recording that can't be copied into RECORDED on the +Drive now says so
+- **a lighter DPRO ENS**: about a fifth fewer cycles at its heaviest in our software model, same sound. DDRW is slightly lighter
+
+**Tests**
+
+1. flash, switch off for a minute, switch on. speakers low for the first notes. do PERC and the Monomachine machines sound right?
+2. only if you're happy to flash twice: send the same build again and play straight away, without the minute off, speakers low. still right?
+3. put a delay on a track, let it go silent for 15 seconds, change the tempo, play a note: are the echoes in time from the first one?
+4. fill bank A, record a FLEX take, press FUNC + YES: what does the screen say?
+5. DPRO ENS with a chord, beside other tracks: does it sound as it did, and does anything drop out?
+6. SMEAR on a few of your samples, with chorus, delay and reverb on: do the effects keep going?
+7. an old project of yours, played for half an hour: anything drop out, freeze or sound different?
+
+**Good to know**
+
+- the load meter reads about 32% with nothing playing (one tester's unit, v1.21-t1). that's normal
+- SMEAR's GRAIN SPRAY and PITCH RANDOM only do something with BLEND right of noon
+- a stereo sample previews in mono from the +Drive, and its waveform shows one channel. it still plays in stereo
+- on v1.16, don't record while LOAD TO PROJECT is running: the loaded sample can replace your take. test builds from v1.21-t1 on don't have this
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- PERFORM setup shows the wrong parameter names for a track that isn't the selected one: select the track first. fixed for the next build
+- the first PERFORM move you record may write locks that don't change anything: delete them and record it again
+- a sample sliced on the Digitone plays far too slowly in REPITCH and at the wrong speed in STRETCH (v1.16 too). ONESHOT and GRID are fine, or use an unsliced copy. fixed for the next build
+- a held four-note stereo chord can sound different every second time round with VOICES on DYN: lock VOICES to 4, or keep the trig length under 16
+- a pattern holds locks for 80 parameters in all, and PERFORM moves on MIDI tracks aren't recorded
+- SMEAR plays stereo samples in mono, USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
+- everything else listed for v1.21-t1 that isn't fixed above
+
+## v1.21-t1 — MOTION (TEST build)
+
+File `DN2mod_v1.21-t1_MOTION_OS1.11.syx`, sha256 `cf5932726c262bc911e2a12b6ca05e2e1904dc4879f2d81a684c2ed458b6ad10`.
+Gate: CLEARED TO FLASH 2026-12-29 19:54 ET. Source: branch `rel/v121`, `6b20a090`.
+Built on v1.20-t1 (SMEAR, stereo samples and recording, and USB MULTI are in it): go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**Adds**
+
+- **PERFORM moves record into the pattern.** turn a macro while live recording and the move is written as parameter locks, on every track it reaches. stop turning and the macro goes back to where it was, so the pattern plays your move from then on
+- **much lighter machines, same sound.** DPRO WAVE takes less than half the DSP instructions it did, SID about 40% fewer, the three FM+ machines about a quarter fewer, P-I snare and rimshot 23% fewer, P-I kick and tom about 11% fewer. coming from v1.16, the bigger change on the load meter is that chorus, delay and reverb rest when nothing is sent to them (in the test builds since v1.17-t1; the delay takes about 11 seconds of silence)
+- **RECORDER no longer gets stuck on WAITING.** after you'd used FLEX REC, the normal RECORDER could keep that track's Q.REC and never record. it now keeps its own settings and starts when you press YES
+- **a new recording plays at full level straight away.** on v1.19-t1 and v1.20-t1 the saved copy was normalised, but the one you heard stayed as recorded and TRIM showed no waveform until the project was loaded again. your saved recordings are fine
+- **a recording can't be lost while samples load.** a take saved while LOAD TO PROJECT was still copying could be replaced by the loaded sample, and the screen still said SAVED. this one is in v1.16 and every test build since. they never share a slot now
+- **a save that fails says so.** RECORDING NOT SAVED instead of SAVED. a send from your computer that stops halfway no longer blocks recordings and loads until a restart, and a take you close before naming still goes into RECORDED
+- a FLEX take with Q.REC on PLEN no longer waits forever when the pattern's master length is INF
+- keyboard HOLD (PTN + KEYBOARD) no longer switches itself back off as you let go of the keys
+
+**Tests**
+
+1. hold MOD, press FX, set up a macro on two tracks. press REC + PLAY and turn it for a bar, then let go. does the pattern play the move back, on both tracks?
+2. the same with a macro that moves a DPRO WAVE or P-I track
+3. a kit of yours that used to drop voices, with WAVE, SID, FM+ or P-I in it: better, the same or worse? which tracks cut out?
+4. do WAVE, SID and FM+ still sound like they did? old patterns are the best test
+5. set Q.REC on a FLEX track, go to a normal track, open RECORDER and press YES with the sequencer playing: does it record right away?
+6. keyboard HOLD on and off a few times
+7. record something quiet and save it to a slot: does it come back louder, and does TRIM show its waveform?
+8. pick several long samples in +DRIVE, LOAD TO PROJECT, and record something straight away while they load. are the take and every sample there afterwards?
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- SMEAR on a damaged sample can silence the send effects, and possibly all sound, until you switch off and on (seen in our software model, not reported by anyone). if it happens, take that sample off the track first. v1.20-t1 has it too; a fix is being tested for the next build
+- a delay that has been silent for about 11 seconds misses a tempo change: its next echo starts at the old time and slides to the new one. this is in every test build since v1.17-t1. a fix is being tested for the build after this one
+- a pattern holds locks for 80 parameters in all: when they're used up, a recorded move stops being written
+- PERFORM moves on MIDI tracks aren't recorded
+- a few rare cases remain, with fixes being tested for the next build: a finished recording that can't be copied into RECORDED isn't always reported, and FLEX says NOTHING TO SAVE when bank A is full (free a slot, then FUNC + YES)
+- the rest of v1.20-t1's list: SMEAR plays stereo samples in mono, USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
+- a slot list the +Drive refuses to write is not tried again until the next change to it
+- a machine's own starting values can be missed when FUNC is held just after a knob was turned, and TEMPO + YES on a SLICE page does not do what stock does
+- the load guard expects too little of DPRO DDRW at one note in each octave, where it blends two versions of its wave
+- everything else listed for v1.20-t1
+
+## v1.20-t1 — SMEAR (TEST build)
+
+File `DN2mod_v1.20-t1_SMEAR_OS1.11.syx`, sha256 `9e480138477617b808e32dd147ca70cf43590af46b3b77315c26b4bec4e8a01c`.
+Gate: CLEARED TO FLASH 2026-12-27 18:48 ET. Source: branch `stab/v120`, `2603c11f` (built from `9685453e`; only test scripts differ).
+Built on v1.19-t1 (stereo samples, USB MULTI and the lighter drums are in it): go back to v1.16 VOWELS if anything goes wrong.
+Emulators only; no unit has run it.
+
+**Adds**
+
+- **SMEAR, a new machine.** it loops a sample like tape, breaks it into clouds of grains, or blends the two. SPD reads forwards, backwards or stands still, FRZ holds the spot. two pages of knobs, one voice a track. its time stretch is after heavylight's Capicola
+- **stereo recording.** set CHAN to STEREO on RECORDER or FLEX REC and the take keeps both sides. it uses twice the memory of a mono take
+- **the sample knob turns like the Digitakt II's.** a slow turn goes one sample at a time, a fast one skips ahead. it stays in the bank you're in, and the FLEX buffers sit at the end of every bank
+- **250 folders in the sample library,** up from 128. the samples you already have stay where they are
+- **your tracks' samples load first,** even when you change kits or bring a track back while the pool is still loading
+- **steadier under load.** a drum hit beside ringing samples is dropped less often, and a long stereo sample no longer stops early when the drums ask for too much
+- the ST mark in the sample browser no longer sits on top of the slot number (thanks mike_Wazowski)
+
+**Tests**
+
+1. SMEAR on one track with a sample you know: turn each knob on both pages. any clicks, dropouts, or a knob that does nothing?
+2. add SMEAR to a busy kit. which tracks cut out, if any, and on which machines?
+3. record something clearly different left and right with CHAN on STEREO, save it, and play it on ONESHOT: both sides there, the right way round? still there after a power off and on?
+4. the same with a FLEX track recording into a buffer
+5. SAMP's knob, slow and fast: does it land where you want? scroll past the end of a bank into the FLEX buffers
+6. your sample library: are all your folders and samples still there?
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- SMEAR plays a stereo sample in mono, as the mix of its two sides
+- SMEAR with DENS and OVLP near the top is heavy: beside several PERC cymbals, some of their hits are lost
+- parameter SLIDE doesn't move SMEAR's own knobs yet
+- on an older build a SMEAR track opens as FM TONE, and CHAN set to STEREO reads as R
+- on an older build, samples in folders past 128 show under INCOMING. they come back to their folders on this one
+- the rest of v1.19-t1's list: USB MULTI is still unconfirmed on a unit (speakers down first), and only four stereo notes sound at once
+- a stereo take saved, powered off and loaded back is exact in the emulator (checked after the gate, on this file); test 3 covers it on a unit
+- everything else listed for v1.19-t1, except the long stereo sample that stopped early, which is fixed here
+
+## v1.19-t1 — LIGHT DRUMS (TEST build)
+
+File `DN2mod_v1.19-t1_LIGHTDRUMS_OS1.11.syx`, sha256 `f23304eeb96d88f3402afedec8356346cbd2919ee7e8cd27c7f50591f400c4d2`.
+Gate: CLEARED TO FLASH 2026-12-26 17:02 ET. Source: branch `stab/v119`, `f1c8c6e9`. Built on v1.17-t1 (stereo samples and USB MULTI are
+in it): go back to v1.16 VOWELS if anything goes wrong. Emulators only; no unit has run it.
+v1.18-t1 was never published: this build holds all of it.
+
+**Adds**
+
+- **lighter machines.** with one of each machine, the DSP plans about 12 % less time than in v1.17-t1 and about 39 % less than in v1.16. EFM-BD, EFM-CP and PI-ML dropped the most
+- **PI-RC matches the Machinedrum**: its sound was off before, so patterns that use it sound a little different. eight other TRX and P-I drums round exactly as the Machinedrum does; the difference is far below hearing
+- **CONTROL ALL** ([TRK] held while turning a knob) from the mod's pages works as on stock pages: the same knob on every track, by that track's own machine
+- a take saved while the project's samples are still loading keeps its end, and a slot emptied while it loads no longer loads on over a take recorded in its place
+- **a block that starts late no longer passes its lateness on.** the load guard now counts only the time that is really left, so one overloaded moment does less to the next. a stereo note played at such a moment stays stereo
+- a voice resting on its silence also wakes for MASTER TUNE, its track's note setting, and two settings that trade values
+
+**Tests**
+
+1. your busiest kit: which tracks cut out, if any, and which machines are they? better than v1.16 or v1.17-t1?
+2. PERC drums you know well, above all EFM and P-I: does any sound wrong? (PI-RC is meant to be different)
+3. save your project first. hold [TRK] and turn a knob on a PERC page with other machines on the other tracks: the same knob moves on each, and each still sounds right
+4. load a project with many samples, start a recording straight away and save it: the take is complete, with no silence at its end
+5. v1.17-t1's list, above all USB MULTI (speakers down first): which channels are right, which squeal if any, and the computer and DAW
+
+**Known issues**
+
+- nobody has run this build on a real Digitone yet
+- USB MULTI: squealing channels and a freeze when changing USB CONFIG were reported on v0.84-t8. one cause of the squeal is fixed since v1.17-t1; the freeze's cause is not found, so save first
+- CONTROL ALL moves every track unless you limit it in SETUP. a project saved after an unwanted turn keeps the changed settings
+- a long or looping stereo sample can stop early when the drums ask for more DSP time than there is. found in our emulator, fix planned for the next build. v1.17-t1 has it too
+- going back to v1.16 with a project that holds stereo samples: v1.16 counts them at half their size, so loading or recording samples there can overwrite part of them. keep a backup of those samples, and don't load or record new ones in v1.16 until you're back on a stereo build. v1.17-t1 has the same limit
+- only four stereo notes can sound at once. any past that play in mono, though the sample is still marked ST. a long sample that's still ringing counts too. v1.17-t1 has the same limit, and its notes should have said so
+- on v1.17-t1 a tester had a new stereo file play in mono until a restart. we have not found the cause yet; restarting brought the stereo back
+- this is a 1.11 build
+- DPRO-DENS costs half as much again on D notes; VO-6 costs more above C7
+- everything listed for v1.16
+
+## v1.17-t1 — STEREO + USB MULTI (TEST build)
+
+File `DN2mod_v1.17-t1_STEREOUSB_OS1.11.syx`, sha256 `0d6ae7bd14ab1d8d6c469bfaa678c43e969d1ad0214a10baa04a038398335ea9`.
+Gate: CLEARED TO FLASH 2026-12-25 07:21 ET. Source: branch `stab/v117`, `d8c6b0ea` (the build's own code is `47b1730d`'s; the
+commit after it is the reviewed memory map). Built on v1.16 VOWELS: go back to v1.16 if anything goes wrong. Emulators only; no
+unit has run it.
+
+**Adds**
+
+- **stereo samples** on every sample machine. a stereo voice now costs the DSP about half of what it did in the last stereo test build
+- **USB MULTI**: every track and the inputs over plain USB audio, no driver and no Overbridge. a wrong address that garbled channels 1-12 and 33-34 is corrected. we need you to tell us if the squeal from v0.84-t8 is gone on every channel
+- **more machines playing together.** PERC, Monomachine and sample voices are lighter, with the same sound: the DSP now plans about 30 % less time for them than in v1.16. sample voices and the send effects cost almost nothing while silent
+- a stereo sample loaded from +DRIVE no longer loses its second half when you switch project and come back
+- the metronome is no longer recorded into takes, and no longer starts a THRES recording
+- quiet FM TONE voices now rest until their next note. this was meant to work since v1.12 but never switched on, so it is new on your Digitone
+
+**Tests**
+
+1. load a stereo sample (import page: "keep stereo") on ONESHOT, 4 tracks at once, with drums on top: both sides on every track, no 8-bit sound, no dropouts
+2. the same with your busiest kit: tell us which tracks cut out, if any, and which machines they are
+3. turn your speakers down first. USB CONFIG to USB MULTI, record all channels into your DAW for a few minutes: tracks 1-16 are on USB 1-32, the main mix on 33-34, delay/reverb/chorus on 35-40, the inputs on 41-42. tell us which channels are right and which squeal, if any, and whether it is macOS, Windows, iPad or Linux
+4. save your project first. with the computer connected, change USB CONFIG from USB MULTI to USB AUDIO, then change the audio device in your DAW: does the Digitone freeze?
+5. stock FM TONE: play a note after 10 seconds of silence, turn a knob or let an LFO move a setting between notes, hold long notes, use parameter locks without a trig: it should sound like v1.16
+6. save a project with stereo samples, switch to another project and back, then power off and on: the samples still play, in stereo
+7. metronome on, record MAIN: no click in the take
+
+**Known issues**
+
+- nobody has run this on a real Digitone yet
+- v0.84-t8 could freeze when changing USB CONFIG or the DAW's audio device. we have not found the cause, so it may still happen
+- CONTROL ALL ([TRK] held while turning a knob) works as usual between tracks on the same machine. turned from one of the mod's machine pages, it can move the wrong knob, or set an odd value, on tracks that use a different machine. until that's fixed, use it from the mod's pages only when the other tracks are on the same machine, or pick which tracks it reaches in SETUP. choosing the machine again on a changed track puts its settings back to their defaults. v1.16 most likely does it too
+- a take you record while a project's samples are still loading can be saved with silence at its end. unloading a slot during that time and recording right away can also spoil the take. until the next build, give a project a moment to load before you record
+- this is a 1.11 build
+- DPRO-DENS costs half as much again on D notes; VO-6 costs more above C7
+- everything listed for v1.16
 
 ## v1.16 — VOWELS (VO-6's late consonants, VOICES given back)
 

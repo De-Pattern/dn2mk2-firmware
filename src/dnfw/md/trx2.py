@@ -301,12 +301,31 @@ _EXACT_HERE = False                          # v0.72: True while TRX-CP's code i
 XMUL = True
 
 
+# v1.18 (the budget): the three products in line, exactly the Machinedrum's floor and not within one LSB of it: x y shifted up by the
+# 31 - k bits the multiplier drops, eight in R5. Three or four instructions where a call, a float product and a return took fourteen.
+INLINE = True
+
+
+def _wmul_in(p: Prog, k: int) -> None:
+    if p.run:
+        assert all(-(1 << 23) <= s32(p.r[r]) < (1 << 23) for r in (5, 6)), "wmul: not 24-bit words"
+    p.lsh(5, 5, 8)
+    if k < 23:
+        p.lsh(6, 6, 23 - k)
+    p.mul_ssf(4, 5, 6)
+    if k == 23:
+        p.iconst(12, 0x7FFFFF)
+        p.iop(4, 4, "MIN", 12)
+
+
 def wmul(p: Prog) -> None:
     """R4 = sat(mpy(R5, R6)) (float, within an LSB; exactly in TRX-CP). Clobbers R3-R10,
     R12-R15, I1."""
-    if _EXACT_HERE and not WMUL_EXACT:
+    if _EXACT_HERE and not WMUL_EXACT and not INLINE:
         p.call("trx_wmul_x", lambda: _wmul_body(p, 23, False, True))
         return
+    if INLINE:
+        return _wmul_in(p, 23)
     p.call("trx_wmul", lambda: _wmul_body(p))
 
 
@@ -317,11 +336,15 @@ def wmulr(p: Prog) -> None:
 
 def wmul4(p: Prog) -> None:
     """R4 = floor(4 mpy(R5, R6)) as a word (no limiter), exactly."""
+    if INLINE:
+        return _wmul_in(p, 21)
     p.call("trx_wmul21", lambda: _wmul_body(p, 21))
 
 
 def wmul2(p: Prog) -> None:
     """R4 = floor(2 mpy(R5, R6)) as a word (no limiter), exactly."""
+    if INLINE:
+        return _wmul_in(p, 22)
     p.call("trx_wmul22", lambda: _wmul_body(p, 22))
 
 
@@ -519,6 +542,129 @@ def _res2f_body(p: Prog) -> None:
     p.ipass(4, 9)
 
 
+PAIRED = True                                # v1.18: the pairs below; False (or EXACT, or COEF_WHOLE off) is the old code
+
+
+def _limits(p: Prog) -> None:
+    """what the sections below hold: R8, R13 the word's limits, F12 2^-22"""
+    p.iconst(8, 0x7FFFFF)
+    p.iconst(13, -0x800000)
+    p.fconst(12, 2.0 ** -22)
+
+
+MOVES = True                                 # v1.21 (the budget): each section's loads and stores beside its arithmetic, one
+                                             # instruction for both; the same operations on the same values. False: v1.18's
+
+
+def _hp1_sec(p: Prog, b: int, x: int, y: int) -> None:
+    """_hp1f_body at I1 + B, whole coefficients: Rx the input (kept) -> Ry. Clobbers R4..R7."""
+    if MOVES:
+        assert 8 <= y <= 15 and x not in (4, 5, 6, 7, y)
+        p.ldi(4, b + 4, 1)                                             # y[-2]
+        p.par(("float0", 6, 4), ("ldi", 5, b, 1))
+        p.par(("fop", 5, 5, "*", 6), ("ldi", 4, b + 5, 1))             # cb y[-2]
+        p.par(("float0", 6, 4), ("ldi", 7, b + 2, 1))
+        p.par(("fop", 7, 7, "*", 6), ("sti", b + 4, 1, 4))             # g y[-1]
+        p.par(("fop", 5, 5, "+", 7), ("ldi", 4, b + 6, 1))
+        p.par(("fop", 5, 5, "*", 12), ("ldi", 6, b + 7, 1))
+        p.par(("trunc", y, 5), ("sti", b + 6, 1, 6))
+        p.par(("iop", y, y, "+", 4), ("sti", b + 7, 1, x))             # + u[-2]
+        p.iop(y, y, "-", 6)
+        p.iop(y, y, "-", 6)                                            # - 2 u[-1]
+        p.iop(y, y, "+", x)                                            # + u
+        p.iop(y, y, "MIN", 8)
+        p.iop(y, y, "MAX", 13)
+        p.sti(b + 5, 1, y)
+        return
+    p.ldi(5, b, 1)
+    p.ldi(4, b + 4, 1)
+    p.float0(6, 4)
+    p.fop(5, 5, "*", 6)                      # cb y[-2]
+    p.ldi(7, b + 2, 1)
+    p.ldi(4, b + 5, 1)
+    p.sti(b + 4, 1, 4)
+    p.float0(6, 4)
+    p.fop(7, 7, "*", 6)                      # g y[-1]
+    p.fop(5, 5, "+", 7)
+    p.fop(5, 5, "*", 12)
+    p.trunc(y, 5)
+    p.ldi(5, b + 6, 1)
+    p.iop(y, y, "+", 5)                      # + u[-2]
+    p.ldi(5, b + 7, 1)
+    p.iop(y, y, "-", 5)
+    p.iop(y, y, "-", 5)                      # - 2 u[-1]
+    p.iop(y, y, "+", x)                      # + u
+    p.sti(b + 6, 1, 5)
+    p.sti(b + 7, 1, x)
+    p.iop(y, y, "MIN", 8)
+    p.iop(y, y, "MAX", 13)
+    p.sti(b + 5, 1, y)
+
+
+def _res2_sec(p: Prog, b: int, x: int, y: int) -> None:
+    """_res2f_body at I1 + B: Rx the input -> Ry (may be Rx). Clobbers R3..R7."""
+    if MOVES:
+        p.par(("float0", 3, x), ("ldi", 4, b + 6, 1))                  # x; y[-2]
+        p.par(("float0", 6, 4), ("ldi", 5, b, 1))
+        p.par(("fop", 5, 5, "*", 6), ("ldi", 4, b + 7, 1))             # c1 y[-2]
+        p.par(("float0", 6, 4), ("ldi", 7, b + 2, 1))
+        p.par(("fop", 7, 7, "*", 6), ("sti", b + 6, 1, 4))             # g y[-1]
+        p.par(("fop", 5, 5, "+", 7), ("ldi", 7, b + 4, 1))
+        p.fop(7, 7, "*", 3)                                            # c0 x
+        p.fop(5, 5, "+", 7)
+        p.fop(5, 5, "*", 12)
+        p.trunc(y, 5)
+        p.iop(y, y, "MIN", 8)
+        p.iop(y, y, "MAX", 13)
+        p.sti(b + 7, 1, y)
+        return
+    p.float0(3, x)
+    p.ldi(5, b, 1)
+    p.ldi(4, b + 6, 1)
+    p.float0(6, 4)
+    p.fop(5, 5, "*", 6)                      # c1 y[-2]
+    p.ldi(7, b + 2, 1)
+    p.ldi(4, b + 7, 1)
+    p.sti(b + 6, 1, 4)
+    p.float0(6, 4)
+    p.fop(7, 7, "*", 6)                      # g y[-1]
+    p.fop(5, 5, "+", 7)
+    p.ldi(7, b + 4, 1)
+    p.fop(7, 7, "*", 3)                      # c0 x
+    p.fop(5, 5, "+", 7)
+    p.fop(5, 5, "*", 12)
+    p.trunc(y, 5)
+    p.iop(y, y, "MIN", 8)
+    p.iop(y, y, "MAX", 13)
+    p.sti(b + 7, 1, y)
+
+
+def _hpcf_body(p: Prog) -> None:
+    """hpc in one routine (v1.18, the budget): two hp1f, then the two-sample delay. The same operations on the same values as
+    the calls it replaces; it clobbers what they did (R3..R9, R12, R13)"""
+    _limits(p)
+    p.ipass(3, 4)
+    _hp1_sec(p, 0, 3, 9)
+    p.ipass(3, 9)                            # (an integer add's first operand is one of R8..R15: G5)
+    _hp1_sec(p, HP1_N, 3, 9)
+    p.ldi(4, 2 * HP1_N, 1)
+    p.ldi(6, 2 * HP1_N + 1, 1)
+    p.sti(2 * HP1_N, 1, 6)
+    p.sti(2 * HP1_N + 1, 1, 9)
+
+
+def _res4f_body(p: Prog) -> None:
+    """res4 in one routine (v1.18): two res2f"""
+    _limits(p)
+    _res2_sec(p, 0, 4, 9)
+    _res2_sec(p, RES2_N, 9, 9)
+    p.ipass(4, 9)
+
+
+def _paired(exact: bool) -> bool:
+    return PAIRED and COEF_WHOLE and not (EXACT or exact)
+
+
 HP1_N, RES2_N = 8, 8
 HPC_N, RES4_N = 2 * HP1_N + 2, 2 * RES2_N
 
@@ -537,22 +683,31 @@ def at(p: Prog, off: int) -> None:
     p.seti(1, 13)
 
 
+def _here(p: Prog, name: str, body) -> None:
+    """v1.18: a filter's code where it is used, not a call: the call, its return and their two jumps cost as much as half a filter,
+    two to four times a sample. INLINE False: the calls"""
+    if INLINE:
+        body()
+    else:
+        p.call(name, body)
+
+
 def hp1(p: Prog, off: int, exact: bool = False) -> None:
     """R4 = one word through the hp1 at state words OFF.. (R11 the state base). EXACT: the
     56300's arithmetic whatever the module's EXACT says (v0.51: TRX-CP's)."""
     at(p, off)
     if EXACT or exact:
-        p.call("trx_hp1", lambda: _hp1_body(p))
+        _here(p, "trx_hp1", lambda: _hp1_body(p))
     else:
-        p.call("trx_hp1f", lambda: _hp1f_body(p))
+        _here(p, "trx_hp1f", lambda: _hp1f_body(p))
 
 
 def res2(p: Prog, off: int, exact: bool = False) -> None:
     at(p, off)
     if EXACT or exact:
-        p.call("trx_res2", lambda: _res2_body(p))
+        _here(p, "trx_res2", lambda: _res2_body(p))
     else:
-        p.call("trx_res2f", lambda: _res2f_body(p))
+        _here(p, "trx_res2f", lambda: _res2f_body(p))
 
 
 def delay2(p: Prog, off: int) -> None:
@@ -567,6 +722,10 @@ def delay2(p: Prog, off: int) -> None:
 def hpc(p: Prog, off: int, exact: bool = False) -> None:
     """The high-pass cascade (md_models.hp_cascade) at state words OFF..: hp1, hp1, then
     the two-sample delay. R4 in, R4 out."""
+    if _paired(exact):
+        at(p, off)
+        _here(p, "trx_hpcf", lambda: _hpcf_body(p))
+        return
     hp1(p, off, exact)
     hp1(p, off + HP1_N, exact)
     delay2(p, off + 2 * HP1_N)
@@ -574,6 +733,10 @@ def hpc(p: Prog, off: int, exact: bool = False) -> None:
 
 def res4(p: Prog, off: int, exact: bool = False) -> None:
     """Two res2 (md_models.resonator4) at state words OFF.."""
+    if _paired(exact):
+        at(p, off)
+        _here(p, "trx_res4f", lambda: _res4f_body(p))
+        return
     res2(p, off, exact)
     res2(p, off + RES2_N, exact)
 

@@ -152,3 +152,13 @@ def test_changes_nothing_outside_the_declared_extents(firmware, stock, order):
     for i, (a, b) in enumerate(zip(stock, out)):
         if a != b:
             assert any(x.start <= i < x.end for x in allowed), hex(BASE + i)
+
+
+def test_no_mods_own_ram_regions_overlap():
+    """check_compatible compares mods, never a mod with itself (audit pass 27): two of one mod's
+    own RAM regions laid over each other would pass unseen."""
+    from dnfw.cli.mods import REGISTRY
+    for mid, mod in REGISTRY.items():
+        own = sorted((x.start, x.end, x.what) for x in getattr(mod, "ram", list)())
+        for a, b in itertools.pairwise(own):
+            assert a[1] <= b[0], (mid, a, b)
