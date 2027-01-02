@@ -2301,7 +2301,9 @@ def step_scenes(dk, stock, sound, machines, blocks=60) -> dict:
              "steady count=1 after=TRX-BD samples=8 again=24 extra=60000",     # audit F79: the drum itself
              # (audit trial AA, F51. 2026-12-23: four VO-6, not one TRX-BD: with the batch reader even eight TRX-BD leave no
              # sample's note owed, and the check had nothing to judge. v1.10 strikes TRX-BD on tracks 11 and 12 here too)
-             "steady count=4 after=VO-6 samples=8 again=24 become=9,10,11,12 to=TRX-BD at=26",
+             # 2027-01-01: 40,000 more before our voices, as F78's: without stereo's code none was left out any more (v1.24:
+             # none owed at extra 0 and 10,000, one at 20,000, two at 40,000, three at 60,000)
+             "steady count=4 after=VO-6 samples=8 again=24 become=9,10,11,12 to=TRX-BD at=26 extra=40000",
              "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=ONESHOT at=26",
              "steady count=8 after=TRX-BD samples=8 again=24 become=1,2,3,4,5,6,7,8 to=DPRO-DENS at=26")
     m4.unpack_call = S.keep_smp
@@ -5683,7 +5685,11 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
                 for side, half in ((0, pairs[k] & 0xFFFF), (32, pairs[k] >> 16)):
                     a = struct.unpack("<f", struct.pack("<I", mix_in[side + k]))[0]
                     exp[side + k] = struct.unpack("<I", struct.pack("<f", f32(a + f32(s16(half) / 131072.0))))[0]
-            checks[f"{name}: the model's mix is each frame's L on the L side and R on the R side, a quarter level"] = want == exp
+            if SM.STEREO:
+                checks[f"{name}: the model's mix is each frame's L on the L side and R on the R side, a quarter level"] = want == exp
+            else:                               # 2027-01-01: no stereo in this build: pvw is not read, set or not
+                checks[f"{name}: a build without stereo: pvw at 32 changes nothing, the mix is the mono preview's (and is not "
+                       "the stereo one)"] = want == model(left, mix_in, loop, mon)[0] and want != exp
         if mon is not None and left == 0:
             hears = mon[0] == 1 and mon[1] == 0 and mon[2] in (1, 2)
             checks[f"{name}: the model's mix {'is the mix + the input' if hears else 'untouched'}"] = (
@@ -5701,7 +5707,7 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
         checks[f"{name}: both make the call and come back after it"] = ok
         checks[f"{name}: every register as stock's"] = same_regs
         checks[f"{name}: every word written as stock's (given the mixed block), but the preview's own"] = ok and not stray
-        checks[f"{name}: the mix as the model's ({min(left, 32 if st else 16)} words added)"] = ok and got == want
+        checks[f"{name}: the mix as the model's ({min(left, 32 if st and SM.STEREO else 16)} words added)"] = ok and got == want
         tap = [m2.word(rm.state, SM.MAIN_TAP + 4 * k) or 0 for k in range(64)]
         checks[f"{name}: v0.37: the MAIN tap holds the mix as it came, before the preview"] = ok and tap == mix_in
         if left == 0 and mon is None:
@@ -5774,24 +5780,35 @@ def step_pvmix(snap, m2mach, m5: Image, stock: Image) -> dict:
         n = left
         sides = [[((w & 0xFFFF) ^ 0x8000) - 0x8000 for w in pairs[:n]],
                  [(((w >> 16) & 0xFFFF) ^ 0x8000) - 0x8000 for w in pairs[:n]]]
+        true_sides = sides
+        if not SM.STEREO:                       # 2027-01-01: the mono reading of the same window, on both sides of the mix
+            sides = [src[:n], src[:n]]
         p0 = pos * 65536 + fr
         mixf = [struct.unpack("<f", struct.pack("<I", x))[0] for x in mix_in]
         wantf = [struct.unpack("<f", struct.pack("<I", x))[0] for x in want]
-        err, stopped = 0.0, False
-        for k in range(32):
-            q = p0 + k * step
-            i = q >> 16
-            if i >= n and not loop:
-                stopped = True
-            for side in (0, 1):
-                if stopped:
-                    ref = 0.0
-                else:
-                    j = i % n
-                    a_, b_ = sides[side][j], sides[side][min(j + 1, n - 1)]
-                    ref = (a_ + (b_ - a_) * ((q & 0xFFFF) / 65536)) / 32768 / 4
-                err = max(err, abs((wantf[32 * side + k] - mixf[32 * side + k]) - ref))
-        checks[f"t9 {name}: the model's frames are each side of the slot at its rate, interpolated (within 1e-6)"] = err < 1e-6
+
+        def apart(sides):                       # the model's frames against the formula on these two sides, the most apart
+            err, stopped = 0.0, False
+            for k in range(32):
+                q = p0 + k * step
+                i = q >> 16
+                if i >= n and not loop:
+                    stopped = True
+                for side in (0, 1):
+                    if stopped:
+                        ref = 0.0
+                    else:
+                        j = i % n
+                        a_, b_ = sides[side][j], sides[side][min(j + 1, n - 1)]
+                        ref = (a_ + (b_ - a_) * ((q & 0xFFFF) / 65536)) / 32768 / 4
+                    err = max(err, abs((wantf[32 * side + k] - mixf[32 * side + k]) - ref))
+            return err
+        err = apart(sides)
+        if SM.STEREO:
+            checks[f"t9 {name}: the model's frames are each side of the slot at its rate, interpolated (within 1e-6)"] = err < 1e-6
+        else:
+            checks[f"t9 {name}: a build without stereo: the model's frames are the window's mono samples at its rate (within "
+                   "1e-6), not its two sides"] = err < 1e-6 and apart(true_sides) > 1e-3
         out[f"t9 {name}"] = {"how": [str(x) for x in hm], "err": err, "endpos": list(endpos)}
     # the negative control: the step left at 1.0 (word for word) does not make 44.1k's frames
     want1, _, _ = model(40, mix_in, False, None, 1 << 16, 0, 0)
