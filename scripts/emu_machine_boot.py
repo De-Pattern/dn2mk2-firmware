@@ -148,6 +148,9 @@ def main() -> int:
         if os.environ.get("DNFW_HEAPTRAP") == "1":   # 2026-12-05: the allocator guard (emulib/heaptrap.py)
             from emulib.heaptrap import install as heap_install
             heap_install(uc)
+        if os.environ.get("DNFW_EXCTRAP") == "1":    # 2027-01-01: CPU exceptions (emulib/exctrap.py)
+            from emulib.exctrap import install as exc_install
+            exc_install(uc, out[0])
         if a.usbcfg is not None:                     # 2026-12-05: USB CONFIG as saved, before the views are built
             write(uc, A(0x405CD898), bytes([a.usbcfg & 0xFF]))
         print(f"install: {len(runs)} run(s), {len(copies)} run-time copies; types {types}", flush=True)

@@ -214,7 +214,7 @@ TESTS = ["test/test_safety.py", "test/test_gate_unit_skips.py", "test/test_gate_
          # 2026-12-24: on disk and on no list, so in no gate: the instruction pairing, the loop counts in registers, the fast
          # sample reader (one of its tests still held v1.08's design), the resting sample voices, the plate's jump, the guardrail
          "test/test_pair.py", "test/test_loop_regs.py", "test/test_pcmfast.py", "test/test_v114_sample_rest.py",
-         "test/test_plate_live.py", "test/test_guardrail.py", "test/test_heaptrap.py", "test/test_waverider_frame.py", "test/test_tunings.py"]
+         "test/test_plate_live.py", "test/test_guardrail.py", "test/test_heaptrap.py", "test/test_exctrap.py", "test/test_waverider_frame.py", "test/test_tunings.py"]
 HIT = re.compile(r"^\s+([0-9a-f]{8}):", re.M)
 
 # v0.38 (owner, 2026-11-01): the steps by name, for --only and --list, in the order a full run
@@ -294,6 +294,7 @@ EMU = (("meter", "DSP load meter (ColdFire)"),
        ("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)"),
        ("cfframe", "the firmware's own frames, played on the DSP (ColdFire + SHARC)"),
        ("heaptrap", "HEAPTRAP: its negative control (ColdFire)"),
+       ("exctrap", "EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire)"),
        ("recclear", "live recording's step clear in one call: patterns identical to stock's, and its control (ColdFire)"),
        ("reclive", "live recording's step clear in real LIVE RECORDING: the take identical to stock's, and its control (ColdFire)"),
        ("fastpaths", "PR #6's compiled checks of the lock scan, PERFORM and tuning idle paths, and their control (ColdFire)"),
@@ -400,8 +401,9 @@ def run(name, cmd, log_dir, env=None, cwd=ROOT, trace=None):
     out, _ = proc.communicate()
     LIVE.remove(proc)
     (log_dir / f"{name}.log").write_text(out)
-    trap = [ln for ln in out.splitlines() if ln.startswith(("LOWTRAP FAIL", "HEAPTRAP FAIL"))]
-    if trap:                                    # v0.46: a wild read (2026-12-05: or a bad free) fails the step it ran in
+    trap = [ln for ln in out.splitlines() if ln.startswith(("LOWTRAP FAIL", "HEAPTRAP FAIL", "EXCTRAP FAIL"))]
+    if trap:                                    # v0.46: a wild read (2026-12-05: or a bad free; 2027-01-01: or a CPU
+                                                # exception) fails the step it ran in
         LOWTRAP.setdefault(threading.get_ident(), []).append(f"{name}: {trap[0][:600]}")
     print(f"    rc {proc.returncode}, {round(time.time() - t)} s, log {log_dir / (name + '.log')}",
           flush=True)
@@ -550,8 +552,8 @@ def main() -> int:
         ok, detail = body(tdir)
         wild = LOWTRAP.pop(threading.get_ident(), None)
         if wild:                                # v0.46: whatever the step found, a wild read fails it
-            ok, detail = False, ("a read below 0x40000000 by our code (the v0.44 freeze's kind), or a bad free "
-                                 "(the USB MULTI crash's kind): " + "; ".join(wild))
+            ok, detail = False, ("a read below 0x40000000 by our code (the v0.44 freeze's kind), a bad free "
+                                 "(the USB MULTI crash's kind), or a CPU exception: " + "; ".join(wild))
         if ok:
             # v0.38: this script's own inputs are the same in a full run and an --only run: the
             # whole setup runs in both, and nothing after it may import a module of ours
@@ -923,7 +925,8 @@ def main() -> int:
         EMU_ENV = {"DT2_MAIN_IMG": str(pathlib.Path(os.environ["DT2_SECTIONS"]) / "section_3_MAIN_OS.bin"),
                    "DNFW_EMU_FLAGS": '{"weakptr": false}',
                    "DNFW_LOWTRAP": "1",   # v0.46: every emulator step traps wild reads (emulib/lowtrap.py)
-                   "DNFW_HEAPTRAP": "1"}  # 2026-12-05: and bad frees (emulib/heaptrap.py)
+                   "DNFW_HEAPTRAP": "1",  # 2026-12-05: and bad frees (emulib/heaptrap.py)
+                   "DNFW_EXCTRAP": "1"}   # 2027-01-01: and CPU exceptions (emulib/exctrap.py; audit F102)
         if "smp_tdm_sent" in lay:
             syms = work / "link16_syms.json"
             syms.write_text(json.dumps(lay))            # every name (2026-12-29: losttake opens the recorder, rec_*; it had the smp_ names alone)
@@ -4190,6 +4193,22 @@ def main() -> int:
                           "so every other emulator step's HEAPTRAP can fail")
         later("heaptrap", "HEAPTRAP: its negative control (ColdFire)", "HEAPTRAP: its negative control (ColdFire)",
               [hp_cmd, sorted(EMU_ENV.items())], hp_body)
+
+        # 2027-01-01 (audit pass 46, F102): EXCTRAP's negative control: the audio interrupt entered with no exception frame,
+        # as the harness did until now, must fail its process (exit 96); entered with one, nothing is raised
+        xc_cmd = [a.venv, "-u", "scripts/emu_exctrap_control.py", "--root", ROOT, "--build", bdir, "--snapshot", snap,
+                  "--work", work / "exctrap"]
+
+        def xc_body(tdir):
+            rc, out = run("exctrap control", xc_cmd, logs, env=EMU_ENV, trace=tdir)
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0 or not last.startswith("PASS"):
+                return False, out[-900:]
+            return True, ("an interrupt entered with no frame: two exceptions, the trap fails that process (exit 96), so every "
+                          "other emulator step's EXCTRAP can fail; entered with its frame: none")
+        later("exctrap", "EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire)",
+              "EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire)",
+              [xc_cmd, sorted(EMU_ENV.items())], xc_body)
 
         # v0.96 (Ericxgao, PR #6 item 1; csrc/sampler/recclear.S, docs/record-clear.md): live recording's
         # step clear in one setter call. The same live take on the build and on it with the hook's 8 bytes

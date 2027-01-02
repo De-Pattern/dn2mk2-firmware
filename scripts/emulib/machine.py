@@ -61,6 +61,9 @@ class Machine:
         if os.environ.get("DNFW_HEAPTRAP") == "1":  # 2026-12-05: the allocator guard (emulib/heaptrap.py)
             from emulib.heaptrap import install as heap_install
             heap_install(self.uc)
+        if os.environ.get("DNFW_EXCTRAP") == "1":   # 2027-01-01: CPU exceptions (emulib/exctrap.py)
+            from emulib.exctrap import install as exc_install
+            exc_install(self.uc, self.m)
 
     def _bitrev_shim(self):
         """v0.34 (docs/timing-model.md): BITREV Dn (0x00C0..0x00C7, ColdFire ISA_C) is not
