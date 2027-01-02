@@ -3226,6 +3226,7 @@ def main() -> int:
                 uc.emu_start(fn, SENTINEL, count=limit)
         finally:
             spent = budget and stepper.left <= 0
+            end_pc = uc.reg_read(K.UC_M68K_REG_PC)     # audit pass 47 (F103, trial BA): where the call really ended
             if stepper is not None:
                 stepper.left = 0
             if h is not None:
@@ -3236,6 +3237,9 @@ def main() -> int:
             uc.reg_write(K.UC_M68K_REG_PC, saved_pc)
         if spent:
             raise RuntimeError(f"guest call {fn:#010x} ran past {limit:,} blocks without returning")
+        if end_pc != SENTINEL:                  # trial BA: count= spent, HALT (stock's fault printer ends in one), STOP
+            raise RuntimeError(f"guest call {fn:#010x} stopped at {end_pc:#010x} before its return "
+                               f"({counted['n']:,} instructions; digikit halt_vec {getattr(machine.m, 'halt_vec', None)})")
         return counted["n"]
 
     guest_call.returned = returned

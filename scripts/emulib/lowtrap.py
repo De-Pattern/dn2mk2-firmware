@@ -3,7 +3,7 @@
 v0.44 froze the unit: BOUNCE's label lookup walked absolute address 0x000000EE as a table.
 The emulator maps low memory as zero RAM, so there the walk met a 0 and the page drew; the
 unit has no RAM there and hung. With DNFW_LOWTRAP=1 (the gate sets it for every emulator
-step), any read below 0x40000000 by code that is not stock's own (our chunks, or a stock site
+step), any read or (2027-01-02, F104) store below 0x40000000 by code that is not stock's own (our chunks, or a stock site
 we edited) is recorded with its PC and callers; when the process ends, one or more such reads
 print `LOWTRAP FAIL ...` and the process exits 97, failing the step whatever it found.
 Stock's own reads (its boot-time byte at 0) are stock's: the instruction bytes at PC are
@@ -27,7 +27,7 @@ EXIT = 97
 
 
 def install(uc) -> None:
-    from unicorn import UC_HOOK_MEM_READ
+    from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
     from unicorn import m68k_const as K
     stock = open(os.environ["DT2_MAIN_IMG"], "rb").read()
     seen = {"n": 0, "first": []}
@@ -48,11 +48,12 @@ def install(uc) -> None:
             seen["first"].append({"address": f"{address:#010x}", "pc": f"{pc:#010x}", "callers": callers})
 
     uc.hook_add(UC_HOOK_MEM_READ, low, begin=0, end=LOW_END)
+    uc.hook_add(UC_HOOK_MEM_WRITE, low, begin=0, end=LOW_END)     # 2027-01-02 (audit pass 47, F104): a store there too
 
     def at_exit():
         if seen["n"]:
             sys.stdout.flush()
-            print(f"LOWTRAP FAIL: {seen['n']} read(s) below 0x40000000 by code that is not stock's: "
+            print(f"LOWTRAP FAIL: {seen['n']} access(es) below 0x40000000 by code that is not stock's: "
                   f"{json.dumps(seen['first'])}", flush=True)
             sys.stderr.flush()
             os._exit(EXIT)

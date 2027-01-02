@@ -4204,8 +4204,9 @@ def main() -> int:
             last = out.strip().splitlines()[-1] if out.strip() else ""
             if rc != 0 or not last.startswith("PASS"):
                 return False, out[-900:]
-            return True, ("an interrupt entered with no frame: two exceptions, the trap fails that process (exit 96), so every "
-                          "other emulator step's EXCTRAP can fail; entered with its frame: none")
+            return True, ("an interrupt entered with no frame fails its process (exit 96), and so do a call that never returns, halts or "
+                          "stops, and a low store or load of ours (exit 97), so every other emulator step can fail on each; entered "
+                          "with its frame: nothing")
         later("exctrap", "EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire)",
               "EXCTRAP: its negative control, and the harness's own interrupt entry (ColdFire)",
               [xc_cmd, sorted(EMU_ENV.items())], xc_body)

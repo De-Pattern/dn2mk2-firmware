@@ -26,6 +26,7 @@ def run(uc, machine, begin: int, until: int, limit: int) -> int:
     stepper = getattr(machine, "_fast_stepper_obj", None)
     if stepper is None:
         uc.emu_start(begin, until, count=limit)
+        _check_end(uc, begin, until)
         return 0
     stepper.left = limit
     try:
@@ -34,4 +35,12 @@ def run(uc, machine, begin: int, until: int, limit: int) -> int:
         left, stepper.left = stepper.left, 0
     if left <= 0:
         raise Runaway(f"the call at {begin:#010x} ran {limit:,} blocks without reaching {until:#010x}")
+    _check_end(uc, begin, until)                # audit pass 47 (F103, trial BA)
     return limit - left
+
+
+def _check_end(uc, begin, until):
+    from unicorn import m68k_const as K
+    pc = uc.reg_read(K.UC_M68K_REG_PC)
+    if pc != until:
+        raise Runaway(f"the call at {begin:#010x} stopped at {pc:#010x} before {until:#010x} (HALT, STOP or count= spent)")

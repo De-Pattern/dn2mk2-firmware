@@ -120,7 +120,7 @@ def project_image(path, repairs):
 
 
 def call(m, fn, *args, count=3_000_000_000):
-    from unicorn.m68k_const import UC_M68K_REG_A6, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_SR
+    from unicorn.m68k_const import UC_M68K_REG_A6, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC, UC_M68K_REG_SR
 
     frame = struct.pack(">I", m.ret) + b"".join(struct.pack(">I", a & 0xFFFFFFFF) for a in args)
     m.write(STACK, frame)
@@ -131,7 +131,10 @@ def call(m, fn, *args, count=3_000_000_000):
     try:
         m.uc.emu_start(fn, m.ret, count=count)
     finally:
+        pc = m.uc.reg_read(UC_M68K_REG_PC)
         m.uc.reg_write(UC_M68K_REG_SR, sr)
+    if pc != m.ret:                             # audit pass 47 (F103)
+        raise RuntimeError(f"the call at {fn:#010x} stopped at {pc:#010x} before its return")
     return m.uc.reg_read(UC_M68K_REG_D0)
 
 

@@ -171,7 +171,7 @@ class Machine:
     # --- calling ----------------------------------------------------------
     def call(self, fn, *args, limit=20_000_000):
         """Enter `fn` with `args` as a `jsr` would, and stop at the return."""
-        from unicorn.m68k_const import UC_M68K_REG_A6, UC_M68K_REG_A7, UC_M68K_REG_D0
+        from unicorn.m68k_const import UC_M68K_REG_A6, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC
 
         frame = struct.pack(">I", self.ret) + b"".join(
             struct.pack(">I", a & 0xFFFFFFFF) for a in args)
@@ -179,6 +179,9 @@ class Machine:
         self.uc.reg_write(UC_M68K_REG_A7, STACK)
         self.uc.reg_write(UC_M68K_REG_A6, 0)
         self.uc.emu_start(fn, self.ret, count=limit)
+        pc = self.uc.reg_read(UC_M68K_REG_PC)
+        if pc != self.ret:                      # audit pass 47 (F103): count= spent, HALT or STOP is no return
+            raise RuntimeError(f"the call at {fn:#010x} stopped at {pc:#010x} before its return")
         return self.uc.reg_read(UC_M68K_REG_D0)
 
     def cost(self, fn, *args):
