@@ -86,3 +86,16 @@ So the step now looks for a pair that can be compared: of four periods (75,000, 
 first at which both clear as many steps, by every fact as before, byte for byte. With no such period it fails. The
 control (`--break`) first finds a period at which the unbroken build agrees with stock, then runs the break there, and
 must still fail fact 3.
+
+## 2027-01-02: the same in the grid take
+
+`recclear` failed on v1.24 at 75,000: 16 step clears against stock's 18, the patterns and the kit identical. It is the
+clock again:
+
+- Stock against itself with the interrupt 1 % apart (`--stock-twice`, grid): 19 step clears against 18, and patterns that
+  differ.
+- The same v1.24 build at 74,700: 18 against 18, the setter 62 times against 90, patterns and kit identical.
+
+So the grid take is judged as the live one is: at the first of the four periods where both clear as many steps, by every
+fact, byte for byte; none, and it fails. Its control first finds a period where the unbroken build agrees with stock, and
+must still fail fact 3 there.

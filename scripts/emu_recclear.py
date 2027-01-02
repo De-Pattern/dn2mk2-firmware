@@ -40,7 +40,7 @@ LIVE_ON, SEQ_OBJ = 0x40055DEC, 0x447683F0     # stock: LIVE RECORDING on and pla
 BASE = 0x40000400
 # The audio interrupt's period in instructions. A live take follows it: a chord played across a step's edge is kept or
 # lost by a tick, on stock too (docs/record-clear.md, 2027-01-01). Ours runs fewer instructions than stock, so at one
-# period the two takes can fall on either side. live: the first period at which both clear as many steps is the one
+# period the two takes can fall on either side. Both takes (grid since 2027-01-02): the first period at which both clear as many steps is the one
 # judged, by every fact; none of them, and fact 2 fails (fact 3 is not judged then).
 CLOCKS = (75000, 74700, 75300, 75600)
 COMPARED = ((0x41000000, 0x42000000, "the patterns: step words, locks, notes"),
@@ -251,7 +251,7 @@ def main() -> int:
                 del facts["2 the step clear as often, the setter fewer times than stock's"]
         return facts, hs[hex(SITE)], cs[hex(SITE)], nofault
 
-    if a.brk and a.take == "live":
+    if a.brk:
         # the control at a period where the build as it is agrees with stock in every fact: what differs then is the break's
         # doing, not the clock's (the break itself changes how often a step is cleared: 28 against 4)
         clock, facts = judged(take, CLOCKS)
@@ -261,7 +261,7 @@ def main() -> int:
         print(f"the control's period: {clock}, where the build unbroken agrees with stock", flush=True)
         facts = take(clock, True)[0]
     else:
-        _, facts = judged(lambda clock: take(clock, a.brk), CLOCKS if a.take == "live" and not a.stock_twice else CLOCKS[:1])
+        _, facts = judged(lambda clock: take(clock, a.brk), CLOCKS[:1] if a.stock_twice else CLOCKS)
     ok = True
     for k, (good, why) in facts.items():
         print(f"{'PASS' if good else 'FAIL'}  {k}: {why}")
