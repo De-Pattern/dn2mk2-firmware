@@ -87,6 +87,7 @@ typedef unsigned char u8;
 #endif
 #define FRAME_BYTES(f) ((u32)(f) == 1u ? 2u : 4u)
 #define FMT_MAX (STEREO ? 2u : 1u)
+#define FOLD (!STEREO)                             /* a stereo sample plays as its mono mix: see folds() */
 /* v0.22: recordings go into [REC_OFFSET, REC_END) of the pool (96..128 MB), wherever there
  * is room, and into any slot (rec.c's DEST): a directory entry whose frames lie there is a
  * recording, kept on the +Drive and kept when the host tool sends a new image. Yours are
@@ -914,7 +915,7 @@ static void overview_add(u32 off, u32 bytes, const u8 *buf)
             continue;
         const u8 *e = ENTRY(k);
         u32 addr = le32(e), fr = le32(e + 4), fmt = e[12];
-        if (addr < SMP_POOL_DDR || fr < 2 || !(fmt == 1 || (STEREO && fmt == 2)))
+        if (addr < SMP_POOL_DDR || fr < 2 || !(fmt == 1 || fmt == 2))
             continue;
         u32 fb = FRAME_BYTES(fmt);                  /* stereo: L's peaks (every 8th frame) */
         u32 lo = addr - SMP_POOL_DDR, hi = lo + fr * fb;
@@ -971,6 +972,16 @@ static int area_push __attribute__((section(".data"))) = -1;    /* one slot's ta
 static int l_area_read __attribute__((section(".data"))) = 0;   /* K_AREA from the +Drive (else from the copy) */
 int smp_area_ok(void);
 static int l_kind __attribute__((section(".data"))) = K_BLANK;
+static int one_due __attribute__((section(".data"))) = -1;    /* a slot for the DSP, when idle */
+/* bit K: the DSP holds slot K's folded frames, from where the slot starts now. Without it the entry goes over as it is: silent,
+ * never both sides read as one */
+static u32 fold_in[(SMP_ALL + 31) / 32] __attribute__((section(".data"))) = {0};
+#define FOLD_SET(k) (fold_in[(u32)(k) >> 5] |= 1u << ((k) & 31))
+#define FOLD_CLR(k) (fold_in[(u32)(k) >> 5] &= ~(1u << ((k) & 31)))
+#define FOLD_IN(k) (fold_in[(u32)(k) >> 5] >> ((k) & 31) & 1u)
+static int l_fold __attribute__((section(".data"))) = 0;        /* this K_FRAMES range is a stereo sample going over in mono */
+static u32 l_fa __attribute__((section(".data"))) = 1;          /* its stored bytes' sum with the chunk in the stage */
+static u32 l_fb __attribute__((section(".data"))) = 0;
 static int l_entry __attribute__((section(".data"))) = -1;       /* the entry due next (a global slot) */
 /* v0.92: a slot that fails its sum is read once more before it counts as bad (RIFT's v0.36 K-B6 second read):
  * one bad read of the +Drive never marks a slot or moves its sample */
@@ -1237,7 +1248,10 @@ static void slot_done(void)
         return;
     }
     ssum_set(k, s);
-    span_add(l_span_lo, l_end, s, k);
+    if (l_fold)
+        FOLD_SET(k);
+    else
+        span_add(l_span_lo, l_end, s, k);
 }
 
 /* slot K's frames as the next range (then its entry) -> 0: nothing to load */
@@ -1249,6 +1263,42 @@ int smp_save_skip __attribute__((section(".data"))) = 1;
 u32 smp_save_skipped __attribute__((section(".data"))) = 0;            /* the gate reads it */
 static int is_saving(u32 k);
 static int save_back(void);
+
+/* v1.25 (the owner, 2027-01-02: "can we fix that stereo issue?"): a build without stereo plays a stereo sample (a test build's) as
+ * (L + R) / 2 instead of leaving it silent. Only the DSP's copy is folded: whole sectors from the one the sample starts in
+ * (BASE), 4 bytes to 2, so what lay at BASE + D is at BASE + D / 2, and the entry the DSP gets says so (fold_entry). The image
+ * and the directory keep both sides, for a build that plays them.
+ * -> 1 slot K is folded. Not (silent, as before): its slices lie after its frames (an old image's), its frames are off an 8-byte
+ * step, or another slot's sample shares its bytes from another sector (two folds of them cannot both be right) */
+int smp_fold_on __attribute__((section(".data"))) = 1;               /* (the gate's control) */
+static int folds(u32 k)
+{
+    if (!FOLD || !smp_fold_on || !g_ok((int)k))
+        return 0;
+    const u8 *e = ENTRY(k);
+    u32 a = le32(e), f = le32(e + 4);
+    if (e[12] != 2 || a < SMP_POOL_DDR + DATA_OFFSET || !f || f > POOL_BYTES / 4u || (a & 7u) || (e[13] && !(e[14] & 1)))
+        return 0;
+    for (u32 j = 0; j < (u32)SMP_ALL; j++) {
+        if (j == k || !g_ok((int)j))
+            continue;
+        const u8 *o = ENTRY(j);
+        u32 b = le32(o), g = le32(o + 4);
+        if (b < SMP_POOL_DDR + DATA_OFFSET || !g || b >= a + 4u * f || b + g * FRAME_BYTES(o[12]) <= a)
+            continue;
+        if (o[12] != 2 || ((a ^ b) & ~511u))
+            return 0;
+    }
+    return 1;
+}
+
+/* slot K's entry in the bytes going to the DSP, as its folded frames lie there */
+static void fold_entry(u8 *e)
+{
+    u32 o = le32(e) - SMP_POOL_DDR;
+    put_le32(e, SMP_POOL_DDR + (o & ~511u) + (o & 511u) / 2u);
+    e[12] = 1;
+}
 
 static int slot_range(u32 k)
 {
@@ -1281,6 +1331,13 @@ static int slot_range(u32 k)
     l_sa = 1;                                   /* v0.38: the slot's sum, from its first chunk */
     l_sb = 0;
     l_span_lo = l_off;
+    l_fold = folds(k);
+    FOLD_CLR(k);
+    if (l_fold) {                               /* half the bytes; never a span: they are not the image's */
+        l_end = l_off + (l_end - l_off) / 2u;
+        span_drop(l_off, l_end);
+        return 1;
+    }
     int i = span_find(l_off, l_end);
     if (i >= 0) {                               /* the DSP holds these bytes already */
         u32 sum = le32(SPAN(i) + 8), want = smp_pl_expect((int)k, e);
@@ -1712,6 +1769,28 @@ static void load_poll(void)
                 smp_lstate = L_IDLE;
                 return;
             }
+        } else if (l_kind == K_FRAMES && l_fold && l_entry >= 0) {
+            if (n > CHUNK / 2u)                             /* 2 n stored bytes, folded in their place */
+                n = CHUNK / 2u;
+            u32 so = l_span_lo + 2u * (l_off - l_span_lo);
+            u8 *b = STAGE(0);
+            if (image_read(so, 2u * n, b) != 0) {
+                read_refused();
+                return;
+            }
+            l_rd_tries = 0;
+            overview_add(so, 2u * n, b);
+            l_fa = l_sa;
+            l_fb = l_sb;
+            for (u32 j = 0; j < 2u * n; j++) {              /* (the sum is of what is stored) */
+                l_fa += b[j];
+                l_fb += l_fa;
+            }
+            for (u32 j = 0; j < n; j += 2u) {
+                int m = ((short)(b[2u * j] | b[2u * j + 1u] << 8) + (short)(b[2u * j + 2u] | b[2u * j + 3u] << 8)) >> 1;
+                b[j] = (u8)m;
+                b[j + 1u] = (u8)(m >> 8);
+            }
         } else if (l_kind == K_FRAMES) {
             if (image_read(l_off, n, STAGE(0)) != 0) {
                 read_refused();
@@ -1740,6 +1819,9 @@ static void load_poll(void)
                 if (bad(pb * POOL_SLOTS + s) && at >= l_off && at + 16u <= l_off + n)
                     for (u32 j = 0; j < 16; j++)
                         STAGE(0)[at + j - l_off] = 0;
+                else if (at >= l_off && at + 16u <= l_off + n && le32(STAGE(0) + (at - l_off)) && FOLD_IN(pb * POOL_SLOTS + s)
+                         && folds(pb * POOL_SLOTS + s))
+                    fold_entry(STAGE(0) + (at - l_off));
             }
         }
         l_chunk_off = l_off;
@@ -1767,8 +1849,11 @@ static void load_poll(void)
             sums(STAGE(0), l_chunk_bytes / 4u, &a, &b);
             if ((st[10] | (u32)st[11] << 16) == a && (st[12] | (u32)st[13] << 16) == b) {
                 if (l_kind == K_FRAMES)
-                    smp_walk += l_chunk_bytes;
-                if (l_kind == K_FRAMES && l_entry >= 0) {   /* v0.38: the slot's sum runs on */
+                    smp_walk += l_fold ? 2u * l_chunk_bytes : l_chunk_bytes;
+                if (l_kind == K_FRAMES && l_entry >= 0 && l_fold) {
+                    l_sa = l_fa;
+                    l_sb = l_fb;
+                } else if (l_kind == K_FRAMES && l_entry >= 0) {   /* v0.38: the slot's sum runs on */
                     for (u32 j = 0; j < l_chunk_bytes; j++) {
                         l_sa += STAGE(0)[j];
                         l_sb += l_sa;
@@ -2331,6 +2416,11 @@ int smp_trim(int k, u32 s, u32 e)
     for (u32 j = 0; j < OVERVIEW_W; j++)
         o[j] = t[j];
     dir_due |= DUE(k);
+    if (FOLD_IN(k)) {                            /* its folded frames start elsewhere now: over again */
+        FOLD_CLR(k);
+        one_due = k;
+        return 0;
+    }
     push_entry(k);
     return 0;
 }
@@ -2409,7 +2499,7 @@ u32 smp_slot_frames(int k, int *i16)
 {
     u32 n = smp_frames(k);
     if (i16)                                    /* (stereo: int16 too, two a frame) */
-        *i16 = n && (ENTRY(k)[12] == 1 || (STEREO && ENTRY(k)[12] == 2));
+        *i16 = n && (ENTRY(k)[12] == 1 || ENTRY(k)[12] == 2);
     return n;
 }
 
@@ -2838,7 +2928,6 @@ static u32 lp_off __attribute__((section(".data"))) = 0, lp_bytes __attribute__(
 static u32 lp_at __attribute__((section(".data"))) = 0;
 int smp_lp_done __attribute__((section(".data"))) = 0;       /* loaded since the browser asked */
 int smp_lp_full __attribute__((section(".data"))) = 0;       /* refused: no slot or no room */
-static int one_due __attribute__((section(".data"))) = -1;    /* a slot for the DSP, when idle */
 
 u32 smp_lp_queued __attribute__((section(".data"))) = 0;    /* ever queued (the gate reads it) */
 
@@ -3050,7 +3139,7 @@ int smp_lib_preview(int k)                       /* -> 0: asked; -1: not now */
 {
     extern int smp_lib_used(int k), smp_lib_fmt(int k);
     extern u32 smp_lib_frames(int k);
-    if (!smp_lib_used(k) || !(smp_lib_fmt(k) == 1 || (STEREO && smp_lib_fmt(k) == 2)) || smp_tables == 1
+    if (!smp_lib_used(k) || !(smp_lib_fmt(k) == 1 || smp_lib_fmt(k) == 2) || smp_tables == 1
         || !dir_ok || smp_pl_busy())
         return -1;                              /* int16 only (the DSP's preview reads int16 mono: a */
                                                 /* stereo sample is sent as (L + R) / 2, load_poll) */
@@ -3200,7 +3289,7 @@ static void lp_poll(void)
         if (lp_head == lp_tail)
             return;
         int k = lp_q[lp_tail++ % LPQ];
-        if (!smp_lib_used(k) || smp_lib_slot_of(k) >= 0 || (u32)smp_lib_fmt(k) > FMT_MAX)
+        if (!smp_lib_used(k) || smp_lib_slot_of(k) >= 0 || (u32)smp_lib_fmt(k) > 2u)
             return;                                  /* gone, already in the pool, or a format this build doesn't play */
         if (!dir_ok) {                               /* no pool yet: an empty directory */
             for (u32 b = 0; b < DIR_BYTES; b++)

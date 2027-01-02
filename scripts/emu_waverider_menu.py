@@ -603,14 +603,25 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
                 break
         loaded = restarted and long("smp_lstate") == 4
         frames_wrong, dir_wrong = 0, 0
+        # v1.25: a build without stereo gives the DSP the stereo sample's mono mix, (L + R) >> 1, and an entry that says mono
+        fold = not SM.STEREO and "smp_fold_on" in syms
+        want = bytearray(img)
+
+        def put_fold(w, at, f0, nf, to):        # frames [f0, f0 + nf) of the sample at AT, folded to TO
+            v = struct.unpack_from(f"<{2 * nf}h", img, at + 4 * f0)
+            struct.pack_into(f"<{nf}h", w, to, *((v[2 * i] + v[2 * i + 1]) >> 1 for i in range(nf)))
+        if fold:
+            at0 = struct.unpack_from("<I", img, 8)[0] - base
+            put_fold(want, at0, 0, n, at0)
+            want[8 + 12] = SM.FMT_I16
         for slot in range(2):
-            addr, fr, _r, fmt = struct.unpack_from("<IIfI", img, 8 + 16 * slot)
+            addr, fr, _r, fmt = struct.unpack_from("<IIfI", want, 8 + 16 * slot)
             lo = addr - base
             for k in range(lo // 4, (lo + fr * (4 if fmt & 0xFF == SM.FMT_I16S else 2) + 3) // 4):
-                if pool.get(k) != struct.unpack_from("<I", img, 4 * k)[0]:
+                if pool.get(k) != struct.unpack_from("<I", want, 4 * k)[0]:
                     frames_wrong += 1
             for k in range((8 + 16 * slot) // 4, (8 + 16 * slot) // 4 + 4):
-                if pool.get(k) != struct.unpack_from("<I", img, 4 * k)[0]:
+                if pool.get(k) != struct.unpack_from("<I", want, 4 * k)[0]:
                     dir_wrong += 1
         call("smp_slot_fmt", 0)
         fmt0 = returned_d0()
@@ -639,12 +650,28 @@ def link16(machine, uc, K, guest_call, syms, scenario, SL, SM, WD):
         out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S and an_rc == 0 and an == 2
                      and near and len(ons) == 4 and bool(ptr) and got == want_f and out["frames_sound"] > 5000
                      and not route.get("changed"))
-        if not SM.STEREO:
-            # 2027-01-01, a build without stereo (SM.STEREO 0) opening a project a stereo build left: every byte of the
-            # stereo sample and its entry still reach the DSP as they lie (going back to a stereo build finds it whole);
-            # SLICE's read and the editor's frames are refused, nothing is read as the wrong thing
-            out["ok"] = (loaded and not frames_wrong and not dir_wrong and fmt0 == SM.FMT_I16S
-                         and an_rc == 0xFFFFFFFF and not ptr and not route.get("changed"))
+        if fold:
+            # trimmed: its frames start at another place in their sector, so the DSP's mix goes over again, then its entry
+            s_, e_ = 1002, 90000
+            call("smp_trim", 0, s_, e_)
+            trim_rc = returned_d0()
+            for _ in range(3000):
+                period()
+                call("smp_boot")
+                a_d = pool.get(2)
+                if a_d == base + ((at0 + 4 * s_) & ~511) + ((at0 + 4 * s_) & 511) // 2 and long("smp_lstate") == 4:
+                    break
+            ta = at0 + 4 * s_
+            to = (ta & ~511) + (ta & 511) // 2
+            w2 = bytearray(len(img))
+            put_fold(w2, at0, s_, e_ - s_, to)
+            ent = [pool.get(2 + i) for i in range(4)]
+            t_wrong = sum(1 for k in range(to // 4, (to + 2 * (e_ - s_)) // 4) if pool.get(k) != struct.unpack_from("<I", w2, 4 * k)[0])
+            lo_s = at0 // 512                   # the +Drive keeps both sides
+            kept = all(disk.get(STORE_SECTOR + 1 + k) == bytes(img[512 * k:512 * k + 512]) for k in range(lo_s, len(img) // 512))
+            out.update(trim_rc=trim_rc, trim_entry=[hex(x or 0) for x in ent], trim_wrong=t_wrong, image_kept=kept)
+            out["ok"] = (out["ok"] and trim_rc == 0 and ent[0] == base + to and ent[1] == e_ - s_ and ent[3] & 0xFF == SM.FMT_I16
+                         and t_wrong == 0 and kept)
     elif scenario == "slicebusy":
         # v0.40 (a user: "sometimes EDIT SLICE POINTS or CREATE SLICE GRID returns CANNOT READ
         # IT ... the slices are created on page 2 without the Slice Editor opening ...

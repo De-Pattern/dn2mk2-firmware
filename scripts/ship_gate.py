@@ -1004,8 +1004,9 @@ def main() -> int:
                               + (("; stereo: a stereo sample beside a mono one loads at power-on, every byte and its "
                                   "format; SLICE's read finds its hits on either side; the editor's frames are "
                                   "(L + R) / 2 (stereo)" if _stereo_on() else
-                                  "; no stereo in this build: a stereo sample a stereo build left loads at power-on, every "
-                                  "byte and its format, and SLICE's read and the editor refuse it (stereo)")
+                                  "; no stereo in this build: a stereo sample a stereo build left reaches the DSP as its "
+                                  "mono mix, at power-on and after TRIM, exact; the +Drive keeps both sides; SLICE's read "
+                                  "and the editor work on the mix (stereo)")
                                  if "stereo" in scen else "")
                               + ("; v0.41: takes at 4,000, 32,000 and 10 (-70 dBFS) normalised to full scale, every frame "
                                  "exact, none clipped; an all-zero take stays zero (norm)" if "norm" in scen else "")
@@ -4136,27 +4137,28 @@ def main() -> int:
         # is the L run's in its L half, bit for bit, and the R run's in its R half to float rounding;
         # no NaN anywhere (scripts/emu_coupled_stereo.py; v0.54-t1, its negative control, fails 3)
         if "smp_slot_fmt" in lay and not _stereo_on():
-            # 2027-01-01, a build without stereo: the sample a stereo build left is silence, never noise (v124mono, the
-            # trial build whose DSP stopped in its first block, fails it)
-            sq_js = {pl: work / f"stroute_{pl}.json" for pl in ("stereo", "L")}
+            # v1.25, a build without stereo: the sample a stereo build left plays as its mono mix, every block the mix's own
+            # (stored as a mono sample); the control, the fold left out (smp_fold_on 0), is the silence v1.24 gave
+            sq_js = {nm: work / f"stroute_{nm}.json" for nm in ("stereo", "M", "off")}
             sq_cmds = [[a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--build", a.build, "--stock", a.stock,
-                        "--snapshot", snap, "--pool", pl, "--json", sq_js[pl]] for pl in ("stereo", "L")]
-            sq_cmp = [a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--refused", sq_js["stereo"], sq_js["L"]]
+                        "--snapshot", snap, "--frames", "20000", "--pool", pl, "--fold", fo, "--json", sq_js[nm]]
+                       for nm, pl, fo in (("stereo", "stereo", "on"), ("M", "M", "on"), ("off", "stereo", "off"))]
+            sq_cmp = [a.coupled_py, "-u", "scripts/emu_coupled_stereo.py", "--folded", sq_js["stereo"], sq_js["M"], sq_js["off"]]
 
             def sq_body(tdir):
-                for pl, cmd in zip(("stereo", "L"), sq_cmds):
-                    rc, out = run(f"stroute {pl} coupled", cmd, logs, env=EMU_ENV, trace=tdir)
-                    if not sq_js[pl].exists():
+                for nm, cmd in zip(("stereo", "M", "off"), sq_cmds):
+                    rc, out = run(f"stroute {nm} coupled", cmd, logs, env=EMU_ENV, trace=tdir)
+                    if not sq_js[nm].exists():
                         return False, out[-900:]
-                rc, out = run("stroute refused", sq_cmp, logs, env=EMU_ENV, trace=tdir)
+                rc, out = run("stroute folded", sq_cmp, logs, env=EMU_ENV, trace=tdir)
                 last = out.strip().splitlines()[-1] if out.strip() else ""
                 if rc != 0 or not last.startswith("PASS"):
                     return False, out[-900:]
                 return True, ("no stereo in this build, on the ColdFire and the DSP together: a stereo sample from the "
-                              "power-on load plays as silence on every track, no NaN, the DSP alive to the end; the mono "
-                              "one on the same note sounds")
+                              "power-on load plays as its mono mix, every block bit for bit the mix stored as a mono "
+                              "sample; with the fold left out it is silence (the control)")
             later("stroute", "stereo: a stereo note is its L and R halves, on both processors (coupled)",
-                  "no stereo in this build: a stereo sample is refused in silence, on both processors (coupled)",
+                  "no stereo in this build: a stereo sample plays as its mono mix, on both processors (coupled)",
                   [*sq_cmds, sq_cmp, sorted(EMU_ENV.items())], sq_body)
         elif "smp_slot_fmt" in lay:
             sr_js = {pl: work / f"stroute_{pl}.json" for pl in ("stereo", "L", "R")}

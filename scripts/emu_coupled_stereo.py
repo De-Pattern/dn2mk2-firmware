@@ -90,12 +90,17 @@ def main() -> int:
     p.add_argument("--stock", default=str(HERE.parent.parent / f"Digitone_II_OS{_OSV}.syx"))
     p.add_argument("--snapshot", default=str(HERE.parent.parent / f"digikit/out/snapshots/dn2-{_OSV}/ui800M-v014.snap"))
     p.add_argument("--json", default=None)
-    p.add_argument("--pool", choices=("stereo", "L", "R"), default="stereo")
+    p.add_argument("--pool", choices=("stereo", "L", "R", "M"), default="stereo")
+    p.add_argument("--fold", choices=("on", "off"), default="on", help="a build without stereo: off, its mono mix left out (the control)")
+    p.add_argument("--frames", type=int, default=N)
+    p.add_argument("--folded", nargs=3, default=None, metavar=("STEREO", "M", "OFF"))
     p.add_argument("--compare", nargs=3, default=None, metavar=("STEREO", "L", "R"))
     p.add_argument("--refused", nargs=2, default=None, metavar=("STEREO", "L"))
     a = p.parse_args()
     if a.refused:
         return refused(*a.refused)
+    if a.folded:
+        return folded(*a.folded)
     if a.compare:
         return compare(*a.compare)
     lay = json.loads(pathlib.Path(a.layout).read_text())["layout"]
@@ -150,23 +155,36 @@ def main() -> int:
         c.uc.hook_add(UC_HOOK_CODE, blk, begin=va, end=va)
     c.machine.write(BLK_READY, struct.pack(">I", 1))
     c.machine.write(BLK_SECTORS, struct.pack(">I", 0x3A00000))
-    st = [(wave_l(k), wave_r(k)) for k in range(N)]
+    st = [(wave_l(k), wave_r(k)) for k in range(a.frames)]
     mono = [0.3 * ((k % 50) / 25 - 1) for k in range(700)]
     base = WD.SMP_POOL_DDR
-    if a.pool == "stereo":
+    if a.pool in ("stereo", "M"):
         img = SL.pool_bytes([st, mono], base, [1.0, 1.0], [SM.FMT_I16S, SM.FMT_I16], ["WIDE", "TRI"])
     else:                                                        # the note's one side, a mono sample
         side = [x[0] if a.pool == "L" else x[1] for x in st]
         img = SL.pool_bytes([side, mono], base, [1.0, 1.0], [SM.FMT_I16, SM.FMT_I16], ["SIDE", "TRI"])
     rep["pool"] = a.pool
     img = bytearray(img + bytes((-len(img)) % 512))
+    lo0 = struct.unpack_from("<I", img, 8)[0] - base
+    folds = a.pool == "stereo" and not SM.STEREO and a.fold == "on"
+    want = img                                                   # what the DSP must hold
+    if a.pool == "M" or folds:                                   # the stereo sample's mono mix, (L + R) >> 1, where it starts
+        v = struct.unpack_from(f"<{2 * a.frames}h", img, lo0)
+        want = bytearray(img)
+        want[lo0:lo0 + 4 * a.frames] = bytes(4 * a.frames)
+        struct.pack_into(f"<{a.frames}h", want, lo0, *((v[2 * i] + v[2 * i + 1]) >> 1 for i in range(a.frames)))
+        if a.pool == "M":                                        # a mono sample from the start: the twin
+            want[8 + 12] = SM.FMT_I16
+            img = want
+    if a.fold == "off":
+        c.poke(lay["smp_fold_on"], struct.pack(">I", 0))
     hdr = bytes(img[:SM.DATA_OFFSET])
     magic, nb, ck = 0x444E3251, len(img), adler(hdr)
     disk[STORE_SECTOR] = struct.pack(">5I", magic, 2, nb, ck, (~magic ^ nb ^ ck) & 0xFFFFFFFF).ljust(512, b"\0")
     for k in range(len(img) // 512):
         disk[STORE_SECTOR + 1 + k] = bytes(img[512 * k:512 * k + 512])
     rep["setup"].append(("the +Drive: a stereo sample (slot 0, format 2, L a 200 Hz saw, R a 330 Hz sine, "
-                         f"{N} frames) and a mono one (slot 1)", f"{len(img)} bytes"))
+                         f"{a.frames} frames) and a mono one (slot 1)", f"{len(img)} bytes"))
     periods = 0
     while periods < 2400:
         c.periods(10)
@@ -178,7 +196,8 @@ def main() -> int:
                   f"{c.long(lay['smp_walk'])}/{c.long(lay['smp_walk_total'])}, retries {c.long(lay['smp_retries'])}, "
                   f"{time.perf_counter() - t0:.0f} s", flush=True)
     loaded = c.long(lay["smp_lstate"]) == 4
-    wrong = [k for k in range(len(img) // 4) if c.dsp_word(base + 4 * k) != struct.unpack_from("<I", img, 4 * k)[0]]
+    wrong = [k for k in range(len(img) // 4) if c.dsp_word(base + 4 * k) != struct.unpack_from("<I", want, 4 * k)[0]
+             and not (folds and lo0 + 2 * a.frames <= 4 * k < lo0 + 4 * a.frames)]       # (the room the mix does not use)
     frames_lo = struct.unpack_from("<I", img, 8)[0] - base       # slot 0's frames' place
     frames_wrong = [k for k in wrong if 4 * k >= frames_lo]
     rep["numbers"]["load"] = {"periods": periods, "retries": c.long(lay["smp_retries"]),
@@ -189,6 +208,12 @@ def main() -> int:
                 loaded and not frames_wrong, f"state {c.long(lay['smp_lstate'])} after {periods} periods; "
                 f"{len(frames_wrong)} frame words differ ({len(wrong)} words in all, the header's own edits aside)"):
         return finish()
+    if folds:                                                    # only the DSP's copy is mono
+        e0 = [c.dsp_word(base + 8 + 4 * i) for i in range(4)]
+        link("1c. the DSP's entry says mono, at the mix's place; the +Drive's image is as it was",
+             e0[0] == base + lo0 and e0[1] == a.frames and e0[3] & 0xFF == SM.FMT_I16
+             and all(disk[STORE_SECTOR + 1 + k] == bytes(img[512 * k:512 * k + 512]) for k in range(lo0 // 512, len(img) // 512)),
+             f"entry {[hex(x) for x in e0]}")
     fmt0 = c.call(lay["smp_slot_fmt"], 0)[0]
     if a.pool == "stereo":
         link("1b. the ColdFire's slot 0 is stereo (format 2)", fmt0 == SM.FMT_I16S, f"smp_slot_fmt(0) {fmt0}")
@@ -365,6 +390,34 @@ def refused(sj: str, lj: str) -> int:
     link("3c. the control: the mono sample on the same note sounds", len(lb) > 20 and peak > 0.01, f"peak {peak:.4f}")
     print(("PASS" if not bad else "FAIL") + (f": the first broken link: {bad[0]}" if bad else
           ": a stereo sample is refused in silence on both processors"), flush=True)
+    return 0 if not bad else 1
+
+
+def folded(sj: str, mj: str, oj: str) -> int:
+    """v1.25, a build without stereo: a stereo sample a stereo build left plays as its mono mix. Every track's buffer, every
+    block, is the run's with that mix stored as a mono sample, bit for bit; the control, the fold left out, is silence"""
+    S, M, O = (json.loads(pathlib.Path(x).read_text()) for x in (sj, mj, oj))
+    f = lambda w: struct.unpack("<f", struct.pack("<I", w))[0]        # noqa: E731
+    bad = []
+
+    def link(name, ok, detail=""):
+        print(("  ok    " if ok else "  FAIL  ") + name + (f" -- {detail}" if detail else ""), flush=True)
+        if not ok:
+            bad.append(name)
+    for nm, run in (("stereo", S), ("mono mix", M), ("fold left out", O)):
+        link(f"the {nm} run passed its own links", all(v["ok"] for v in run["links"].values()) and not run.get("halt"),
+             ", ".join(k for k, v in run["links"].items() if not v["ok"]) or "all ok")
+    t = S.get("track", 1)
+    sb, mb, ob = S.get("blocks", []), M.get("blocks", []), O.get("blocks", [])
+    same = sum(1 for x, y in zip(sb, mb) if x == y)
+    peak = max((abs(f(w)) for b in sb for w in b[64 * t:64 * t + 64] if (w >> 23) & 0xFF != 0xFF), default=0.0)
+    nan = sum(1 for b in sb for w in b[64 * t:64 * t + 64] if (w >> 23) & 0xFF == 0xFF)
+    link("3m. every block is the mono mix's own, bit for bit, and sounds", len(sb) > 20 and same == len(sb) == len(mb)
+         and peak > 0.01 and not nan, f"{same} of {len(sb)} blocks the same, peak {peak:.4f}, {nan} NaN on track {t}")
+    loud = sum(1 for b in ob for w in b[64 * t:64 * t + 64] if w & 0x7FFFFFFF)
+    link("3n. the control: with the fold left out the same note is silence", len(ob) > 20 and loud == 0, f"{loud} words not zero")
+    print(("PASS" if not bad else "FAIL") + (f": the first broken link: {bad[0]}" if bad else
+          ": a stereo sample plays as its mono mix on both processors"), flush=True)
     return 0 if not bad else 1
 
 
