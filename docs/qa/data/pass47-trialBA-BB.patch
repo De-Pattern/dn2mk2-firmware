@@ -1,0 +1,61 @@
+diff --git a/scripts/emu_waverider_menu.py b/scripts/emu_waverider_menu.py
+index 61060ee6..94b124c4 100644
+--- a/scripts/emu_waverider_menu.py
++++ b/scripts/emu_waverider_menu.py
+@@ -3226,6 +3226,7 @@ def main() -> int:
+                 uc.emu_start(fn, SENTINEL, count=limit)
+         finally:
+             spent = budget and stepper.left <= 0
++            end_pc = uc.reg_read(K.UC_M68K_REG_PC)     # audit pass 47 (F103, trial BA): where the call really ended
+             if stepper is not None:
+                 stepper.left = 0
+             if h is not None:
+@@ -3236,6 +3237,9 @@ def main() -> int:
+             uc.reg_write(K.UC_M68K_REG_PC, saved_pc)
+         if spent:
+             raise RuntimeError(f"guest call {fn:#010x} ran past {limit:,} blocks without returning")
++        if end_pc != SENTINEL:                  # trial BA: count= spent, HALT (stock's fault printer ends in one), STOP
++            raise RuntimeError(f"guest call {fn:#010x} stopped at {end_pc:#010x} before its return "
++                               f"({counted['n']:,} instructions; digikit halt_vec {getattr(machine.m, 'halt_vec', None)})")
+         return counted["n"]
+ 
+     guest_call.returned = returned
+diff --git a/scripts/emulib/bounded.py b/scripts/emulib/bounded.py
+index 055b3655..1266fb0f 100644
+--- a/scripts/emulib/bounded.py
++++ b/scripts/emulib/bounded.py
+@@ -26,6 +26,7 @@ def run(uc, machine, begin: int, until: int, limit: int) -> int:
+     stepper = getattr(machine, "_fast_stepper_obj", None)
+     if stepper is None:
+         uc.emu_start(begin, until, count=limit)
++        _check_end(uc, begin, until)
+         return 0
+     stepper.left = limit
+     try:
+@@ -34,4 +35,12 @@ def run(uc, machine, begin: int, until: int, limit: int) -> int:
+         left, stepper.left = stepper.left, 0
+     if left <= 0:
+         raise Runaway(f"the call at {begin:#010x} ran {limit:,} blocks without reaching {until:#010x}")
++    _check_end(uc, begin, until)                # audit pass 47 (F103, trial BA)
+     return limit - left
++
++
++def _check_end(uc, begin, until):
++    from unicorn import m68k_const as K
++    pc = uc.reg_read(K.UC_M68K_REG_PC)
++    if pc != until:
++        raise Runaway(f"the call at {begin:#010x} stopped at {pc:#010x} before {until:#010x} (HALT, STOP or count= spent)")
+diff --git a/scripts/emulib/lowtrap.py b/scripts/emulib/lowtrap.py
+index 62518401..b6a86b1f 100644
+--- a/scripts/emulib/lowtrap.py
++++ b/scripts/emulib/lowtrap.py
+@@ -48,6 +48,9 @@ def install(uc) -> None:
+             seen["first"].append({"address": f"{address:#010x}", "pc": f"{pc:#010x}", "callers": callers})
+ 
+     uc.hook_add(UC_HOOK_MEM_READ, low, begin=0, end=LOW_END)
++    if os.environ.get("AUDIT_LOWTRAP_WRITES", "1") == "1":   # audit pass 47 (F104, trial BB): a store there too
++        from unicorn import UC_HOOK_MEM_WRITE
++        uc.hook_add(UC_HOOK_MEM_WRITE, low, begin=0, end=LOW_END)
+ 
+     def at_exit():
+         if seen["n"]:

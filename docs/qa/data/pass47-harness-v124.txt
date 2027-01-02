@@ -1,0 +1,8 @@
+hang                     rc 0   trap -                call 0x40001be0(): 5,000,000 instructions, d0 = 0 | 
+stop                     rc 0   trap -                call 0x40074c30(): 1 instructions, d0 = 0 | 
+halt                     rc 0   trap -                call 0x4000056e(): 1 instructions, d0 = 0 | 
+own_illegal              rc 96  trap EXCTRAP FAIL     call 0x46A30000(): 6,951 instructions, d0 = 48 | 
+own_low_write            rc 0   trap -                call 0x46A30000(): 2 instructions, d0 = 0 | 
+own_low_read             rc 97  trap LOWTRAP FAIL     call 0x46A30000(): 2 instructions, d0 = 0 | 
+stock_memcpy_low_write   rc 0   trap -                call 0x40134490(0x100, 0x46a30000, 0x10): 6 instructions, d0 = 256 | 
+stock_memcpy_low_read    rc 0   trap -                call 0x40134490(0x46a30100, 0x100, 0x10): 6 instructions, d0 = 1185087744 | 

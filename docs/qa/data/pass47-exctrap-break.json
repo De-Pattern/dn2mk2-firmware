@@ -1,0 +1,1013 @@
+{
+ "table": {
+  "rc": 0,
+  "no_handler": {},
+  "handlers": {
+   "0x40001282": [
+    0,
+    24,
+    64,
+    128
+   ],
+   "0x40001252": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    98,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    129,
+    130,
+    131,
+    132,
+    133,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    171,
+    172,
+    173,
+    174,
+    175,
+    176,
+    177,
+    178,
+    179,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    190,
+    193,
+    194,
+    195,
+    196,
+    197,
+    198,
+    199,
+    200,
+    201,
+    202,
+    203,
+    204,
+    206,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    219,
+    220,
+    224,
+    225,
+    226,
+    227,
+    228,
+    229,
+    230,
+    231,
+    232,
+    233,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    253,
+    254,
+    255
+   ],
+   "0x40000410": [
+    32,
+    205
+   ],
+   "0x400cf120": [
+    65
+   ],
+   "0x40001a10": [
+    66
+   ],
+   "0x4012b968": [
+    67
+   ],
+   "0x400cf14c": [
+    68
+   ],
+   "0x4013461c": [
+    97
+   ],
+   "0x400bb00c": [
+    99
+   ],
+   "0x400d7864": [
+    108
+   ],
+   "0x400d987a": [
+    121
+   ],
+   "0x40006e9a": [
+    134
+   ],
+   "0x40001f1a": [
+    154
+   ],
+   "0x40001e7c": [
+    155
+   ],
+   "0x400021a0": [
+    156
+   ],
+   "0x40002102": [
+    157
+   ],
+   "0x400d5470": [
+    170
+   ],
+   "0x40001d00": [
+    180
+   ],
+   "0x40001f86": [
+    181
+   ],
+   "0x400ceab8": [
+    182
+   ],
+   "0x40025e36": [
+    191
+   ],
+   "0x4012ba84": [
+    192
+   ],
+   "0x40002a18": [
+    207
+   ],
+   "0x401318fc": [
+    208
+   ],
+   "0x40005e10": [
+    209
+   ],
+   "0x400019bc": [
+    221
+   ],
+   "0x400019e6": [
+    222
+   ],
+   "0x4012b99e": [
+    223
+   ]
+  },
+  "vbr_plus_0x404 (digikit's vector for EXCP_HALT_INSN 0x101)": "0x00000000"
+ },
+ "illegal": {
+  "rc": 96,
+  "case": "illegal",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 4,
+    "pc": "0x46a30000"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 4, \"pc\": \"0x46a30000\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "ILLEGAL: vector 4",
+  "gate_fails_it": true
+ },
+ "div0": {
+  "rc": 96,
+  "case": "div0",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 5,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 5, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "divu.l by zero: vector 5",
+  "gate_fails_it": true
+ },
+ "linea": {
+  "rc": 96,
+  "case": "linea",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 4,
+    "pc": "0x46a30004"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 4, \"pc\": \"0x46a30004\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "line-A: vector 10",
+  "gate_fails_it": true
+ },
+ "linef": {
+  "rc": 96,
+  "case": "linef",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 11,
+    "pc": "0x46a30000"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 11, \"pc\": \"0x46a30000\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "line-F: vector 11",
+  "gate_fails_it": true
+ },
+ "odd_pc": {
+  "rc": 96,
+  "case": "odd_pc",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 4,
+    "pc": "0x46a30101"
+   }
+  ],
+  "blocks": 6,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 4, \"pc\": \"0x46a30101\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "a jump to an odd address: address error, vector 3",
+  "gate_fails_it": true
+ },
+ "fetch_unmapped": {
+  "rc": 96,
+  "case": "fetch_unmapped",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 4,
+    "pc": "0x50000000"
+   }
+  ],
+  "blocks": 6,
+  "last_block": "0x4011ea6a",
+  "first_touches": [
+   {
+    "page": "0x50000000",
+    "first_pc": "0x50000000",
+    "kinds": {
+     "fetch-unmapped": 1
+    }
+   }
+  ],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 4, \"pc\": \"0x50000000\", \"callers\": [\"0x46a2f000\"]}]; 1 fetch(es) from an unmapped page: [{\"page\": \"0x50000000\", \"first_addr\": \"0x50000000\", \"first_pc\": \"0x50000000\", \"kinds\": \"{'fetch-unmapped': 1}\", \"count\": \"0x1\", \"addrs\": \"{1342177280}\"}]"
+  ],
+  "unit": "a jump to a page nothing mapped",
+  "gate_fails_it": true
+ },
+ "fetch_after_read": {
+  "rc": 96,
+  "case": "fetch_after_read",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 4,
+    "pc": "0x50100000"
+   }
+  ],
+  "blocks": 6,
+  "last_block": "0x4011ea6a",
+  "first_touches": [
+   {
+    "page": "0x50100000",
+    "first_pc": "0x46a30000",
+    "kinds": {
+     "read-unmapped": 1
+    }
+   }
+  ],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 4, \"pc\": \"0x50100000\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "a read of a page outside RAM, then a jump into it",
+  "gate_fails_it": true
+ },
+ "fetch_after_write": {
+  "rc": 0,
+  "case": "fetch_after_write",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 2,
+  "last_block": "0x50200000",
+  "first_touches": [
+   {
+    "page": "0x50200000",
+    "first_pc": "0x46a30000",
+    "kinds": {
+     "write-unmapped": 1
+    }
+   }
+  ],
+  "unit": "a word written outside RAM (an rts), then a jump into it",
+  "gate_fails_it": false
+ },
+ "write_low": {
+  "rc": 0,
+  "case": "write_low",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [],
+  "unit": "a write below 0x40000000 (the v0.44 freeze's region)",
+  "gate_fails_it": false
+ },
+ "read_low": {
+  "rc": 97,
+  "case": "read_low",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [],
+  "trap_lines": [
+   "LOWTRAP FAIL: 1 read(s) below 0x40000000 by code that is not stock's: [{\"address\": \"0x00000100\", \"pc\": \"0x46a30000\", \"callers\": [\"0x46a2f000\"]}]"
+  ],
+  "unit": "a read below 0x40000000 (LOWTRAP's case, the control)",
+  "gate_fails_it": true
+ },
+ "write_high": {
+  "rc": 0,
+  "case": "write_high",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [
+   {
+    "page": "0x50300000",
+    "first_pc": "0x46a30000",
+    "kinds": {
+     "write-unmapped": 1
+    }
+   }
+  ],
+  "unit": "a write above the unit's RAM",
+  "gate_fails_it": false
+ },
+ "read_high": {
+  "rc": 0,
+  "case": "read_high",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [
+   {
+    "page": "0x50400000",
+    "first_pc": "0x46a30000",
+    "kinds": {
+     "read-unmapped": 1
+    }
+   }
+  ],
+  "unit": "a read above the unit's RAM",
+  "gate_fails_it": false
+ },
+ "halt": {
+  "rc": 0,
+  "case": "halt",
+  "end_pc": "0x46a30002",
+  "at_sentinel": false,
+  "halt_vec": 257,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [],
+  "unit": "HALT (the CPU stops on the unit, or an illegal instruction when not enabled)",
+  "gate_fails_it": false
+ },
+ "stop": {
+  "rc": 0,
+  "case": "stop",
+  "end_pc": "0x46a30004",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 1,
+  "last_block": "0x46a30000",
+  "first_touches": [],
+  "unit": "STOP #0x2000 (waits for an interrupt)",
+  "gate_fails_it": false
+ },
+ "priv": {
+  "rc": 96,
+  "case": "priv",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 8,
+    "pc": "0x46a30004"
+   }
+  ],
+  "blocks": 6,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 8, \"pc\": \"0x46a30004\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "move to SR in user mode: privilege violation, vector 8",
+  "gate_fails_it": true
+ },
+ "trap0": {
+  "rc": 0,
+  "case": "trap0",
+  "end_pc": "0x46a2f000",
+  "at_sentinel": true,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 0,
+  "exceptions": [],
+  "blocks": 4,
+  "last_block": "0x46a30002",
+  "first_touches": [],
+  "unit": "TRAP #0: vector 32",
+  "gate_fails_it": false
+ },
+ "trap1": {
+  "rc": 96,
+  "case": "trap1",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 33,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 33, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #1: vector 33",
+  "gate_fails_it": true
+ },
+ "trap2": {
+  "rc": 96,
+  "case": "trap2",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 34,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 34, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #2: vector 34",
+  "gate_fails_it": true
+ },
+ "trap3": {
+  "rc": 96,
+  "case": "trap3",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 35,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 35, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #3: vector 35",
+  "gate_fails_it": true
+ },
+ "trap4": {
+  "rc": 96,
+  "case": "trap4",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 36,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 36, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #4: vector 36",
+  "gate_fails_it": true
+ },
+ "trap5": {
+  "rc": 96,
+  "case": "trap5",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 37,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 37, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #5: vector 37",
+  "gate_fails_it": true
+ },
+ "trap6": {
+  "rc": 96,
+  "case": "trap6",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 38,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 38, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #6: vector 38",
+  "gate_fails_it": true
+ },
+ "trap7": {
+  "rc": 96,
+  "case": "trap7",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 39,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 39, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #7: vector 39",
+  "gate_fails_it": true
+ },
+ "trap8": {
+  "rc": 96,
+  "case": "trap8",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 40,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 40, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #8: vector 40",
+  "gate_fails_it": true
+ },
+ "trap9": {
+  "rc": 96,
+  "case": "trap9",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 41,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 41, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #9: vector 41",
+  "gate_fails_it": true
+ },
+ "trap10": {
+  "rc": 96,
+  "case": "trap10",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 42,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 42, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #10: vector 42",
+  "gate_fails_it": true
+ },
+ "trap11": {
+  "rc": 96,
+  "case": "trap11",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 43,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 43, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #11: vector 43",
+  "gate_fails_it": true
+ },
+ "trap12": {
+  "rc": 96,
+  "case": "trap12",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 44,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 44, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #12: vector 44",
+  "gate_fails_it": true
+ },
+ "trap13": {
+  "rc": 96,
+  "case": "trap13",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 45,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 45, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #13: vector 45",
+  "gate_fails_it": true
+ },
+ "trap14": {
+  "rc": 96,
+  "case": "trap14",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 46,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 46, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #14: vector 46",
+  "gate_fails_it": true
+ },
+ "trap15": {
+  "rc": 96,
+  "case": "trap15",
+  "end_pc": "0x4011ea6a",
+  "at_sentinel": false,
+  "halt_vec": null,
+  "uc_error": null,
+  "printer": 1,
+  "exceptions": [
+   {
+    "vector": 47,
+    "pc": "0x46a30002"
+   }
+  ],
+  "blocks": 5,
+  "last_block": "0x4011ea6a",
+  "first_touches": [],
+  "trap_lines": [
+   "EXCTRAP FAIL: 1 CPU exception(s): [{\"vector\": 47, \"pc\": \"0x46a30002\", \"callers\": [\"0x46a2f000\"]}]; 0 fetch(es) from an unmapped page: []"
+  ],
+  "unit": "TRAP #15: vector 47",
+  "gate_fails_it": true
+ }
+}

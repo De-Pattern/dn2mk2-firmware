@@ -1,0 +1,8 @@
+hang                     rc 1   trap -               | RuntimeError: guest call 0x40001be0 stopped at 0x40001be0 before its return (5,000,000 instructions; digikit halt_vec None)
+stop                     rc 1   trap -               | RuntimeError: guest call 0x40074c30 stopped at 0x40074c34 before its return (1 instructions; digikit halt_vec None)
+halt                     rc 1   trap -               | RuntimeError: guest call 0x4000056e stopped at 0x40000570 before its return (1 instructions; digikit halt_vec 257)
+own_illegal              rc 96  trap EXCTRAP FAIL    | RuntimeError: guest call 0x46a30000 stopped at 0x4011eb0e before its return (6,951 instructions; digikit halt_vec 257)
+own_low_write            rc 97  trap LOWTRAP FAIL     call 0x46A30000(): 2 instructions, d0 = 0 | 
+own_low_read             rc 97  trap LOWTRAP FAIL     call 0x46A30000(): 2 instructions, d0 = 0 | 
+stock_memcpy_low_write   rc 0   trap -                call 0x40134490(0x100, 0x46a30000, 0x10): 6 instructions, d0 = 256 | 
+stock_memcpy_low_read    rc 0   trap -                call 0x40134490(0x46a30100, 0x100, 0x10): 6 instructions, d0 = 1185087744 | 
